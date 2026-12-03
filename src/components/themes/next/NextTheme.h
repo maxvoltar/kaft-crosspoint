@@ -4,8 +4,8 @@
 
 class GfxRenderer;
 
-// Starter theme metrics (zero runtime cost)
-namespace StarterMetrics {
+// Next theme metrics (zero runtime cost)
+namespace NextMetrics {
 constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .batteryHeight = 12,
                                  // Shared anchor for every header band, including the cover-grid
@@ -80,9 +80,9 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .controlRadius = 6,
                                  .sheetRadius = 6,
                                  .capsuleRadius = 6};
-}  // namespace StarterMetrics
+}  // namespace NextMetrics
 
-class StarterTheme : public BaseTheme {
+class NextTheme : public BaseTheme {
  public:
   // Component drawing methods
   void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,

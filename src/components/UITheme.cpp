@@ -18,8 +18,8 @@
 #include "components/themes/BaseTheme.h"
 #include "components/themes/lyra/Lyra3CoversTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
+#include "components/themes/next/NextTheme.h"
 #include "components/themes/roundedraff/RoundedRaffTheme.h"
-#include "components/themes/starter/StarterTheme.h"
 
 UITheme UITheme::instance;
 
@@ -71,15 +71,15 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       currentTheme = std::make_unique<Lyra3CoversTheme>();
       currentMetrics = &Lyra3CoversMetrics::values;
       break;
-    case CrossPointSettings::UI_THEME::STARTER: {
-      auto theme = makeUniqueNoThrow<StarterTheme>();
+    case CrossPointSettings::UI_THEME::NEXT: {
+      auto theme = makeUniqueNoThrow<NextTheme>();
       if (!theme) {
-        LOG_ERR("UI", "OOM: Starter theme");
+        LOG_ERR("UI", "OOM: Next theme");
         return;
       }
       currentTheme = std::move(theme);
-      currentMetrics = &StarterMetrics::values;
-      LOG_DBG("UI", "Using Starter theme");
+      currentMetrics = &NextMetrics::values;
+      LOG_DBG("UI", "Using Next theme");
       break;
     }
   }

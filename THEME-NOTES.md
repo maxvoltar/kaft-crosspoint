@@ -1,20 +1,20 @@
 # Theme notes
 
-A private CrossPoint build for the Metalio E-Ink 4 Plus, with a starter theme
-("Starter", a copy of Lyra) to design on. Not for upstream.
+A private CrossPoint build for the Metalio E-Ink 4 Plus, with a custom theme
+("Next", which starts as a copy of Lyra) to design on. Not for upstream.
 
 ## What this branch adds
 
-- `src/components/themes/starter/` holds the theme. `StarterTheme.h` has the
-  design numbers (`StarterMetrics`), `StarterTheme.cpp` the drawing code.
-- The theme is registered as `UI_THEME::STARTER` in `src/CrossPointSettings.h`,
+- `src/components/themes/next/` holds the theme. `NextTheme.h` has the
+  design numbers (`NextMetrics`), `NextTheme.cpp` the drawing code.
+- The theme is registered as `UI_THEME::NEXT` in `src/CrossPointSettings.h`,
   `src/components/UITheme.cpp` and `src/SettingsList.h`. Its menu label is
-  `STR_THEME_STARTER` in `lib/I18n/translations/english.yaml`.
+  `STR_THEME_NEXT` in `lib/I18n/translations/english.yaml`.
   `src/activities/home/HomeActivity.cpp` loads reading progress for it, as it
   does for Lyra.
 - `platformio.simulator.ini` holds the desktop preview setup.
 
-On the device: Settings > Display > UI Theme > Starter.
+On the device: Settings > Display > UI Theme > Next.
 
 ## Tools this needs (already installed on this Mac)
 
