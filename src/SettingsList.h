@@ -283,7 +283,10 @@ inline std::vector<StrId> homeThemeValues() {
   static constexpr StrId VALUES[] = {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_LYRA, StrId::STR_THEME_LYRA_EXTENDED,
                                      StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID};
   const size_t count = UITheme::supportsCoverGrid() ? std::size(VALUES) : std::size(VALUES) - 1;
-  return {VALUES, VALUES + count};
+  std::vector<StrId> values{VALUES, VALUES + count};
+  // Labels are indexed by UI_THEME value, so Starter needs Cover Grid listed first.
+  if (UITheme::supportsCoverGrid()) values.push_back(StrId::STR_THEME_STARTER);
+  return values;
 }
 
 using SettingVisitor = void (*)(void* context, SettingInfo& info);
