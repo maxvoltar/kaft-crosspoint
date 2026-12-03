@@ -38,7 +38,6 @@ Once #4277 is merged, move the base to `develop`:
 ```bash
 git fetch upstream
 git rebase --onto upstream/develop upstream/feat-metalio-eink4plus theme
-git branch --set-upstream-to=upstream/develop
 git submodule update --init --recursive
 ```
 
@@ -47,9 +46,19 @@ theme was built on (`899f10e7` at the start). If that branch was rewritten or
 deleted, use `899f10e7` (or the newest upstream commit under the theme commits,
 shown by `git log`) in its place.
 
-After that, `git pull --rebase` alone keeps it current. If a rebase stops on a
-conflict, the likely files are the registration files listed above, plus
-`platformio.ini` (one line: `extra_configs`).
+After that, update with `git pull --rebase upstream develop`. If a rebase
+stops on a conflict, the likely files are the registration files listed above,
+plus `platformio.ini` (one line: `extra_configs`).
+
+## Back up to GitHub
+
+The private copy is https://github.com/maxvoltar/crosspoint-theme (remote
+`origin`, branch `theme`). After new commits, run `git push`. After pulling
+updates from the main project, the history has been rewritten, so run:
+
+```bash
+git push --force-with-lease
+```
 
 ## Build the firmware
 
