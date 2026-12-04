@@ -25,7 +25,7 @@ namespace {
 constexpr int PAD = 11;        // 8 Figma px, around the bar
 constexpr int ROW = 24;        // 18
 constexpr int ROW_BAR_GAP = 5; // 4, text row to progress bar
-constexpr int ICON_BOX = 32;   // 24, an icon's artboard (its glyph is smaller)
+constexpr int ICON_BOX = 24;   // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;   // 8
 constexpr int ICON_GAP = 8;    // 6, battery to its percentage
 constexpr int SLASH_GAP = 3;   // 2, around the "/" of the page count
@@ -201,8 +201,9 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   // Centre: the title takes the space between the clusters.
   const int titleWidth = right - left;
   if (!title.empty() && titleWidth > ITEM_GAP) {
+    // Centred in the space the side items leave.
     const std::string shown = renderer.truncatedText(FONT, title.c_str(), titleWidth, BOLD);
-    drawText(renderer, left, top, shown.c_str());
+    drawText(renderer, left + (titleWidth - textWidth(renderer, shown.c_str())) / 2, top, shown.c_str());
   }
 
   if (!bar) return;
