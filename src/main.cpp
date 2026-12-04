@@ -594,6 +594,9 @@ static bool holdSleepWhileUsbPowered() {
 }
 #endif
 
+// Set by the frontlight panel's sleep tile; loop() then sleeps.
+bool deviceSleepRequested = false;
+
 // Enter deep sleep mode
 void enterDeepSleep(bool fromTimeout = false) {
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
@@ -1224,6 +1227,12 @@ void loop() {
   if (mappedInputManager.wasPowerReleaseConsumed()) {
     mappedInputManager.resetPowerButtonInput();
     if (!mappedInputManager.powerSleepRequested()) return;
+  }
+
+  if (deviceSleepRequested) {
+    deviceSleepRequested = false;
+    enterDeepSleep();
+    return;
   }
 
   if (loopStartTime < allowSleepAt && BoardConfig::isPaperMono()) {

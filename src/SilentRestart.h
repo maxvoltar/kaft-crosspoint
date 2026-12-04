@@ -7,6 +7,9 @@
 // comes back exactly as it was, regardless of the Restore Light on Wake
 // preference.
 
+// Set by the frontlight panel's sleep tile; main.cpp's loop() then sleeps.
+extern bool deviceSleepRequested;
+
 void silentRestart();            // home screen
 void silentRestartToReader();    // currently-open EPUB (APP_STATE.openEpubPath)
 void silentRestartToSettings();  // settings screen

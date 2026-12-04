@@ -442,6 +442,9 @@ class GfxRenderer {
   // In a gray frame, lighten the ink already drawn in the rect (glyph edges
   // included) to `level` (1..15) of black. Pixels left white stay white.
   void tintGray(int x, int y, int width, int height, int level) const;
+  // In a gray frame, move every pixel in the rect `permille`/1000 of the way
+  // toward black (paper included): a translucent black veil. Not idempotent.
+  void veilGray(int x, int y, int width, int height, int permille) const;
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the

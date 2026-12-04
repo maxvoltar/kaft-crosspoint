@@ -319,6 +319,44 @@ class BaseTheme {
   // Logical pixels of the bottom tab bar (NavTabBar), 0 = the theme has none.
   virtual int navBarHeight(const GfxRenderer&) const { return 0; }
   virtual void drawHeaderStatusRow(const GfxRenderer&, const freeink::ui::Rect&) const {}
+
+  // Designed frontlight panel ("control center"). A theme that returns true
+  // from hasControlCenter() lays out and draws the whole panel itself;
+  // FrontlightPanelActivity then only registers the hit rects and runs the
+  // actions. Other themes keep the generic FreeInkUI sheet.
+  // Tiles left to right; Bluetooth is last and optional. CC_TILES is the count.
+  enum ControlCenterTile {
+    CC_TILE_SLEEP,
+    CC_TILE_NIGHT,
+    CC_TILE_REFRESH,
+    CC_TILE_ORIENTATION,
+    CC_TILE_BLUETOOTH,
+    CC_TILES
+  };
+  struct ControlCenterSpec {
+    bool brightness = false;  // brightness row
+    bool warmth = false;      // warmth row, below brightness
+    bool lamp = false;        // lamp button after the brightness row
+    int tileCount = 0;        // 0 = no quick tiles
+    bool tileTap[CC_TILES] = {};   // false = shows its state but takes no tap
+  };
+  struct ControlCenterLayout {
+    int bottom = 0;  // first y below the panel
+    Rect minus[2], track[2], plus[2], toggle[2];
+    Rect tile[CC_TILES];
+  };
+  struct ControlCenterState {
+    int percent[2] = {0, 0};
+    bool toggleOn[2] = {false, false};
+    bool tileOn[CC_TILES] = {};
+    int orientation = 0;  // 0..3 as the quick tile's picture (portrait, landscape, upside down, landscape flipped)
+  };
+  virtual bool hasControlCenter() const { return false; }
+  virtual void layoutControlCenter(const GfxRenderer&, const ControlCenterSpec&, ControlCenterLayout&) const {}
+  // `veil` also darkens everything below the panel (the first frame only: it
+  // is not repeatable).
+  virtual void drawControlCenter(GfxRenderer&, const ControlCenterSpec&, const ControlCenterLayout&,
+                                 const ControlCenterState&, bool /*veil*/) const {}
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;

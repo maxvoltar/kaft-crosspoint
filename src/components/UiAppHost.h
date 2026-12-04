@@ -25,8 +25,9 @@ class UiAppHost {
   // the screens used to pick individually): FreeInkApp, Screen and Frame are
   // capacity-templated, so per-screen capacities each minted a fresh copy of
   // that code in flash. The wider interaction buffer costs ~300 bytes of RAM
-  // per live host, bounded by the activity stack depth.
-  using UiApp = freeink::ui::FreeInkApp<24, 6>;
+  // per live host, bounded by the activity stack depth; a handler slot is 12 bytes.
+  // FreeInkApp::on() drops handlers past the last slot: check handlerOverflowed().
+  using UiApp = freeink::ui::FreeInkApp<24, 7>;
   using UiScreen = UiApp::ScreenType;
 
   explicit UiAppHost(const GfxRenderer& renderer);

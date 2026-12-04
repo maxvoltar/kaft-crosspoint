@@ -108,4 +108,10 @@ class KaftTheme : public BaseTheme {
   int headerStatusRowStrip() const override;
   int navBarHeight(const GfxRenderer& renderer) const override;
   void drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::ui::Rect& band) const override;
+  // Figma "Frontlight panel" (KaftControlCenter.cpp).
+  bool hasControlCenter() const override { return true; }
+  void layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
+                           ControlCenterLayout& layout) const override;
+  void drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& spec, const ControlCenterLayout& layout,
+                         const ControlCenterState& state, bool veil) const override;
 };

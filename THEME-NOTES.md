@@ -72,6 +72,19 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   menu rows with the bar: Home is touch-only for reaching other tabs on this
   device. Plugins is a row in Settings and OPDS a row on Transfer; the one
   rule is `NavTabBar::extraEntries`, read by Home, Settings and Transfer.
+- Frontlight panel (Figma "Frontlight panel"): a theme hook
+  (`BaseTheme::hasControlCenter`, `layoutControlCenter`, `drawControlCenter`),
+  so only Kaft draws it (`kaft/KaftControlCenter.cpp`); other themes keep the
+  FreeInkUI sheet. `FrontlightPanelActivity` registers the hit rects and runs
+  the actions. The zzz tile sets `deviceSleepRequested` (main.cpp loop sleeps).
+  The warmth button toggles 0% and the last warm value. Everything below the
+  panel gets a 10% black veil on the first frame (`GfxRenderer::veilGray`, gray
+  frames only, not repeatable: later frames keep it). Icons:
+  `controlCenterIcons.h`, made by `scripts/make_screen_art.py`.
+  The panel has 5 tiles (sleep, night mode, refresh, orientation, Bluetooth):
+  the "touch reader controls" tile of the generic sheet is left out on Kaft.
+  The veil needs a gray frame, so the simulator (none) shows no veil. Sleep now
+  goes through `enterDeepSleep` / `ActivityManager::goToSleep` from main's loop.
 - Built with `-DOMIT_FONTS`: only the 14 pt Noto Sans reading face is built
   in, as a fallback for when no .ttf font is available, and the 12/16/18 ids
   draw it (`src/main.cpp`). Without a .ttf font, reader size changes do

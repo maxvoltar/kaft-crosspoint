@@ -3,6 +3,7 @@
 #include "CrossPointSettings.h"
 #include "activities/Activity.h"
 #include "components/UiAppHost.h"
+#include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 
 // Top-anchored control center opened by a top-edge down-swipe, a status-bar tap,
@@ -33,6 +34,10 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   // rather than the Tap default. Seeded from the setting in onEnter().
   uint8_t touchModeRestore = CrossPointSettings::TOUCH_READER_ON;
   int panelBottom = 0;
+  // Themed panel (BaseTheme::hasControlCenter): the theme draws, this places
+  // the hit rects. The veil over the screen below is drawn on the first frame only.
+  BaseTheme::ControlCenterLayout ccLayout;
+  bool veiled = false;
 
   // Quick settings, left to right: night mode, refresh, orientation, touch, Bluetooth.
   static constexpr int kTileCount = 5;
@@ -46,9 +51,12 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   static void onToggleEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onBrightnessStepEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onWarmthStepEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onWarmthToggleEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onTileEvent(const freeink::ui::ActionEvent& event, void* user);
 
   void buildPanelScreen(UiScreen& screen);
+  void buildThemedPanel(UiScreen& screen);
+  BaseTheme::ControlCenterSpec controlCenterSpec() const;
   // One slider row: a caption line (name + live percentage) above
   // [-] [draggable 1-bit capsule] [+], plus a lamp on/off button after the +
   // when showToggle is set (the brightness row).
@@ -58,6 +66,7 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   void adjustBrightness(int delta);
   void adjustWarmth(int delta);
   void toggleLight();
+  void toggleWarmth();
   void runTile(int idx);
   // Copy the panel's live brightness/warmth/lightOn into SETTINGS and save if
   // anything actually changed. onExit() runs it on every way out.
