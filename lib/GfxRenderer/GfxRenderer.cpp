@@ -656,25 +656,6 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
 void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const int height,
                                   const glyphBitmap::Frame& frame, const bool twoBit, const RenderMode mode,
                                   const bool state) const {
-#if CROSSPOINT_GRAY_UI
-  // Only in a gray frame: the B/W pass inks every nonzero level, so the light
-  // outline would print as a full black pixel anywhere else.
-  if (glyphWeight_ > 0 && grayFrameActive_ && mode == BW && !_stripActive) {
-    if (const uint8_t* heavier = weightedGlyph(bitmap, width, height, twoBit)) {
-      glyphBitmap::Frame grown = frame;  // origin moves one pixel back along both glyph axes
-      grown.x -= frame.dxX + frame.dyX;
-      grown.y -= frame.dxY + frame.dyY;
-      drawGlyphInk(heavier, width + 2, height + 2, grown, true, mode, state);
-      return;
-    }
-  }
-#endif
-  drawGlyphInk(bitmap, width, height, frame, twoBit, mode, state);
-}
-
-void GfxRenderer::drawGlyphInk(const uint8_t* bitmap, const int width, const int height,
-                               const glyphBitmap::Frame& frame, const bool twoBit, const RenderMode mode,
-                               const bool state) const {
   // Apply the logical clip rectangle before rotating, in glyph-local pixels.
   glyphBitmap::Clip clip{0, 0, width, height};
   glyphBitmap::clipToRect(frame, clipLeft_, clipTop_, clipRight_, clipBottom_, clip);
@@ -713,63 +694,6 @@ void GfxRenderer::drawGlyphInk(const uint8_t* bitmap, const int width, const int
 }
 
 #if CROSSPOINT_GRAY_UI
-const uint8_t* GfxRenderer::weightedGlyph(const uint8_t* bitmap, const int width, const int height,
-                                          const bool twoBit) const {
-  // Allocated once at the largest size a glyph can have (8-bit width and
-  // height, plus the one-pixel ring): unpacked levels, then the packed result.
-  static constexpr size_t kMaxSide = 257;
-  static constexpr size_t kLevelBytes = kMaxSide * kMaxSide;
-  static constexpr size_t kPackedBytes = (kLevelBytes + 3) / 4;
-  if (!weightScratch_) {
-    if (weightScratchFailed_) return nullptr;
-    weightScratch_ = static_cast<uint8_t*>(
-        heap_caps_malloc(kLevelBytes + kPackedBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    if (!weightScratch_) {
-      weightScratchFailed_ = true;
-      return nullptr;
-    }
-  }
-  const int outW = width + 2;
-  const int outH = height + 2;
-  uint8_t* const levels = weightScratch_;
-  uint8_t* const packed = weightScratch_ + kLevelBytes;
-
-  // Decode once, with a zero ring, so the neighbour test below is plain loads.
-  memset(levels, 0, static_cast<size_t>(outW) * outH);
-  bool anyFull = false;
-  for (int y = 0, i = 0; y < height; ++y) {
-    uint8_t* row = levels + (y + 1) * outW + 1;
-    for (int x = 0; x < width; ++x, ++i) {
-      const uint8_t v =
-          twoBit ? (bitmap[i >> 2] >> (6 - (i & 3) * 2)) & 3 : ((bitmap[i >> 3] >> (7 - (i & 7))) & 1) * 3;
-      row[x] = v;
-      anyFull |= v == 3;
-    }
-  }
-  if (!anyFull) return nullptr;  // only pixels next to full ink change
-
-  // Edge pixels next to full ink go one level darker: weight 1 the lightest
-  // edge level, 2 also the darker one, 3 also adds a light outline. A full
-  // light ring at every step looked far too bold.
-  const uint8_t bumpFrom = glyphWeight_ >= 3 ? 0 : 1;  // lowest level that grows
-  const uint8_t bumpTo = glyphWeight_ >= 2 ? 3 : 2;    // highest level a bump reaches
-  const size_t bytes = (static_cast<size_t>(outW) * outH + 3) / 4;
-  memset(packed, 0, bytes);
-  for (int y = 0, i = 0; y < outH; ++y) {
-    const uint8_t* row = levels + y * outW;
-    for (int x = 0; x < outW; ++x, ++i) {
-      int out = row[x];
-      if (out < 3 && out >= bumpFrom && out + 1 <= bumpTo &&
-          ((x > 0 && row[x - 1] == 3) || (x + 1 < outW && row[x + 1] == 3) || (y > 0 && row[x - outW] == 3) ||
-           (y + 1 < outH && row[x + outW] == 3))) {
-        ++out;
-      }
-      if (out) packed[i >> 2] |= static_cast<uint8_t>(out << (6 - (i & 3) * 2));
-    }
-  }
-  return packed;
-}
-
 uint8_t GfxRenderer::grayUnder(const int px, const int py) const {
   const uint8_t ink = grayInk_[py * panelWidth + px];
   if (ink != GRAY_FOLLOWS_FB) return ink;
@@ -897,7 +821,8 @@ bool GfxRenderer::beginGrayFrame() const {
     grayLevelsApplied_ = true;
     display.setGray16Levels(kGrayUiLevels);
   }
-  memset(grayInk_, GRAY_FOLLOWS_FB, pixels);
+  if (!grayInkCurrent_) memset(grayInk_, GRAY_FOLLOWS_FB, pixels);
+  grayInkCurrent_ = false;
   grayFrameActive_ = true;
   return true;
 }
@@ -2612,6 +2537,7 @@ void GfxRenderer::clearScreen(const uint8_t color) const {
   }
 #if CROSSPOINT_GRAY_UI
   if (grayFrameActive_) memset(grayInk_, GRAY_FOLLOWS_FB, static_cast<size_t>(panelWidth) * panelHeight);
+  grayInkCurrent_ = false;
 #endif
   display.clearScreen(color);
 }
@@ -2661,6 +2587,10 @@ bool GfxRenderer::glyphIntersectsStrip(int x0, int y0, int x1, int y1) const {
 }
 
 void GfxRenderer::invertScreen() const {
+#if CROSSPOINT_GRAY_UI
+  if (grayFrameActive_) memset(grayInk_, GRAY_FOLLOWS_FB, static_cast<size_t>(panelWidth) * panelHeight);
+  grayInkCurrent_ = false;
+#endif
   for (uint32_t i = 0; i < frameBufferSize; i++) {
     frameBuffer[i] = ~frameBuffer[i];
   }
@@ -2678,6 +2608,8 @@ void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
   refreshMode = applyPromotedRefresh(refreshMode);
 #if CROSSPOINT_GRAY_UI
   if (grayFrameActive_ && displayGrayFrame(refreshMode)) return;
+  // A B/W frame was drawn: the recorded levels may no longer match it.
+  if (!grayFrameActive_) grayInkCurrent_ = false;
 #endif
   display.displayBuffer(refreshMode, fadingFix);
 }
@@ -2686,6 +2618,7 @@ void GfxRenderer::displayBufferAsync(HalDisplay::RefreshMode refreshMode) const 
   refreshMode = applyPromotedRefresh(refreshMode);
 #if CROSSPOINT_GRAY_UI
   if (grayFrameActive_ && displayGrayFrame(refreshMode)) return;
+  if (!grayFrameActive_) grayInkCurrent_ = false;
 #endif
   // The async path has no turn-off-screen hook, which the sunlight fading fix
   // relies on; keep those users on the blocking path.
@@ -2744,6 +2677,7 @@ void GfxRenderer::writeFramebufferRegion(int x, int y, int w, int h, const uint8
   const size_t rowBytes = mem.w / 8;  // exact: mem.w is a multiple of 8
 #if CROSSPOINT_GRAY_UI
   if (grayFrameActive_) grayFill(mem.x, mem.y, mem.x + mem.w - 1, mem.y + mem.h - 1, GRAY_FOLLOWS_FB, false);
+  else grayInkCurrent_ = false;
 #endif
 
   for (uint16_t row = 0; row < mem.h; ++row) {
@@ -3053,6 +2987,8 @@ bool GfxRenderer::copyBufferToRegion(int lx, int ly, int lw, int lh, const uint8
       memcpy(grayInk_ + (y0 + row) * panelWidth + byteX0 * 8, levels + static_cast<size_t>(row) * bytesPerRow * 8,
              static_cast<size_t>(bytesPerRow) * 8);
     }
+  } else {
+    grayInkCurrent_ = false;
   }
 #endif
   for (int row = 0; row < rowCount; row++) {
@@ -3576,6 +3512,9 @@ void GfxRenderer::writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* scratch
 }
 
 void GfxRenderer::freeBwBufferChunks() {
+#if CROSSPOINT_GRAY_UI
+  grayInkStored_ = false;
+#endif
   for (auto& bwBufferChunk : bwBufferChunks) {
     if (bwBufferChunk) {
       free(bwBufferChunk);
@@ -3613,6 +3552,20 @@ bool GfxRenderer::storeBwBuffer() {
 
     memcpy(bwBufferChunks[i], frameBuffer + offset, chunkSize);
   }
+#if CROSSPOINT_GRAY_UI
+  // Keep the levels with the pixels, so a restored page keeps its edges.
+  grayInkStored_ = false;
+  if (grayInk_ && (grayFrameActive_ || grayInkCurrent_)) {
+    const size_t pixels = static_cast<size_t>(panelWidth) * panelHeight;
+    if (!grayInkStore_) {
+      grayInkStore_ = static_cast<uint8_t*>(heap_caps_malloc(pixels, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    }
+    if (grayInkStore_) {
+      memcpy(grayInkStore_, grayInk_, pixels);
+      grayInkStored_ = true;
+    }
+  }
+#endif
 
   LOG_DBG("GFX", "Stored BW buffer in %zu chunks (%zu bytes each)", bwBufferChunks.size(), BW_BUFFER_CHUNK_SIZE);
   return true;
@@ -3643,6 +3596,16 @@ void GfxRenderer::restoreBwBuffer(const bool resyncPanelBaseline) {
     const size_t chunkSize = std::min(BW_BUFFER_CHUNK_SIZE, static_cast<size_t>(frameBufferSize - offset));
     memcpy(frameBuffer + offset, bwBufferChunks[i], chunkSize);
   }
+#if CROSSPOINT_GRAY_UI
+  if (grayInkStored_) {
+    memcpy(grayInk_, grayInkStore_, static_cast<size_t>(panelWidth) * panelHeight);
+    if (!grayFrameActive_) grayInkCurrent_ = true;
+  } else {
+    if (grayFrameActive_) memset(grayInk_, GRAY_FOLLOWS_FB, static_cast<size_t>(panelWidth) * panelHeight);
+    grayInkCurrent_ = false;
+  }
+  grayInkStored_ = false;
+#endif
 
   if (resyncPanelBaseline) {
     display.cleanupGrayscaleBuffers(frameBuffer);

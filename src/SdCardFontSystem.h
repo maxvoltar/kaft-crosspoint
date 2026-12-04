@@ -46,6 +46,10 @@ class SdCardFontSystem {
 
   static bool supportsUiFont(const SdCardFontFamilyInfo& family);
 
+#if CROSSPOINT_VECTOR_FONTS
+  // Push the UI and reader text weights to the loaded .ttf/.otf faces.
+  void applyTextWeights();
+#endif
   /// Bind the UI font to an installed family or the built-ins (empty name).
   /// Returns false on failure, with the built-ins restored. The caller holds
   /// RenderLock after startup.

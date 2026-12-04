@@ -31,10 +31,15 @@ constexpr StrId LAYOUT_ROW_NAME_IDS[] = {
 constexpr StrId STYLE_ROW_NAME_IDS[] = {StrId::STR_FOCUS_READING, StrId::STR_HYPHENATION_NO_PREVIEW,
                                         StrId::STR_EMBEDDED_STYLE_NO_PREVIEW, StrId::STR_TEXT_AA_NO_PREVIEW,
 #if CROSSPOINT_VECTOR_FONTS
+                                        StrId::STR_READER_TEXT_WEIGHT,
                                         StrId::STR_PUBLISHER_FONTS
 #endif
 };
+static_assert(std::size(STYLE_ROW_NAME_IDS) == static_cast<size_t>(TextSettingsActivity::styleRowCount()),
+              "one label per Style row");
 #if CROSSPOINT_VECTOR_FONTS
+constexpr StrId TEXT_WEIGHT_IDS[] = {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2,
+                                     StrId::STR_WEIGHT_3};
 constexpr StrId PUBLISHER_FONTS_IDS[] = {StrId::STR_STATE_OFF, StrId::STR_PUBLISHER_FONTS_ACCENTS,
                                          StrId::STR_PUBLISHER_FONTS_ALL};
 #endif
@@ -238,14 +243,18 @@ void TextSettingsActivity::buildScreen(UiScreen& screen) {
       case Tab::Layout:
         rowValues_[i] = layoutValueText(i);
         break;
-#if CROSSPOINT_VECTOR_FONTS
       case Tab::Style:
+#if CROSSPOINT_VECTOR_FONTS
+        if (i == static_cast<int>(StyleRow::TextWeight)) {
+          const uint8_t v = SETTINGS.readerTextWeight;
+          rowValues_[i] = I18N.get(v < std::size(TEXT_WEIGHT_IDS) ? TEXT_WEIGHT_IDS[v] : StrId::STR_WEIGHT_NORMAL);
+        }
         if (i == static_cast<int>(StyleRow::PublisherFonts)) {
           const uint8_t v = SETTINGS.publisherFonts;
           rowValues_[i] = I18N.get(v < std::size(PUBLISHER_FONTS_IDS) ? PUBLISHER_FONTS_IDS[v] : StrId::STR_STATE_OFF);
         }
-        break;
 #endif
+        break;
       default:
         break;
     }
@@ -282,6 +291,7 @@ const char* TextSettingsActivity::confirmLabelText() const {
       return ringPos() - 1 == static_cast<int>(LayoutRow::ParaSpacing) ? tr(STR_TOGGLE) : tr(STR_SELECT);
     case Tab::Style:
 #if CROSSPOINT_VECTOR_FONTS
+      if (ringPos() - 1 == static_cast<int>(StyleRow::TextWeight)) return tr(STR_SELECT);
       if (ringPos() - 1 == static_cast<int>(StyleRow::PublisherFonts)) return tr(STR_SELECT);
 #endif
       return tr(STR_TOGGLE);
@@ -515,6 +525,14 @@ void TextSettingsActivity::confirmStyleRow(int row) {
       SETTINGS.textAntiAliasing = !SETTINGS.textAntiAliasing;
       break;
 #if CROSSPOINT_VECTOR_FONTS
+    case StyleRow::TextWeight:
+      optionPopup_.show(StrId::STR_READER_TEXT_WEIGHT, TEXT_WEIGHT_IDS, static_cast<int>(std::size(TEXT_WEIGHT_IDS)),
+                        SETTINGS.readerTextWeight, [](int idx) {
+                          SETTINGS.readerTextWeight = static_cast<uint8_t>(idx);
+                          SETTINGS.saveToFile();
+                        });
+      requestUpdate();
+      return;
     case StyleRow::PublisherFonts:
       optionPopup_.show(StrId::STR_PUBLISHER_FONTS, PUBLISHER_FONTS_IDS,
                         static_cast<int>(std::size(PUBLISHER_FONTS_IDS)), SETTINGS.publisherFonts, [](int idx) {

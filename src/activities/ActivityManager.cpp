@@ -88,7 +88,9 @@ void ActivityManager::renderTaskLoop() {
       // Night mode is a global output polarity applied to every activity.
       // The sleep screen forces normal polarity itself (SleepActivity).
       display.setInverted(SETTINGS.screenInverted != 0);
-      renderer.setGlyphWeight(SETTINGS.uiTextWeight);
+#if CROSSPOINT_VECTOR_FONTS
+      sdFontSystem.applyTextWeights();
+#endif
       const uint32_t renderingVisit = screenVisit;
 #if CROSSPOINT_GRAY_UI
       // Frames this render shows go out as 16-level images.

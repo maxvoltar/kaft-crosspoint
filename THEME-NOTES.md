@@ -3,6 +3,9 @@
 A private CrossPoint build for the Metalio E-Ink 4 Plus, with a custom theme
 ("Kaft", which starts as a copy of Lyra) to design on. Not for upstream.
 
+Built for the 4 Plus or better: features may assume PSRAM, the 16-level gray
+UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
+
 ## What this branch adds
 
 - `src/components/themes/kaft/` holds the theme. `KaftTheme.h` has the
@@ -19,11 +22,13 @@ A private CrossPoint build for the Metalio E-Ink 4 Plus, with a custom theme
 - UI font size, 75–125% (Settings > Display > UI Font Size):
   `uiFontScale` in `src/CrossPointSettings.h`, applied in
   `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPointSize`).
-- Text weight, Normal to +3 (Settings > Display > UI Text Weight and
-  Settings > Reader > Text Weight): `uiTextWeight` and `readerTextWeight` in
-  `src/CrossPointSettings.h`, drawn by `weightedGlyph` in
-  `lib/GfxRenderer/GfxRenderer.cpp`. Only gray-frame screens get it: menus and
-  text-only book pages with anti-aliasing on.
+- Text weight, Normal to +3 (Settings > Display > UI Text Weight; for books,
+  Text Settings > Style > Text Weight): `uiTextWeight` and `readerTextWeight`
+  in `src/CrossPointSettings.h`. Only .ttf/.otf fonts get it: FreeType grows
+  each outline before it is rasterized (`applyRenderOptions` in
+  `lib/EpdFont/TtfEpdFont.cpp`), so edges stay smooth and spacing is kept.
+- Menus drawn over a screen keep the gray edges of the text underneath
+  (`grayInkCurrent_` in `lib/GfxRenderer/GfxRenderer.h`).
 - Hide Selection Until Button Press (Settings > Display, touch boards, on by
   default): lists and the home screen show no cursor until Up, Down, Left,
   Right or Confirm is pressed; a touch hides it again. State in

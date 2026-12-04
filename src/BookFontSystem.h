@@ -36,6 +36,8 @@ class BookFontSystem {
   int resolve(uint32_t family, float scale);
   /// Re-register a font id resolve() handed out earlier (after eviction or a reboot).
   bool load(int fontId);
+  /// Extra weight (0..3) for the embedded fonts, as for the reader font.
+  void setTextWeight(uint8_t weight);
 
  private:
   struct Family {
@@ -60,6 +62,7 @@ class BookFontSystem {
   GfxRenderer* renderer_ = nullptr;
   std::vector<Family> families_;
   std::vector<Loaded> loaded_;
+  uint8_t textWeight_ = 0;
   uint32_t clock_ = 0;
 };
 

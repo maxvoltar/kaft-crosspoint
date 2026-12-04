@@ -102,6 +102,9 @@ class TtfEpdFont {
   // reached, topping up any earlier codepoints of the page if a flush occurs mid-pass.
   bool build(const char* utf8, uint8_t style = 0);
   void setGlyphLoadFailureFlag(std::atomic<bool>* failure) { glyphLoadFailed_ = failure; }
+  // Extra weight, 0 (none) to 3: each glyph's outline is grown before it is
+  // rasterized. A change drops the glyphs cached at the old weight.
+  void setTextWeight(uint8_t weight);
   bool addCoverage(const char* utf8, uint8_t style = 0);
 
  private:
@@ -191,6 +194,8 @@ class TtfEpdFont {
   const EpdGlyph* faultGlyph(Face& f, uint32_t codepoint, bool allowFlush = true);
   int8_t faultKern(Face& f, uint32_t leftCp, uint32_t rightCp);
   static void flushFace(Face& f);
+  // Hinting, stem darkening and this face's text weight, set on its FtFont.
+  bool applyRenderOptions(Face& f) const;
   static void trimTail(Face& f);
 
   struct FaceLock {
@@ -216,6 +221,7 @@ class TtfEpdFont {
   TtfEpdFont* master_ = nullptr;         // if non-null, this is a variant borrowing master's FT faces
   uint8_t faceLocks_[4] = {0, 0, 0, 0};  // face in use by glyph fault (prevents FT_Face deinit)
   uint32_t size26_6_ = 0;                // exact 26.6 ppem (pt @150DPI), no whole-pixel rounding
+  uint8_t textWeight_ = 0;               // setTextWeight()
   uint16_t pointSize_ = 0;
   bool loaded_ = false;
   // Set while a glyph fault runs MemoryManager::ensureFree(): the eviction

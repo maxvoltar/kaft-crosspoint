@@ -116,6 +116,13 @@ int BookFontSystem::resolve(const uint32_t family, const float scale) {
   return loadFont(*it, pointSize, id) ? id : 0;
 }
 
+void BookFontSystem::setTextWeight(const uint8_t weight) {
+  textWeight_ = weight;
+  for (auto& loaded : loaded_) {
+    if (loaded.font) loaded.font->setTextWeight(weight);
+  }
+}
+
 bool BookFontSystem::load(const int fontId) {
   for (Family& family : families_) {
     for (int pointSize = 6; pointSize <= 72; ++pointSize) {
@@ -175,6 +182,7 @@ bool BookFontSystem::loadFont(Family& family, const uint8_t pointSize, const int
     LOG_ERR("BKF", "OOM: TtfEpdFont @%upt", pointSize);
     return false;
   }
+  font->setTextWeight(textWeight_);
   for (int role = 0; role < 4; ++role) {
     const auto& bytes = family.bytes[role];
     if (!bytes.empty()) font->addResidentSource(static_cast<uint8_t>(role), bytes.data(), bytes.size());

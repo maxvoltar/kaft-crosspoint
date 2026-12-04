@@ -786,6 +786,7 @@ bool SdCardFontSystem::loadTtfVariant(const uint8_t pointSize, const int fontId)
     LOG_ERR("SDFS", "OOM: TtfEpdFont variant @%upt", pointSize);
     return false;
   }
+  font->setTextWeight(SETTINGS.readerTextWeight);
   // Variants carry headings and inline runs, sharing ttf_'s FreeType faces.
   if (!font->loadVariantOf(*ttf_, pointSize, /*twoBit=*/true, /*glyphCacheBytes=*/64 * 1024, /*maxGlyphs=*/512))
     return false;
@@ -941,6 +942,7 @@ bool SdCardFontSystem::loadUiTtf(const SdCardFontFamilyInfo& family, GfxRenderer
   for (size_t i = 0; i < std::size(uiTtf_); ++i) {
     auto font = makeUniqueNoThrow<TtfEpdFont>();
     if (!font) return false;
+    font->setTextWeight(SETTINGS.uiTextWeight);
     const uint8_t size = scaledUiPointSize(kUiFontSizes[i].pointSize);
     bool ok;
     if (i == 0) {
@@ -966,6 +968,20 @@ bool SdCardFontSystem::loadUiTtf(const SdCardFontFamilyInfo& family, GfxRenderer
     renderer.registerTtfFont(id, uiTtf_[i].get());
   }
   return true;
+}
+
+void SdCardFontSystem::applyTextWeights() {
+  if (ttf_) ttf_->setTextWeight(SETTINGS.readerTextWeight);
+  for (auto& variant : ttfVariants_) {
+    if (variant.font) variant.font->setTextWeight(SETTINGS.readerTextWeight);
+  }
+  for (auto& font : uiTtf_) {
+    if (font) font->setTextWeight(SETTINGS.uiTextWeight);
+  }
+  for (auto& font : ttfUi_) {
+    if (font) font->setTextWeight(SETTINGS.uiTextWeight);
+  }
+  bookFontSystem.setTextWeight(SETTINGS.readerTextWeight);
 }
 
 void SdCardFontSystem::recoverUiFont(GfxRenderer& renderer) {
@@ -1007,6 +1023,7 @@ void SdCardFontSystem::setupTtfUiFallbacks(GfxRenderer& renderer) {
       LOG_ERR("SDFS", "OOM: TtfEpdFont for UI fallback @%upt", ui.pointSize);
       continue;  // built-in bitmap UI fonts keep covering this size
     }
+    f->setTextWeight(SETTINGS.uiTextWeight);
     const uint8_t size = scaledUiPointSize(ui.pointSize);
     const bool ok =
         f->loadVariantOf(*ttf_, size, /*twoBit=*/true, /*glyphCacheBytes=*/16 * 1024, /*maxGlyphs=*/384);
@@ -1088,6 +1105,7 @@ void SdCardFontSystem::loadTtfFamily(const SdCardFontFamilyInfo& family, GfxRend
     releaseTtfSources(ttfSources_, uiTtfSources_);
     return;
   }
+  ttf_->setTextWeight(SETTINGS.readerTextWeight);
   addTtfSources(*ttf_, ttfSources_);
   const bool ok = ttf_->load(size, /*twoBit=*/true, cacheBytes, maxGlyphs);
   if (!ok) {

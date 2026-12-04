@@ -46,12 +46,17 @@ class TextSettingsActivity final : public UiTabListActivity {
     EmbeddedStyle,
     AntiAliasing,
 #if CROSSPOINT_VECTOR_FONTS
+    TextWeight,  // option popup, not a checkbox
     PublisherFonts,  // option popup, not a checkbox
 #endif
     Count
   };
 
   // --- UiTabListActivity contract ---
+ public:
+  static constexpr int styleRowCount() { return static_cast<int>(StyleRow::Count); }
+
+ private:
   int listCount() const override;
   int tabCount() const override { return static_cast<int>(Tab::Count); }
   int activeTab() const override { return static_cast<int>(tab_); }

@@ -1,6 +1,6 @@
 #include "SettingsList.h"
 
-#include <HalDisplay.h>
+#include <VectorFontSupport.h>
 
 #include <array>
 #include <utility>
@@ -57,7 +57,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
     emit(SettingInfo::Toggle(StrId::STR_HIDE_FOCUS, &CrossPointSettings::hideFocusUntilButtons,
                              "hideFocusUntilButtons", StrId::STR_CAT_DISPLAY));
   }
-#if CROSSPOINT_GRAY_UI
+#if CROSSPOINT_VECTOR_FONTS
+  // .ttf/.otf fonts only: built-in and .cpfont faces have no outlines to grow.
   emit(SettingInfo::Enum(StrId::STR_UI_TEXT_WEIGHT, &CrossPointSettings::uiTextWeight,
                          {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2, StrId::STR_WEIGHT_3},
                          "uiTextWeight", StrId::STR_CAT_DISPLAY));
@@ -140,11 +141,11 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_TEXT_AA, &CrossPointSettings::textAntiAliasing, "textAntiAliasing",
                            StrId::STR_CAT_READER)
            .withTextSettings());
-#if CROSSPOINT_GRAY_UI
-  // Drawn only on gray-frame pages: text-only pages with anti-aliasing on.
+#if CROSSPOINT_VECTOR_FONTS
   emit(SettingInfo::Enum(StrId::STR_READER_TEXT_WEIGHT, &CrossPointSettings::readerTextWeight,
                          {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2, StrId::STR_WEIGHT_3},
-                         "readerTextWeight", StrId::STR_CAT_READER));
+                         "readerTextWeight", StrId::STR_CAT_READER)
+           .withTextSettings());
 #endif
   emit(SettingInfo::Enum(StrId::STR_IMAGES, &CrossPointSettings::imageRendering,
                          {StrId::STR_IMAGES_DISPLAY, StrId::STR_IMAGES_PLACEHOLDER, StrId::STR_IMAGES_SUPPRESS,

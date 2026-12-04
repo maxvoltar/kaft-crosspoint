@@ -275,10 +275,7 @@ void TtfEpdFont::initFace(Face& f) {
     // on each glyph's horizontal phase — visibly uneven letter weights. Auto
     // equalizes stem widths across the face. Darkening nudges borderline-thin
     // strokes over the threshold.
-    freeink::font::FtFont::RenderOptions ro;
-    ro.hinting = freeink::font::FtFont::HintingMode::Auto;
-    ro.stemDarkening = true;
-    if (!f.ft->setRenderOptions(ro)) {
+    if (!applyRenderOptions(f)) {
       LOG_ERR("TTF", "Auto hinting unavailable (FREEINK_FONT_ENABLE_AUTOHINT not compiled)");
     }
     // GPOS kerning: modern variable fonts (e.g. Merriweather VF) ship pair kerning
@@ -325,6 +322,26 @@ void TtfEpdFont::resolveLigatures(Face& f) {
   if (avail(0)) {  // ffi/ffl chain through the ff result as the new left
     if (avail(3)) add(0xFB00, 'i', 0xFB03);
     if (avail(4)) add(0xFB00, 'l', 0xFB04);
+  }
+}
+
+bool TtfEpdFont::applyRenderOptions(Face& f) const {
+  freeink::font::FtFont::RenderOptions ro;
+  ro.hinting = freeink::font::FtFont::HintingMode::Auto;
+  ro.stemDarkening = true;
+  // Extra weight: the outline grows by a quarter of FtFont's faux-bold
+  // strength (ppem / 26) per step, so it scales with the size and stays
+  // smooth. FT_Outline_Embolden leaves the advance alone, so layout is kept.
+  ro.embolden26_6 = static_cast<int32_t>(f.owner->size26_6_ * f.owner->textWeight_ / 104);
+  return f.ft->setRenderOptions(ro);
+}
+
+void TtfEpdFont::setTextWeight(uint8_t weight) {
+  weight = std::min<uint8_t>(weight, 3);
+  if (weight == textWeight_) return;
+  textWeight_ = weight;
+  for (Face& f : faces_) {
+    if (f.inited) flushFace(f);  // cached glyphs were drawn at the old weight
   }
 }
 
@@ -468,6 +485,8 @@ const EpdGlyph* TtfEpdFont::faultGlyph(Face& f, const uint32_t cp, const bool al
   // fractional advance; GlyphBitmap.advance is whole pixels. Truncate to 12.4
   // below so only the renderer rounds advance + kerning to whole pixels.
   const uint32_t size26_6 = f.owner->size26_6_;
+  // Sized variants share the master's FreeType faces: set this size's weight.
+  applyRenderOptions(f);
   freeink::font::FtFont::GlyphMetrics gm;
   const bool haveMetrics = f.ft->metricsGlyph26_6(gid, size26_6, gm);
   const freeink::font::GlyphBitmap* g = f.ft->rasterizeGlyph26_6(gid, size26_6);
