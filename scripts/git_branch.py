@@ -79,7 +79,8 @@ def get_base_version(project_dir):
 def inject_version(env):
     # Only applies to development environments; release envs set the
     # version via build_flags in platformio.ini and are unaffected.
-    if env['PIOENV'] not in (
+    kaft = env['PIOENV'] == 'metalio_eink4_plus'
+    if not kaft and env['PIOENV'] not in (
         'default', 'sticky', 'x4pro', 'x4c', 'metalio_eink4', 'papermono', 'eego_a4', 'picco', 'onepage'
     ):
         return
@@ -88,7 +89,14 @@ def inject_version(env):
     base_version = get_base_version(project_dir)
     branch = get_git_branch(project_dir)
     short_sha = get_git_short_sha(project_dir)
-    version_string = f'{base_version}-dev-{branch}-{short_sha}'
+    if kaft:
+        # Kaft build number: the commit count goes up with every commit, and
+        # "+" marks a build with uncommitted changes.
+        count = run_git_value(project_dir, ['rev-list', '--count', 'HEAD'], 'commit count')
+        dirty = run_git_value(project_dir, ['status', '--porcelain', '--untracked-files=no'], 'status')
+        version_string = f'{base_version}-kaft.{count}-{short_sha}{"+" if dirty else ""}'
+    else:
+        version_string = f'{base_version}-dev-{branch}-{short_sha}'
 
     def add_version(build_env, node):
         # Only these translation units depend on Git metadata. Keep library and
@@ -97,7 +105,8 @@ def inject_version(env):
             return node
         version_env = build_env.Clone()
         version_env.Append(CPPDEFINES=[('CROSSPOINT_VERSION', f'\\"{version_string}\\"')])
-        return version_env.Object(node)
+        # One node, not a NodeList, so later middlewares can read it.
+        return version_env.Object(node)[0]
 
     env.AddBuildMiddleware(add_version)
     print(f'CrossPoint build version: {version_string}')
