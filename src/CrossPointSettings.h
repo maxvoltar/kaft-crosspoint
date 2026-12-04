@@ -266,6 +266,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Sleep screen cover filter
   uint8_t sleepScreenCoverFilter = NO_FILTER;
   // Status bar settings
+  // Page numbers in the status bar: 0 hidden, 1 chapter, PAGE_NUMBERS_BOOK book.
+  static constexpr uint8_t PAGE_NUMBERS_BOOK = 2;
   uint8_t statusBarChapterPageCount = 1;
   uint8_t statusBarBookProgressPercentage = 1;
   uint8_t statusBarProgressBar = HIDE_PROGRESS;
@@ -510,7 +512,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // refresh. Locking here would instead put a mutex on the render path and
   // stall it behind the SD write inside saveToFile(). Don't add one back.
   struct StatusBarSpec {
-    bool showChapterPageCount = false;
+    bool showChapterPageCount = false;  // any page numbers
+    bool bookPageNumbers = false;       // estimated book pages instead of the chapter's
     bool showBookProgressPercent = false;
     uint8_t titleMode = HIDE_TITLE;  // STATUS_BAR_TITLE
     bool showBattery = false;

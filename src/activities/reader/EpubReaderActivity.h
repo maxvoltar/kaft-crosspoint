@@ -145,6 +145,16 @@ class EpubReaderActivity final : public ReaderActivity {
   // Chapter title shown in the status bar, cached per spine item.
   mutable int statusTitleSpine = -1;
   mutable std::string statusTitle;
+  // Status bar data, loaded once per book when a status bar item needs it:
+  // each spine item's cumulative size, chapter starts in per mille of the
+  // book, and the page counts of spine items laid out at spinePagesSpec's
+  // settings.
+  mutable bool spineEndsLoaded = false;
+  mutable bool chapterMarksLoaded = false;
+  mutable std::vector<uint16_t> chapterMarks;
+  mutable std::vector<uint32_t> spineEnds;
+  mutable std::vector<uint16_t> spinePages;
+  mutable uint32_t spinePagesSpec = 0;
 
   static constexpr int BUILD_PAGES_PER_CHUNK = 8;
   static constexpr int BACKGROUND_BUILD_PAGES_PER_TICK = 2;
@@ -247,6 +257,11 @@ class EpubReaderActivity final : public ReaderActivity {
                       int orientedMarginBottom, int orientedMarginLeft);
   bool drawClippingHighlights(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
   void renderStatusBar() const;
+  bool loadSpineEnds() const;
+  void loadChapterMarks() const;
+  // Book page and page count, estimated from the chapters laid out so far;
+  // {0, 0} when nothing is known yet.
+  std::pair<int, int> estimatedBookPage(int currentPage, int chapterPages) const;
   void applyOrientation(uint8_t orientation);
   void applyInitialOrientation() override;
   // The orientation the current layout was built for. The control center's

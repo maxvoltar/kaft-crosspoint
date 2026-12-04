@@ -29,6 +29,12 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `lib/EpdFont/TtfEpdFont.cpp`), so edges stay smooth and spacing is kept.
 - Menus drawn over a screen keep the gray edges of the text underneath
   (`grayInkCurrent_` in `lib/GfxRenderer/GfxRenderer.h`).
+- Status bar: the book progress bar is cut into chapter segments
+  (`loadChapterMarks` in `src/activities/reader/EpubReaderActivity.cpp`,
+  drawn in `BaseTheme::drawStatusBar`). Page Numbers (Hide, Chapter, Book)
+  replaces Chapter Page Count on the same stored key; Book shows estimated
+  book pages (`estimatedBookPage`), which settle as more chapters are laid out.
+  Books with more than 1000 contents entries get no segments.
 - Hide Selection Until Button Press (Settings > Display, touch boards, on by
   default): lists and the home screen show no cursor until Up, Down, Left,
   Right or Confirm is pressed; a touch hides it again. State in

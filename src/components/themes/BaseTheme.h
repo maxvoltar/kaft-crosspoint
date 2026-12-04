@@ -292,10 +292,18 @@ class BaseTheme {
   static void drawSelectionActions(const GfxRenderer& renderer, Rect rect, int count = 3, int firstAction = 0);
   virtual Rect drawPopup(const GfxRenderer& renderer, const char* message) const;
   virtual void fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, const int progress) const;
+  // Reader-only status bar data: chapter starts (per mille of the book) cut
+  // the book progress bar into segments; a book page count replaces the
+  // chapter one when the Page Numbers setting asks for it.
+  struct StatusBarExtras {
+    const std::vector<uint16_t>* chapterMarks = nullptr;
+    int bookPage = 0;
+    int bookPageCount = 0;  // 0 = unknown
+  };
   static void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage, const int pageCount,
                             std::string title, const int paddingBottom = 0, const int textYOffset = 0,
                             const bool fillMargin = true, const bool isPageBookmarked = false,
-                            const bool pageCountEstimated = false);
+                            const bool pageCountEstimated = false, const StatusBarExtras* extras = nullptr);
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;

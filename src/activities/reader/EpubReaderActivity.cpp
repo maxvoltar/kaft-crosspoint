@@ -292,6 +292,8 @@ bool EpubReaderActivity::loadBook() {
     return false;
   }
   epub = std::move(loadedEpub);
+  spineEndsLoaded = false;
+  chapterMarksLoaded = false;
   vocabularyMetadata.reset();
 #if CROSSPOINT_VECTOR_FONTS
   bookFontSystem.open(epub, renderer);
@@ -2683,8 +2685,125 @@ void EpubReaderActivity::renderStatusBar() const {
     title = epub ? epub->getTitle() : "";
   }
 
+  BaseTheme::StatusBarExtras extras;
+  if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
+    if (!chapterMarksLoaded) loadChapterMarks();
+    extras.chapterMarks = &chapterMarks;
+  }
+  if (sb.bookPageNumbers) {
+    const auto [bookPage, bookPages] = estimatedBookPage(currentPage, static_cast<int>(pageCount));
+    extras.bookPage = bookPage;
+    extras.bookPageCount = bookPages;
+  }
   GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true, currentPageBookmarked,
-                    section ? section->isBuilding() : false);
+                    section ? section->isBuilding() : false, &extras);
+}
+
+bool EpubReaderActivity::loadSpineEnds() const {
+  if (spineEndsLoaded) return true;
+  const int spines = epub ? epub->getSpineItemsCount() : 0;
+  if (spines <= 0 || !epub || epub->getBookSize() == 0) return false;
+  spineEnds.resize(spines);
+  uint32_t previous = 0;
+  for (int i = 0; i < spines; ++i) {
+    // A failed metadata read can return a smaller total; keep the sizes rising.
+    previous = std::max(previous, static_cast<uint32_t>(epub->getCumulativeSpineItemSize(i)));
+    spineEnds[i] = previous;
+  }
+  spinePages.assign(spines, 0);
+  spineEndsLoaded = true;
+  return true;
+}
+
+void EpubReaderActivity::loadChapterMarks() const {
+  chapterMarks.clear();
+  if (!loadSpineEnds()) return;
+  chapterMarksLoaded = true;
+  const int spines = static_cast<int>(spineEnds.size());
+  const uint32_t bookSize = spineEnds.back();
+  // Each contents entry is a read from book.bin, under the render lock.
+  constexpr int kMaxTocEntries = 1000;
+  const int tocCount = epub->getTocItemsCount();
+  if (bookSize == 0 || tocCount <= 0 || tocCount > kMaxTocEntries) return;
+
+  // Chapters start at their spine item (a chapter that starts mid-file has no
+  // position before that file is laid out). Books split into parts would show
+  // only the parts at the top level, so the deepest contents level that still
+  // gives at most kMaxMarks segments is used.
+  constexpr size_t kMaxMarks = 40;
+  std::vector<std::pair<uint8_t, uint16_t>> entries;  // level, mark
+  entries.reserve(tocCount);
+  for (int i = 0; i < tocCount; ++i) {
+    const auto entry = epub->getTocItem(i);
+    if (entry.spineIndex <= 0 || entry.spineIndex >= spines) continue;
+    const auto mark = static_cast<uint16_t>(static_cast<uint64_t>(spineEnds[entry.spineIndex - 1]) * 1000 / bookSize);
+    if (mark > 0 && mark < 1000) entries.emplace_back(entry.level, mark);
+  }
+  std::vector<uint8_t> levels;
+  for (const auto& entry : entries) levels.push_back(entry.first);
+  std::sort(levels.begin(), levels.end());
+  levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
+  std::vector<uint16_t> marks;
+  for (const uint8_t maxLevel : levels) {
+    marks.clear();
+    for (const auto& [level, mark] : entries) {
+      if (level <= maxLevel) marks.push_back(mark);
+    }
+    std::sort(marks.begin(), marks.end());
+    marks.erase(std::unique(marks.begin(), marks.end()), marks.end());
+    if (marks.size() > kMaxMarks) {
+      // Still show a long top level, down to segments of about 7 px.
+      if (chapterMarks.empty() && marks.size() <= 100) chapterMarks = marks;
+      break;
+    }
+    chapterMarks = marks;
+  }
+}
+
+std::pair<int, int> EpubReaderActivity::estimatedBookPage(const int currentPage, const int chapterPages) const {
+  if (!loadSpineEnds()) return {0, 0};
+  const int spines = static_cast<int>(spineEnds.size());
+  if (spines == 0 || currentSpineIndex < 0 || currentSpineIndex >= spines || chapterPages <= 0) return {0, 0};
+  // Page counts are only valid for the layout settings they were made with.
+  const uint32_t spec = readerRenderSpecSignature(SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight));
+  if (spec != spinePagesSpec) {
+    std::fill(spinePages.begin(), spinePages.end(), 0);
+    spinePagesSpec = spec;
+  }
+  // A partial section's pageCount is only how far it has been laid out.
+  if (section && !section->isBuilding() && !section->isPartial()) {
+    spinePages[currentSpineIndex] = static_cast<uint16_t>(std::min<int>(section->pageCount, UINT16_MAX));
+  }
+  const auto spineBytes = [this](const int i) { return spineEnds[i] - (i > 0 ? spineEnds[i - 1] : 0); };
+
+  // Bytes per page from the chapters laid out so far, else from this one.
+  uint64_t knownBytes = 0;
+  uint64_t knownPages = 0;
+  for (int i = 0; i < spines; ++i) {
+    if (spinePages[i] == 0) continue;
+    knownBytes += spineBytes(i);
+    knownPages += spinePages[i];
+  }
+  if (spinePages[currentSpineIndex] == 0) {
+    knownBytes += spineBytes(currentSpineIndex);
+    knownPages += chapterPages;
+  }
+  // A cover or title page alone gives a wild ratio: wait for real text.
+  constexpr uint64_t kMinSampleBytes = 8 * 1024;
+  if (knownBytes < kMinSampleBytes || knownPages == 0) return {0, 0};
+  const float bytesPerPage = static_cast<float>(knownBytes) / static_cast<float>(knownPages);
+  const auto pagesOf = [&](const int i) {
+    if (spinePages[i] != 0) return static_cast<float>(spinePages[i]);
+    const uint32_t bytes = spineBytes(i);
+    return bytes == 0 ? 0.0f : std::max(1.0f, static_cast<float>(bytes) / bytesPerPage);
+  };
+  float before = 0.0f;
+  float after = 0.0f;
+  for (int i = 0; i < currentSpineIndex; ++i) before += pagesOf(i);
+  for (int i = currentSpineIndex + 1; i < spines; ++i) after += pagesOf(i);
+  const int page = static_cast<int>(before + 0.5f) + currentPage;
+  const int total = std::max(page, static_cast<int>(before + 0.5f) + chapterPages + static_cast<int>(after + 0.5f));
+  return {page, total};
 }
 
 // ---------------------------------------------------------------------------

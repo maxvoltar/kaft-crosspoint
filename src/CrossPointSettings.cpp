@@ -336,6 +336,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
 CrossPointSettings::StatusBarSpec CrossPointSettings::statusBarSpec() const {
   StatusBarSpec spec;
   spec.showChapterPageCount = statusBarChapterPageCount != 0;
+  spec.bookPageNumbers = statusBarChapterPageCount == PAGE_NUMBERS_BOOK;
   spec.showBookProgressPercent = statusBarBookProgressPercentage != 0;
   spec.titleMode = statusBarTitle;
   spec.showBattery = statusBarBattery != 0;

@@ -824,7 +824,8 @@ void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layou
 
 void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                               const int pageCount, std::string title, const int paddingBottom, const int textYOffset,
-                              const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated) {
+                              const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated,
+                              const StatusBarExtras* extras) {
   auto metrics = UITheme::getInstance().getMetrics();
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
@@ -848,19 +849,27 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   int leftClusterWidth = 0;
   int rightClusterWidth = 0;
 
-  if (sb.showBookProgressPercent || sb.showChapterPageCount) {
+  // Book pages asked for but not known yet: show no page numbers rather than
+  // chapter ones that would read as book pages.
+  const bool showPageNumbers =
+      sb.showChapterPageCount && !(sb.bookPageNumbers && extras && extras->bookPageCount <= 0);
+  if (sb.showBookProgressPercent || showPageNumbers) {
     // Right aligned text for progress counter
     char progressStr[32];
 
+    // Book page numbers are always an estimate (see EpubReaderActivity::estimatedBookPage).
+    const bool bookPages = sb.bookPageNumbers && extras && extras->bookPageCount > 0;
+    const int shownPage = bookPages ? extras->bookPage : currentPage;
+    const int shownCount = bookPages ? extras->bookPageCount : pageCount;
     // Draw the estimate marker separately so it can use the next UI font size.
-    const bool showEstimate = pageCountEstimated && sb.showChapterPageCount;
+    const bool showEstimate = (pageCountEstimated || bookPages) && showPageNumbers;
 
-    if (sb.showBookProgressPercent && sb.showChapterPageCount) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d  %.0f%%", currentPage, pageCount, bookProgress);
+    if (sb.showBookProgressPercent && showPageNumbers) {
+      snprintf(progressStr, sizeof(progressStr), "%d/%d  %.0f%%", shownPage, shownCount, bookProgress);
     } else if (sb.showBookProgressPercent) {
       snprintf(progressStr, sizeof(progressStr), "%.0f%%", bookProgress);
     } else {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d", currentPage, pageCount);
+      snprintf(progressStr, sizeof(progressStr), "%d/%d", shownPage, shownCount);
     }
 
     int progressTextWidth = renderer.getTextWidth(SMALL_FONT_ID, progressStr);
@@ -909,7 +918,21 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
                                paddingBottom + (fillMargin ? 1 : 0);
       const int barWidth = progressBarMaxWidth * progress / 100;
       const int barHeight = sb.progressBarHeightPx + (fillMargin ? orientedMarginBottom - 1 : 0);
+      const bool chapterSegments = sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS &&
+                                   extras && extras->chapterMarks && !extras->chapterMarks->empty();
+      // Segments need the unread part drawn too: a light track.
+      if (chapterSegments) {
+        renderer.fillRectDither(barMarginLeft + barWidth, progressBarY, progressBarMaxWidth - barWidth, barHeight,
+                                Color::LightGray);
+      }
       renderer.fillRect(barMarginLeft, progressBarY, barWidth, barHeight, true);
+      if (chapterSegments) {
+        constexpr int gap = 2;
+        for (const uint16_t mark : *extras->chapterMarks) {
+          const int x = std::max(barMarginLeft, barMarginLeft + progressBarMaxWidth * mark / 1000 - gap / 2);
+          renderer.fillRect(x, progressBarY, gap, barHeight, false);
+        }
+      }
     }
   }
 
