@@ -29,7 +29,8 @@
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "images/Logo120.h"
+#include "activities/boot_sleep/StatusScreen.h"
+#include "images/ScreenArt.h"
 #include "images/MoonIcon.h"
 
 namespace {
@@ -775,14 +776,25 @@ void SleepActivity::onEnter() {
     return renderTransparentCustomSleepScreen();
   }
 
-  // Show popup with reader orientation only when going to sleep from reader
-  if (APP_STATE.lastSleepFromReader) {
-    ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
-    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
-    renderer.setOrientation(GfxRenderer::Orientation::Portrait);
-  } else {
-    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
+  // Slow sleep screens (an image to find and decode) get the full-screen
+  // "Going to sleep" first. Blank and the default screen draw at once, so a
+  // screen before them would only add a refresh.
+  // From the reader it is drawn in the reader's orientation, as the popup was;
+  // every sleep screen after it is portrait.
+  switch (sleepScreen) {
+    case CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM:
+    case CrossPointSettings::SLEEP_SCREEN_MODE::COVER:
+    case CrossPointSettings::SLEEP_SCREEN_MODE::COVER_CUSTOM:
+      if (APP_STATE.lastSleepFromReader) ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
+      renderer.clearScreen();
+      drawStatusScreen(renderer, {IconSleep, IconSleepW, IconSleepH}, {TitleShhh, TitleShhhW, TitleShhhH},
+                       tr(STR_ENTERING_SLEEP));
+      renderer.displayBuffer();
+      break;
+    default:
+      break;
   }
+  if (APP_STATE.lastSleepFromReader) renderer.setOrientation(GfxRenderer::Orientation::Portrait);
 
   switch (SETTINGS.sleepScreen) {
     case (CrossPointSettings::SLEEP_SCREEN_MODE::BLANK):
@@ -875,13 +887,9 @@ void SleepActivity::renderDefaultSleepScreen() const {
     renderBlankSleepScreen();
   }
 
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
-
   renderer.clearScreen();
-  renderer.drawImage(Logo120, (pageWidth - 120) / 2, (pageHeight - 120) / 2, 120, 120);
-  renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, tr(STR_CROSSPOINT), true, EpdFontFamily::BOLD);
-  renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 95, tr(STR_SLEEPING));
+  drawStatusScreen(renderer, {IconSleep, IconSleepW, IconSleepH}, {TitleShhh, TitleShhhW, TitleShhhH},
+                   tr(STR_SLEEPING));
 
   // Make sleep screen dark unless light is selected in settings
   if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT) {

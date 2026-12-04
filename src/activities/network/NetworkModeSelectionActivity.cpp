@@ -33,13 +33,12 @@ static_assert(sizeof(MODE_ROWS) / sizeof(MODE_ROWS[0]) == NetworkModeSelectionAc
 
 NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : UiListActivity("NetworkModeSelection", renderer, mappedInput) {
-  // Home shows OPDS in its Plugins slot while plugins are off and a server
-  // exists, so the row is listed here only in the other cases.
-  const bool opdsOnHome = !SETTINGS.pluginsEnabled && OPDS_STORE.hasServers();
+  // Whether OPDS is listed here or on Home is decided in NavTabBar::extraEntries.
+  const bool hideOpds = !NavTabBar::extraEntries(renderer).transferOpds;
   // Static for the screen's lifetime, so built once here rather than every
   // buildScreen() call.
   for (const ModeRow& row : MODE_ROWS) {
-    if (row.mode == NetworkMode::OPDS_BROWSER && opdsOnHome) continue;
+    if (row.mode == NetworkMode::OPDS_BROWSER && hideOpds) continue;
     fui::ListItem item;
     item.label = I18N.get(row.label);
     item.subtitle = I18N.get(row.desc);
@@ -67,7 +66,7 @@ void NetworkModeSelectionActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Content below the GUI.drawHeader band, above the button hints.
   screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+                                                static_cast<int16_t>(listBottomInset()), 0});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   // rowItems_ was built once in the constructor and is reused here on every

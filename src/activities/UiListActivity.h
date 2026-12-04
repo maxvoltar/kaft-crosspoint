@@ -33,6 +33,10 @@ class UiListActivity : public Activity, protected UiAppHost {
   UiListActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput,
                  bool wantsTouchLongPress = false);
 
+  // Bottom space screens leave under their content: button hints plus the tab
+  // bar, if this screen has one.
+  int listBottomInset() const;
+
   // --- subclass contract -----------------------------------------------------
   // Current number of list rows (re-read every loop pass; may change).
   virtual int listCount() const = 0;

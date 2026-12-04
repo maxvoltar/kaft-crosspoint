@@ -2155,6 +2155,27 @@ void GfxRenderer::drawMask(const uint8_t* bits, const int srcWidth, const int sr
     }
   }
 }
+
+void GfxRenderer::tintGray(int x, int y, int width, int height, const int level) const {
+  if (uiScaleActive_) {
+    const PhysicalScope off(*this);
+    spRect(x, y, width, height);
+    tintGray(x, y, width, height, level);
+    return;
+  }
+  if (!grayFrameActive_ || _stripActive) return;
+  const int x1 = std::min({x + width, clipRight_, getScreenWidth()});
+  const int y1 = std::min({y + height, clipBottom_, getScreenHeight()});
+  for (int ly = std::max({y, clipTop_, 0}); ly < y1; ++ly) {
+    for (int lx = std::max({x, clipLeft_, 0}); lx < x1; ++lx) {
+      int px, py;
+      rotateCoordinates(orientation, lx, ly, &px, &py, panelWidth, panelHeight);
+      if (px < 0 || px >= panelWidth || py < 0 || py >= panelHeight) continue;
+      const int under = grayUnder(px, py);
+      if (under > 0) grayInk_[py * panelWidth + px] = static_cast<uint8_t>((under * level + 7) / 15);
+    }
+  }
+}
 #endif  // CROSSPOINT_GRAY_UI
 
 // drawIcon at outSize x outSize physical pixels, smoothly scaled from the

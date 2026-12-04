@@ -10,6 +10,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <TtfEpdFont.h>
+#include <builtinFonts/allo/allo_ui.h>
 #include <esp_heap_caps.h>
 
 #include <algorithm>
@@ -538,8 +539,10 @@ bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
 #endif
   uiCpfonts_.unloadAll(renderer);
   activeUiFontName_[0] = '\0';
+  bundledUiActive_ = false;
   rebuildScaledUiFonts(renderer);
   if (*want) {
+    bundledUiDisabled_ = false;
     const auto* family = registry_.findFamily(want);
     if (family && supportsUiFont(*family)) {
       // An explicit UI family uses the built-ins for missing glyphs. Release
@@ -568,6 +571,26 @@ bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
 #endif
     uiCpfonts_.unloadAll(renderer);
   }
+#if CROSSPOINT_VECTOR_FONTS
+  if (!*want && !bundledUiDisabled_) {
+    // No UI font chosen: Allo from flash, with the built-in bitmap faces
+    // supplying any glyph it lacks.
+    renderer.clearFallbackFonts();
+    clearCpfontUiFallbacks(renderer);
+    clearTtfUiFallbacks(renderer);
+    if (loadBundledUiTtf(renderer)) {
+      bundledUiActive_ = true;
+      LOG_DBG("SDFS", "UI font: bundled Allo %s", ALLO_VERSION);
+      // Reader-font fallbacks cover scripts neither Allo nor the bitmaps have.
+      setupUiFallbacks(renderer);
+      setupTtfUiFallbacks(renderer);
+      return true;
+    }
+    LOG_ERR("SDFS", "Bundled UI font failed to load; using built-in");
+    unloadUiTtf(renderer);
+    uiTtfFailed_.store(false, std::memory_order_relaxed);
+  }
+#endif
   restoreBuiltinUiFonts(renderer);
   setupUiFallbacks(renderer);
 #if CROSSPOINT_VECTOR_FONTS
@@ -759,6 +782,7 @@ void SdCardFontSystem::releaseTtfSources(TtfSource*& sources, const TtfSource* o
     s.bytes.clear();
     freeink::font::PsramVector<uint8_t>().swap(s.bytes);  // actually release
     if (s.file) s.file.close();
+    s.borrowed = nullptr;
     s.streamed = false;
     s.size = 0;
     s.present = false;
@@ -882,7 +906,9 @@ void SdCardFontSystem::addTtfSources(TtfEpdFont& font, TtfSource* sources) {
   for (uint8_t st = 0; st < 4; ++st) {
     TtfSource& s = sources[st];
     if (!s.present) continue;
-    if (s.streamed) {
+    if (s.borrowed) {
+      font.addResidentSource(st, s.borrowed, static_cast<uint32_t>(s.size));
+    } else if (s.streamed) {
       font.addStreamSource(st, &SdCardFontSystem::prefixRead, &s, s.size);
     } else {
       font.addResidentSource(st, s.bytes.data(), static_cast<uint32_t>(s.bytes.size()));
@@ -934,6 +960,19 @@ bool SdCardFontSystem::loadUiTtf(const SdCardFontFamilyInfo& family, GfxRenderer
     uiTtfSources_ = unusedTtfSources(ttfSources_);
     if (!openTtfFamilySources(family, uiTtfSources_)) return false;
   }
+  return buildUiTtf(renderer);
+}
+
+bool SdCardFontSystem::loadBundledUiTtf(GfxRenderer& renderer) {
+  uiTtfSources_ = unusedTtfSources(ttfSources_);
+  TtfSource& regular = uiTtfSources_[0];
+  regular.borrowed = ALLO_UI_TTF;
+  regular.size = ALLO_UI_TTF_SIZE;
+  regular.present = true;
+  return buildUiTtf(renderer);
+}
+
+bool SdCardFontSystem::buildUiTtf(GfxRenderer& renderer) {
   for (size_t i = 0; i < 4; ++i) uiTtfSources_[i].uiReadFailed = &uiTtfFailed_;
   // A UI screen shows well under 512 distinct glyphs per size; the glyph
   // arenas are PSRAM-backed (FontPsram).
@@ -986,7 +1025,9 @@ void SdCardFontSystem::applyTextWeights() {
 
 void SdCardFontSystem::recoverUiFont(GfxRenderer& renderer) {
   if (!uiTtfFailed()) return;
-  LOG_ERR("SDFS", "UI glyph load failed in %s; using built-in fonts", activeUiFontName_);
+  LOG_ERR("SDFS", "UI glyph load failed in %s; using built-in fonts",
+          bundledUiActive_ ? "Allo" : activeUiFontName_);
+  if (bundledUiActive_) bundledUiDisabled_ = true;  // do not retry in a loop
   applyUiFont(renderer, "");
 }
 

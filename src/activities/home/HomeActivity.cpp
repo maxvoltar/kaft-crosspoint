@@ -30,7 +30,7 @@
 #include "util/BookProgress.h"
 
 int HomeActivity::getMenuItemCount() const {
-  int count = 4;  // File Browser, Library, File transfer, Settings
+  int count = hasTabBar() ? 0 : 4;  // File Browser, Library, File transfer, Settings
   if (!recentBooks.empty()) {
     count += recentBooks.size();
   }
@@ -294,7 +294,9 @@ void HomeActivity::onEnter() {
   }
 
   const auto base = static_cast<int>(recentBooks.size());
-  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
+  selectorIndex = initialMenuItem == HomeMenuItem::NONE || hasTabBar()
+                      ? 0
+                      : base + menuItemToIndex(initialMenuItem, slotItem());
 
   // Trigger first update
   requestUpdate();
@@ -382,7 +384,7 @@ void HomeActivity::loop() {
 
   // Cover grid home splits navigation by button group (see below); the flat
   // next/previous cycle is for the classic list home only.
-  if (!coverGridUi) {
+  if (!coverGridUi && menuCount > 0) {
     buttonNavigator.onNext([this, menuCount] {
       selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
       requestUpdate();
@@ -394,7 +396,7 @@ void HomeActivity::loop() {
     });
   }
 
-  const auto swipe = mappedInput.wasSwipe();
+  const auto swipe = menuCount > 0 ? mappedInput.wasSwipe() : MappedInputManager::SwipeDir::None;
   if (swipe == MappedInputManager::SwipeDir::Up) {
     selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
     requestUpdate();
@@ -478,6 +480,12 @@ void HomeActivity::loop() {
       haptic_feedback::touchAction();
       activateSelection();
     }
+    return;
+  }
+
+  if (hasTabBar()) {
+    // No menu rows below the card: only Confirm remains.
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) && !recentBooks.empty()) activateSelection();
     return;
   }
 
@@ -595,38 +603,42 @@ void HomeActivity::render(RenderLock&&) {
                           recentBooks, coverSelection, coverRendered, coverBufferStored, bufferRestored,
                           std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
 
-  // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
-                                        tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
+  if (hasTabBar()) {
+    NavTabBar::draw(renderer, NavTabBar::Tab::Home);
+  } else {
+    // Build menu items dynamically
+    std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
+                                          tr(STR_SETTINGS_TITLE)};
+    std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
 
-  if (slotItem() != HomeMenuItem::NONE) {
-    menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
-    menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins : Book);
+    if (slotItem() != HomeMenuItem::NONE) {
+      menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
+      menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins : Book);
+    }
+
+    if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
+      // Insert Continue Reading at the top if enabled in theme
+      menuItems.insert(menuItems.begin(), tr(STR_CONTINUE_READING));
+      menuIcons.insert(menuIcons.begin(), Book);
+    }
+
+    int menuSelection = metrics.homeContinueReadingInMenu ? selectorIndex
+                                                          : selectorIndex - static_cast<int>(recentBooks.size());
+    if (focusHidden) menuSelection = -1;
+    GUI.drawButtonMenu(
+        renderer,
+        Rect{content.x, metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset, content.width,
+             pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
+                           metrics.homeMenuTopOffset + metrics.buttonHintsHeight)},
+        static_cast<int>(menuItems.size()),
+        menuSelection,
+        [&menuItems](int index) { return std::string(menuItems[index]); },
+        [&menuIcons](int index) { return menuIcons[index]; });
+
+    const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),
+                                              tr(STR_DIR_DOWN));
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   }
-
-  if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
-    // Insert Continue Reading at the top if enabled in theme
-    menuItems.insert(menuItems.begin(), tr(STR_CONTINUE_READING));
-    menuIcons.insert(menuIcons.begin(), Book);
-  }
-
-  int menuSelection = metrics.homeContinueReadingInMenu ? selectorIndex
-                                                        : selectorIndex - static_cast<int>(recentBooks.size());
-  if (focusHidden) menuSelection = -1;
-  GUI.drawButtonMenu(
-      renderer,
-      Rect{content.x, metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset, content.width,
-           pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
-                         metrics.homeMenuTopOffset + metrics.buttonHintsHeight)},
-      static_cast<int>(menuItems.size()),
-      menuSelection,
-      [&menuItems](int index) { return std::string(menuItems[index]); },
-      [&menuIcons](int index) { return menuIcons[index]; });
-
-  const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),
-                                            tr(STR_DIR_DOWN));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
 

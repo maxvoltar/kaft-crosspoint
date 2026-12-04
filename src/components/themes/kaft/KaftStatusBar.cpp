@@ -1,0 +1,287 @@
+// Kaft status bars, from the Figma "Status Bar" component. Figma pixels are 4/3
+// logical pixels (1 Figma px = 2 panel px at the 1.5 UI scale).
+#include <BoardConfig.h>
+#include <BlePageTurner.h>
+#include <FreeInkUICore.h>
+#include <GfxRenderer.h>
+#include <HalClock.h>
+#include <HalGPIO.h>
+#include <HalPowerManager.h>
+#include <WiFi.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+#include "CrossPointSettings.h"
+#include "KaftTheme.h"
+#include "components/MaskIcon.h"
+#include "components/UITheme.h"
+#include "components/icons/statusBarIcons.h"
+#include "fontIds.h"
+
+namespace {
+constexpr int PAD = 11;        // 8 Figma px, around the bar
+constexpr int ROW = 24;        // 18
+constexpr int ROW_BAR_GAP = 5; // 4, text row to progress bar
+constexpr int ICON_BOX = 32;   // 24, an icon's artboard (its glyph is smaller)
+constexpr int ITEM_GAP = 11;   // 8
+constexpr int ICON_GAP = 8;    // 6, battery to its percentage
+constexpr int SLASH_GAP = 3;   // 2, around the "/" of the page count
+constexpr int SEGMENT_GAP = 3; // 2, chapter mark in the progress bar
+constexpr int HEADER_STRIP = 26;
+constexpr int FONT = UI_10_FONT_ID;
+constexpr auto BOLD = EpdFontFamily::BOLD;
+// Panel gray levels (0 paper .. 15 ink) closest to the design's colours.
+constexpr int SLASH_LEVEL = 6;  // #92908d
+constexpr int TRACK_LEVEL = 4;  // #c4c2be
+constexpr int FILL_LEVEL = 10;  // #5c5b59
+
+// Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
+int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }
+
+// Ink bounds of a status icon mask, in mask pixels (0 = ink).
+struct InkBox {
+  int left, right, top, bottom;
+};
+
+InkBox inkBox(const uint8_t* mask) {
+  InkBox box{STATUS_ICON_SRC, -1, STATUS_ICON_SRC, -1};
+  for (int y = 0; y < STATUS_ICON_SRC; ++y) {
+    for (int x = 0; x < STATUS_ICON_SRC; ++x) {
+      const int i = y * STATUS_ICON_SRC + x;
+      if (mask[i >> 3] & (0x80 >> (i & 7))) continue;
+      box.left = std::min(box.left, x);
+      box.right = std::max(box.right, x);
+      box.top = std::min(box.top, y);
+      box.bottom = std::max(box.bottom, y);
+    }
+  }
+  if (box.right < 0) box = {0, STATUS_ICON_SRC - 1, 0, STATUS_ICON_SRC - 1};
+  return box;
+}
+
+// Draws an icon at its design size with its glyph's left edge on `x` (or its
+// right edge on `x` when `alignRight`), centred on the text row. Returns the
+// glyph's width.
+int drawIcon(const GfxRenderer& renderer, const uint8_t* mask, const int x, const int rowY,
+             const bool alignRight = false) {
+  const InkBox box = inkBox(mask);
+  const auto scaled = [](const int v) { return (v * ICON_BOX + STATUS_ICON_SRC / 2) / STATUS_ICON_SRC; };
+  const int glyphW = scaled(box.right + 1) - scaled(box.left);
+  const int glyphLeft = alignRight ? x - glyphW : x;
+  const int iconX = glyphLeft - scaled(box.left);
+  const int iconY = rowY + ROW / 2 - (scaled(box.top) + scaled(box.bottom + 1)) / 2;
+  drawMaskIcon(renderer, mask, STATUS_ICON_SRC, STATUS_ICON_SRC, true, iconX, iconY, ICON_BOX, ICON_BOX);
+  return glyphW;
+}
+
+const uint8_t* batteryIcon(const int percent, const bool charging) {
+  if (charging) return icon_batteryCharging_mask;
+  if (percent >= 88) return icon_battery100_mask;
+  if (percent >= 63) return icon_battery75_mask;
+  if (percent >= 38) return icon_battery50_mask;
+  if (percent >= 13) return icon_battery25_mask;
+  return icon_battery00_mask;
+}
+
+// Top of a text line that puts the digits' ink on `centerY`.
+int textTop(const GfxRenderer& renderer, const int centerY) {
+  const auto font = renderer.getFontMap().find(FONT);
+  if (font != renderer.getFontMap().end()) {
+    if (const auto glyph = font->second.getGlyph('0', BOLD)) {
+      const float scale = renderer.uiScale();
+      const int glyphTop = static_cast<int>(lroundf(glyph->top / scale));
+      const int glyphH = static_cast<int>(lroundf(glyph->height / scale));
+      return centerY - (renderer.getFontAscenderSize(FONT) - glyphTop) - glyphH / 2;
+    }
+  }
+  return centerY - renderer.getLineHeight(FONT) / 2;
+}
+
+int textWidth(const GfxRenderer& renderer, const char* text) { return renderer.getTextWidth(FONT, text, BOLD); }
+
+// Draws `text` at x and returns its width.
+int drawText(const GfxRenderer& renderer, const int x, const int top, const char* text) {
+  renderer.drawText(FONT, x, top, text, true, BOLD);
+  return textWidth(renderer, text);
+}
+
+}  // namespace
+
+int KaftTheme::statusBarReserve(const bool textLane, const int barPx) const {
+  if (!textLane && barPx <= 0) return 0;
+  return PAD + (textLane ? ROW : 0) + (textLane && barPx > 0 ? ROW_BAR_GAP : 0) + (barPx > 0 ? barThickness(barPx) : 0) +
+         PAD;
+}
+
+void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
+                              const int pageCount, std::string title, const int paddingBottom, const int,
+                              const bool, const bool isPageBookmarked, const bool pageCountEstimated,
+                              const StatusBarExtras* extras) const {
+  const auto sb = SETTINGS.statusBarSpec();
+  const bool clockOn = sb.showsClock() && halClock.isAvailable();
+  const bool bar = sb.showsProgressBar();
+  const int thickness = bar ? barThickness(sb.progressBarHeightPx) : 0;
+  const int corner = BoardConfig::ACTIVE.bottomCornerRadius != 0 ? BoardConfig::ACTIVE.bottomCornerRadius
+                                                                 : BoardConfig::ACTIVE.cornerRadius;
+  int orientedTop, orientedRight, orientedBottom, orientedLeft;
+  renderer.getOrientedViewableTRBL(&orientedTop, &orientedRight, &orientedBottom, &orientedLeft);
+  const int x0 = std::max(orientedLeft, corner) + PAD;
+  const int x1 = renderer.getScreenWidth() - std::max(orientedRight, corner) - PAD;
+  const int bottom = renderer.getScreenHeight() - orientedBottom - paddingBottom;
+
+  const int barY = bottom - PAD - thickness;
+  // statusBarOffsetY lowers the text row toward the edge; the reader takes the
+  // same amount off the reserve (EpubReaderActivity).
+  const int offsetY = sb.textLaneVisible(true) ? std::min<int>(BoardConfig::ACTIVE.statusBarOffsetY, PAD) : 0;
+  const int rowY = (bar ? barY - ROW_BAR_GAP : bottom - PAD) - ROW + offsetY;
+  const int top = textTop(renderer, rowY + ROW / 2);
+
+  // Left: battery, its percentage, clock. Items that are off leave no gap.
+  int left = x0;
+  if (sb.showBattery) {
+    left += drawIcon(renderer, batteryIcon(powerManager.getBatteryPercentage(), gpio.isUsbConnected()), left, rowY);
+    if (sb.showBatteryPercent) {
+      char text[8];
+      const auto percent = std::min<uint16_t>(powerManager.getBatteryPercentage(), 100);
+      snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(percent));
+      left += ICON_GAP;
+      left += drawText(renderer, left, top, text);
+    }
+    left += ITEM_GAP;
+  }
+  char clock[9];
+  const bool clockLeft = clockOn && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT &&
+                         halClock.formatTime(clock, sizeof(clock), sb.clock12h);
+  if (clockLeft) left += drawText(renderer, left, top, clock) + ITEM_GAP;
+  if (isPageBookmarked && sb.textLaneVisible(halClock.isAvailable())) {
+    BaseTheme::drawBookmarkStatusIcon(renderer, left, rowY + (ROW - BaseTheme::BOOKMARK_ICON_H) / 2);
+    left += BaseTheme::BOOKMARK_ICON_W + ITEM_GAP;
+  }
+
+  // Right: clock, book percentage, page count, laid out right to left.
+  const bool showPages = sb.showChapterPageCount && !(sb.bookPageNumbers && extras && extras->bookPageCount <= 0);
+  const bool bookPages = sb.bookPageNumbers && extras && extras->bookPageCount > 0;
+  int right = x1;
+  if (showPages) {
+    char cur[16];
+    char total[12];
+    const int shownPage = bookPages ? extras->bookPage : currentPage;
+    const int shownCount = bookPages ? extras->bookPageCount : pageCount;
+    snprintf(cur, sizeof(cur), "%s%d", (pageCountEstimated || bookPages) ? "~" : "", shownPage);
+    snprintf(total, sizeof(total), "%d", shownCount);
+    const int totalW = textWidth(renderer, total);
+    const int slashW = textWidth(renderer, "/");
+    const int curW = textWidth(renderer, cur);
+    drawText(renderer, right - totalW, top, total);
+    const int slashX = right - totalW - SLASH_GAP - slashW;
+    drawText(renderer, slashX, top, "/");
+#if CROSSPOINT_GRAY_UI
+    renderer.tintGray(slashX, rowY, slashW, ROW, SLASH_LEVEL);
+#endif
+    drawText(renderer, slashX - SLASH_GAP - curW, top, cur);
+    right = slashX - SLASH_GAP - curW - ITEM_GAP;
+  }
+  if (sb.showBookProgressPercent) {
+    char text[8];
+    snprintf(text, sizeof(text), "%.0f%%", bookProgress);
+    const int w = textWidth(renderer, text);
+    drawText(renderer, right - w, top, text);
+    right -= w + ITEM_GAP;
+  }
+  if (clockOn && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_RIGHT &&
+      halClock.formatTime(clock, sizeof(clock), sb.clock12h)) {
+    const int w = textWidth(renderer, clock);
+    drawText(renderer, right - w, top, clock);
+    right -= w + ITEM_GAP;
+  }
+
+  // Centre: the title takes the space between the clusters.
+  const int titleWidth = right - left;
+  if (!title.empty() && titleWidth > ITEM_GAP) {
+    const std::string shown = renderer.truncatedText(FONT, title.c_str(), titleWidth, BOLD);
+    drawText(renderer, left, top, shown.c_str());
+  }
+
+  if (!bar) return;
+  size_t progress;
+  if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
+    progress = static_cast<size_t>(bookProgress);
+  } else {
+    progress = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) * 100 : 0;
+  }
+  const int barW = x1 - x0;
+  const int fillW = barW * static_cast<int>(std::min<size_t>(progress, 100)) / 100;
+  const int radius = thickness / 2;
+#if CROSSPOINT_GRAY_UI
+  if (renderer.isGrayFrame()) {
+    // Drawn in black for its smooth round ends, then tinted to the design's
+    // grays. The filled part keeps the track's round start and ends square.
+    renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::Black);
+    renderer.tintGray(x0, barY, barW, thickness, TRACK_LEVEL);
+    if (fillW > 0) {
+      renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, false, true, false, Color::Black);
+      renderer.tintGray(x0, barY, fillW, thickness, FILL_LEVEL);
+    }
+  } else
+#endif
+  {
+    renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::LightGray);
+    if (fillW > 0) renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, Color::DarkGray);
+  }
+  if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras &&
+      extras->chapterMarks) {
+    for (const uint16_t mark : *extras->chapterMarks) {
+      if (mark == 0) continue;
+      renderer.fillRect(std::max(x0, x0 + barW * mark / 1000 - SEGMENT_GAP / 2), barY, SEGMENT_GAP, thickness, false);
+    }
+  }
+}
+
+int KaftTheme::headerStatusRowStrip() const { return HEADER_STRIP; }
+
+int KaftTheme::navBarHeight(const GfxRenderer& renderer) const {
+  return gpio.hasTouch() ? designToLogical(renderer, 60) : 0;
+}
+
+void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::ui::Rect& band) const {
+  const int corner = BoardConfig::ACTIVE.cornerRadius;
+  int t, r, b, l;
+  renderer.getOrientedViewableTRBL(&t, &r, &b, &l);
+  const int cornerInset = std::max(0, corner - std::min(l, r));
+  const int x0 = band.x + PAD + cornerInset;
+  const int x1 = band.x + band.width - PAD - cornerInset;
+  const int rowY = band.y + (HEADER_STRIP - ROW) / 2;
+  const int top = textTop(renderer, rowY + ROW / 2);
+
+  int left = x0;
+  const uint16_t percentage = powerManager.getBatteryPercentage();
+  left += drawIcon(renderer, batteryIcon(percentage, gpio.isUsbConnected()), left, rowY);
+  if (SETTINGS.hideBatteryPercentage != CrossPointSettings::HIDE_BATTERY_PERCENTAGE::HIDE_ALWAYS) {
+    char text[8];
+    snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(std::min<uint16_t>(percentage, 100)));
+    drawText(renderer, left + ICON_GAP, top, text);
+  }
+
+  char clock[10];
+  if (SETTINGS.clockShowInHeader && halClock.isAvailable() &&
+      halClock.formatTime(clock, sizeof(clock), SETTINGS.clockFormat == 1)) {
+    drawText(renderer, band.x + (band.width - textWidth(renderer, clock)) / 2, top, clock);
+  }
+
+  // Right: Wi-Fi (hidden while the radio is off), then Bluetooth (hidden
+  // while the page turner is off; the disconnected glyph while it waits
+  // for a remote).
+  int right = x1;
+  const auto ble = bleturner::status();
+  if (ble.compiledIn && ble.running) {
+    right -= drawIcon(renderer, ble.connected ? icon_bluetooth_mask : icon_bluetoothDisconnected_mask, right, rowY,
+                      true);
+    right -= ITEM_GAP;
+  }
+  if (WiFi.getMode() != WIFI_MODE_NULL) {
+    drawIcon(renderer, WiFi.status() == WL_CONNECTED ? icon_wifi66_mask : icon_wifi00_mask, right, rowY, true);
+  }
+}

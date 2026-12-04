@@ -42,6 +42,11 @@
 #include "fontIds.h"
 #include "util/PluginEvents.h"
 
+namespace {
+// Shown for "no UI font chosen" while the bundled Allo font is in use.
+constexpr const char* kBundledUiFontLabel = "Allo";
+}  // namespace
+
 namespace fui = freeink::ui;
 
 namespace {
@@ -503,7 +508,7 @@ void SettingsActivity::toggleSelectedSetting() {
         const auto& families = sdFontSystem.registry().getFamilies();
         std::vector<std::string> options;
         options.reserve(families.size() + 1);
-        options.emplace_back(tr(STR_DEFAULT_VALUE));
+        options.emplace_back(sdFontSystem.usingBundledUiFont() ? kBundledUiFontLabel : tr(STR_DEFAULT_VALUE));
         int current = 0;
         for (const auto& fam : families) {
           if (!SdCardFontSystem::supportsUiFont(fam)) continue;
@@ -656,7 +661,8 @@ void SettingsActivity::openSleepTimeoutPicker() {
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   if (setting.action == SettingAction::UiFont) {
     const char* name = sdFontSystem.activeUiFontName();
-    return name[0] == '\0' ? tr(STR_DEFAULT_VALUE) : name;
+    if (name[0] != '\0') return name;
+    return sdFontSystem.usingBundledUiFont() ? kBundledUiFontLabel : tr(STR_DEFAULT_VALUE);
   }
   if (setting.action == SettingAction::UiFontScale) return std::to_string(SETTINGS.uiFontScale) + "%";
   if (setting.action == SettingAction::Plugins) return SETTINGS.pluginsEnabled ? tr(STR_ENABLED) : tr(STR_DISABLED);

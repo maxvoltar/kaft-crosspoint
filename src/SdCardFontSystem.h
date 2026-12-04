@@ -55,6 +55,8 @@ class SdCardFontSystem {
   /// RenderLock after startup.
   bool applyUiFont(GfxRenderer& renderer, const char* name);
   const char* activeUiFontName() const;
+  // True while the bundled Allo font is the UI font (no UI font chosen).
+  bool usingBundledUiFont() const { return bundledUiActive_; }
 #if CROSSPOINT_VECTOR_FONTS
   bool uiTtfFailed() const { return uiTtfFailed_.load(std::memory_order_relaxed); }
   void recoverUiFont(GfxRenderer& renderer);
@@ -127,6 +129,10 @@ class SdCardFontSystem {
   bool canShareTtfSources(const TtfSource* sources) const;
   // Load `family` at the three UI sizes and bind the UI font slots to it.
   bool loadUiTtf(const SdCardFontFamilyInfo& family, GfxRenderer& renderer);
+  // Bind the UI font slots to the Allo font compiled into flash.
+  bool loadBundledUiTtf(GfxRenderer& renderer);
+  // Build the three UI sizes from uiTtfSources_ and bind them to the slots.
+  bool buildUiTtf(GfxRenderer& renderer);
   // Unbind and free the vector UI font, if one is loaded.
   void unloadUiTtf(GfxRenderer& renderer);
   // ReadFn for streamed sources: serves the PSRAM prefix cache first, SD after.
@@ -164,6 +170,9 @@ class SdCardFontSystem {
   const EpdFontFamily* builtinUiFont(size_t slot) const;
   void rebuildScaledUiFonts(GfxRenderer& renderer);
   char activeUiFontName_[SdCardFontRegistry::FAMILY_NAME_CAPACITY] = "";
+  // Allo is the UI font when none is chosen; recovery turns it off after a failure.
+  bool bundledUiActive_ = false;
+  bool bundledUiDisabled_ = false;
   std::atomic<bool> registryDirty_{false};
 
 #if CROSSPOINT_VECTOR_FONTS
@@ -183,6 +192,7 @@ class SdCardFontSystem {
     // file head (cmap/loca/hmtx) — empty when PSRAM couldn't fund it.
     freeink::font::PsramVector<uint8_t> bytes;
     HalFile file;  // open handle (streamed form)
+    const uint8_t* borrowed = nullptr;  // bytes in flash; not owned
     bool streamed = false;
     unsigned long size = 0;
     bool present = false;

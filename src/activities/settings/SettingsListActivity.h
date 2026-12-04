@@ -12,12 +12,15 @@ class SettingsListActivity final : public UiListActivity {
   // Network after the Wi-Fi rows' silent restart.
   SettingsSection pendingSection;
 
-  std::array<freeink::ui::ListItem, SETTINGS_SECTION_COUNT> rowItems_{};
+  // One row per section, plus a trailing Plugins row when the plugin system is on
+  // (Home no longer lists it on the Kaft tab bar layout).
+  std::array<freeink::ui::ListItem, SETTINGS_SECTION_COUNT + 1> rowItems_{};
+  bool hasPluginsRow_ = false;
 
   void rebuildRows();
   void openSection(SettingsSection section);
 
-  int listCount() const override { return static_cast<int>(SETTINGS_SECTION_COUNT); }
+  int listCount() const override { return static_cast<int>(SETTINGS_SECTION_COUNT) + (hasPluginsRow_ ? 1 : 0); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onBackButton() override;
@@ -27,6 +30,7 @@ class SettingsListActivity final : public UiListActivity {
   explicit SettingsListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                 SettingsSection openSection = SettingsSection::End);
   void onEnter() override;
+  NavTabBar::Tab navTab() const override { return NavTabBar::Tab::Settings; }
   void onExit() override;
   void loop() override;
 };

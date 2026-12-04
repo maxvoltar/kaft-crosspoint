@@ -300,10 +300,25 @@ class BaseTheme {
     int bookPage = 0;
     int bookPageCount = 0;  // 0 = unknown
   };
-  static void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage, const int pageCount,
-                            std::string title, const int paddingBottom = 0, const int textYOffset = 0,
-                            const bool fillMargin = true, const bool isPageBookmarked = false,
-                            const bool pageCountEstimated = false, const StatusBarExtras* extras = nullptr);
+  virtual void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
+                             const int pageCount, std::string title, const int paddingBottom = 0,
+                             const int textYOffset = 0, const bool fillMargin = true,
+                             const bool isPageBookmarked = false, const bool pageCountEstimated = false,
+                             const StatusBarExtras* extras = nullptr) const;
+  // Height the reader's status bar takes: a text row, a progress bar of
+  // `barPx` (0 = none), or both.
+  virtual int statusBarReserve(bool textLane, int barPx) const;
+  // The reader status bar's bookmark glyph (BOOKMARK_ICON_W x BOOKMARK_ICON_H), black on white.
+  static constexpr int BOOKMARK_ICON_W = 16;
+  static constexpr int BOOKMARK_ICON_H = 14;
+  static void drawBookmarkStatusIcon(const GfxRenderer& renderer, int x, int y);
+  // Themes that draw their own status row at the top of a header band return
+  // its strip height here; applyHeaderStatus then leaves battery and clock to
+  // drawHeaderStatusRow, which every header calls after drawing the band.
+  virtual int headerStatusRowStrip() const { return 0; }
+  // Logical pixels of the bottom tab bar (NavTabBar), 0 = the theme has none.
+  virtual int navBarHeight(const GfxRenderer&) const { return 0; }
+  virtual void drawHeaderStatusRow(const GfxRenderer&, const freeink::ui::Rect&) const {}
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;

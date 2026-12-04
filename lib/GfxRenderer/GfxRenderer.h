@@ -439,6 +439,9 @@ class GfxRenderer {
   // stay even at the board's UI scale.
   void drawMask(const uint8_t* bits, int srcWidth, int srcHeight, bool inkIsZero, int x, int y, int width, int height,
                 bool black = true) const;
+  // In a gray frame, lighten the ink already drawn in the rect (glyph edges
+  // included) to `level` (1..15) of black. Pixels left white stay white.
+  void tintGray(int x, int y, int width, int height, int level) const;
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the

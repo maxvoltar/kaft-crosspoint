@@ -1,11 +1,13 @@
 #include "SettingsListActivity.h"
 
 #include <GfxRenderer.h>
+#include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
 
 #include <algorithm>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "SettingsActivity.h"
 #include "components/UITheme.h"
@@ -54,18 +56,25 @@ void SettingsListActivity::rebuildRows() {
     item.icon = fui::bitmapFromIcon(*SECTION_ICONS[i]);
     item.actionValue = static_cast<int16_t>(i);
   }
+  // Plugins live here, not on Home, while the tab bar is shown.
+  hasPluginsRow_ = NavTabBar::extraEntries(renderer).settingsPlugins;
+  auto& plugins = rowItems_[SETTINGS_SECTION_COUNT];
+  plugins = {};
+  plugins.label = tr(STR_PLUGINS);
+  plugins.icon = fui::bitmapFromIcon(icon_blocks_32);
+  plugins.actionValue = static_cast<int16_t>(SETTINGS_SECTION_COUNT);
 }
 
 void SettingsListActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Content below the GUI.drawHeader band, above the button hints.
   screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+                                                static_cast<int16_t>(listBottomInset()), 0});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   fui::ListProps props;
   props.items = rowItems_.data();
-  props.count = static_cast<uint16_t>(rowItems_.size());
+  props.count = static_cast<uint16_t>(listCount());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   // Rows are as tall as a label plus a small second line, giving the icons air.
@@ -82,6 +91,11 @@ void SettingsListActivity::activateIndex(const int index) {
   // The section screen replaces this one; a lingering flash would gray an
   // unrelated element on return.
   app.clearTapFlash();
+  if (index >= static_cast<int>(SETTINGS_SECTION_COUNT)) {
+    nav.selected = index;
+    activityManager.goToPlugins();
+    return;
+  }
   openSection(static_cast<SettingsSection>(index));
 }
 

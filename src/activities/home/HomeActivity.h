@@ -6,6 +6,7 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/CoverGridHomeUi.h"
+#include "components/UITheme.h"
 #include "util/ButtonNavigator.h"
 
 struct Rect;
@@ -19,13 +20,16 @@ class HomeActivity final : public Activity {
   bool firstRenderDone = false;
   bool hasOpdsServers = false;
   bool hasPlugins = false;
-  // The home "library" slot (index 2) shows Plugins while the plugin system is
-  // enabled, otherwise OPDS when a server is configured. NONE hides the slot.
-  // NetworkModeSelectionActivity lists OPDS in exactly the other cases.
+  // The home "library" slot (index 2) shows Plugins or OPDS, or nothing (NONE
+  // hides it). NavTabBar::extraEntries decides, and puts whichever is not
+  // here into Settings (Plugins) or the Transfer list (OPDS).
   HomeMenuItem slotItem() const {
-    if (hasPlugins) return HomeMenuItem::PLUGINS;
-    return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
+    const auto e = NavTabBar::extraEntries(renderer, hasPlugins, hasOpdsServers);
+    return e.homePlugins ? HomeMenuItem::PLUGINS : e.homeOpds ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
   }
+  // The bottom tab bar replaces the menu rows (Browse Files, Library, File
+  // Transfer, Settings): Home is then just the Continue Reading card.
+  bool hasTabBar() const { return NavTabBar::enabled(renderer) && !UITheme::hasCoverGridHome(); }
   bool hasContinueReading = false;
   int continueReadingProgress = -1;
   bool coverRendered = false;      // Track if cover has been rendered once
@@ -101,4 +105,5 @@ class HomeActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool isHomeActivity() const override { return true; }
+  NavTabBar::Tab navTab() const override { return hasTabBar() ? NavTabBar::Tab::Home : NavTabBar::Tab::None; }
 };

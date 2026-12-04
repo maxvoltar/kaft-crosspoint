@@ -10,6 +10,7 @@
 #include "ActivityResult.h"
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "components/NavTabBar.h"
 #include "RenderLock.h"
 #include "util/ScreenshotInfo.h"
 
@@ -53,6 +54,10 @@ class Activity {
   // Returns true when the activity schedules its own forced refresh.
   virtual bool handleForcedRefresh() { return false; }
   virtual bool isHomeActivity() const { return false; }
+  // The bottom tab this screen sits on (see NavTabBar); None draws no bar.
+  virtual NavTabBar::Tab navTab() const { return NavTabBar::Tab::None; }
+  // Bottom space the tab bar takes on this screen, 0 without one.
+  int navTabHeight() const { return navTab() == NavTabBar::Tab::None ? 0 : NavTabBar::height(renderer); }
   // Every screen's displayBuffer() frames go out as a 16-level image on panels
   // that take one (see GfxRenderer::beginGrayFrame). Book pages and screens
   // that run their own grayscale passes over a full-screen image opt out.

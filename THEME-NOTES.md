@@ -40,6 +40,40 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   Right or Confirm is pressed; a touch hides it again. State in
   `src/components/FocusVisibility.h`, set in `src/MappedInputManager.cpp`,
   applied through the shared theme tokens (`src/components/UIThemeTokens.h`).
+- Allo is the default UI font (Settings > Display > UI Font > Allo; an SD font
+  still overrides it). Its bytes are compiled into flash from
+  `lib/EpdFont/builtinFonts/allo/allo_ui.h` and loaded by `loadBundledUiTtf` in
+  `src/SdCardFontSystem.cpp`; the built-in bitmap fonts cover missing glyphs.
+  To update Allo from GitHub: `pip install fonttools brotli`, then
+  `python3 scripts/update_allo.py` (or `... v1.2.3` for a tag), rebuild, and
+  commit the regenerated `allo/` folder.
+
+- Boot, "Going to sleep", sleep and crash screens: `drawStatusScreen` in
+  `src/activities/boot_sleep/StatusScreen.cpp` (icon, bitmap title, subtitle
+  from `tr()`). The going-to-sleep screen is drawn in the reader's orientation,
+  then everything else is portrait. The brand line "CrossPoint Kaft fork v" is
+  in `BootActivity.cpp`.
+- Artwork comes from Figma exports kept in `assets/kaft/` (node ids in the
+  header of the script). One command rebuilds `src/images/ScreenArt.h`,
+  `src/components/icons/tabIcons.h` and `statusBarIcons.h`:
+  `python3 scripts/make_screen_art.py` (needs `rsvg-convert` and ImageMagick
+  `magick`). All masks are drawn through `drawMaskIcon`
+  (`src/components/MaskIcon.h`).
+- Reader status bar and the top status row of list screens: `KaftStatusBar.cpp`
+  (`KaftTheme::drawStatusBar`, `drawHeaderStatusRow`). The 16-level grays are
+  flat tones (`CROSSPOINT_GRAY_UI_FULL_TONE` in `platformio.ini`;
+  `GfxRenderer::tintGray`). Full-tone grays add gray copies to cover
+  thumbnails, so thumbnail cache files are bigger.
+- Bottom tab bar (touch only): `src/components/NavTabBar.cpp`. The theme says
+  whether there is a bar (`BaseTheme::navBarHeight`, Kaft overrides it);
+  screens report their tab with `Activity::navTab()`; list screens leave room
+  with `UiListActivity::listBottomInset()`. Taps are hit-tested in
+  `ActivityManager::loop` only while the last frame drew the bar. Home has no
+  menu rows with the bar: Home is touch-only for reaching other tabs on this
+  device. Plugins is a row in Settings and OPDS a row on Transfer; the one
+  rule is `NavTabBar::extraEntries`, read by Home, Settings and Transfer.
+- Flash headroom is tight (about 37 KB). Building with `OMIT_FONTS` could free
+  space later.
 
 On the device: Settings > Display > UI Theme > Kaft.
 

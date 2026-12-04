@@ -4,8 +4,9 @@
 #include <HalSystem.h>
 #include <I18n.h>
 
-#include "components/UITheme.h"
+#include "activities/boot_sleep/StatusScreen.h"
 #include "fontIds.h"
+#include "images/ScreenArt.h"
 
 void CrashActivity::onEnter() {
   Activity::onEnter();
@@ -29,36 +30,25 @@ void CrashActivity::loop() {
 void CrashActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
-  const auto contentWidth = pageWidth - 2 * metrics.contentSidePadding;
-  const auto x = metrics.contentSidePadding;
-  const auto lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
+  const auto pageHeight = renderer.getScreenHeight();
 
-  // Crash report is a dead end, not a pushed screen: no back button.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CRASH_TITLE), nullptr,
-                 false);
+  // Top area: icon, title, note. Bottom panel: black, with the crash reason.
+  const int panelTop = designToLogical(renderer, 422);
+  drawStatusScreen(renderer, {IconError, IconErrorW, IconErrorH}, {TitleCrash, TitleCrashW, TitleCrashH},
+                   tr(STR_CRASH_REPORT_SAVED), panelTop);
 
-  int y = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
+  const int pad = designToLogical(renderer, 32);
+  const int textWidth = pageWidth - 2 * pad;
+  renderer.fillRect(0, panelTop, pageWidth, pageHeight - panelTop, true);
+  renderer.drawText(UI_12_FONT_ID, pad, panelTop + pad, tr(STR_CRASH_REASON), false);
 
-  auto descLines = renderer.wrappedText(UI_10_FONT_ID, tr(STR_CRASH_DESCRIPTION), contentWidth, 10);
-  for (const auto& line : descLines) {
-    renderer.drawText(UI_10_FONT_ID, x, y, line.c_str());
+  const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
+  int y = panelTop + designToLogical(renderer, 66);
+  for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, panicMessage.c_str(), textWidth, 5)) {
+    renderer.drawText(UI_10_FONT_ID, pad, y, line.c_str(), false);
     y += lineHeight;
   }
-
-  y += metrics.verticalSpacing * 2;
-  renderer.drawText(UI_10_FONT_ID, x, y, tr(STR_CRASH_REASON));
-  y += lineHeight + metrics.verticalSpacing;
-
-  auto panicLines = renderer.wrappedText(UI_10_FONT_ID, panicMessage.c_str(), contentWidth, 5);
-  for (const auto& line : panicLines) {
-    renderer.drawText(UI_10_FONT_ID, x, y, line.c_str());
-    y += lineHeight;
-  }
-
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();
 }

@@ -998,6 +998,7 @@ void LibraryListActivity::buildHeader(UiScreen& screen) {
                                                          frameRect.width, static_cast<int16_t>(metrics.headerHeight)},
                                                header);
   fui::header(screen.frame(), band, header);
+  GUI.drawHeaderStatusRow(renderer, band);
 }
 
 void LibraryListActivity::buildScreen(UiScreen& screen) {
@@ -1011,7 +1012,7 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
   buildHeader(screen);
   screen.setContentMarginFromScreen(
       fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                  static_cast<int16_t>(bottomInset + metrics.buttonHintsHeight + readoutReserved), 0});
+                  static_cast<int16_t>(bottomInset + listBottomInset() + readoutReserved), 0});
 
   if (!degraded) buildTabBar(screen);
   if (bookRowCount() == 0) {
@@ -1048,7 +1049,7 @@ void LibraryListActivity::drawPositionReadout() const {
   const Rect area = UITheme::getContentArea(renderer);
   const int right = std::max(renderer.getScreenWidth() - area.x - area.width, bottomCornerClearance());
   const int x = renderer.getScreenWidth() - right - width - SIDE_PADDING;
-  const int y = area.y + area.height - metrics.buttonHintsHeight - renderer.getLineHeight(SMALL_FONT_ID);
+  const int y = area.y + area.height - listBottomInset() - renderer.getLineHeight(SMALL_FONT_ID);
   renderer.drawText(SMALL_FONT_ID, x, y, buf, true);
 }
 
@@ -1074,7 +1075,7 @@ void LibraryListActivity::drawHoldHelp() const {
   const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
   const Rect area = UITheme::getContentArea(renderer);
   const int left = std::max(area.x, bottomCornerClearance());
-  const int y = area.y + area.height - metrics.buttonHintsHeight - lineHeight;
+  const int y = area.y + area.height - listBottomInset() - lineHeight;
   GUI.drawHelpText(renderer,
                    Rect{left + SIDE_PADDING, y, renderer.getScreenWidth() / 2 - left - SIDE_PADDING, lineHeight}, help);
 }

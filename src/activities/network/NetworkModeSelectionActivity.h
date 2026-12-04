@@ -35,6 +35,7 @@ class NetworkModeSelectionActivity final : public UiListActivity {
 
  private:
   int listCount() const override;
+  NavTabBar::Tab navTab() const override { return NavTabBar::Tab::Transfer; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onBackButton() override { onCancel(); }

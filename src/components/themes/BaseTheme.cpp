@@ -40,7 +40,9 @@ constexpr int bookmarkStatusIconHeight = 14;
 constexpr int bookmarkStatusIconGap = 4;
 constexpr int bookmarkStatusIconTopCrop = 2;
 
-void drawBookmarkStatusIcon(const GfxRenderer& renderer, const int x, const int y) {
+}  // namespace
+
+void BaseTheme::drawBookmarkStatusIcon(const GfxRenderer& renderer, const int x, const int y) {
   constexpr int bytesPerRow = bookmarkStatusIconWidth / 8;
   for (int row = 0; row < bookmarkStatusIconHeight; ++row) {
     for (int col = 0; col < bookmarkStatusIconWidth; ++col) {
@@ -50,8 +52,6 @@ void drawBookmarkStatusIcon(const GfxRenderer& renderer, const int x, const int 
     }
   }
 }
-
-}  // namespace
 
 void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const bool showPercentage) const {
   // Left aligned: icon on left, percentage on right (reader mode)
@@ -354,10 +354,15 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
   props.titleOffsetY = static_cast<int16_t>(contentStrip / 2 + (BoardConfig::ACTIVE.headerOffsetY - shift) / 2);
   status.stripHeight = strip;
   status.clockCentered = false;
+  const int themeStrip = GUI.headerStatusRowStrip();
+  if (themeStrip > 0) {
+    status.stripHeight = static_cast<int16_t>(themeStrip);
+    status.showBattery = false;
+  }
 
   // The user's setting alone controls the clock; themes cannot hide or center it.
   static char clockText[10];
-  if (SETTINGS.clockShowInHeader && halClock.isAvailable() &&
+  if (themeStrip == 0 && SETTINGS.clockShowInHeader && halClock.isAvailable() &&
       halClock.formatTime(clockText, sizeof(clockText), SETTINGS.clockFormat == 1)) {
     status.clockText = clockText;
   }
@@ -467,6 +472,7 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
     props.styles.normal.borderWidth = tokens.headerUnderline;
   }
   fui::header(ui.frame, band, props);
+  drawHeaderStatusRow(renderer, band);
 }
 
 void BaseTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel) const {
@@ -822,10 +828,15 @@ void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layou
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 
+int BaseTheme::statusBarReserve(const bool textLane, const int barPx) const {
+  const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
+  return (textLane ? metrics.statusBarVerticalMargin : 0) + (barPx > 0 ? barPx + metrics.progressBarMarginTop : 0);
+}
+
 void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                               const int pageCount, std::string title, const int paddingBottom, const int textYOffset,
                               const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated,
-                              const StatusBarExtras* extras) {
+                              const StatusBarExtras* extras) const {
   auto metrics = UITheme::getInstance().getMetrics();
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,

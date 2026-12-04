@@ -75,6 +75,9 @@ class FileBrowserActivity final : public UiListActivity {
   explicit FileBrowserActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string initialPath = "/",
                                Mode mode = Mode::Books);
   void onEnter() override;
+  NavTabBar::Tab navTab() const override {
+    return mode == Mode::Books ? NavTabBar::Tab::Files : NavTabBar::Tab::None;
+  }
   void onExit() override;
   void render(RenderLock&& lock) override;
 };

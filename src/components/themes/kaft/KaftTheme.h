@@ -49,7 +49,7 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .progressBarHeight = 16,
                                  .progressBarMarginTop = 1,
                                  .statusBarHorizontalMargin = 5,
-                                 .statusBarVerticalMargin = 19,
+                                 .statusBarVerticalMargin = 35,  // status row + gap: room for a title shown over a bar-only status bar
                                  .keyboardKeyHeight = 56,
                                  .keyboardKeySpacing = 0,
                                  .keyboardCenteredText = false,
@@ -98,4 +98,14 @@ class KaftTheme : public BaseTheme {
                            std::function<bool()> storeCoverBuffer, int progress) const override;
   void drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) const;
   bool showsFileIcons() const override { return true; }
+  // Figma "Status Bar": one row of battery, clock, title, page numbers over a
+  // chapter-segmented progress bar (KaftStatusBar.cpp).
+  void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage, const int pageCount,
+                     std::string title, const int paddingBottom = 0, const int textYOffset = 0,
+                     const bool fillMargin = true, const bool isPageBookmarked = false,
+                     const bool pageCountEstimated = false, const StatusBarExtras* extras = nullptr) const override;
+  int statusBarReserve(bool textLane, int barPx) const override;
+  int headerStatusRowStrip() const override;
+  int navBarHeight(const GfxRenderer& renderer) const override;
+  void drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::ui::Rect& band) const override;
 };

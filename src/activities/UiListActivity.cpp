@@ -246,6 +246,10 @@ void UiListActivity::drawFooter() {
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 
+int UiListActivity::listBottomInset() const {
+  return UITheme::getInstance().getMetrics().buttonHintsHeight + navTabHeight();
+}
+
 void UiListActivity::render(RenderLock&&) {
   renderer.clearScreen();
   drawChrome();
@@ -261,5 +265,6 @@ void UiListActivity::render(RenderLock&&) {
     renderUi();
   }
   drawFooter();
+  NavTabBar::draw(renderer, navTab());
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }

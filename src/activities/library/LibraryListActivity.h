@@ -34,6 +34,7 @@ class LibraryListActivity final : public UiTabListActivity {
   LibraryListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
   void onEnter() override;
+  NavTabBar::Tab navTab() const override { return NavTabBar::Tab::Library; }
   void onExit() override;
 
  protected:
