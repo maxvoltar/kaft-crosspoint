@@ -73,10 +73,6 @@ class OptionPopup {
     activate(currentIndex, std::move(onSelect));
   }
 
-  // The themed picker adds a Cancel row to pick-one lists; call before show()
-  // when the options already have their own way out (a custom cancel label).
-  // Sticky: stays in effect for later show() calls on this popup.
-  void setAutoCancelRow(bool enabled) { autoCancel = enabled; }
   // Skip the dark veil over the host's page (a host that draws a blank screen).
   // Sticky: stays in effect for later show() calls on this popup.
   void setVeil(bool enabled) { veilEnabled = enabled; }
@@ -137,6 +133,17 @@ class OptionPopup {
 
     const auto swipe = input.wasSwipe();
     if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+      // Themed sheet: a swipe down at the top of the list closes it, like
+      // dragging a sheet away. Scrolled down, the same swipe goes back a page.
+      // The swipe-end release carries -1,-1 coords (see above), so it never
+      // also counts as a tap outside.
+      if (swipe == MappedInputManager::SwipeDir::Down && GUI.hasOptionPicker() &&
+          firstShown.load() + pendingScroll.load() <= 0) {
+        active = false;
+        haptic_feedback::touchAction();
+        requestUpdate();
+        return true;
+      }
       const int rows = visibleOptions.load();
       pendingScroll.fetch_add(swipe == MappedInputManager::SwipeDir::Up ? rows : -rows);
       requestUpdate();
@@ -265,8 +272,8 @@ class OptionPopup {
     props.styles.focused = props.styles.normal;
     props.styles.active = props.styles.normal;
     props.styles.disabled = props.styles.normal;
-    props.buttonHeight =
-        fui::clampI16(target.lineHeight(fui::GfxRendererTarget::FONT_BODY) + metrics.optionPopupSelectionVPadding * 2);
+    props.buttonHeight = fui::clampI16(UITheme::touchHeight(
+        target.lineHeight(fui::GfxRendererTarget::FONT_BODY) + metrics.optionPopupSelectionVPadding * 2));
 
     // Fixed fraction of the screen, clamped by the theme's side margins; the
     // old max-text-width sizing is gone, long labels wrap inside the buttons.
@@ -357,6 +364,7 @@ class OptionPopup {
     if (follow) firstOption = fui::listTopIndexFor(selected, firstOption, visibleCount, count);
     const int scroll = std::clamp(pendingScroll.exchange(0), -count, count);
     firstOption = std::clamp(firstOption + scroll, 0, count - visibleCount);
+    firstShown = firstOption;
     visibleOptions = visibleCount;
     spec.first = firstOption;
     // The cursor outline follows the focus setting; a finger's press shows it too.
@@ -383,38 +391,19 @@ class OptionPopup {
 
   void confirmSelection() {
     active = false;
-    // The appended Cancel row only dismisses.
-    if (cancelRow && selectedIndex.load() == currentCount()) {
-      onSelectCallback = nullptr;
-      return;
-    }
     // A selection can open another popup, for example to display an error.
     auto callback = std::move(onSelectCallback);
     if (callback) callback(selectedIndex.load());
   }
 
-  int currentCount() const { return static_cast<int>(ownedStrings.size()) - (cancelRow ? 1 : 0); }
-
   void activate(int currentIndex, std::function<void(int)> onSelect) {
-    cancelRow = false;
-    // Themed picker: pick-one lists get a Cancel pill for touch (messages and
-    // lists that already hold a Cancel option do not).
-    if (GUI.hasOptionPicker() && autoCancel && message.empty() && ownedStrings.size() >= 2) {
-      const char* cancel = tr(STR_CANCEL);
-      const bool has = std::any_of(ownedStrings.begin(), ownedStrings.end(),
-                                   [&](const std::string& o) { return o == cancel; });
-      if (!has) {
-        ownedStrings.emplace_back(cancel);
-        cancelRow = true;
-      }
-    }
     const int count = static_cast<int>(ownedStrings.size());
-    const int real = currentCount();
-    currentValue = currentIndex >= 0 && currentIndex < real ? currentIndex : -1;
+    currentValue = currentIndex >= 0 && currentIndex < count ? currentIndex : -1;
     veiled = false;
     pressShown = false;
     selectedIndex = currentIndex >= 0 && currentIndex < count ? currentIndex : 0;
     firstOption = 0;
+    firstShown = 0;
     visibleOptions = 1;
     pendingScroll = 0;
     followSelection = true;
@@ -428,8 +417,6 @@ class OptionPopup {
   std::string headline;
   std::string message;
   std::vector<std::string> ownedStrings;
-  bool cancelRow = false;     // ownedStrings ends with the appended Cancel
-  bool autoCancel = true;
   bool veilEnabled = true;
   int currentValue = -1;      // the option marked as current (-1 = none)
   std::atomic<bool> pressShown{false};
@@ -438,6 +425,7 @@ class OptionPopup {
   std::atomic<int> selectedIndex{0};
   // Only rendering moves the viewport; input queues scroll/follow requests.
   mutable int firstOption = 0;
+  mutable std::atomic<int> firstShown{0};  // firstOption, readable from the input task
   mutable std::atomic<int> visibleOptions{1};
   mutable std::atomic<int> pendingScroll{0};
   mutable std::atomic<bool> followSelection{true};

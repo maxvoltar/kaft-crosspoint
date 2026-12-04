@@ -139,7 +139,15 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   const int16_t tabLineHeight = screen.target().lineHeight(tabProps.text.font);
   const int16_t preferredTabHeight =
       mappedInput.hasTouch() ? TOUCH_TAB_BAR_HEIGHT : static_cast<int16_t>(metrics.tabBarHeight);
-  const int16_t tabBand = preferredTabHeight > tabLineHeight + 10 ? preferredTabHeight : tabLineHeight + 10;
+  // The tab slots sit above the divider, so they get the minimum touch height
+  // on their own.
+  const int16_t dividerH = static_cast<int16_t>(std::max(1, metrics.headerUnderlineSize));
+  const int16_t minBand = static_cast<int16_t>(mappedInput.hasTouch() && metrics.minTouchHeight > 0
+                                                    ? metrics.minTouchHeight + dividerH
+                                                    : 0);
+  const int16_t tabBand = std::max<int16_t>(minBand, preferredTabHeight > tabLineHeight + 10
+                                                         ? preferredTabHeight
+                                                         : static_cast<int16_t>(tabLineHeight + 10));
 
   if (tabPillMaxPad > 0) {
     // Cap each pill at its label plus this padding: the equal-width slots (and

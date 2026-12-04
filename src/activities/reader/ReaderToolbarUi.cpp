@@ -25,7 +25,7 @@ constexpr fui::ActionId ACTION_ROW = 6;      // panel list row, value = row inde
 // Scrub row: two small round-cornered chapter buttons flanking a thin progress
 // track with a round knob -- the reading page's chrome is light, so the
 // controls stay slim rather than control-center sized.
-constexpr int16_t kScrubButton = 36;  // chapter step buttons (square)
+constexpr int16_t kScrubButtonMin = 36;  // chapter step buttons (square), before the theme's touch minimum
 constexpr int16_t kScrubKnob = 16;    // round knob on the 2px progress track
 constexpr int16_t kScrubGap = 12;     // air between the buttons and the track
 // Tool row: a 24px glyph centred in each slot, the active slot in an outline
@@ -130,12 +130,13 @@ void ReaderToolbarUi::buildToolRow(UiScreen& screen, const fui::LayoutAnchor anc
 
 void ReaderToolbarUi::buildToolbar(UiScreen& screen) {
   const auto& tokens = screen.theme();
+  const auto scrubButton = static_cast<int16_t>(UITheme::touchHeight(kScrubButtonMin));
 
   // Sheet height from its content: scrub row, meta line, tool row, and the
   // air between them (a full spaceLg under the scrub row, so the progress
   // track and its chapter buttons don't crowd the meta line).
   const int16_t metaH = screen.target().lineHeight(tokens.smallText.font);
-  const int16_t contentH = static_cast<int16_t>(tokens.spaceMd + kScrubButton + tokens.spaceLg + metaH +
+  const int16_t contentH = static_cast<int16_t>(tokens.spaceMd + scrubButton + tokens.spaceLg + metaH +
                                                 tokens.spaceSm + kToolRowH + tokens.spaceSm);
   fui::SheetProps sheetProps;
   sheetProps.anchor = fui::SheetEdge::Bottom;
@@ -153,7 +154,7 @@ void ReaderToolbarUi::buildToolbar(UiScreen& screen) {
 
   // Scrub row: < [progress track + knob: tap/drag to jump] >
   {
-    const fui::Rect band = screen.takeTop(kScrubButton, tokens.spaceLg);
+    const fui::Rect band = screen.takeTop(scrubButton, tokens.spaceLg);
     stepProps_.label = nullptr;
     stepProps_.icon = fui::bitmapFromIcon(icon_reader_back_24);
     stepProps_.action = ACTION_PREV;
@@ -170,18 +171,18 @@ void ReaderToolbarUi::buildToolbar(UiScreen& screen) {
     stepProps_.styles.active = stepProps_.styles.normal;
     stepProps_.styles.active.background = fui::Paint::solid(fui::Color::Black);
     stepProps_.styles.active.foreground = fui::Paint::solid(fui::Color::White);
-    screen.button(stepProps_, fui::Rect{band.x, band.y, kScrubButton, kScrubButton});
+    screen.button(stepProps_, fui::Rect{band.x, band.y, scrubButton, scrubButton});
     stepProps_.icon = fui::bitmapFromIcon(icon_reader_next_24);
     stepProps_.action = ACTION_NEXT;
     screen.button(stepProps_,
-                  fui::Rect{static_cast<int16_t>(band.right() - kScrubButton), band.y, kScrubButton, kScrubButton});
+                  fui::Rect{static_cast<int16_t>(band.right() - scrubButton), band.y, scrubButton, scrubButton});
 
     // Progress: a 2px track with a solid round knob at the book position (the
     // fill edge IS the handle, so nothing else is drawn), the scrub hit rect
     // spanning the whole band height so a finger a little off the line still
     // scrubs. Tap-to-jump / drag arrive as dragPermille along this rect.
-    const int16_t trackX = static_cast<int16_t>(band.x + kScrubButton + kScrubGap);
-    const int16_t trackW = static_cast<int16_t>(band.width - 2 * (kScrubButton + kScrubGap));
+    const int16_t trackX = static_cast<int16_t>(band.x + scrubButton + kScrubGap);
+    const int16_t trackW = static_cast<int16_t>(band.width - 2 * (scrubButton + kScrubGap));
     const int16_t trackY = static_cast<int16_t>(band.y + band.height / 2);
     const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
     screen.target().fill(fui::Rect{trackX, static_cast<int16_t>(trackY - 1), trackW, 2}, ink);

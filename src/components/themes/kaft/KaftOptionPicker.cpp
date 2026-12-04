@@ -59,7 +59,7 @@ void KaftTheme::layoutOptionPicker(const GfxRenderer& renderer, const OptionPick
   const int W = renderer.getScreenWidth();
   const int H = renderer.getScreenHeight();
   const int pad = D(renderer, 16);
-  const int pillH = D(renderer, 34);
+  const int pillH = D(renderer, 40);  // 310x40: label centred, 11 design px above and below
   const int pillGap = D(renderer, 8);
   const int x = l + pad;
   const int width = W - l - rt - 2 * pad;

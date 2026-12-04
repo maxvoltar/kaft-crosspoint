@@ -2108,9 +2108,9 @@ static int smoothCoverage(const InkAt& inkAt, const int srcW, const int srcH, co
   return (upper * (256 - fy) + lower * fy) >> 8;
 }
 
-void GfxRenderer::plotCoverage(const int x, const int y, const bool black, const int coverage) const {
-  if (grayFrameActive_ && !_stripActive && coverage > 0 && coverage < 256) {
-    const int target = black ? 15 : 0;
+void GfxRenderer::plotCoverage(const int x, const int y, const bool black, const int coverage, const int level) const {
+  if (grayFrameActive_ && !_stripActive && coverage > 0 && (coverage < 256 || level >= 0)) {
+    const int target = level >= 0 ? level : (black ? 15 : 0);
     if (coverage * 2 < 256) {
       grayBlend(x, y, target, coverage);  // too light for the framebuffer: gray only
       return;
@@ -2127,21 +2127,21 @@ void GfxRenderer::plotCoverage(const int x, const int y, const bool black, const
     grayInk_[phyY * panelWidth + phyX] = static_cast<uint8_t>(under + ((target - under) * coverage) / 256);
     return;
   }
-  if (coverage * 2 >= 256) drawPixel(x, y, black);
+  if (coverage * 2 >= 256 && (level < 0 || ((x + y) & 1) == 0)) drawPixel(x, y, black);
 }
 
 void GfxRenderer::drawMask(const uint8_t* bits, const int srcWidth, const int srcHeight, const bool inkIsZero, int x,
-                           int y, int width, int height, const bool black) const {
+                           int y, int width, int height, const bool black, const int level) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
     spRect(x, y, width, height);
 #if CROSSPOINT_HIRES_UI_ICONS
     if (const HiResIcon* icon = srcWidth == srcHeight && inkIsZero ? hiResIcon(bits, srcWidth) : nullptr) {
-      drawMask(icon->hiRes, icon->hiResSize, icon->hiResSize, inkIsZero, x, y, width, height, black);
+      drawMask(icon->hiRes, icon->hiResSize, icon->hiResSize, inkIsZero, x, y, width, height, black, level);
       return;
     }
 #endif
-    drawMask(bits, srcWidth, srcHeight, inkIsZero, x, y, width, height, black);
+    drawMask(bits, srcWidth, srcHeight, inkIsZero, x, y, width, height, black, level);
     return;
   }
   if (!bits || srcWidth <= 0 || srcHeight <= 0 || width <= 0 || height <= 0) return;
@@ -2154,7 +2154,7 @@ void GfxRenderer::drawMask(const uint8_t* bits, const int srcWidth, const int sr
     for (int col = 0; col < width; ++col) {
       const int coverage =
           exact ? (inkAt(col, row) ? 256 : 0) : smoothCoverage(inkAt, srcWidth, srcHeight, col, row, width, height);
-      if (coverage > 0) plotCoverage(x + col, y + row, black, coverage);
+      if (coverage > 0) plotCoverage(x + col, y + row, black, coverage, level);
     }
   }
 }

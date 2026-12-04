@@ -91,8 +91,10 @@ class GfxRenderer {
   void drawIconScaled(const uint8_t bitmap[], int x, int y, int size, int outSize) const;
 #if CROSSPOINT_GRAY_UI
   // One physical pixel of a scaled mask at `coverage` / 256: inked from half
-  // coverage, and during a gray frame recorded at its real level.
-  void plotCoverage(int x, int y, bool black, int coverage) const;
+  // coverage, and during a gray frame recorded at its real level. `level` >= 0
+  // (0 paper .. 15 ink) draws at that gray instead of full ink/paper; outside
+  // a gray frame it becomes a 50% checker.
+  void plotCoverage(int x, int y, bool black, int coverage, int level = -1) const;
 #endif
   void drawImageScaled(const uint8_t bitmap[], int x, int y, int width, int height, int outWidth, int outHeight) const;
 
@@ -437,9 +439,10 @@ class GfxRenderer {
   // Draw a 1-bit mask (row-major, MSB first, natural orientation) scaled to
   // width x height at (x, y). `inkIsZero` says which bit value is ink; black
   // false draws the ink white. Scaling is bilinear, so curves and diagonals
-  // stay even at the board's UI scale.
+  // stay even at the board's UI scale. `level` >= 0 (0 paper .. 15 ink) draws
+  // the ink at that gray (a checker outside gray frames), for secondary tones.
   void drawMask(const uint8_t* bits, int srcWidth, int srcHeight, bool inkIsZero, int x, int y, int width, int height,
-                bool black = true) const;
+                bool black = true, int level = -1) const;
   // In a gray frame, lighten the ink already drawn in the rect (glyph edges
   // included) to `level` (1..15) of black. Pixels left white stay white.
   void tintGray(int x, int y, int width, int height, int level) const;

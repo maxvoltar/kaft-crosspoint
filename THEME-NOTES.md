@@ -87,15 +87,26 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   the "touch reader controls" tile of the generic sheet is left out on Kaft.
   The veil needs a gray frame, so the simulator (none) shows no veil. Sleep now
   goes through `enterDeepSleep` / `ActivityManager::goToSleep` from main's loop.
+- Minimum touch height: every tappable button or control is at least 40
+  design px tall (80 physical, 53 logical). One metric,
+  `KaftMetrics::MIN_TOUCH_HEIGHT` -> `ThemeMetrics::minTouchHeight` (0 = no
+  rule for the other themes). Sites read it through `UITheme::touchHeight()` or
+  `uiThemeTokens` (raises `minTouchSize` and `rowHeight`, which feed FreeInkUI
+  buttons and hit rects): header back/action boxes, tab bars, OPDS page bar,
+  slider-dialog [-] [+] [Confirm], the reader toolbar's chapter buttons and
+  the option picker pills. List rows, home menu rows (48 design px) and
+  keyboard keys (42) are already taller.
 - Option picker (Figma "Settings - option picker"): a theme hook
   (`BaseTheme::hasOptionPicker`, `layoutOptionPicker`, `drawOptionPicker`;
   Kaft in `kaft/KaftOptionPicker.cpp`). `OptionPopup` keeps input, scrolling
   and hit rects, so every picker and `ConfirmationActivity` gets the bottom
   sheet; other themes keep the FreeInkUI dialog. The dark pill is the current
   value; the button cursor is a 2 px outline around a pill (hidden by "Hide
-  Selection Until Button Press", but a finger press shows it). A Cancel pill is
-  added to pick-one lists that have no Cancel option and no message
-  (`OptionPopup::setAutoCancelRow(false)` opts out). The 30% veil above the
+  Selection Until Button Press", but a finger press shows it). Pills are 40
+  design px tall (310x40, label centred). There is no Cancel row: tap outside
+  the sheet, press Back, or swipe down to dismiss. A swipe down scrolls back
+  a page when the list is scrolled down, and closes the sheet when it is at
+  the top (`OptionPopup::handleInput`). The 30% veil above the
   sheet is applied once per show and again only when the host cleared the page
   (`GfxRenderer::clearCount`). Fonts: Allo 18 bold title, 12 gray subtitle, 15
   body, 15 bold pills (Medium is drawn Bold). The Wi-Fi save/forget prompts are

@@ -19,10 +19,11 @@ constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
-void icon(const GfxRenderer& r, const uint8_t* mask, const Rect& rc, const bool ink) {
+// `ink` false is paper ink on a dark plate; the secondary gray of two-tone icons
+// then lands at the same fraction toward the plate (level 6 of 15 either way).
+void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const bool ink) {
   const int s = D(r, 24);
-  drawMaskIcon(r, mask, CC_ICON_SRC, CC_ICON_SRC, true, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, s,
-               ink);
+  drawMaskArt(r, art, CC_ICON_SRC, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, ink);
 }
 
 void textAt(const GfxRenderer& r, const int x, const Rect& rc, const char* text, const bool ink) {
@@ -128,7 +129,7 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
                                                     static_cast<int16_t>(W - l - r), static_cast<int16_t>(strip)});
   }
 
-  const uint8_t* const rowIcon[2] = {icon_cc_light_mask, icon_cc_warmth_mask};
+  const MaskArt rowIcon[2] = {icon_cc_light, icon_cc_warmth};
   for (int i = 0; i < 2; ++i) {
     if (layout.track[i].width <= 0) continue;
     const auto& tr = layout.track[i];
@@ -138,8 +139,8 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
     const int fill = tr.width * std::clamp(state.percent[i], 0, 100) / 100;
     if (fill > 0) renderer.fillRect(tr.x, tr.y, fill, tr.height, true);
     trackText(renderer, tr, i == 0 ? tr(STR_BRIGHTNESS) : tr(STR_WARMTH), state.percent[i]);
-    icon(renderer, icon_cc_minus_mask, layout.minus[i], true);
-    icon(renderer, icon_cc_plus_mask, layout.plus[i], true);
+    icon(renderer, icon_cc_minus, layout.minus[i], true);
+    icon(renderer, icon_cc_plus, layout.plus[i], true);
     const auto& tg = layout.toggle[i];
     if (tg.width > 0) {
       // On: black plate, paper icon. Off: the gray plate, like the tiles.
@@ -148,11 +149,9 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
     }
   }
 
-  const uint8_t* const orient[4] = {icon_cc_portrait_mask, icon_cc_landscape_mask, icon_cc_portraitInverted_mask,
-                                    icon_cc_landscapeInverted_mask};
-  const uint8_t* const tileIcon[CC_TILES] = {icon_cc_sleep_mask, icon_cc_moon_mask, icon_cc_restart_mask,
-                                             orient[state.orientation & 3],
-                                             state.tileOn[CC_TILE_BLUETOOTH] ? icon_bluetooth_mask : icon_bluetoothOff_mask};
+  const MaskArt orient[4] = {icon_cc_portrait, icon_cc_landscape, icon_cc_portraitInverted, icon_cc_landscapeInverted};
+  const MaskArt tileIcon[CC_TILES] = {icon_cc_sleep, icon_cc_moon, icon_cc_restart, orient[state.orientation & 3],
+                                      state.tileOn[CC_TILE_BLUETOOTH] ? icon_bluetooth : icon_bluetoothOff};
   for (int i = 0; i < spec.tileCount; ++i) {
     kaftPlate(renderer, layout.tile[i], radius, true, true, state.tileOn[i]);
     icon(renderer, tileIcon[i], layout.tile[i], !state.tileOn[i]);

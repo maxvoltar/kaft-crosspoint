@@ -97,8 +97,8 @@ inline void buildSliderDialogScreen(UiAppHost::UiScreen& screen, freeink::ui::Gf
   props.styles.focused = props.styles.normal;
   props.styles.active = props.styles.normal;
   props.styles.disabled = props.styles.normal;
-  props.buttonHeight =
-      fui::clampI16(screen.target().lineHeight(theme.bodyText.font) + metrics.optionPopupSelectionVPadding * 2);
+  props.buttonHeight = fui::clampI16(UITheme::touchHeight(
+      screen.target().lineHeight(theme.bodyText.font) + metrics.optionPopupSelectionVPadding * 2));
   // Square -/+ buttons; Confirm flexes into the remaining row width so its
   // label never truncates on large-font themes.
   options[0].width = props.buttonHeight;

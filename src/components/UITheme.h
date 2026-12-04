@@ -21,6 +21,10 @@ class UITheme {
   static UITheme& getInstance() { return instance; }
 
   const ThemeMetrics& getMetrics() const;
+  // `height` raised to the theme's minimum height for tappable controls.
+  static int touchHeight(const int height) {
+    return height > getInstance().getMetrics().minTouchHeight ? height : getInstance().getMetrics().minTouchHeight;
+  }
   const BaseTheme& getTheme() const { return currentTheme ? *currentTheme : fallbackTheme; }
   // The drawable content area: full screen minus the board's viewable insets
   // (bezel / rounded-corner clearance from BoardConfig::ACTIVE.viewableInsets,

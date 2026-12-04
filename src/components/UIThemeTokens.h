@@ -19,6 +19,10 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   // Button-device lists retain the theme's preferred density. The SDK still
   // grows individual rows for wrapping, subtitles and icons.
   if (!BoardConfig::hasTouch()) tokens.listMinRowHeight = static_cast<int16_t>(metrics.listRowHeight);
+  // Minimum control height (Kaft: 40 design px): buttons built from rowHeight
+  // and every hit rect widened to minTouchSize meet it.
+  if (metrics.minTouchHeight > tokens.minTouchSize) tokens.minTouchSize = static_cast<int16_t>(metrics.minTouchHeight);
+  if (metrics.minTouchHeight > tokens.rowHeight) tokens.rowHeight = static_cast<int16_t>(metrics.minTouchHeight);
   tokens.listRowGap = static_cast<int16_t>(metrics.listRowGap);
   tokens.listRowRadius = static_cast<uint8_t>(metrics.listRowRadius);
   tokens.listInset = static_cast<int16_t>(metrics.listInset);

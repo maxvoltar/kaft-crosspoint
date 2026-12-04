@@ -218,7 +218,8 @@ void OpdsBookBrowserActivity::buildPaginationBar(UiScreen& screen) {
   if (!pageLastHref.empty()) addTab(right, rc, icon_page_last_32, PAGE_LAST, pageLastHref);
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const fui::Rect band = screen.takeBottom(static_cast<int16_t>(metrics.tabBarHeight));
+  // The page buttons sit below the 1 px rule, so they get the full touch height.
+  const fui::Rect band = screen.takeBottom(static_cast<int16_t>(UITheme::touchHeight(metrics.tabBarHeight - 1) + 1));
   // Full-width band with a top rule, matching the tab chrome elsewhere.
   const fui::Rect frameRect = screen.frame().screen();
   const fui::Rect barRect{frameRect.x, band.y, frameRect.width, band.height};

@@ -129,6 +129,10 @@ struct ThemeMetrics {
   int controlRadius;
   int sheetRadius;
   int capsuleRadius;
+
+  // Smallest height, in logical px, of any tappable button or control; shared
+  // sites raise their own size with UITheme::touchHeight(). 0 = no rule.
+  int minTouchHeight = 0;
 };
 
 enum UIIcon {

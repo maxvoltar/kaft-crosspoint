@@ -6,6 +6,9 @@ class GfxRenderer;
 
 // Kaft theme metrics (zero runtime cost)
 namespace KaftMetrics {
+// Every tappable button or control is at least 40 design px tall (80 physical
+// px, 53 logical): the same size as D(40) in MaskIcon.h on a 1.5x panel.
+constexpr int MIN_TOUCH_HEIGHT = 53;
 constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .batteryHeight = 12,
                                  // Shared anchor for every header band, including the cover-grid
@@ -82,7 +85,8 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .textFieldLineEndOffset = 0,
                                  .controlRadius = 6,
                                  .sheetRadius = 6,
-                                 .capsuleRadius = 6};
+                                 .capsuleRadius = 6,
+                                 .minTouchHeight = MIN_TOUCH_HEIGHT};
 }  // namespace KaftMetrics
 
 // The light button plate shared by the frontlight panel and the option picker

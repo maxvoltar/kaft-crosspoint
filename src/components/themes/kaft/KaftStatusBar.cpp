@@ -47,17 +47,19 @@ constexpr int FILL_LEVEL = 10;  // #5c5b59
 // Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }
 
-// Ink bounds of a status icon mask, in mask pixels (0 = ink).
+// Ink bounds of a status icon, in mask pixels: the union of both layers.
 struct InkBox {
   int left, right, top, bottom;
 };
 
-InkBox inkBox(const uint8_t* mask) {
+InkBox inkBox(const MaskArt& art) {
   InkBox box{STATUS_ICON_SRC, -1, STATUS_ICON_SRC, -1};
   for (int y = 0; y < STATUS_ICON_SRC; ++y) {
     for (int x = 0; x < STATUS_ICON_SRC; ++x) {
       const int i = y * STATUS_ICON_SRC + x;
-      if (mask[i >> 3] & (0x80 >> (i & 7))) continue;
+      const int bit = 0x80 >> (i & 7);
+      const bool inked = (art.ink && !(art.ink[i >> 3] & bit)) || (art.gray && !(art.gray[i >> 3] & bit));
+      if (!inked) continue;
       box.left = std::min(box.left, x);
       box.right = std::max(box.right, x);
       box.top = std::min(box.top, y);
@@ -71,25 +73,25 @@ InkBox inkBox(const uint8_t* mask) {
 // Draws an icon at its design size with its glyph's left edge on `x` (or its
 // right edge on `x` when `alignRight`), centred on the text row. Returns the
 // glyph's width.
-int drawIcon(const GfxRenderer& renderer, const uint8_t* mask, const int x, const int rowY,
+int drawIcon(const GfxRenderer& renderer, const MaskArt& art, const int x, const int rowY,
              const bool alignRight = false) {
-  const InkBox box = inkBox(mask);
+  const InkBox box = inkBox(art);
   const auto scaled = [](const int v) { return (v * ICON_BOX + STATUS_ICON_SRC / 2) / STATUS_ICON_SRC; };
   const int glyphW = scaled(box.right + 1) - scaled(box.left);
   const int glyphLeft = alignRight ? x - glyphW : x;
   const int iconX = glyphLeft - scaled(box.left);
   const int iconY = rowY + ROW / 2 - (scaled(box.top) + scaled(box.bottom + 1)) / 2;
-  drawMaskIcon(renderer, mask, STATUS_ICON_SRC, STATUS_ICON_SRC, true, iconX, iconY, ICON_BOX, ICON_BOX);
+  drawMaskArt(renderer, art, STATUS_ICON_SRC, iconX, iconY, ICON_BOX);
   return glyphW;
 }
 
-const uint8_t* batteryIcon(const int percent, const bool charging) {
-  if (charging) return icon_batteryCharging_mask;
-  if (percent >= 88) return icon_battery100_mask;
-  if (percent >= 63) return icon_battery75_mask;
-  if (percent >= 38) return icon_battery50_mask;
-  if (percent >= 13) return icon_battery25_mask;
-  return icon_battery00_mask;
+const MaskArt& batteryIcon(const int percent, const bool charging) {
+  if (charging) return icon_batteryCharging;
+  if (percent >= 88) return icon_battery100;
+  if (percent >= 63) return icon_battery75;
+  if (percent >= 38) return icon_battery50;
+  if (percent >= 13) return icon_battery25;
+  return icon_battery00;
 }
 
 // Top of a text line that puts the digits' ink on `centerY`.
@@ -288,19 +290,19 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
   // then Wi-Fi. The radios show an off glyph while off.
   int right = x1;
   if (SETTINGS.screenInverted) {
-    right -= drawIcon(renderer, icon_cc_moon_mask, right, rowY, true);
+    right -= drawIcon(renderer, icon_cc_moon, right, rowY, true);
     right -= ITEM_GAP;
   }
   const auto ble = bleturner::status();
   if (ble.compiledIn) {
-    const uint8_t* bleIcon = !ble.running    ? icon_bluetoothOff_mask
-                             : ble.connected ? icon_bluetooth_mask
-                                             : icon_bluetoothDisconnected_mask;
+    const MaskArt& bleIcon = !ble.running    ? icon_bluetoothOff
+                             : ble.connected ? icon_bluetooth
+                                             : icon_bluetoothDisconnected;
     right -= drawIcon(renderer, bleIcon, right, rowY, true);
     right -= ITEM_GAP;
   }
-  const uint8_t* wifiIcon = WiFi.getMode() == WIFI_MODE_NULL    ? icon_wifiOff_mask
-                            : WiFi.status() == WL_CONNECTED ? icon_wifi66_mask
-                                                            : icon_wifi00_mask;
+  const MaskArt& wifiIcon = WiFi.getMode() == WIFI_MODE_NULL    ? icon_wifiOff
+                            : WiFi.status() == WL_CONNECTED ? icon_wifi66
+                                                            : icon_wifi00;
   drawIcon(renderer, wifiIcon, right, rowY, true);
 }

@@ -20,8 +20,6 @@ void ConfirmationActivity::onEnter() {
   // Both texts live inside the dialog: the heading as its caption and the
   // subject (a book title) as the wrapping headline beneath it. No
   // pre-truncation — the dialog wraps both to its own width.
-  // The two options are the way out; no extra Cancel pill under a custom label.
-  confirmPopup.setAutoCancelRow(false);
   // A confirmation is a clean page, never an overlay on the host's sheet.
   confirmPopup.setVeil(false);
   const char* options[] = {
