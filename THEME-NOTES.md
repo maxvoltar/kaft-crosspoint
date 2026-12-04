@@ -64,6 +64,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   flat tones (`CROSSPOINT_GRAY_UI_FULL_TONE` in `platformio.ini`;
   `GfxRenderer::tintGray`). Full-tone grays add gray copies to cover
   thumbnails, so thumbnail cache files are bigger.
+- UI sizes (design px): status bar 50 (padding 16, row 18), title frame 56
+  below it (`headerHeight`), tab bar 72 (padding 16, items 40, icon 24).
 - Bottom tab bar (touch only): `src/components/NavTabBar.cpp`. The theme says
   whether there is a bar (`BaseTheme::navBarHeight`, Kaft overrides it);
   screens report their tab with `Activity::navTab()`; list screens leave room
@@ -85,6 +87,19 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   the "touch reader controls" tile of the generic sheet is left out on Kaft.
   The veil needs a gray frame, so the simulator (none) shows no veil. Sleep now
   goes through `enterDeepSleep` / `ActivityManager::goToSleep` from main's loop.
+- Option picker (Figma "Settings - option picker"): a theme hook
+  (`BaseTheme::hasOptionPicker`, `layoutOptionPicker`, `drawOptionPicker`;
+  Kaft in `kaft/KaftOptionPicker.cpp`). `OptionPopup` keeps input, scrolling
+  and hit rects, so every picker and `ConfirmationActivity` gets the bottom
+  sheet; other themes keep the FreeInkUI dialog. The dark pill is the current
+  value; the button cursor is a 2 px outline around a pill (hidden by "Hide
+  Selection Until Button Press", but a finger press shows it). A Cancel pill is
+  added to pick-one lists that have no Cancel option and no message
+  (`OptionPopup::setAutoCancelRow(false)` opts out). The 30% veil above the
+  sheet is applied once per show and again only when the host cleared the page
+  (`GfxRenderer::clearCount`). Fonts: Allo 18 bold title, 12 gray subtitle, 15
+  body, 15 bold pills (Medium is drawn Bold). The Wi-Fi save/forget prompts are
+  still their own screen.
 - Built with `-DOMIT_FONTS`: only the 14 pt Noto Sans reading face is built
   in, as a fallback for when no .ttf font is available, and the 12/16/18 ids
   draw it (`src/main.cpp`). Without a .ttf font, reader size changes do

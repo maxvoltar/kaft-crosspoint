@@ -26,13 +26,13 @@ struct Layout {
 
 Layout layoutFor(const GfxRenderer& renderer) {
   const Rect area = UITheme::getContentArea(renderer);
-  const int padding = designToLogical(renderer, 8);
+  const int padding = designToLogical(renderer, 16);
   Layout l{};
   l.barH = GUI.navBarHeight(renderer);
   l.barY = renderer.getScreenHeight() - l.barH;
-  l.itemH = designToLogical(renderer, 44);
+  l.itemH = designToLogical(renderer, 40);
   l.itemY = l.barY + (l.barH - l.itemH) / 2;
-  l.icon = designToLogical(renderer, 28);
+  l.icon = designToLogical(renderer, 24);
   l.radius = designToLogical(renderer, 8);
   l.left = area.x + padding;
   l.right = area.x + area.width - padding;

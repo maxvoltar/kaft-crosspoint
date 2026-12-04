@@ -821,7 +821,10 @@ bool GfxRenderer::beginGrayFrame() const {
     grayLevelsApplied_ = true;
     display.setGray16Levels(kGrayUiLevels);
   }
-  if (!grayInkCurrent_) memset(grayInk_, GRAY_FOLLOWS_FB, pixels);
+  if (!grayInkCurrent_) {
+    memset(grayInk_, GRAY_FOLLOWS_FB, pixels);
+    ++inkResetCount_;
+  }
   grayInkCurrent_ = false;
   grayFrameActive_ = true;
   return true;
@@ -2579,6 +2582,7 @@ static unsigned long start_ms = 0;
 
 void GfxRenderer::clearScreen(const uint8_t color) const {
   start_ms = millis();
+  ++inkResetCount_;
   if (_stripActive) {
     // Clear only the active band's scratch, not the shared framebuffer.
     memset(_stripBuf, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
@@ -2640,6 +2644,7 @@ bool GfxRenderer::glyphIntersectsStrip(int x0, int y0, int x1, int y1) const {
 
 void GfxRenderer::invertScreen() const {
 #if CROSSPOINT_GRAY_UI
+  ++inkResetCount_;
   if (grayFrameActive_) memset(grayInk_, GRAY_FOLLOWS_FB, static_cast<size_t>(panelWidth) * panelHeight);
   grayInkCurrent_ = false;
 #endif
@@ -3649,6 +3654,7 @@ void GfxRenderer::restoreBwBuffer(const bool resyncPanelBaseline) {
     memcpy(frameBuffer + offset, bwBufferChunks[i], chunkSize);
   }
 #if CROSSPOINT_GRAY_UI
+  ++inkResetCount_;  // the page under any overlay was replaced
   if (grayInkStored_) {
     memcpy(grayInk_, grayInkStore_, static_cast<size_t>(panelWidth) * panelHeight);
     if (!grayFrameActive_) grayInkCurrent_ = true;

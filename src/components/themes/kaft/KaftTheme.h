@@ -11,8 +11,11 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  // Shared anchor for every header band, including the cover-grid
                                  // home's status band; roomy enough that the strip clears the edge.
                                  .topPadding = 10,
-                                 .batteryBarHeight = 20,
-                                 .headerHeight = 84,
+                                 // Title row centring: the status bar (67) less the title frame's
+                                 // 16 design px bottom padding (21), less topPadding.
+                                 .batteryBarHeight = 36,
+                                 // Status bar 50 + title frame 56 design px, less topPadding.
+                                 .headerHeight = 131,
                                  .verticalSpacing = 16,
                                  .previewPadding = 12,
                                  .previewHeightPercent = 30,
@@ -38,7 +41,7 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .tabBarHeight = 48,
                                  .scrollBarWidth = 4,
                                  .scrollBarRightOffset = 5,
-                                 .homeTopPadding = 56,
+                                 .homeTopPadding = 67,  // under the 50 design px status bar
                                  .homeCoverHeight = 226,
                                  .homeCoverTileHeight = 242,
                                  .homeRecentBooksCount = 1,
@@ -82,6 +85,10 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .capsuleRadius = 6};
 }  // namespace KaftMetrics
 
+// The light button plate shared by the frontlight panel and the option picker
+// (KaftControlCenter.cpp).
+void kaftPlate(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right, bool dark);
+
 class KaftTheme : public BaseTheme {
  public:
   // Component drawing methods
@@ -114,4 +121,10 @@ class KaftTheme : public BaseTheme {
                            ControlCenterLayout& layout) const override;
   void drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& spec, const ControlCenterLayout& layout,
                          const ControlCenterState& state, bool veil) const override;
+  // Figma "Settings - option picker" (KaftOptionPicker.cpp).
+  bool hasOptionPicker() const override { return true; }
+  void layoutOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec& spec,
+                          OptionPickerLayout& layout) const override;
+  void drawOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec& spec, const OptionPickerLayout& layout,
+                        bool veil) const override;
 };

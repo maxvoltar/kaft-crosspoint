@@ -9,6 +9,7 @@
 
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "components/FocusVisibility.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 
@@ -30,6 +31,7 @@ class OptionPopup {
             std::function<void(int)> onSelect) {
     title = I18N.get(titleId);
     headline.clear();
+    message.clear();
     ownedStrings.resize(optionCount);
     for (int i = 0; i < optionCount; i++) {
       ownedStrings[i] = I18N.get(optionIds[i]);
@@ -41,6 +43,7 @@ class OptionPopup {
             std::function<void(int)> onSelect) {
     title = titleStr;
     headline.clear();
+    message.clear();
     ownedStrings.resize(optionCount);
     for (int i = 0; i < optionCount; i++) {
       ownedStrings[i] = options[i];
@@ -59,14 +62,29 @@ class OptionPopup {
   // Message dialog: a wrapped body under the (optional) title, like the
   // Wi-Fi forget-network prompt. Pass an empty title for a message-only look.
   void showMessage(const char* titleStr, const char* messageStr, const char* const* options, int optionCount,
-                   int currentIndex, std::function<void(int)> onSelect) {
-    show(titleStr, options, optionCount, currentIndex, std::move(onSelect));
+                   int currentIndex, std::function<void(int)> onSelect) {  // currentIndex -1: none current, cursor on 0
+    title = titleStr;
+    headline.clear();
     message = messageStr ? messageStr : "";
+    ownedStrings.resize(optionCount);
+    for (int i = 0; i < optionCount; i++) {
+      ownedStrings[i] = options[i];
+    }
+    activate(currentIndex, std::move(onSelect));
   }
+
+  // The themed picker adds a Cancel row to pick-one lists; call before show()
+  // when the options already have their own way out (a custom cancel label).
+  // Sticky: stays in effect for later show() calls on this popup.
+  void setAutoCancelRow(bool enabled) { autoCancel = enabled; }
+  // Skip the dark veil over the host's page (a host that draws a blank screen).
+  // Sticky: stays in effect for later show() calls on this popup.
+  void setVeil(bool enabled) { veilEnabled = enabled; }
 
   void show(StrId titleId, std::vector<std::string> options, int currentIndex, std::function<void(int)> onSelect) {
     title = I18N.get(titleId);
     headline.clear();
+    message.clear();
     ownedStrings = std::move(options);
     activate(currentIndex, std::move(onSelect));
   }
@@ -108,6 +126,7 @@ class OptionPopup {
             const freeink::ui::Interaction& hit = interactions.publishedData()[idx];
             if (hit.action == ACTION_OPTION && selectedIndex != hit.value) {
               selectedIndex = hit.value;
+              pressShown = true;
               requestUpdate();
             }
           }
@@ -134,6 +153,7 @@ class OptionPopup {
                      const std::function<void()>& requestUpdate) {
     if (!active) return false;
     const int count = static_cast<int>(ownedStrings.size());
+    if (previous || next) pressShown = false;
     if (previous) {
       selectedIndex = (selectedIndex - 1 + count) % count;
       pendingScroll = 0;
@@ -160,8 +180,11 @@ class OptionPopup {
 
   bool processRender(GfxRenderer& renderer, const MappedInputManager& input) const {
     if (!active) return false;
-    const auto popupLabels = input.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-    GUI.drawButtonHints(renderer, popupLabels.btn1, popupLabels.btn2, popupLabels.btn3, popupLabels.btn4);
+    // The themed sheet covers the hint strip; physical keys need no labels.
+    if (!GUI.hasOptionPicker()) {
+      const auto popupLabels = input.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+      GUI.drawButtonHints(renderer, popupLabels.btn1, popupLabels.btn2, popupLabels.btn3, popupLabels.btn4);
+    }
     render(renderer);
     renderer.displayBuffer();
     return true;
@@ -191,8 +214,12 @@ class OptionPopup {
     interactions.beginPublishCycle();
     fui::Frame<INTERACTION_CAPACITY> frame(target, device, noInput, interactions);
 
-    const auto& metrics = UITheme::getInstance().getMetrics();
     const int count = static_cast<int>(ownedStrings.size());
+    if (GUI.hasOptionPicker()) {
+      renderThemed(renderer, frame, count);
+      return;
+    }
+    const auto& metrics = UITheme::getInstance().getMetrics();
     fui::DialogOption options[MAX_VISIBLE_OPTIONS];
 
     fui::OptionDialogProps props;
@@ -310,22 +337,88 @@ class OptionPopup {
   static constexpr freeink::ui::ActionId ACTION_OPTION = 1;
   static constexpr freeink::ui::ActionId ACTION_CHROME = 2;
 
+  // Themed sheet: the theme lays out and draws, this keeps scroll, hits and the veil.
+  template <typename FrameT>
+  void renderThemed(const GfxRenderer& renderer, FrameT& frame, const int count) const {
+    namespace fui = freeink::ui;
+    BaseTheme::OptionPickerSpec spec;
+    spec.title = !title.empty() ? title.c_str() : (!headline.empty() ? headline.c_str() : nullptr);
+    spec.subtitle = !title.empty() && !headline.empty() ? headline.c_str() : nullptr;
+    spec.message = message.empty() ? nullptr : message.c_str();
+    spec.options = ownedStrings.data();
+    spec.optionCount = count;
+    spec.current = currentValue;
+    BaseTheme::OptionPickerLayout layout;
+    GUI.layoutOptionPicker(renderer, spec, layout);
+
+    const int visibleCount = std::clamp(layout.visible, 1, std::min(count, MAX_VISIBLE_OPTIONS));
+    const bool follow = followSelection.exchange(false);
+    const int selected = selectedIndex.load();
+    if (follow) firstOption = fui::listTopIndexFor(selected, firstOption, visibleCount, count);
+    const int scroll = std::clamp(pendingScroll.exchange(0), -count, count);
+    firstOption = std::clamp(firstOption + scroll, 0, count - visibleCount);
+    visibleOptions = visibleCount;
+    spec.first = firstOption;
+    // The cursor outline follows the focus setting; a finger's press shows it too.
+    spec.cursor = !focusvis::hidden() || pressShown ? selected : -1;
+
+    const auto fr = [](const Rect& r) {
+      return fui::Rect{fui::clampI16(r.x), fui::clampI16(r.y), fui::clampI16(r.width), fui::clampI16(r.height)};
+    };
+    // Chrome guard first, options after: route() scans newest-first.
+    frame.hit(fr(layout.sheet), ACTION_CHROME, 0, fui::InputTouch);
+    for (int row = 0; row < visibleCount; ++row) {
+      frame.hit(fr(layout.option[row]), ACTION_OPTION, static_cast<int16_t>(firstOption + row), fui::InputTouch);
+    }
+
+    // The veil is not repeatable: apply it once, and again only when the host
+    // cleared the page under the popup.
+    const bool veil = veilEnabled && (!veiled || renderer.inkResetCount() != veilInkResetCount);
+    GUI.drawOptionPicker(renderer, spec, layout, veil);
+    veiled = renderer.isGrayFrame();
+    veilInkResetCount = renderer.inkResetCount();
+    interactions.publish();
+    uiReady = true;
+  }
+
   void confirmSelection() {
     active = false;
+    // The appended Cancel row only dismisses.
+    if (cancelRow && selectedIndex.load() == currentCount()) {
+      onSelectCallback = nullptr;
+      return;
+    }
     // A selection can open another popup, for example to display an error.
     auto callback = std::move(onSelectCallback);
     if (callback) callback(selectedIndex.load());
   }
 
+  int currentCount() const { return static_cast<int>(ownedStrings.size()) - (cancelRow ? 1 : 0); }
+
   void activate(int currentIndex, std::function<void(int)> onSelect) {
+    cancelRow = false;
+    // Themed picker: pick-one lists get a Cancel pill for touch (messages and
+    // lists that already hold a Cancel option do not).
+    if (GUI.hasOptionPicker() && autoCancel && message.empty() && ownedStrings.size() >= 2) {
+      const char* cancel = tr(STR_CANCEL);
+      const bool has = std::any_of(ownedStrings.begin(), ownedStrings.end(),
+                                   [&](const std::string& o) { return o == cancel; });
+      if (!has) {
+        ownedStrings.emplace_back(cancel);
+        cancelRow = true;
+      }
+    }
     const int count = static_cast<int>(ownedStrings.size());
+    const int real = currentCount();
+    currentValue = currentIndex >= 0 && currentIndex < real ? currentIndex : -1;
+    veiled = false;
+    pressShown = false;
     selectedIndex = currentIndex >= 0 && currentIndex < count ? currentIndex : 0;
     firstOption = 0;
     visibleOptions = 1;
     pendingScroll = 0;
     followSelection = true;
     onSelectCallback = std::move(onSelect);
-    message.clear();
     uiReady = false;
     active = count > 0;
   }
@@ -335,6 +428,13 @@ class OptionPopup {
   std::string headline;
   std::string message;
   std::vector<std::string> ownedStrings;
+  bool cancelRow = false;     // ownedStrings ends with the appended Cancel
+  bool autoCancel = true;
+  bool veilEnabled = true;
+  int currentValue = -1;      // the option marked as current (-1 = none)
+  std::atomic<bool> pressShown{false};
+  mutable bool veiled = false;
+  mutable uint32_t veilInkResetCount = 0;
   std::atomic<int> selectedIndex{0};
   // Only rendering moves the viewport; input queues scroll/follow requests.
   mutable int firstOption = 0;

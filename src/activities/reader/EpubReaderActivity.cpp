@@ -1640,7 +1640,8 @@ bool EpubReaderActivity::handleLoadFailure() {
   }
   const char* options[2] = {I18N.get(offerSync ? StrId::STR_CLOCK_SYNC_NOW : StrId::STR_OK_BUTTON),
                             I18N.get(StrId::STR_OK_BUTTON)};
-  loadFailurePopup.showMessage("", I18N.get(msg), options, offerSync ? 2 : 1, 0, [this, offerSync](const int index) {
+  loadFailurePopup.setVeil(false);  // drawn on a blank screen
+  loadFailurePopup.showMessage("", I18N.get(msg), options, offerSync ? 2 : 1, -1, [this, offerSync](const int index) {
     if (offerSync && index == 0) {
       beginLoanTimeSync();
       return;

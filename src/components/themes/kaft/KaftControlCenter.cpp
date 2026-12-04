@@ -17,34 +17,7 @@
 namespace {
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
-constexpr int PLATE_LEVEL = 1;  // #d0cec9 on #dcdad5
-
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
-
-// A rounded plate in black (`dark`) or the light button gray. Gray frames draw
-// black for smooth corners, then tint it to the design's gray.
-void plate(const GfxRenderer& r, const Rect& rc, const int radius, const bool left, const bool right,
-           const bool dark) {
-  if (rc.width <= 0) return;
-  const bool round = left || right;
-#if CROSSPOINT_GRAY_UI
-  if (r.isGrayFrame()) {
-    if (round) {
-      r.fillRoundedRect(rc.x, rc.y, rc.width, rc.height, radius, left, right, left, right, Color::Black);
-    } else {
-      r.fillRect(rc.x, rc.y, rc.width, rc.height, true);
-    }
-    if (!dark) r.tintGray(rc.x, rc.y, rc.width, rc.height, PLATE_LEVEL);
-    return;
-  }
-#endif
-  const Color color = dark ? Color::Black : Color::LightGray;
-  if (round) {
-    r.fillRoundedRect(rc.x, rc.y, rc.width, rc.height, radius, left, right, left, right, color);
-  } else {
-    r.fillRectDither(rc.x, rc.y, rc.width, rc.height, color);
-  }
-}
 
 void icon(const GfxRenderer& r, const uint8_t* mask, const Rect& rc, const bool ink) {
   const int s = D(r, 24);
@@ -74,6 +47,33 @@ void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const in
 }
 }  // namespace
 
+constexpr int KAFT_PLATE_LEVEL = 1;  // #d0cec9 on #dcdad5
+
+// A rounded plate in black (`dark`) or the light button gray. Gray frames draw
+// black for smooth corners, then tint it to the design's gray.
+void kaftPlate(const GfxRenderer& r, const Rect& rc, const int radius, const bool left, const bool right,
+               const bool dark) {
+  if (rc.width <= 0) return;
+  const bool round = left || right;
+#if CROSSPOINT_GRAY_UI
+  if (r.isGrayFrame()) {
+    if (round) {
+      r.fillRoundedRect(rc.x, rc.y, rc.width, rc.height, radius, left, right, left, right, Color::Black);
+    } else {
+      r.fillRect(rc.x, rc.y, rc.width, rc.height, true);
+    }
+    if (!dark) r.tintGray(rc.x, rc.y, rc.width, rc.height, KAFT_PLATE_LEVEL);
+    return;
+  }
+#endif
+  const Color color = dark ? Color::Black : Color::LightGray;
+  if (round) {
+    r.fillRoundedRect(rc.x, rc.y, rc.width, rc.height, radius, left, right, left, right, color);
+  } else {
+    r.fillRectDither(rc.x, rc.y, rc.width, rc.height, color);
+  }
+}
+
 void KaftTheme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
                                     ControlCenterLayout& layout) const {
   layout = ControlCenterLayout();
@@ -86,7 +86,7 @@ void KaftTheme::layoutControlCenter(const GfxRenderer& renderer, const ControlCe
   const int gap = D(renderer, 8);
   const int seam = D(renderer, 2);
 
-  int y = D(renderer, 34) + BoardConfig::ACTIVE.headerOffsetY + gap;
+  int y = D(renderer, 50) + BoardConfig::ACTIVE.headerOffsetY;  // directly under the status bar
   const bool want[2] = {spec.brightness, spec.warmth};
   for (int i = 0; i < 2; ++i) {
     if (!want[i]) continue;
@@ -132,9 +132,9 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
   for (int i = 0; i < 2; ++i) {
     if (layout.track[i].width <= 0) continue;
     const auto& tr = layout.track[i];
-    plate(renderer, layout.minus[i], radius, true, false, false);
-    plate(renderer, tr, radius, false, false, false);
-    plate(renderer, layout.plus[i], radius, false, true, false);
+    kaftPlate(renderer, layout.minus[i], radius, true, false, false);
+    kaftPlate(renderer, tr, radius, false, false, false);
+    kaftPlate(renderer, layout.plus[i], radius, false, true, false);
     const int fill = tr.width * std::clamp(state.percent[i], 0, 100) / 100;
     if (fill > 0) renderer.fillRect(tr.x, tr.y, fill, tr.height, true);
     trackText(renderer, tr, i == 0 ? tr(STR_BRIGHTNESS) : tr(STR_WARMTH), state.percent[i]);
@@ -142,13 +142,9 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
     icon(renderer, icon_cc_plus_mask, layout.plus[i], true);
     const auto& tg = layout.toggle[i];
     if (tg.width > 0) {
-      // On is the gray plate of the design; off is an outline.
-      if (state.toggleOn[i]) {
-        plate(renderer, tg, radius, true, true, false);
-      } else {
-        renderer.drawRoundedRect(tg.x, tg.y, tg.width, tg.height, 2, radius, true);
-      }
-      icon(renderer, rowIcon[i], tg, true);
+      // On: black plate, paper icon. Off: the gray plate, like the tiles.
+      kaftPlate(renderer, tg, radius, true, true, state.toggleOn[i]);
+      icon(renderer, rowIcon[i], tg, !state.toggleOn[i]);
     }
   }
 
@@ -158,7 +154,7 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
                                              orient[state.orientation & 3],
                                              state.tileOn[CC_TILE_BLUETOOTH] ? icon_bluetooth_mask : icon_bluetoothOff_mask};
   for (int i = 0; i < spec.tileCount; ++i) {
-    plate(renderer, layout.tile[i], radius, true, true, state.tileOn[i]);
+    kaftPlate(renderer, layout.tile[i], radius, true, true, state.tileOn[i]);
     icon(renderer, tileIcon[i], layout.tile[i], !state.tileOn[i]);
   }
 

@@ -357,6 +357,31 @@ class BaseTheme {
   // is not repeatable).
   virtual void drawControlCenter(GfxRenderer&, const ControlCenterSpec&, const ControlCenterLayout&,
                                  const ControlCenterState&, bool /*veil*/) const {}
+  // Designed option picker (bottom sheet). A theme that returns true from
+  // hasOptionPicker() lays out and draws the sheet; OptionPopup keeps the
+  // input, scrolling and hit registration. Other themes keep fui::optionDialog.
+  static constexpr int OPTION_PICKER_MAX_ROWS = 16;
+  struct OptionPickerSpec {
+    const char* title = nullptr;     // semibold, centred
+    const char* subtitle = nullptr;  // gray, under the title
+    const char* message = nullptr;   // wrapped body
+    const std::string* options = nullptr;
+    int optionCount = 0;
+    int first = 0;     // first visible option (draw only)
+    int current = -1;  // the current value, drawn as the dark pill
+    int cursor = -1;   // focused option, drawn as an outline (-1 = none)
+  };
+  struct OptionPickerLayout {
+    Rect sheet;
+    Rect option[OPTION_PICKER_MAX_ROWS];
+    int visible = 0;
+  };
+  virtual bool hasOptionPicker() const { return false; }
+  virtual void layoutOptionPicker(const GfxRenderer&, const OptionPickerSpec&, OptionPickerLayout&) const {}
+  // `veil` darkens everything above the sheet (first gray frame only: it is
+  // not repeatable).
+  virtual void drawOptionPicker(const GfxRenderer&, const OptionPickerSpec&, const OptionPickerLayout&,
+                                bool /*veil*/) const {}
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;

@@ -191,6 +191,7 @@ class GfxRenderer {
   // a ring from `innerRadius`, 0 = disc) just drawn in `ink` around (cx, cy).
   void grayArcEdge(int radius, int innerRadius, int cx, int cy, int xDir, int yDir, int ink) const;
 #endif
+  mutable uint32_t inkResetCount_ = 0;
   mutable int clipLeft_ = 0;
   mutable int clipTop_ = 0;
   mutable int clipRight_ = 32767;
@@ -566,6 +567,9 @@ class GfxRenderer {
  public:
   int getFontAscenderSize(int fontId) const;
   int getLineHeight(int fontId) const;
+  // Counts whole-page gray ink resets (clearScreen, invertScreen, restoreBwBuffer, a
+  // gray frame starting on stale ink): lets an overlay tell that the page under it was redrawn.
+  uint32_t inkResetCount() const { return inkResetCount_; }
   // Explicit line spacing scales font size; the one-argument form returns font metrics.
   int getLineHeight(int fontId, float compression) const;
   std::string truncatedText(int fontId, const char* text, int maxWidth,

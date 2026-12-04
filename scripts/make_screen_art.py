@@ -57,6 +57,7 @@ STATUS_ICONS = [
     ("icon_batteryCharging_mask", "battery-charging"),
     ("icon_wifi66_mask", "wifi-66"),
     ("icon_wifi00_mask", "wifi-00"),
+    ("icon_wifiOff_mask", "wifi-off"),
     ("icon_bluetooth_mask", "bluetooth"),
     ("icon_bluetoothDisconnected_mask", "bluetooth-disconnected"),
     ("icon_bluetoothOff_mask", "bluetooth-off"),

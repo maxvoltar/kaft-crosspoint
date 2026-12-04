@@ -18,6 +18,7 @@
 #include "KaftTheme.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
+#include "components/icons/controlCenterIcons.h"
 #include "components/icons/statusBarIcons.h"
 #include "fontIds.h"
 
@@ -30,7 +31,12 @@ constexpr int ITEM_GAP = 11;   // 8
 constexpr int ICON_GAP = 8;    // 6, battery to its percentage
 constexpr int SLASH_GAP = 3;   // 2, around the "/" of the page count
 constexpr int SEGMENT_GAP = 3; // 2, chapter mark in the progress bar
-constexpr int HEADER_STRIP = 26;
+// UI status bar (Figma "Status Bar", Variant=UI): 50 Figma px tall, 16 padding on
+// every side around the 18 px row. The band starts at HEADER_STATUS_TOP, so its
+// strip is what is left of the 50 below that.
+constexpr int HEADER_PAD = 21;  // 16
+constexpr int HEADER_BAR = 67;  // 50
+constexpr int HEADER_STRIP = HEADER_BAR - BaseTheme::HEADER_STATUS_TOP;
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
 // Panel gray levels (0 paper .. 15 ink) closest to the design's colours.
@@ -250,7 +256,7 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
 int KaftTheme::headerStatusRowStrip() const { return HEADER_STRIP; }
 
 int KaftTheme::navBarHeight(const GfxRenderer& renderer) const {
-  return gpio.hasTouch() ? designToLogical(renderer, 60) : 0;
+  return gpio.hasTouch() ? designToLogical(renderer, 72) : 0;
 }
 
 void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::ui::Rect& band) const {
@@ -258,9 +264,9 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
   int t, r, b, l;
   renderer.getOrientedViewableTRBL(&t, &r, &b, &l);
   const int cornerInset = std::max(0, corner - std::min(l, r));
-  const int x0 = band.x + PAD + cornerInset;
-  const int x1 = band.x + band.width - PAD - cornerInset;
-  const int rowY = band.y + (HEADER_STRIP - ROW) / 2;
+  const int x0 = band.x + HEADER_PAD + cornerInset;
+  const int x1 = band.x + band.width - HEADER_PAD - cornerInset;
+  const int rowY = band.y + HEADER_PAD - BaseTheme::HEADER_STATUS_TOP;
   const int top = textTop(renderer, rowY + ROW / 2);
 
   int left = x0;
@@ -278,17 +284,23 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
     drawText(renderer, band.x + (band.width - textWidth(renderer, clock)) / 2, top, clock);
   }
 
-  // Right: Wi-Fi (hidden while the radio is off), then Bluetooth (hidden
-  // while the page turner is off; the disconnected glyph while it waits
-  // for a remote).
+  // From the right edge: night mode (only while on), Bluetooth (page turner),
+  // then Wi-Fi. The radios show an off glyph while off.
   int right = x1;
-  const auto ble = bleturner::status();
-  if (ble.compiledIn && ble.running) {
-    right -= drawIcon(renderer, ble.connected ? icon_bluetooth_mask : icon_bluetoothDisconnected_mask, right, rowY,
-                      true);
+  if (SETTINGS.screenInverted) {
+    right -= drawIcon(renderer, icon_cc_moon_mask, right, rowY, true);
     right -= ITEM_GAP;
   }
-  if (WiFi.getMode() != WIFI_MODE_NULL) {
-    drawIcon(renderer, WiFi.status() == WL_CONNECTED ? icon_wifi66_mask : icon_wifi00_mask, right, rowY, true);
+  const auto ble = bleturner::status();
+  if (ble.compiledIn) {
+    const uint8_t* bleIcon = !ble.running    ? icon_bluetoothOff_mask
+                             : ble.connected ? icon_bluetooth_mask
+                                             : icon_bluetoothDisconnected_mask;
+    right -= drawIcon(renderer, bleIcon, right, rowY, true);
+    right -= ITEM_GAP;
   }
+  const uint8_t* wifiIcon = WiFi.getMode() == WIFI_MODE_NULL    ? icon_wifiOff_mask
+                            : WiFi.status() == WL_CONNECTED ? icon_wifi66_mask
+                                                            : icon_wifi00_mask;
+  drawIcon(renderer, wifiIcon, right, rowY, true);
 }
