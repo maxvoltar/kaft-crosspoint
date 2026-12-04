@@ -18,7 +18,7 @@
 #include "components/themes/BaseTheme.h"
 #include "components/themes/lyra/Lyra3CoversTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
-#include "components/themes/next/NextTheme.h"
+#include "components/themes/kaft/KaftTheme.h"
 #include "components/themes/roundedraff/RoundedRaffTheme.h"
 
 UITheme UITheme::instance;
@@ -71,15 +71,15 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       currentTheme = std::make_unique<Lyra3CoversTheme>();
       currentMetrics = &Lyra3CoversMetrics::values;
       break;
-    case CrossPointSettings::UI_THEME::NEXT: {
-      auto theme = makeUniqueNoThrow<NextTheme>();
+    case CrossPointSettings::UI_THEME::KAFT: {
+      auto theme = makeUniqueNoThrow<KaftTheme>();
       if (!theme) {
-        LOG_ERR("UI", "OOM: Next theme");
+        LOG_ERR("UI", "OOM: Kaft theme");
         return;
       }
       currentTheme = std::move(theme);
-      currentMetrics = &NextMetrics::values;
-      LOG_DBG("UI", "Using Next theme");
+      currentMetrics = &KaftMetrics::values;
+      LOG_DBG("UI", "Using Kaft theme");
       break;
     }
   }

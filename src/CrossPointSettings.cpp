@@ -105,6 +105,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   if (uiFontFamilyName[0] != '\0') {
     doc["uiFontFamilyName"] = uiFontFamilyName;
   }
+  if (uiFontScale != 100) doc["uiFontScale"] = uiFontScale;
   // Dictionary folder name — uses dynamic getter/setter in SettingsList, save manually
   if (dictionaryName[0] != '\0') {
     doc["dictionaryName"] = dictionaryName;
@@ -293,6 +294,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   const char* ufn = doc["uiFontFamilyName"] | "";
   strncpy(uiFontFamilyName, ufn, sizeof(uiFontFamilyName) - 1);
   uiFontFamilyName[sizeof(uiFontFamilyName) - 1] = '\0';
+  const int storedUiScale = doc["uiFontScale"] | 100;
+  uiFontScale = static_cast<uint8_t>(std::clamp(storedUiScale - storedUiScale % 5, 75, 125));
   if (sdFontFamilyName[0] == '\0') {
     switch (storedFontFamily) {
       case LEGACY_NOTOSERIF:

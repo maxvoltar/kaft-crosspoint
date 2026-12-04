@@ -4,8 +4,8 @@
 
 class GfxRenderer;
 
-// Next theme metrics (zero runtime cost)
-namespace NextMetrics {
+// Kaft theme metrics (zero runtime cost)
+namespace KaftMetrics {
 constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .batteryHeight = 12,
                                  // Shared anchor for every header band, including the cover-grid
@@ -80,9 +80,9 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .controlRadius = 6,
                                  .sheetRadius = 6,
                                  .capsuleRadius = 6};
-}  // namespace NextMetrics
+}  // namespace KaftMetrics
 
-class NextTheme : public BaseTheme {
+class KaftTheme : public BaseTheme {
  public:
   // Component drawing methods
   void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,

@@ -173,7 +173,10 @@ void SettingsActivity::rebuildSettings() {
     }
     const bool isUiTheme = setting.nameId == StrId::STR_UI_THEME;
     settings.push_back(std::move(setting));
-    if (isUiTheme) addAction(SettingsSection::Display, StrId::STR_UI_FONT, SettingAction::UiFont);
+    if (isUiTheme) {
+      addAction(SettingsSection::Display, StrId::STR_UI_FONT, SettingAction::UiFont);
+      addAction(SettingsSection::Display, StrId::STR_UI_FONT_SIZE, SettingAction::UiFontScale);
+    }
   }
 
   if (section == SettingsSection::Controls && controlsGroup == ControlsGroup::Front) {
@@ -535,6 +538,36 @@ void SettingsActivity::toggleSelectedSetting() {
         requestUpdate();
         return;
       }
+      case SettingAction::UiFontScale: {
+        std::vector<std::string> options;
+        for (int pct = 75; pct <= 125; pct += 5) options.push_back(std::to_string(pct) + "%");
+        optionPopup.show(StrId::STR_UI_FONT_SIZE, std::move(options), (SETTINGS.uiFontScale - 75) / 5,
+                         [this](const int idx) {
+                           const auto pct = static_cast<uint8_t>(75 + idx * 5);
+                           const uint8_t previous = SETTINGS.uiFontScale;
+                           if (pct == previous) return;
+                           SETTINGS.uiFontScale = pct;
+                           {
+                             RenderLock lock;
+                             char active[sizeof(SETTINGS.uiFontFamilyName)];
+                             snprintf(active, sizeof(active), "%s", sdFontSystem.activeUiFontName());
+                             if (!sdFontSystem.applyUiFont(renderer, active)) {
+                               SETTINGS.uiFontScale = previous;
+                               sdFontSystem.applyUiFont(renderer, active);
+                               resetUi();
+                               const char* const errorOptions[] = {tr(STR_OK_BUTTON)};
+                               optionPopup.showMessage("", tr(STR_UI_FONT_LOAD_FAILED), errorOptions, 1, 0, nullptr);
+                               redrawFontPopupBackground = true;
+                               return;
+                             }
+                             resetUi();
+                           }
+                           SETTINGS.saveToFile();
+                           rebuildSettings();
+                         });
+        requestUpdate();
+        return;
+      }
       case SettingAction::Plugins: {
         static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED, StrId::STR_CANCEL};
         optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 3, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
@@ -625,6 +658,7 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
     const char* name = sdFontSystem.activeUiFontName();
     return name[0] == '\0' ? tr(STR_DEFAULT_VALUE) : name;
   }
+  if (setting.action == SettingAction::UiFontScale) return std::to_string(SETTINGS.uiFontScale) + "%";
   if (setting.action == SettingAction::Plugins) return SETTINGS.pluginsEnabled ? tr(STR_ENABLED) : tr(STR_DISABLED);
   if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     // Guard like the valueGetter branch below: a corrupt/migrated settings

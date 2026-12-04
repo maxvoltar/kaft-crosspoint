@@ -2260,6 +2260,22 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     if (absoluteImageGrayscale || BoardConfig::isEegoA4()) renderStatusBar();
   };
 
+#if CROSSPOINT_GRAY_UI
+  // Theme branch experiment: a text page goes out as one gray frame, as the
+  // menus do, so its edges and the status bar get the UI's gray levels
+  // instead of the B/W base plus overlay below.
+  if (needsTextGrayscale && !page->hasImages() && renderer.beginGrayFrame()) {
+    pageShownWithGrays = true;  // the stored B/W page lacks the grays: redraw after overlays
+    drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
+    page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
+    renderStatusBar();
+    ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
+    renderer.endGrayFrame();
+    LOG_DBG("ERS", "Page render (gray frame): total=%lums", millis() - t0);
+    return;
+  }
+#endif
+
   if (pageHasImagesNeedingDecode) {
     page->renderWithImagePlaceholders(renderer, fontId, orientedMarginLeft, orientedMarginTop);
     renderStatusBar();

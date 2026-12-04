@@ -1,7 +1,9 @@
 #pragma once
 
+#include <EpdFontFamily.h>
 #include <Epub/blocks/TextBlock.h>
 #include <HalStorage.h>  // HalFile (kept open for streamed TTFs)
+#include <ScaledFont.h>
 #include <SdCardFontManager.h>
 #include <SdCardFontRegistry.h>
 #include <VectorFontSupport.h>
@@ -13,6 +15,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -150,6 +153,12 @@ class SdCardFontSystem {
   SdCardFontManager uiCpfonts_;
   int cpfontUiIds_[3] = {};
   const EpdFontFamily* builtinUiFonts_[3] = {};
+  // Built-in UI faces resized to SETTINGS.uiFontScale; unused at 100%.
+  std::vector<std::unique_ptr<ScaledFont>> scaledUiFaces_;
+  std::optional<EpdFontFamily> scaledUiFamilies_[3];
+  uint8_t scaledUiPercent_ = 100;
+  const EpdFontFamily* builtinUiFont(size_t slot) const;
+  void rebuildScaledUiFonts(GfxRenderer& renderer);
   char activeUiFontName_[SdCardFontRegistry::FAMILY_NAME_CAPACITY] = "";
   std::atomic<bool> registryDirty_{false};
 

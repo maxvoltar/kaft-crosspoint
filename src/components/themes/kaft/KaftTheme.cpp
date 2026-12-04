@@ -1,4 +1,4 @@
-#include "NextTheme.h"
+#include "KaftTheme.h"
 
 #include <FreeInkUIGfxRenderer.h>
 #include <GfxRenderer.h>
@@ -66,28 +66,28 @@ const uint8_t* iconForName(UIIcon icon) {
 }
 }  // namespace
 
-void NextTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel) const {
-  const int contentWidth = std::max(0, rect.width - NextMetrics::values.contentSidePadding * 2);
+void KaftTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel) const {
+  const int contentWidth = std::max(0, rect.width - KaftMetrics::values.contentSidePadding * 2);
 
   int labelWidth = contentWidth;
   if (rightLabel) {
     auto truncatedRightLabel = renderer.truncatedText(SMALL_FONT_ID, rightLabel, contentWidth, EpdFontFamily::REGULAR);
     const int rightLabelWidth = renderer.getTextWidth(SMALL_FONT_ID, truncatedRightLabel.c_str());
-    renderer.drawText(SMALL_FONT_ID, rect.x + rect.width - NextMetrics::values.contentSidePadding - rightLabelWidth,
+    renderer.drawText(SMALL_FONT_ID, rect.x + rect.width - KaftMetrics::values.contentSidePadding - rightLabelWidth,
                       rect.y + 7, truncatedRightLabel.c_str());
     labelWidth = std::max(0, contentWidth - rightLabelWidth - hPaddingInSelection);
   }
 
   if (labelWidth > 0) {
     auto truncatedLabel = renderer.truncatedText(UI_10_FONT_ID, label, labelWidth, EpdFontFamily::REGULAR);
-    renderer.drawText(UI_10_FONT_ID, rect.x + NextMetrics::values.contentSidePadding, rect.y + 6,
+    renderer.drawText(UI_10_FONT_ID, rect.x + KaftMetrics::values.contentSidePadding, rect.y + 6,
                       truncatedLabel.c_str(), true, EpdFontFamily::REGULAR);
   }
 
   renderer.drawLine(rect.x, rect.y + rect.height - 1, rect.x + rect.width - 1, rect.y + rect.height - 1, true);
 }
 
-void NextTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
+void KaftTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
                                 const char* btn4) const {
   if (gpio.hasTouch()) {
     return;
@@ -99,8 +99,8 @@ void NextTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
   const int pageHeight = renderer.getScreenHeight();
   constexpr int buttonWidth = 80;
   constexpr int smallButtonHeight = 15;
-  constexpr int buttonHeight = NextMetrics::values.buttonHintsHeight;
-  constexpr int buttonY = NextMetrics::values.buttonHintsHeight;  // Distance from bottom
+  constexpr int buttonHeight = KaftMetrics::values.buttonHintsHeight;
+  constexpr int buttonY = KaftMetrics::values.buttonHintsHeight;  // Distance from bottom
   // Keyed to the portrait panel width: the 528-wide X3 gets more spacing than
   // the 480-wide boards (X4, X4 Pro, and the other 800x480 panels).
   constexpr int narrowButtonPositions[] = {58, 146, 254, 342};
@@ -132,13 +132,13 @@ void NextTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
   renderer.setOrientation(orig_orientation);
 }
 
-void NextTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const {
+void KaftTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const {
   if (gpio.hasTouch()) {
     return;
   }
 
   const int screenWidth = renderer.getScreenWidth();
-  constexpr int buttonWidth = NextMetrics::values.sideButtonHintsWidth;  // Width on screen (height when rotated)
+  constexpr int buttonWidth = KaftMetrics::values.sideButtonHintsWidth;  // Width on screen (height when rotated)
   constexpr int buttonHeight = 78;                                       // Height on screen (width when rotated)
   constexpr int buttonMargin = 0;
 
@@ -185,15 +185,15 @@ void NextTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* top
   }
 }
 
-void NextTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
+void KaftTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
                                     const int selectorIndex, bool& coverRendered, bool& coverBufferStored,
                                     bool& bufferRestored, std::function<bool()> storeCoverBuffer, int progress) const {
-  const int tileWidth = rect.width - 2 * NextMetrics::values.contentSidePadding;
+  const int tileWidth = rect.width - 2 * KaftMetrics::values.contentSidePadding;
   const int tileHeight = rect.height;
   const int tileY = rect.y;
   const bool hasContinueReading = !recentBooks.empty();
   if (coverWidth == 0) {
-    coverWidth = NextMetrics::values.homeCoverHeight * 0.6;
+    coverWidth = KaftMetrics::values.homeCoverHeight * 0.6;
   }
 
   // Draw book card regardless, fill with message based on `hasContinueReading`
@@ -204,11 +204,11 @@ void NextTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
     if (!coverRendered) {
       std::string coverPath = book.coverBmpPath;
       bool hasCover = true;
-      int tileX = rect.x + NextMetrics::values.contentSidePadding;
+      int tileX = rect.x + KaftMetrics::values.contentSidePadding;
       if (coverPath.empty()) {
         hasCover = false;
       } else {
-        const std::string coverBmpPath = UITheme::getCoverThumbPath(coverPath, NextMetrics::values.homeCoverHeight);
+        const std::string coverBmpPath = UITheme::getCoverThumbPath(coverPath, KaftMetrics::values.homeCoverHeight);
 
         // First time: load cover from SD and render
         HalFile file;
@@ -220,7 +220,7 @@ void NextTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
             // vertically instead of rescaling the dither.
             drawCoverThumbFill(renderer, bitmap,
                                Rect{tileX + hPaddingInSelection, tileY + hPaddingInSelection, coverWidth,
-                                    NextMetrics::values.homeCoverHeight});
+                                    KaftMetrics::values.homeCoverHeight});
           } else {
             hasCover = false;
           }
@@ -230,11 +230,11 @@ void NextTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
 
       // Draw either way
       renderer.drawRect(tileX + hPaddingInSelection, tileY + hPaddingInSelection, coverWidth,
-                        NextMetrics::values.homeCoverHeight, true);
+                        KaftMetrics::values.homeCoverHeight, true);
 
       if (!hasCover) {
         drawCoverPlaceholder(renderer, Rect{tileX + hPaddingInSelection, tileY + hPaddingInSelection, coverWidth,
-                                            NextMetrics::values.homeCoverHeight});
+                                            KaftMetrics::values.homeCoverHeight});
       }
 
       coverBufferStored = storeCoverBuffer();
@@ -243,19 +243,19 @@ void NextTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
 
     bool bookSelected = (selectorIndex == 0);
 
-    int tileX = rect.x + NextMetrics::values.contentSidePadding;
-    int textWidth = tileWidth - 2 * hPaddingInSelection - NextMetrics::values.verticalSpacing - coverWidth;
+    int tileX = rect.x + KaftMetrics::values.contentSidePadding;
+    int textWidth = tileWidth - 2 * hPaddingInSelection - KaftMetrics::values.verticalSpacing - coverWidth;
 
     if (bookSelected) {
       // Draw selection box
       renderer.fillRoundedRect(tileX, tileY, tileWidth, hPaddingInSelection, cornerRadius, true, true, false, false,
                                Color::LightGray);
       renderer.fillRectDither(tileX, tileY + hPaddingInSelection, hPaddingInSelection,
-                              NextMetrics::values.homeCoverHeight, Color::LightGray);
+                              KaftMetrics::values.homeCoverHeight, Color::LightGray);
       renderer.fillRectDither(tileX + hPaddingInSelection + coverWidth, tileY + hPaddingInSelection,
-                              tileWidth - hPaddingInSelection - coverWidth, NextMetrics::values.homeCoverHeight,
+                              tileWidth - hPaddingInSelection - coverWidth, KaftMetrics::values.homeCoverHeight,
                               Color::LightGray);
-      renderer.fillRoundedRect(tileX, tileY + NextMetrics::values.homeCoverHeight + hPaddingInSelection, tileWidth,
+      renderer.fillRoundedRect(tileX, tileY + KaftMetrics::values.homeCoverHeight + hPaddingInSelection, tileWidth,
                                hPaddingInSelection, cornerRadius, false, false, true, true, Color::LightGray);
     }
 
@@ -275,7 +275,7 @@ void NextTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
     const int progressHeight = showProgress ? progressGap + smallLineHeight : 0;
     const int totalBlockHeight = titleBlockHeight + authorHeight + progressHeight;
     int titleY = tileY + tileHeight / 2 - totalBlockHeight / 2;
-    const int textX = tileX + hPaddingInSelection + coverWidth + NextMetrics::values.verticalSpacing;
+    const int textX = tileX + hPaddingInSelection + coverWidth + KaftMetrics::values.verticalSpacing;
     for (const auto& line : titleLines) {
       renderer.drawText(UI_12_FONT_ID, textX, titleY, line.c_str(), true, EpdFontFamily::BOLD);
       titleY += titleLineHeight;
@@ -309,7 +309,7 @@ void NextTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
   }
 }
 
-void NextTheme::drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) const {
+void KaftTheme::drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) const {
   constexpr int padding = 48;
   renderer.drawText(UI_12_FONT_ID, rect.x + padding,
                     rect.y + rect.height / 2 - renderer.getLineHeight(UI_12_FONT_ID) - 2, tr(STR_NO_OPEN_BOOK), true,
@@ -317,14 +317,14 @@ void NextTheme::drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) c
   renderer.drawText(UI_10_FONT_ID, rect.x + padding, rect.y + rect.height / 2 + 2, tr(STR_START_READING), true);
 }
 
-void NextTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
+void KaftTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                                const std::function<std::string(int index)>& buttonLabel,
                                const std::function<UIIcon(int index)>& rowIcon) const {
   for (int i = 0; i < buttonCount; ++i) {
-    int tileWidth = rect.width - NextMetrics::values.contentSidePadding * 2;
-    Rect tileRect = Rect{rect.x + NextMetrics::values.contentSidePadding,
-                         rect.y + i * (NextMetrics::values.menuRowHeight + NextMetrics::values.menuSpacing), tileWidth,
-                         NextMetrics::values.menuRowHeight};
+    int tileWidth = rect.width - KaftMetrics::values.contentSidePadding * 2;
+    Rect tileRect = Rect{rect.x + KaftMetrics::values.contentSidePadding,
+                         rect.y + i * (KaftMetrics::values.menuRowHeight + KaftMetrics::values.menuSpacing), tileWidth,
+                         KaftMetrics::values.menuRowHeight};
 
     const bool selected = selectedIndex == i;
 
@@ -336,7 +336,7 @@ void NextTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
     const char* label = labelStr.c_str();
     int textX = tileRect.x + 16;
     const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
-    const int textY = tileRect.y + (NextMetrics::values.menuRowHeight - lineHeight) / 2;
+    const int textY = tileRect.y + (KaftMetrics::values.menuRowHeight - lineHeight) / 2;
 
     if (rowIcon != nullptr) {
       UIIcon icon = rowIcon(i);

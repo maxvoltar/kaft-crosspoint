@@ -151,6 +151,11 @@ constexpr UiFontSize kUiFontSizes[] = {
     {UI_12_FONT_ID, scaledFontPointSize(12)},
 };
 
+// A UI slot's point size at the user's UI font size.
+uint8_t scaledUiPointSize(const uint8_t pointSize) {
+  return static_cast<uint8_t>(std::clamp((pointSize * SETTINGS.uiFontScale + 50) / 100, 6, 72));
+}
+
 // The size of a bitmap family to load for a UI slot. Bitmap families ship
 // fixed sizes, so a scaled board takes the nearest one (15 pt becomes 14 pt).
 uint8_t bitmapUiSize(const SdCardFontFamilyInfo& family, const uint8_t pointSize) {
@@ -446,7 +451,7 @@ void SdCardFontSystem::setupUiFallbacks(GfxRenderer& renderer) {
   for (size_t i = 0; i < std::size(kUiFontSizes); ++i) {
     const auto& ui = kUiFontSizes[i];
     // Use the persisted CSS variant id so UI and reader text share one prewarm set.
-    const uint8_t size = bitmapUiSize(*family, ui.pointSize);
+    const uint8_t size = bitmapUiSize(*family, scaledUiPointSize(ui.pointSize));
     const int id = variantFontId(manager_.getFontId(familyName), size);
     const int sdFontId = manager_.loadFamilyExtraSize(*family, renderer, size, id);
     if (sdFontId != 0) {
@@ -515,8 +520,8 @@ bool SdCardFontSystem::loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRend
   for (size_t i = 0; i < std::size(kUiFontSizes); ++i) {
     const auto& ui = kUiFontSizes[i];
     renderer.removeFont(ui.fontId);
-    if (!uiCpfonts_.loadFamilyVariant(family, renderer, bitmapUiSize(family, ui.pointSize), ui.fontId,
-                                      builtinUiFonts_[i]))
+    if (!uiCpfonts_.loadFamilyVariant(family, renderer, bitmapUiSize(family, scaledUiPointSize(ui.pointSize)),
+                                      ui.fontId, builtinUiFont(i)))
       return false;
     if (HalMemory::getInternalHeap().freeBytes < kMinInternalFree) {
       LOG_ERR("SDFS", "Not enough internal heap for the UI bitmap font");
@@ -533,6 +538,7 @@ bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
 #endif
   uiCpfonts_.unloadAll(renderer);
   activeUiFontName_[0] = '\0';
+  rebuildScaledUiFonts(renderer);
   if (*want) {
     const auto* family = registry_.findFamily(want);
     if (family && supportsUiFont(*family)) {
@@ -573,7 +579,52 @@ bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
 void SdCardFontSystem::restoreBuiltinUiFonts(GfxRenderer& renderer) {
   for (size_t i = 0; i < std::size(kUiFontSizes); ++i) {
     renderer.removeFont(kUiFontSizes[i].fontId);
-    renderer.insertFont(kUiFontSizes[i].fontId, *builtinUiFonts_[i]);
+    renderer.insertFont(kUiFontSizes[i].fontId, *builtinUiFont(i));
+  }
+}
+
+const EpdFontFamily* SdCardFontSystem::builtinUiFont(const size_t slot) const {
+  return scaledUiFamilies_[slot] ? &*scaledUiFamilies_[slot] : builtinUiFonts_[slot];
+}
+
+// Callers have unloaded the SD UI fonts, the only fonts that point at these
+// faces (as their glyph fallback). The glyph tables are about 25 KB per face.
+void SdCardFontSystem::rebuildScaledUiFonts(GfxRenderer& renderer) {
+  if (SETTINGS.uiFontScale == scaledUiPercent_) return;
+  // Fallbacks loaded at the old size; applyUiFont sets them up again.
+  clearCpfontUiFallbacks(renderer);
+#if CROSSPOINT_VECTOR_FONTS
+  clearTtfUiFallbacks(renderer);
+#endif
+  for (const auto& ui : kUiFontSizes) renderer.removeFont(ui.fontId);
+  for (auto& family : scaledUiFamilies_) family.reset();
+  scaledUiFaces_.clear();
+  scaledUiPercent_ = SETTINGS.uiFontScale;
+  if (scaledUiPercent_ == 100) return;
+  const float scale = scaledUiPercent_ / 100.0f;
+  static constexpr EpdFontFamily::Style kStyles[4] = {EpdFontFamily::REGULAR, EpdFontFamily::BOLD,
+                                                      EpdFontFamily::ITALIC, EpdFontFamily::BOLD_ITALIC};
+  for (size_t slot = 0; slot < std::size(kUiFontSizes); ++slot) {
+    const EpdFontFamily& source = *builtinUiFonts_[slot];
+    const EpdFontData* regular = source.getData(EpdFontFamily::REGULAR);
+    const EpdFont* faces[4] = {};
+    bool ok = true;
+    for (int i = 0; i < 4 && ok; ++i) {
+      const EpdFontData* data = source.getData(kStyles[i]);
+      if (!data || (i > 0 && data == regular)) continue;
+      auto face = makeUniqueNoThrow<ScaledFont>();
+      ok = face && face->init(renderer, *data, scale);
+      if (ok) {
+        faces[i] = face->font();
+        scaledUiFaces_.push_back(std::move(face));
+      }
+    }
+    if (!ok) {
+      LOG_ERR("SDFS", "Cannot resize UI font slot %u; using normal size", static_cast<unsigned>(slot));
+      continue;
+    }
+    const auto pointSize = static_cast<uint16_t>(source.getSizeInPixels() * scale * 72.0f / FONT_RASTER_DPI + 0.5f);
+    scaledUiFamilies_[slot].emplace(pointSize, faces[0], faces[1], faces[2], faces[3]);
   }
 }
 
@@ -890,7 +941,7 @@ bool SdCardFontSystem::loadUiTtf(const SdCardFontFamilyInfo& family, GfxRenderer
   for (size_t i = 0; i < std::size(uiTtf_); ++i) {
     auto font = makeUniqueNoThrow<TtfEpdFont>();
     if (!font) return false;
-    const uint8_t size = kUiFontSizes[i].pointSize;
+    const uint8_t size = scaledUiPointSize(kUiFontSizes[i].pointSize);
     bool ok;
     if (i == 0) {
       addTtfSources(*font, uiTtfSources_);
@@ -909,7 +960,7 @@ bool SdCardFontSystem::loadUiTtf(const SdCardFontFamilyInfo& family, GfxRenderer
     const int id = kUiFontSizes[i].fontId;
     renderer.removeFont(id);
     auto font = uiTtf_[i]->family();
-    font.setGlyphFallback(builtinUiFonts_[i]);
+    font.setGlyphFallback(builtinUiFont(i));
     font.setGlyphLoadFailureFlag(&uiTtfFailed_);
     renderer.insertFont(id, font);
     renderer.registerTtfFont(id, uiTtf_[i].get());
@@ -956,12 +1007,13 @@ void SdCardFontSystem::setupTtfUiFallbacks(GfxRenderer& renderer) {
       LOG_ERR("SDFS", "OOM: TtfEpdFont for UI fallback @%upt", ui.pointSize);
       continue;  // built-in bitmap UI fonts keep covering this size
     }
+    const uint8_t size = scaledUiPointSize(ui.pointSize);
     const bool ok =
-        f->loadVariantOf(*ttf_, ui.pointSize, /*twoBit=*/true, /*glyphCacheBytes=*/16 * 1024, /*maxGlyphs=*/384);
+        f->loadVariantOf(*ttf_, size, /*twoBit=*/true, /*glyphCacheBytes=*/16 * 1024, /*maxGlyphs=*/384);
     if (!ok) continue;
-    LOG_DBG("SDFS", "TTF UI fallback @%upt loaded (heap free %u)", ui.pointSize, (unsigned)ESP.getFreeHeap());
+    LOG_DBG("SDFS", "TTF UI fallback @%upt loaded (heap free %u)", size, (unsigned)ESP.getFreeHeap());
     // Separate reader and UI identities even when their point sizes match.
-    const int id = computeTtfFontId(ttfFamily_.c_str(), contentKey, ui.pointSize, /*uiFallback=*/true);
+    const int id = computeTtfFontId(ttfFamily_.c_str(), contentKey, size, /*uiFallback=*/true);
     renderer.insertFont(id, f->family());
     renderer.registerTtfFont(id, f.get());
     renderer.setFallbackFont(ui.fontId, id);

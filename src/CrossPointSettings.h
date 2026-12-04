@@ -208,7 +208,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   };
 
   // UI Theme
-  enum UI_THEME { CLASSIC = 0, LYRA = 1, LYRA_3_COVERS = 2, ROUNDEDRAFF = 3, COVER_GRID = 4, NEXT = 5 };
+  enum UI_THEME { CLASSIC = 0, LYRA = 1, LYRA_3_COVERS = 2, ROUNDEDRAFF = 3, COVER_GRID = 4, KAFT = 5 };
 
   // Image rendering in EPUB reader. IMAGES_DISPLAY_BW lays images out like
   // IMAGES_DISPLAY but draws them as a B/W dither, so image pages skip the
@@ -387,6 +387,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // empty = the built-in UI font. Bound to the UI font slots at boot and on
   // change. Independent of the reader font above.
   char uiFontFamilyName[SdCardFontRegistry::FAMILY_NAME_CAPACITY] = "";
+  // UI font size in percent of its normal size: 75..125 in steps of 5.
+  uint8_t uiFontScale = 100;
   // Dictionary folder name under /dictionaries (empty = no dictionary).
   // Sized to DictionaryRegistry::MAX_NAME_BYTES (checked in SettingsList.h):
   // a UTF-8 folder name can take 2 or 3 bytes per character.
