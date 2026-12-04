@@ -72,8 +72,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   menu rows with the bar: Home is touch-only for reaching other tabs on this
   device. Plugins is a row in Settings and OPDS a row on Transfer; the one
   rule is `NavTabBar::extraEntries`, read by Home, Settings and Transfer.
-- Flash headroom is tight (about 37 KB). Building with `OMIT_FONTS` could free
-  space later.
+- Built with `-DOMIT_FONTS`: only the 14 pt Noto Sans reading face is built
+  in, as a fallback for when no .ttf font is available, and the 12/16/18 ids
+  draw it (`src/main.cpp`). Without a .ttf font, reader size changes do
+  nothing. Flash is about 91% full.
 
 On the device: Settings > Display > UI Theme > Kaft.
 

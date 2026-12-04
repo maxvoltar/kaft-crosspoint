@@ -43,9 +43,9 @@ inline void buildSliderDialogScreen(UiAppHost::UiScreen& screen, freeink::ui::Gf
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& theme = screen.theme();
 
-  // The readout is the dialog's hero: remap the title slot to the large sans
-  // so it reads at a glance.
-  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
+  // The readout is the dialog's hero: remap the title slot to the largest UI
+  // face (about 18 pt on the panel) so it reads at a glance.
+  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, UI_12_FONT_ID);
 
   const bool touch = mappedInput.hasTouch();
   // Touch boards get the finger-sized pill (same as the frontlight rows); on

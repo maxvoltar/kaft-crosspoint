@@ -234,9 +234,15 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   }
   if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras &&
       extras->chapterMarks) {
+    // No segment narrower than the bar is thick: a short first or last
+    // chapter would otherwise cut into the round ends, and close marks into
+    // slivers.
+    int lastEdge = x0;
     for (const uint16_t mark : *extras->chapterMarks) {
-      if (mark == 0) continue;
-      renderer.fillRect(std::max(x0, x0 + barW * mark / 1000 - SEGMENT_GAP / 2), barY, SEGMENT_GAP, thickness, false);
+      const int gapX = x0 + barW * mark / 1000 - SEGMENT_GAP / 2;
+      if (gapX - lastEdge < thickness || x0 + barW - (gapX + SEGMENT_GAP) < thickness) continue;
+      renderer.fillRect(gapX, barY, SEGMENT_GAP, thickness, false);
+      lastEdge = gapX + SEGMENT_GAP;
     }
   }
 }
