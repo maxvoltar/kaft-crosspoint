@@ -48,8 +48,10 @@ inline const freeink::ui::ThemeTokens& refreshSharedUiThemeTokens(const freeink:
   auto& cell = sharedUiThemeCell();
   const auto* current = cell.load(std::memory_order_relaxed);
   freeink::ui::ThemeTokens* next = (current == &pool[0]) ? &pool[1] : &pool[0];
-  *next = uiThemeTokens(target);
+  const bool focusHidden = focusvis::hidden();
+  *next = uiThemeTokens(target, focusHidden);
   cell.store(next, std::memory_order_release);
+  focusvis::tokensHiddenCell().store(focusHidden, std::memory_order_relaxed);
   return *next;
 }
 

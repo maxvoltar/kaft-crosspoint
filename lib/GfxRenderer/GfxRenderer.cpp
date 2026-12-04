@@ -656,6 +656,25 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
 void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const int height,
                                   const glyphBitmap::Frame& frame, const bool twoBit, const RenderMode mode,
                                   const bool state) const {
+#if CROSSPOINT_GRAY_UI
+  // Only in a gray frame: the B/W pass inks every nonzero level, so the light
+  // outline would print as a full black pixel anywhere else.
+  if (glyphWeight_ > 0 && grayFrameActive_ && mode == BW && !_stripActive) {
+    if (const uint8_t* heavier = weightedGlyph(bitmap, width, height, twoBit)) {
+      glyphBitmap::Frame grown = frame;  // origin moves one pixel back along both glyph axes
+      grown.x -= frame.dxX + frame.dyX;
+      grown.y -= frame.dxY + frame.dyY;
+      drawGlyphInk(heavier, width + 2, height + 2, grown, true, mode, state);
+      return;
+    }
+  }
+#endif
+  drawGlyphInk(bitmap, width, height, frame, twoBit, mode, state);
+}
+
+void GfxRenderer::drawGlyphInk(const uint8_t* bitmap, const int width, const int height,
+                               const glyphBitmap::Frame& frame, const bool twoBit, const RenderMode mode,
+                               const bool state) const {
   // Apply the logical clip rectangle before rotating, in glyph-local pixels.
   glyphBitmap::Clip clip{0, 0, width, height};
   glyphBitmap::clipToRect(frame, clipLeft_, clipTop_, clipRight_, clipBottom_, clip);
@@ -694,6 +713,63 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
 }
 
 #if CROSSPOINT_GRAY_UI
+const uint8_t* GfxRenderer::weightedGlyph(const uint8_t* bitmap, const int width, const int height,
+                                          const bool twoBit) const {
+  // Allocated once at the largest size a glyph can have (8-bit width and
+  // height, plus the one-pixel ring): unpacked levels, then the packed result.
+  static constexpr size_t kMaxSide = 257;
+  static constexpr size_t kLevelBytes = kMaxSide * kMaxSide;
+  static constexpr size_t kPackedBytes = (kLevelBytes + 3) / 4;
+  if (!weightScratch_) {
+    if (weightScratchFailed_) return nullptr;
+    weightScratch_ = static_cast<uint8_t*>(
+        heap_caps_malloc(kLevelBytes + kPackedBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!weightScratch_) {
+      weightScratchFailed_ = true;
+      return nullptr;
+    }
+  }
+  const int outW = width + 2;
+  const int outH = height + 2;
+  uint8_t* const levels = weightScratch_;
+  uint8_t* const packed = weightScratch_ + kLevelBytes;
+
+  // Decode once, with a zero ring, so the neighbour test below is plain loads.
+  memset(levels, 0, static_cast<size_t>(outW) * outH);
+  bool anyFull = false;
+  for (int y = 0, i = 0; y < height; ++y) {
+    uint8_t* row = levels + (y + 1) * outW + 1;
+    for (int x = 0; x < width; ++x, ++i) {
+      const uint8_t v =
+          twoBit ? (bitmap[i >> 2] >> (6 - (i & 3) * 2)) & 3 : ((bitmap[i >> 3] >> (7 - (i & 7))) & 1) * 3;
+      row[x] = v;
+      anyFull |= v == 3;
+    }
+  }
+  if (!anyFull) return nullptr;  // only pixels next to full ink change
+
+  // Edge pixels next to full ink go one level darker: weight 1 the lightest
+  // edge level, 2 also the darker one, 3 also adds a light outline. A full
+  // light ring at every step looked far too bold.
+  const uint8_t bumpFrom = glyphWeight_ >= 3 ? 0 : 1;  // lowest level that grows
+  const uint8_t bumpTo = glyphWeight_ >= 2 ? 3 : 2;    // highest level a bump reaches
+  const size_t bytes = (static_cast<size_t>(outW) * outH + 3) / 4;
+  memset(packed, 0, bytes);
+  for (int y = 0, i = 0; y < outH; ++y) {
+    const uint8_t* row = levels + y * outW;
+    for (int x = 0; x < outW; ++x, ++i) {
+      int out = row[x];
+      if (out < 3 && out >= bumpFrom && out + 1 <= bumpTo &&
+          ((x > 0 && row[x - 1] == 3) || (x + 1 < outW && row[x + 1] == 3) || (y > 0 && row[x - outW] == 3) ||
+           (y + 1 < outH && row[x + outW] == 3))) {
+        ++out;
+      }
+      if (out) packed[i >> 2] |= static_cast<uint8_t>(out << (6 - (i & 3) * 2));
+    }
+  }
+  return packed;
+}
+
 uint8_t GfxRenderer::grayUnder(const int px, const int py) const {
   const uint8_t ink = grayInk_[py * panelWidth + px];
   if (ink != GRAY_FOLLOWS_FB) return ink;

@@ -389,6 +389,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   char uiFontFamilyName[SdCardFontRegistry::FAMILY_NAME_CAPACITY] = "";
   // UI font size in percent of its normal size: 75..125 in steps of 5.
   uint8_t uiFontScale = 100;
+  // Extra text weight, 0 (normal) to 3, for the UI and for book text.
+  uint8_t uiTextWeight = 0;
+  uint8_t readerTextWeight = 0;
+  // Touch boards: hide the list cursor until a navigation button is pressed.
+  uint8_t hideFocusUntilButtons = 1;
   // Dictionary folder name under /dictionaries (empty = no dictionary).
   // Sized to DictionaryRegistry::MAX_NAME_BYTES (checked in SettingsList.h):
   // a UTF-8 folder name can take 2 or 3 bytes per character.

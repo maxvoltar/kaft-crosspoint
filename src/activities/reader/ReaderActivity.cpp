@@ -20,6 +20,7 @@
 #include "SdCardFontSystem.h"
 #include "XtcReaderActivity.h"
 #include "activities/RenderLock.h"
+#include "components/FocusVisibility.h"
 #include "sync/ReadingSessionLog.h"
 #include "util/PluginEvents.h"
 
@@ -102,6 +103,7 @@ void ReaderActivity::rememberBookOnceRendered() {
 
 void ReaderActivity::onExit() {
   Activity::onExit();
+  focusvis::setShown(false);  // page-turn buttons are not list navigation
 
   // The first page can finish rendering after the last reader loop.
   rememberBookOnceRendered();

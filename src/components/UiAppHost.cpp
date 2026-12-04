@@ -1,5 +1,6 @@
 #include "UiAppHost.h"
 
+#include "FocusVisibility.h"
 #include "UiAppHelpers.h"
 
 namespace fui = freeink::ui;
@@ -13,6 +14,10 @@ void UiAppHost::resetUi() {
 }
 
 void UiAppHost::renderUi() {
+  // The shared tokens carry the cursor look: rebuild them when it flips.
+  if (focusvis::hidden() != focusvis::tokensHiddenCell().load(std::memory_order_relaxed)) {
+    refreshSharedUiThemeTokens(uiTarget);
+  }
   app.setDevice(uiTarget.deviceContext());
   app.render();
   uiReady = true;

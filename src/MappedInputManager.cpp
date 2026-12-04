@@ -9,6 +9,7 @@
 #include <cstdlib>
 
 #include "CrossPointSettings.h"
+#include "components/FocusVisibility.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
 
@@ -30,6 +31,15 @@ void MappedInputManager::discardBufferedTouch() const {
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
   remoteInput.reset();
   gpio.update();
+  if (gpio.hasTouch()) {
+    float nx, ny;
+    if (wasPressed(Button::Up) || wasPressed(Button::Down) || wasPressed(Button::Left) || wasPressed(Button::Right) ||
+        wasPressed(Button::Confirm)) {
+      focusvis::setShown(true);
+    } else if (gpio.wasTouchDown(nx, ny)) {
+      focusvis::setShown(false);
+    }
+  }
   const bool powerHeld = gpio.isPressed(HalGPIO::BTN_POWER);
   const bool powerReleased = gpio.wasReleased(HalGPIO::BTN_POWER);
   const bool sharedConfirmRelease =

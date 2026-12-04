@@ -1,5 +1,7 @@
 #include "SettingsList.h"
 
+#include <HalDisplay.h>
+
 #include <array>
 #include <utility>
 
@@ -51,6 +53,15 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          "refreshFrequency", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Enum(StrId::STR_UI_THEME, &CrossPointSettings::uiTheme, homeThemeValues(), "uiTheme",
                          StrId::STR_CAT_DISPLAY));
+  if (BoardConfig::hasTouch()) {
+    emit(SettingInfo::Toggle(StrId::STR_HIDE_FOCUS, &CrossPointSettings::hideFocusUntilButtons,
+                             "hideFocusUntilButtons", StrId::STR_CAT_DISPLAY));
+  }
+#if CROSSPOINT_GRAY_UI
+  emit(SettingInfo::Enum(StrId::STR_UI_TEXT_WEIGHT, &CrossPointSettings::uiTextWeight,
+                         {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2, StrId::STR_WEIGHT_3},
+                         "uiTextWeight", StrId::STR_CAT_DISPLAY));
+#endif
   if (!BoardConfig::hasTouch()) {
     auto fadingFix = SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
                                          StrId::STR_CAT_DISPLAY);
@@ -129,6 +140,12 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_TEXT_AA, &CrossPointSettings::textAntiAliasing, "textAntiAliasing",
                            StrId::STR_CAT_READER)
            .withTextSettings());
+#if CROSSPOINT_GRAY_UI
+  // Drawn only on gray-frame pages: text-only pages with anti-aliasing on.
+  emit(SettingInfo::Enum(StrId::STR_READER_TEXT_WEIGHT, &CrossPointSettings::readerTextWeight,
+                         {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2, StrId::STR_WEIGHT_3},
+                         "readerTextWeight", StrId::STR_CAT_READER));
+#endif
   emit(SettingInfo::Enum(StrId::STR_IMAGES, &CrossPointSettings::imageRendering,
                          {StrId::STR_IMAGES_DISPLAY, StrId::STR_IMAGES_PLACEHOLDER, StrId::STR_IMAGES_SUPPRESS,
                           StrId::STR_IMAGES_DISPLAY_BW},

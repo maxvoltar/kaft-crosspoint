@@ -2266,8 +2266,11 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   // instead of the B/W base plus overlay below.
   if (needsTextGrayscale && !page->hasImages() && renderer.beginGrayFrame()) {
     pageShownWithGrays = true;  // the stored B/W page lacks the grays: redraw after overlays
+    const uint8_t uiWeight = renderer.glyphWeight();
+    renderer.setGlyphWeight(SETTINGS.readerTextWeight);
     drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
     page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
+    renderer.setGlyphWeight(uiWeight);
     renderStatusBar();
     ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
     renderer.endGrayFrame();

@@ -71,6 +71,10 @@ class GfxRenderer {
 
  private:
   float uiScale_ = 1.0f;
+  uint8_t glyphWeight_ = 0;
+  // drawGlyphBitmap() without the glyph weight.
+  void drawGlyphInk(const uint8_t* bitmap, int width, int height, const glyphBitmap::Frame& frame, bool twoBit,
+                    RenderMode mode, bool state) const;
 #if CROSSPOINT_HIRES_UI_ICONS
   const HiResIcon* hiResIcons_ = nullptr;
   size_t hiResIconCount_ = 0;
@@ -165,6 +169,13 @@ class GfxRenderer {
   mutable uint8_t* grayImage_ = nullptr;  // the packed 16-level image handed to the display
   mutable bool grayFrameActive_ = false;
   mutable bool grayLevelsApplied_ = false;  // the panel has been given kGrayUiLevels
+  // Scratch for a weighted glyph (PSRAM, about 82 KB), allocated on first use.
+  mutable uint8_t* weightScratch_ = nullptr;
+  mutable bool weightScratchFailed_ = false;
+  // `bitmap` one pixel larger on every side, with glyphWeight_ added, as 2-bit
+  // levels in weightScratch_; nullptr when nothing changes or the scratch
+  // cannot be allocated (the glyph is then drawn as it is).
+  const uint8_t* weightedGlyph(const uint8_t* bitmap, int width, int height, bool twoBit) const;
   // Show the framebuffer and the recorded levels as one 16-level image.
   bool displayGrayFrame(HalDisplay::RefreshMode refreshMode) const;
   // Record the 8-bit gray copy stored after a thumbnail's 1-bit bitmap, if any.
@@ -399,6 +410,10 @@ class GfxRenderer {
   // Draw glyph ink with clipping and orientation resolved once per glyph.
   void drawGlyphBitmap(const uint8_t* bitmap, int width, int height, const glyphBitmap::Frame& frame, bool twoBit,
                        RenderMode mode, bool state) const;
+  // Extra glyph weight, 0 (none) to 3: edge pixels of every glyph drawn in a
+  // gray frame are darkened. Advances are unchanged, so layout is too.
+  void setGlyphWeight(uint8_t weight) { glyphWeight_ = weight; }
+  uint8_t glyphWeight() const { return glyphWeight_; }
   void drawLine(int x1, int y1, int x2, int y2, bool state = true) const;
   void drawLine(int x1, int y1, int x2, int y2, int lineWidth, bool state) const;
   void drawArc(int maxRadius, int cx, int cy, int xDir, int yDir, int lineWidth, bool state) const;

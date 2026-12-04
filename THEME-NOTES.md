@@ -19,6 +19,16 @@ A private CrossPoint build for the Metalio E-Ink 4 Plus, with a custom theme
 - UI font size, 75–125% (Settings > Display > UI Font Size):
   `uiFontScale` in `src/CrossPointSettings.h`, applied in
   `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPointSize`).
+- Text weight, Normal to +3 (Settings > Display > UI Text Weight and
+  Settings > Reader > Text Weight): `uiTextWeight` and `readerTextWeight` in
+  `src/CrossPointSettings.h`, drawn by `weightedGlyph` in
+  `lib/GfxRenderer/GfxRenderer.cpp`. Only gray-frame screens get it: menus and
+  text-only book pages with anti-aliasing on.
+- Hide Selection Until Button Press (Settings > Display, touch boards, on by
+  default): lists and the home screen show no cursor until Up, Down, Left,
+  Right or Confirm is pressed; a touch hides it again. State in
+  `src/components/FocusVisibility.h`, set in `src/MappedInputManager.cpp`,
+  applied through the shared theme tokens (`src/components/UIThemeTokens.h`).
 
 On the device: Settings > Display > UI Theme > Kaft.
 

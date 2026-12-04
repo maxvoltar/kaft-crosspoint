@@ -2,6 +2,7 @@
 #include <BoardConfig.h>
 #include <FreeInkUIGfxRenderer.h>
 
+#include "FocusVisibility.h"
 #include "UITheme.h"
 
 // Merges the active UITheme's shape (row gaps, radii, insets, selection
@@ -9,7 +10,8 @@
 // theme says what lists look like, the scale says how big they are.
 // Everything read here is plain data from ThemeMetrics — the same values an
 // SD-card theme file will eventually supply.
-inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarget& target) {
+inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarget& target,
+                                              const bool focusHidden = focusvis::hidden()) {
   namespace fui = freeink::ui;
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
 
@@ -43,5 +45,18 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.sheetRadius = static_cast<uint8_t>(metrics.sheetRadius);
   tokens.capsuleRadius = static_cast<uint8_t>(metrics.capsuleRadius);
   tokens.bodyText.bold = metrics.listTitleBold;
+  if (focusHidden) {
+    // The cursor row looks like the others; a finger's press keeps the cursor look.
+    fui::StyleSet rows = tokens.listRow.unset() ? fui::defaultListRowStyles() : tokens.listRow;
+    if (tokens.listSelectionStyle == fui::SelectionStyle::LightPill) {
+      rows.active.background = fui::Paint::dither(fui::Color::LightGray);
+      rows.active.foreground = fui::Paint::solid(fui::Color::Black);
+    } else {
+      rows.active = rows.selected;
+    }
+    rows.selected = rows.normal;
+    tokens.listRow = rows;
+    tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;  // no underline or triangle marker
+  }
   return tokens;
 }
