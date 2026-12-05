@@ -71,3 +71,21 @@ technical terms when clearest. Code comments must be short and useful after merg
 For every logical change that can affect shipped firmware or its build—including C/C++, build configuration, partitions, code-generation sources, translations, and release scripts—the main agent must complete [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) before declaring the work ready or making an approved local commit. That skill owns the required checks, four independent reviews, bounded follow-up, and explicit human acceptance of behavior, architecture, and maintenance ownership.
 
 Read-only inquiries, audits, and reviewers do not run implementation handoff. Pure tests, diagnostics, documentation, and host-only Python scripts use a lighter review unless they alter firmware output or its build. Hardware testing remains the human's responsibility and is required before a PR is opened.
+
+## This fork (`theme` branch): owner preferences
+
+These override the general guidance above where they conflict.
+
+- **Flash for the owner.** When a firmware build is ready to try, flash it to
+  the connected Metalio E-Ink 4 Plus yourself:
+  `pio run -e metalio_eink4_plus -t upload` (USB, usually
+  `/dev/cu.usbmodem101`). Do not send the owner to the web flasher. If no
+  device is connected, say so. Flashing does not replace the owner's
+  hardware test.
+- **Orchestrate.** The main agent plans, delegates, and verifies. Give
+  investigation, implementation, and review work to subagents, and run
+  independent pieces in parallel. The main agent still owns builds,
+  verification, commits, and handoff.
+- **Use the cheapest model.** Start every subagent on the cheapest model
+  (`haiku`), including the four firmware-handoff reviewers. Move up a tier
+  only when a cheap agent's result is wrong or unusable, and say so.
