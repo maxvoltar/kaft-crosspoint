@@ -30,7 +30,7 @@ constexpr int ICON_BOX = 24;   // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;   // 8
 constexpr int ICON_GAP = 8;    // 6, battery to its percentage
 constexpr int SLASH_GAP = 3;   // 2, around the "/" of the page count
-constexpr int SEGMENT_GAP = 3; // 2, chapter mark in the progress bar
+constexpr int MARK_PX = 2;     // chapter mark: 2 panel px (1 design px)
 // UI status bar (Figma "Status Bar", Variant=UI): 50 Figma px tall, 16 padding on
 // every side around the 18 px row. The band starts at HEADER_STATUS_TOP, so its
 // strip is what is left of the 50 below that.
@@ -138,7 +138,11 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   renderer.getOrientedViewableTRBL(&orientedTop, &orientedRight, &orientedBottom, &orientedLeft);
   const int x0 = std::max(orientedLeft, corner) + PAD;
   const int x1 = renderer.getScreenWidth() - std::max(orientedRight, corner) - PAD;
-  const int bottom = renderer.getScreenHeight() - orientedBottom - paddingBottom;
+  // The reader's bar (no padding) is measured from the glass edge like the nav
+  // bar: the board's bottom inset would lift it above the design's 8 px
+  // padding. Callers that place it themselves (XTC top bar, settings preview)
+  // count from the inset.
+  const int bottom = renderer.getScreenHeight() - paddingBottom - (paddingBottom > 0 ? orientedBottom : 0);
 
   const int barY = bottom - PAD - thickness;
   // statusBarOffsetY lowers the text row toward the edge; the reader takes the
@@ -237,20 +241,28 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   } else
 #endif
   {
+    // B/W pages (text anti-aliasing off, or pages with images): a 50% checker
+    // reads far lighter than the design's fill on the glass, so fill solid.
     renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::LightGray);
-    if (fillW > 0) renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, Color::DarkGray);
+    if (fillW > 0) {
+      renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, false, true, false, Color::Black);
+    }
   }
   if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras &&
       extras->chapterMarks) {
     // No segment narrower than the bar is thick: a short first or last
     // chapter would otherwise cut into the round ends, and close marks into
-    // slivers.
-    int lastEdge = x0;
+    // slivers. Marks are drawn in physical pixels so every one is as wide.
+    int px = x0, py = barY, pw = barW, ph = thickness;
+    renderer.physicalRect(px, py, pw, ph);
+    const int minSegment = ph;
+    const GfxRenderer::PhysicalScope physical(renderer);
+    int lastEdge = px;
     for (const uint16_t mark : *extras->chapterMarks) {
-      const int gapX = x0 + barW * mark / 1000 - SEGMENT_GAP / 2;
-      if (gapX - lastEdge < thickness || x0 + barW - (gapX + SEGMENT_GAP) < thickness) continue;
-      renderer.fillRect(gapX, barY, SEGMENT_GAP, thickness, false);
-      lastEdge = gapX + SEGMENT_GAP;
+      const int gapX = px + pw * mark / 1000 - MARK_PX / 2;
+      if (gapX - lastEdge < minSegment || px + pw - (gapX + MARK_PX) < minSegment) continue;
+      renderer.fillRect(gapX, py, MARK_PX, ph, false);
+      lastEdge = gapX + MARK_PX;
     }
   }
 }
