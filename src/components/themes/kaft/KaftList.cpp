@@ -24,7 +24,7 @@ constexpr int ICON_GAP = 12;  // icon to text, title to value
 constexpr int TITLE_BOX = 24;  // title line of a row with a description
 constexpr int DESC_LINE = 20;
 constexpr int DESC_MIN_ROW = 80;
-constexpr int DESC_MAX_LINES = 2;
+constexpr int HEADING_BAND = 32;  // section label above a row, then its divider
 
 const MaskArt* iconArt(const UIIcon icon) {
   switch (icon) {
@@ -58,8 +58,9 @@ void drawFit(const GfxRenderer& r, const int x, const int y, const char* text, c
   }
 }
 
-int descriptionLines(const GfxRenderer& r, const char* text, const int maxW) {
-  return std::clamp(static_cast<int>(r.wrappedText(FONT, text, maxW, DESC_MAX_LINES).size()), 1, DESC_MAX_LINES);
+int descriptionLines(const GfxRenderer& r, const char* text, const int maxW, const int maxLines) {
+  if (maxLines <= 1) return 1;
+  return std::clamp(static_cast<int>(r.wrappedText(FONT, text, maxW, maxLines).size()), 1, maxLines);
 }
 }  // namespace
 
@@ -82,22 +83,40 @@ void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int le
 
 int KaftTheme::rowListMinHeight(const GfxRenderer& r) const { return D(r, ROW) + D(r, 1); }
 
+// Band plus divider, summed the way drawRowListRow draws them.
+int KaftTheme::rowListHeadingHeight(const GfxRenderer& r) const { return D(r, HEADING_BAND) + D(r, 1); }
+
 int KaftTheme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, const int width) const {
-  if (!spec.description) return rowListMinHeight(r);
+  const int heading = spec.heading ? rowListHeadingHeight(r) : 0;
+  if (!spec.description) return heading + rowListMinHeight(r);
   const int textW = width - textInset(r, spec.icon != UIIcon::None) - D(r, PAD);
-  const int lines = descriptionLines(r, spec.description, textW);
-  return std::max(D(r, DESC_MIN_ROW), D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines)) + D(r, 1);
+  const int lines = descriptionLines(r, spec.description, textW, spec.descriptionLines);
+  return heading + std::max(D(r, DESC_MIN_ROW), D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines)) + D(r, 1);
 }
 
 int KaftTheme::rowListRevealWidth(const GfxRenderer& r) const { return D(r, ROW); }
 
-void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& row, const ListRowSpec& spec, const bool highlight,
+void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRowSpec& spec, const bool highlight,
                                const int revealWidth) const {
   const int pad = D(r, PAD);
   const int divider = D(r, 1);
-  const int body = row.height - divider;
   const int lineH = r.getLineHeight(FONT);
   const bool twoLine = spec.description != nullptr;
+
+  // Heading band: bold label in the value gray, divider below.
+  Rect row = full;
+  if (spec.heading) {
+    const int band = D(r, HEADING_BAND);
+    const int x = full.x + pad;
+    const int y = full.y + (band - lineH) / 2;
+    drawFit(r, x, y, spec.heading, full.width - 2 * pad, BOLD);
+#if CROSSPOINT_GRAY_UI
+    r.tintGray(x, y, std::min(full.width - 2 * pad, r.getTextWidth(FONT, spec.heading, BOLD)), lineH, VALUE_LEVEL);
+#endif
+    kaftGrayFill(r, full.x, full.y + band, full.width, divider, DIVIDER_LEVEL);
+    row = Rect(full.x, full.y + band + divider, full.width, full.height - band - divider);
+  }
+  const int body = row.height - divider;
 
   if (highlight) kaftPlate(r, Rect(row.x, row.y, row.width - revealWidth, body), 0, false, false, false);
 
@@ -124,7 +143,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& row, const List
 
   if (twoLine) {
     drawFit(r, textX, row.y + pad + (D(r, TITLE_BOX) - lineH) / 2, spec.title, textRight - textX, BOLD);
-    const auto lines = r.wrappedText(FONT, spec.description, textRight - textX, DESC_MAX_LINES);
+    const auto lines = r.wrappedText(FONT, spec.description, textRight - textX, spec.descriptionLines);
     int y = row.y + pad + D(r, TITLE_BOX);
     for (const auto& line : lines) {
       r.drawText(FONT, textX, y + (D(r, DESC_LINE) - lineH) / 2, line.c_str());

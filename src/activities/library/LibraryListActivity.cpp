@@ -16,6 +16,7 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
@@ -862,6 +863,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   // rows edge-to-edge.
   props.rowGap = std::max<int16_t>(screen.theme().listRowGap, 6);
   props.headerUnderline = false;
+  const bool themed = prepareThemedRows(props);  // theme rows: full width, no gap
   syncTabListViewport(screen, props);
 
   // Keep one extra entry in the reusable window for a clipped trailing row.
@@ -869,6 +871,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   if (winTitles.size() < cap) winTitles.resize(cap);
   if (winAuthors.size() < cap) winAuthors.resize(cap);
   if (!groupsCollapsed && winHeaders.size() < cap) winHeaders.resize(cap);
+  if (themed && winIcons.size() < cap) winIcons.resize(cap, UIIcon::None);
   winItems.clear();
   if (winItems.capacity() < cap) winItems.reserve(cap);
 
@@ -879,6 +882,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   rowFile.reserve(128);
   // Capture this after syncTabListViewport(), which may clamp nav.top.
   const int windowStart = static_cast<int>(props.topIndex);
+  winFirst = windowStart;
   for (int entry = windowStart; entry < count && rows < static_cast<int>(cap); entry++) {
     std::string& title = winTitles[static_cast<size_t>(rows)];
     std::string& author = winAuthors[static_cast<size_t>(rows)];
@@ -915,7 +919,12 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
 
     item.label = title.c_str();
     // Group headings stay bare; every book row gets its file-type icon.
-    if (!groupsCollapsed && !rowFile.empty()) item.icon = listIconFor(UITheme::getFileIcon(rowFile), 32);
+    const UIIcon fileIcon = !groupsCollapsed && !rowFile.empty() ? UITheme::getFileIcon(rowFile) : UIIcon::None;
+    if (themed) {
+      winIcons[static_cast<size_t>(rows)] = fileIcon;
+    } else if (fileIcon != UIIcon::None) {
+      item.icon = listIconFor(fileIcon, 32);
+    }
     item.actionValue = static_cast<int16_t>(entry);
     winItems.push_back(item);
     rows++;
@@ -927,7 +936,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
 #if FREEINK_CAP_TOUCH
   configureSwipeDelete(screen, props);
 #endif
-  screen.list(props);
+  drawRows(screen, props, themed);
 #if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
   const int next = nav.drawnRows;
   const auto body = screen.body();
@@ -938,6 +947,11 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   LOG_DBG("LIB", "page first=%d title=%s", rows > 0 ? winItems[0].actionValue : -1,
           rows > 0 ? winItems[0].label : "<none>");
 #endif
+}
+
+UIIcon LibraryListActivity::rowIcon(const int index) const {
+  const int slot = index - winFirst;
+  return slot >= 0 && slot < static_cast<int>(winIcons.size()) ? winIcons[static_cast<size_t>(slot)] : UIIcon::None;
 }
 
 void LibraryListActivity::formatInitialHeading(uint32_t initial, std::string& out) {
@@ -1010,7 +1024,11 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
   // The position readout owns the line above the hints; rows must not overlap
   // it.
   constexpr int READOUT_GAP = 4;  // the list's fold sits just above the readout's line box
-  const int16_t readoutReserved = static_cast<int16_t>(renderer.getLineHeight(SMALL_FONT_ID) + READOUT_GAP);
+  // Themed rows run down to the tab bar and draw no readout.
+  // Themed lists drop the "x/y books" readout; button boards keep the line for the hold help.
+  const int16_t readoutReserved = GUI.hasRowList() && mappedInput.hasTouch()
+                                      ? 0
+                                      : static_cast<int16_t>(renderer.getLineHeight(SMALL_FONT_ID) + READOUT_GAP);
   const Rect area = UITheme::getContentArea(renderer);
   const auto bottomInset = static_cast<int16_t>(renderer.getScreenHeight() - area.y - area.height);
   buildHeader(screen);
@@ -1078,9 +1096,9 @@ void LibraryListActivity::drawChrome() {
   spec.count = TAB_SLOTS;
   spec.selected = activeTab();
   spec.focused = tabsFocused() && !focusvis::hidden() ? activeTab() : -1;
-  spec.sortArrow = isDescending(sortOrder) ? -1 : 1;
   spec.refresh = mappedInput.hasTouch();
   spec.search = true;
+  spec.online = OPDS_STORE.hasServers();  // the Transfer tab's OPDS row shows on the same condition
   spec.back = !query.empty();  // leaves the search; tab roots have no back arrow
   GUI.drawSegmentedHeader(renderer, Rect{0, metrics.topPadding, width, GUI.segmentedHeaderHeight(renderer)}, spec,
                           headerHits);
@@ -1093,14 +1111,15 @@ bool LibraryListActivity::handleHeaderTap() {
   const auto hit = [&](const Rect& r) {
     return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
   };
-  int action = -1;  // 0 refresh, 1 search, 2.. segment
+  int action = -1;  // 0 refresh, 1 search, 2 online, 3.. segment
   {
     // The render task writes `headerHits` while it draws the header.
     RenderLock lock(*this);
     if (hit(headerHits.refresh)) action = 0;
     if (hit(headerHits.search)) action = 1;
+    if (hit(headerHits.online)) action = 2;
     for (int i = 0; i < headerHits.count; i++) {
-      if (hit(headerHits.segment[i])) action = 2 + i;
+      if (hit(headerHits.segment[i])) action = 3 + i;
     }
   }
   if (action < 0) return false;
@@ -1112,8 +1131,10 @@ bool LibraryListActivity::handleHeaderTap() {
     promptRebuildIndex();
   } else if (action == 1) {
     openSearch();
+  } else if (action == 2) {
+    activityManager.goToBrowser();  // as Home's OPDS entry: server list, or the only server
   } else {
-    selectTab(action - 2, true);
+    selectTab(action - 3, true);
   }
   return true;
 }
@@ -1153,8 +1174,8 @@ void LibraryListActivity::render(RenderLock&& lock) {
 }
 
 void LibraryListActivity::drawFooter() {
-  drawPositionReadout();
-  drawHoldHelp();
+  if (!GUI.hasRowList()) drawPositionReadout();  // themed lists show no "x/y books"
+  drawHoldHelp();                                 // button boards only
 
   const bool backGoesHome = tabsFocused() && !groupsCollapsed && query.empty();
   const char* backLabel = backGoesHome ? tr(STR_HOME) : tr(STR_BACK);

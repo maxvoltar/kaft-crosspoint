@@ -259,8 +259,9 @@ bool UiListActivity::prepareThemedRows(fui::ListProps& props) {
 
 // Same contract as fui::list for what the activity relies on: virtualized from
 // topIndex, one hit rect per fully drawn row (plus the revealed delete cell),
-// viewport feedback to props.nav, scroll indicator. No section headers,
-// toggles or partial trailing row.
+// viewport feedback to props.nav, scroll indicator. A section heading becomes a
+// band above its row; a clipped trailing row is opt-in (themedPartialRow).
+// No toggles.
 void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, const bool themed) {
   if (!themed) {
     screen.list(props);
@@ -270,39 +271,72 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, con
   auto& frame = screen.frame();
   const fui::Rect area = screen.body();
   const int revealWidth = GUI.rowListRevealWidth(renderer);
+  const int headingHeight = GUI.rowListHeadingHeight(renderer);
+  const uint8_t subtitleLines = rowSubtitleLines();
   const uint16_t top = std::min<uint16_t>(props.topIndex, props.count - 1);
+  const fui::Rect previousClip = frame.target().clipRect();
   int y = area.y;
   uint16_t drawn = 0;
   bool selectedDrawn = false;
   for (uint16_t i = top; i < props.count; ++i) {
+    if (!props.rowProvider &&
+        (i < props.itemsWindowFirst ||
+         (props.itemsWindowCount > 0 && i - props.itemsWindowFirst >= props.itemsWindowCount)))
+      break;
     fui::ListItem scratch;
     if (props.rowProvider) props.rowProvider(props.rowProviderCtx, i, scratch);
     const fui::ListItem& item = props.rowProvider ? scratch : props.items[i - props.itemsWindowFirst];
-    const BaseTheme::ListRowSpec spec{item.label, item.subtitle, item.value, rowIcon(i)};
+    const bool hasHeading = item.sectionHeading && item.sectionHeading[0];
+    const BaseTheme::ListRowSpec spec{item.label, item.subtitle, item.value, rowIcon(i),
+                                      hasHeading ? item.sectionHeading : nullptr, subtitleLines};
     const int height = GUI.rowListHeight(renderer, spec, area.width);
-    if (y + height > area.bottom()) break;
-    ++drawn;
-    const bool selected = props.selectedIndex == static_cast<int16_t>(i);
+    const bool partial = y + height > area.bottom();
+    if (partial && (!themedPartialRow() || area.bottom() - y < props.partialTrailingMinHeight)) break;
+    const int rowOffset = hasHeading ? headingHeight : 0;  // the row proper starts below its heading
+    if (partial) {
+      // Inside any clip already set, as the SDK list does.
+      const int cx0 = std::max<int>(area.x, previousClip.x);
+      const int cy0 = std::max<int>(y, previousClip.y);
+      const int cx1 = std::min<int>(area.x + area.width, previousClip.x + previousClip.width);
+      const int cy1 = std::min<int>(area.bottom(), previousClip.y + previousClip.height);
+      const fui::Rect clip{static_cast<int16_t>(cx0), static_cast<int16_t>(cy0),
+                           static_cast<int16_t>(std::max(0, cx1 - cx0)), static_cast<int16_t>(std::max(0, cy1 - cy0))};
+      frame.target().setClipRect(clip);
+    } else {
+      ++drawn;
+    }
+    const bool selected = !partial && props.selectedIndex == static_cast<int16_t>(i);
     selectedDrawn = selectedDrawn || selected;
 
-    const fui::Rect row{area.x, static_cast<int16_t>(y), area.width, static_cast<int16_t>(height)};
+    const fui::Rect full{area.x, static_cast<int16_t>(y), area.width, static_cast<int16_t>(height)};
+    const fui::Rect row{area.x, static_cast<int16_t>(y + rowOffset), area.width,
+                        static_cast<int16_t>(height - rowOffset)};
     fui::State state = selected ? fui::StateSelected : fui::StateNormal;
     if (props.action != fui::NO_ACTION && item.enabled) {
-      frame.hit(row, props.action, item.actionValue, props.inputMask, state);
+      // A clipped preview takes taps on its visible part only.
+      const fui::Rect hit =
+          partial ? fui::Rect{row.x, row.y, row.width, static_cast<int16_t>(area.bottom() - row.y)} : row;
+      if (hit.height > 0)
+        frame.hit(hit, props.action, item.actionValue, partial ? fui::InputTouch : props.inputMask, state);
     }
-    const bool revealed = props.reveal && props.reveal->index == static_cast<int16_t>(i);
+    const bool revealed = !partial && props.reveal && props.reveal->index == static_cast<int16_t>(i);
     if (revealed && props.reveal->action != fui::NO_ACTION) {
-      const int cellH = height - designToLogical(renderer, 1);
+      const int cellH = row.height - designToLogical(renderer, 1);
       frame.hit(fui::Rect{static_cast<int16_t>(row.right() - revealWidth), row.y, static_cast<int16_t>(revealWidth),
                           static_cast<int16_t>(cellH)},
                 props.reveal->action, item.actionValue, fui::InputTouch, fui::StateNormal);
     }
-    state = frame.stateFor(props.action, item.actionValue, state);
+    if (!partial) state = frame.stateFor(props.action, item.actionValue, state);
     // A touch hides the cursor row; a finger's press (focus/active) still shows.
-    const bool highlight = fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||
-                           (fui::hasState(state, fui::StateSelected) && !focusvis::hidden());
-    GUI.drawRowListRow(renderer, Rect(row.x, row.y, row.width, row.height), spec, highlight,
+    const bool highlight =
+        !partial && (fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||
+                     (fui::hasState(state, fui::StateSelected) && !focusvis::hidden()));
+    GUI.drawRowListRow(renderer, Rect(full.x, full.y, full.width, full.height), spec, highlight,
                        revealed ? revealWidth : 0);
+    if (partial) {
+      frame.target().setClipRect(previousClip);
+      break;
+    }
     y += height;
   }
   if (props.scrollIndicator && drawn > 0 && (top > 0 || drawn < props.count)) {

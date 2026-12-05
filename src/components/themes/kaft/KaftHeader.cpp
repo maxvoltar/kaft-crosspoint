@@ -156,7 +156,7 @@ void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const Segme
   layout = SegmentedHeaderLayout();
   const Band band = drawBand(*this, r, rect, FILTER_ROW + FILTER_GAP);
 
-  // Actions, right-aligned: refresh then search, 40 px boxes with a 24 px icon.
+  // Actions, right-aligned: refresh, search, online; 40 px boxes with a 24 px icon.
   const int box = D(r, CONTENT);
   const int icon = D(r, 24);
   int x = band.x1;
@@ -165,6 +165,7 @@ void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const Segme
     hit = Rect(x, band.top, box, band.height);
     drawMaskArt(r, art, KAFT_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
   };
+  if (spec.online) action(icon_k_online, layout.online);
   if (spec.search) action(icon_k_search, layout.search);
   if (spec.refresh) action(icon_k_refresh, layout.refresh);
   // 8 px between a long title (search query) and the icons.
@@ -189,24 +190,9 @@ void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const Segme
     layout.segment[i] = rc;
     const bool selected = i == spec.selected;
     kaftPlate(r, rc, D(r, 8), i == 0, i == count - 1, selected);
-    // The selected segment shows the sort direction: a 6x4 triangle after the label.
-    const bool arrow = selected && spec.sortArrow != 0;
-    const int arrowW = arrow ? D(r, 6) : 0;
-    const int arrowGap = arrow ? D(r, 4) : 0;
-    const std::string text =
-        r.truncatedText(PILL_FONT, spec.labels[i], rc.width - 2 * D(r, 8) - arrowW - arrowGap, BOLD);
-    const int textW = r.getTextWidth(PILL_FONT, text.c_str(), BOLD);
-    const int tx = rc.x + (rc.width - textW - arrowGap - arrowW) / 2;
-    r.drawText(PILL_FONT, tx, rc.y + (rc.height - r.getLineHeight(PILL_FONT)) / 2, text.c_str(), !selected, BOLD);
-    if (arrow) {
-      const int ax = tx + textW + arrowGap;
-      const int ah = D(r, 4);
-      const int ay = rc.y + (rc.height - ah) / 2;
-      const int up = spec.sortArrow > 0;
-      const int xs[3] = {ax, ax + arrowW, ax + arrowW / 2};
-      const int ys[3] = {up ? ay + ah : ay, up ? ay + ah : ay, up ? ay : ay + ah};
-      r.fillPolygon(xs, ys, 3, false);
-    }
+    const std::string text = r.truncatedText(PILL_FONT, spec.labels[i], rc.width - 2 * D(r, 8), BOLD);
+    r.drawText(PILL_FONT, rc.x + (rc.width - r.getTextWidth(PILL_FONT, text.c_str(), BOLD)) / 2,
+               rc.y + (rc.height - r.getLineHeight(PILL_FONT)) / 2, text.c_str(), !selected, BOLD);
     if (i == spec.focused) {
       r.drawRoundedRect(rc.x - ring, rc.y - ring, rc.width + 2 * ring, rc.height + 2 * ring, 2, D(r, 8) + ring, true);
     }

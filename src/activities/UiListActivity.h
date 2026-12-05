@@ -80,6 +80,11 @@ class UiListActivity : public Activity, protected UiAppHost {
   // screen.list; with no themed rows both fall back to the SDK list.
   // rowIcon names the icon of row `index` (themed rows only).
   virtual UIIcon rowIcon(int index) const { return UIIcon::None; }
+  // Wrap limit of a themed row's subtitle (1 = truncate on one line).
+  virtual uint8_t rowSubtitleLines() const { return 2; }
+  // Draw a clipped preview of the row that does not fit at the bottom. Rows
+  // under a ListItem::sectionHeading show it as a heading band.
+  virtual bool themedPartialRow() const { return false; }
   bool prepareThemedRows(freeink::ui::ListProps& props);
   void drawRows(UiScreen& screen, const freeink::ui::ListProps& props, bool themed);
   // Header band, drawn before the app renders. Default paints GUI.drawHeader

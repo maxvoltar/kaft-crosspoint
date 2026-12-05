@@ -43,6 +43,10 @@ class LibraryListActivity final : public UiTabListActivity {
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;
+  // Themed rows (BaseTheme::hasRowList): one-line authors, a clipped last row.
+  UIIcon rowIcon(int index) const override;
+  uint8_t rowSubtitleLines() const override { return 1; }
+  bool themedPartialRow() const override { return true; }
 #if FREEINK_CAP_TOUCH
   bool canSwipeDelete(int index) const override { return !groupsCollapsed && index >= 0 && index < listCount(); }
   void swipeDelete(int index) override;
@@ -186,6 +190,9 @@ class LibraryListActivity final : public UiTabListActivity {
   std::vector<std::string> winTitles;
   std::vector<std::string> winAuthors;
   std::vector<std::string> winHeaders;
+  // Themed rows: icon per window entry, and the entry the window starts at.
+  std::vector<UIIcon> winIcons;
+  int winFirst = 0;
 
   // Pinned overlay state: per store entry its RecentAsc row (0xFFFF when the
   // book is not in the index), and the current-direction rows to skip, sorted

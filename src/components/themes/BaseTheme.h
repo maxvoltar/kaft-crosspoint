@@ -415,14 +415,15 @@ class BaseTheme {
     int count = 0;
     int selected = -1;
     int focused = -1;  // button cursor, -1 = none
-    int sortArrow = 0;  // on the selected segment: 1 up, -1 down, 0 none
     bool refresh = false;
     bool search = false;
+    bool online = false;  // online catalogs (OPDS)
     bool back = false;
   };
   struct SegmentedHeaderLayout {
     Rect refresh;
     Rect search;
+    Rect online;
     Rect segment[SEGMENTED_HEADER_MAX];
     int count = 0;
   };
@@ -440,13 +441,18 @@ class BaseTheme {
     const char* description = nullptr;  // wraps to two lines
     const char* value = nullptr;        // right aligned, e.g. a file extension
     UIIcon icon = UIIcon::None;
+    const char* heading = nullptr;      // section label above the row
+    uint8_t descriptionLines = 2;       // wrap limit; 1 truncates instead
   };
   virtual bool hasRowList() const { return false; }
   virtual int rowListMinHeight(const GfxRenderer&) const { return 0; }
   virtual int rowListHeight(const GfxRenderer&, const ListRowSpec&, int /*width*/) const { return 0; }
   // Width of the swipe-revealed delete cell at a row's right edge.
   virtual int rowListRevealWidth(const GfxRenderer&) const { return 0; }
+  // Height of the heading band that rowListHeight adds when `heading` is set.
+  virtual int rowListHeadingHeight(const GfxRenderer&) const { return 0; }
   // `highlight` paints the focus plate; `revealWidth` > 0 draws the delete cell.
+  // `row` includes the heading band, if any.
   virtual void drawRowListRow(const GfxRenderer&, const Rect& /*row*/, const ListRowSpec&, bool /*highlight*/,
                               int /*revealWidth*/) const {}
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);

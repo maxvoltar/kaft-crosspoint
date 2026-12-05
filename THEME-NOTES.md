@@ -82,9 +82,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   at the bottom is gone.
 - Library header: `BaseTheme::hasSegmentedHeader` / `drawSegmentedHeader`
   (Kaft in `KaftHeader.cpp`). The theme draws the title (or the quoted search
-  query, with a back arrow that clears it), refresh (touch boards) and search
-  icons in 40 px boxes, and the Recent / Title / Author segments (32 px,
-  2 px apart, outer corners 8; the selected one is ink with a sort arrow).
+  query, with a back arrow that clears it), refresh (touch boards), search and
+  online-catalogs icons in 40 px boxes (online only with OPDS servers
+  configured, like the Transfer tab's OPDS row; it calls
+  `ActivityManager::goToBrowser`, as Home's OPDS entry does), and the
+  Recent / Title / Author segments (32 px, 2 px apart, outer corners 8; the
+  selected one is ink). No sort arrow: the design leaves it out, so the
+  direction shows only in the list order.
   Segments are equal width, so long translations truncate. The activity
   hit-tests the rects it gets back. With no index (degraded) it falls back to
   a plain title. Other themes keep the FreeInkUI header and tab bar.
@@ -92,8 +96,14 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and friends. `UiListActivity::drawRows` draws themed rows instead of the
   SDK list (which cannot draw gray two-tone icons, full-width dividers or the
   trash cell) and keeps the viewport, hit rects and swipe-to-delete. Used by
-  the file browser and the File transfer tab. Rows are one line (names
-  truncate); File transfer rows add a two-line description.
+  the file browser, the File transfer tab and the Library. Rows are one line
+  (names truncate); File transfer rows add a two-line description, Library
+  rows a one-line author (`UiListActivity::rowSubtitleLines`). A
+  `ListItem::sectionHeading` becomes a 32 px heading band above its row
+  (`rowListHeadingHeight`; Library letters/authors), and the Library also
+  shows a clipped last row (`themedPartialRow`). The Library draws no
+  "x/y books" readout under a themed list; on touch boards the hold-help
+  line (button boards only) goes too, so the list reaches the tab bar.
 - Bottom tab bar (touch only): `src/components/NavTabBar.cpp`. The theme says
   whether there is a bar (`BaseTheme::navBarHeight`, Kaft overrides it);
   screens report their tab with `Activity::navTab()`; list screens leave room
