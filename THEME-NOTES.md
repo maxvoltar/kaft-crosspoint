@@ -36,7 +36,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   book pages (`estimatedBookPage`), which settle as more chapters are laid out.
   Books with more than 1000 contents entries get no segments. Kaft draws the
   marks 1 design px (2 panel px) wide and skips marks closer than the bar is
-  thick; the fill is gray level 10 in gray frames and solid black on B/W pages
+  thick; the fill is gray level 13 in gray frames (10, the design value,
+  reads too light on the glass) and solid black on B/W pages
   (a 50% checker read far too light). The reader's bar is measured from the
   glass edge, not the board's bottom inset, like the tab bar; the page text
   area is unchanged, so section caches stay valid.

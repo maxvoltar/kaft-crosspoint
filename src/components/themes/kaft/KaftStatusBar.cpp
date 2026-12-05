@@ -42,7 +42,8 @@ constexpr auto BOLD = EpdFontFamily::BOLD;
 // Panel gray levels (0 paper .. 15 ink) closest to the design's colours.
 constexpr int SLASH_LEVEL = 6;  // #92908d
 constexpr int TRACK_LEVEL = 4;  // #c4c2be
-constexpr int FILL_LEVEL = 10;  // #5c5b59
+// #5c5b59 is level 10, but on the glass that reads far lighter than the design.
+constexpr int FILL_LEVEL = 13;
 
 // Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }
