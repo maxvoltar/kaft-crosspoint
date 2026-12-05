@@ -35,6 +35,7 @@ class NetworkModeSelectionActivity final : public UiListActivity {
 
  private:
   int listCount() const override;
+  UIIcon rowIcon(int index) const override;
   NavTabBar::Tab navTab() const override { return NavTabBar::Tab::Transfer; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
@@ -46,5 +47,6 @@ class NetworkModeSelectionActivity final : public UiListActivity {
   // row list. actionValue is the row index; rowModes_ maps it to a mode.
   freeink::ui::ListItem rowItems_[MAX_ITEM_COUNT]{};
   NetworkMode rowModes_[MAX_ITEM_COUNT]{};
+  UIIcon rowIcons_[MAX_ITEM_COUNT]{};
   int rowCount_ = 0;
 };

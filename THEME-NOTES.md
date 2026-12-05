@@ -34,7 +34,12 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   drawn in `BaseTheme::drawStatusBar`). Page Numbers (Hide, Chapter, Book)
   replaces Chapter Page Count on the same stored key; Book shows estimated
   book pages (`estimatedBookPage`), which settle as more chapters are laid out.
-  Books with more than 1000 contents entries get no segments.
+  Books with more than 1000 contents entries get no segments. Kaft draws the
+  marks 1 design px (2 panel px) wide and skips marks closer than the bar is
+  thick; the fill is gray level 10 in gray frames and solid black on B/W pages
+  (a 50% checker read far too light). The reader's bar is measured from the
+  glass edge, not the board's bottom inset, like the tab bar; the page text
+  area is unchanged, so section caches stay valid.
 - Hide Selection Until Button Press (Settings > Display, touch boards, on by
   default): lists and the home screen show no cursor until Up, Down, Left,
   Right or Confirm is pressed; a touch hides it again. State in
@@ -55,7 +60,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   in `BootActivity.cpp`.
 - Artwork comes from Figma exports kept in `assets/kaft/` (node ids in the
   header of the script). One command rebuilds `src/images/ScreenArt.h`,
-  `src/components/icons/tabIcons.h` and `statusBarIcons.h`:
+  `src/components/icons/tabIcons.h`, `statusBarIcons.h`,
+  `controlCenterIcons.h` and `kaftIcons.h` (list, header and picker icons):
   `python3 scripts/make_screen_art.py` (needs `rsvg-convert` and ImageMagick
   `magick`). All masks are drawn through `drawMaskIcon`
   (`src/components/MaskIcon.h`).
@@ -64,8 +70,22 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   flat tones (`CROSSPOINT_GRAY_UI_FULL_TONE` in `platformio.ini`;
   `GfxRenderer::tintGray`). Full-tone grays add gray copies to cover
   thumbnails, so thumbnail cache files are bigger.
-- UI sizes (design px): status bar 50 (padding 16, row 18), title frame 56
-  below it (`headerHeight`), tab bar 72 (padding 16, items 40, icon 24).
+- UI sizes (design px): status bar 50 (padding 16, row 18), title row 52 plus
+  a 1 px divider below it (`headerHeight`), tab bar 72 (padding 16, items 40,
+  icon 24).
+- Screen header (Figma "Header"): `kaft/KaftHeader.cpp` overrides
+  `drawHeader` (title row, divider; tab roots draw no back arrow,
+  `BaseTheme::tabRootsHaveBack`). The file browser shows its path there as a
+  breadcrumb ("SD card > … > folder", `hasBreadcrumbHeader` /
+  `drawBreadcrumbHeader`); tapping an ancestor opens it, and the old path band
+  at the bottom is gone. Header actions (refresh, search) and the Library
+  filter row are not restyled yet.
+- List rows (Figma "List Item"): `kaft/KaftList.cpp` via `BaseTheme::hasRowList`
+  and friends. `UiListActivity::drawRows` draws themed rows instead of the
+  SDK list (which cannot draw gray two-tone icons, full-width dividers or the
+  trash cell) and keeps the viewport, hit rects and swipe-to-delete. Used by
+  the file browser and the File transfer tab. Rows are one line (names
+  truncate); File transfer rows add a two-line description.
 - Bottom tab bar (touch only): `src/components/NavTabBar.cpp`. The theme says
   whether there is a bar (`BaseTheme::navBarHeight`, Kaft overrides it);
   screens report their tab with `Activity::navTab()`; list screens leave room
@@ -109,7 +129,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   the top (`OptionPopup::handleInput`). The 30% veil above the
   sheet is applied once per show and again only when the host cleared the page
   (`GfxRenderer::clearCount`). Fonts: Allo 18 bold title, 12 gray subtitle, 15
-  body, 15 bold pills (Medium is drawn Bold). The Wi-Fi save/forget prompts are
+  body, 15 bold pills (Medium is drawn Bold). Delete and Forget options get a
+  trash icon before the label, matched by their translated label. The Wi-Fi save/forget prompts are
   still their own screen.
 - Built with `-DOMIT_FONTS`: only the 14 pt Noto Sans reading face is built
   in, as a fallback for when no .ttf font is available, and the 12/16/18 ids

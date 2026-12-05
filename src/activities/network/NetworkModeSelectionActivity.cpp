@@ -45,11 +45,14 @@ NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer
     item.icon = listIconFor(row.icon, 32);  // subtitle rows carry the larger icon
     item.actionValue = static_cast<int16_t>(rowCount_);
     rowModes_[rowCount_] = row.mode;
+    rowIcons_[rowCount_] = row.icon;
     rowItems_[rowCount_++] = item;
   }
 }
 
 int NetworkModeSelectionActivity::listCount() const { return rowCount_; }
+
+UIIcon NetworkModeSelectionActivity::rowIcon(const int index) const { return rowIcons_[index]; }
 
 const char* NetworkModeSelectionActivity::headerTitle() const { return tr(STR_FILE_TRANSFER); }
 
@@ -67,11 +70,12 @@ void NetworkModeSelectionActivity::buildScreen(UiScreen& screen) {
   // Content below the GUI.drawHeader band, above the button hints.
   screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                 static_cast<int16_t>(listBottomInset()), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  fui::ListProps props;
+  const bool themed = prepareThemedRows(props);
+  if (!themed) screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   // rowItems_ was built once in the constructor and is reused here on every
   // repaint.
-  fui::ListProps props;
   props.items = rowItems_;
   props.count = static_cast<uint16_t>(rowCount_);
   props.action = ACTION_ROW;
@@ -79,7 +83,7 @@ void NetworkModeSelectionActivity::buildScreen(UiScreen& screen) {
   props.subtitleText = screen.theme().smallText;
   props.subtitleText.maxLines = 2;
   syncListViewport(screen, props);
-  screen.list(props);
+  drawRows(screen, props, themed);
 }
 
 void NetworkModeSelectionActivity::onModeSelected(NetworkMode mode) {

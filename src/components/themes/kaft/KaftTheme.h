@@ -17,8 +17,8 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  // Title row centring: the status bar (67) less the title frame's
                                  // 16 design px bottom padding (21), less topPadding.
                                  .batteryBarHeight = 36,
-                                 // Status bar 50 + title frame 56 design px, less topPadding.
-                                 .headerHeight = 131,
+                                 // Status bar 50 + title row 52 + divider 1 design px, less topPadding.
+                                 .headerHeight = 127,
                                  .verticalSpacing = 16,
                                  .previewPadding = 12,
                                  .previewHeightPercent = 30,
@@ -92,6 +92,9 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
 // The light button plate shared by the frontlight panel and the option picker
 // (KaftControlCenter.cpp).
 void kaftPlate(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right, bool dark);
+// A flat rectangle at a panel gray level (0 paper .. 15 ink); a light dither
+// where the frame has no grays (KaftList.cpp).
+void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level);
 
 class KaftTheme : public BaseTheme {
  public:
@@ -119,6 +122,19 @@ class KaftTheme : public BaseTheme {
   int headerStatusRowStrip() const override;
   int navBarHeight(const GfxRenderer& renderer) const override;
   void drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::ui::Rect& band) const override;
+  // Figma "Header" (KaftHeader.cpp) and "List Item" (KaftList.cpp).
+  void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
+                  bool backButton = true) const override;
+  bool hasBreadcrumbHeader() const override { return true; }
+  void drawBreadcrumbHeader(const GfxRenderer& renderer, Rect rect, const char* root, const char* path,
+                            BreadcrumbLayout& layout) const override;
+  bool tabRootsHaveBack() const override { return false; }
+  bool hasRowList() const override { return true; }
+  int rowListMinHeight(const GfxRenderer& renderer) const override;
+  int rowListHeight(const GfxRenderer& renderer, const ListRowSpec& spec, int width) const override;
+  int rowListRevealWidth(const GfxRenderer& renderer) const override;
+  void drawRowListRow(const GfxRenderer& renderer, const Rect& row, const ListRowSpec& spec, bool highlight,
+                      int revealWidth) const override;
   // Figma "Frontlight panel" (KaftControlCenter.cpp).
   bool hasControlCenter() const override { return true; }
   void layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,

@@ -6,6 +6,7 @@
 
 #include "activities/UiListActivity.h"
 #include "components/OptionPopup.h"
+#include "components/UITheme.h"
 
 class FileBrowserActivity final : public UiListActivity {
  public:
@@ -50,6 +51,7 @@ class FileBrowserActivity final : public UiListActivity {
   void prewarmRowGlyphs(int start);
 
   int listCount() const override { return static_cast<int>(files.size()); }
+  UIIcon rowIcon(int index) const override { return UITheme::getFileIcon(files[index]); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;
@@ -66,6 +68,14 @@ class FileBrowserActivity final : public UiListActivity {
   void drawChrome() override;
   void drawFooter() override;
   void activateSelected();
+  // Themes with a breadcrumb header show the path there instead of at the bottom.
+  bool pathInHeader() const;
+  // A tap on an ancestor in the header breadcrumb opens that folder.
+  bool handleBreadcrumbTap();
+  // Opens `path`; the folder we came from is selected when it is below it.
+  void showFolder(const std::string& path);
+  // Header breadcrumb as last drawn (render task writes, loop task reads).
+  BaseTheme::BreadcrumbLayout crumbs;
 
   // Data loading
   void loadFiles();

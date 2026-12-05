@@ -7,6 +7,8 @@
 #include <algorithm>
 
 #include "MappedInputManager.h"
+#include "components/FocusVisibility.h"
+#include "components/MaskIcon.h"
 #include "components/UITheme.h"
 #if FREEINK_CAP_TOUCH
 #include "components/UiAppHelpers.h"
@@ -68,7 +70,8 @@ void UiListActivity::configureSwipeDelete(UiScreen& screen, fui::ListProps& prop
   swipeReveal.index = static_cast<int16_t>(row);
   swipeReveal.action = ACTION_SWIPE_DELETE;
   swipeReveal.icon = fui::bitmapFromIcon(icon_trash_2_24);
-  swipeReveal.width = static_cast<int16_t>(screen.theme().rowHeight + screen.theme().spaceSm * 2);
+  swipeReveal.width = static_cast<int16_t>(GUI.hasRowList() ? GUI.rowListRevealWidth(renderer)
+                                                            : screen.theme().rowHeight + screen.theme().spaceSm * 2);
   props.reveal = &swipeReveal;
 }
 
@@ -238,7 +241,79 @@ void UiListActivity::drawChrome() {
   const char* title = headerTitle();
   if (!title) return;
   const auto& metrics = UITheme::getInstance().getMetrics();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title);
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title,
+                 nullptr, headerBackButton());
+}
+
+bool UiListActivity::headerBackButton() const {
+  return navTab() == NavTabBar::Tab::None || GUI.tabRootsHaveBack();
+}
+
+bool UiListActivity::prepareThemedRows(fui::ListProps& props) {
+  if (!GUI.hasRowList()) return false;
+  // The theme's row is the minimum height; it grows rows with descriptions.
+  props.rowHeight = static_cast<int16_t>(GUI.rowListMinHeight(renderer));
+  props.rowGap = 0;
+  return true;
+}
+
+// Same contract as fui::list for what the activity relies on: virtualized from
+// topIndex, one hit rect per fully drawn row (plus the revealed delete cell),
+// viewport feedback to props.nav, scroll indicator. No section headers,
+// toggles or partial trailing row.
+void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, const bool themed) {
+  if (!themed) {
+    screen.list(props);
+    return;
+  }
+  if (props.count == 0 || (!props.items && !props.rowProvider)) return;
+  auto& frame = screen.frame();
+  const fui::Rect area = screen.body();
+  const int revealWidth = GUI.rowListRevealWidth(renderer);
+  const uint16_t top = std::min<uint16_t>(props.topIndex, props.count - 1);
+  int y = area.y;
+  uint16_t drawn = 0;
+  bool selectedDrawn = false;
+  for (uint16_t i = top; i < props.count; ++i) {
+    fui::ListItem scratch;
+    if (props.rowProvider) props.rowProvider(props.rowProviderCtx, i, scratch);
+    const fui::ListItem& item = props.rowProvider ? scratch : props.items[i - props.itemsWindowFirst];
+    const BaseTheme::ListRowSpec spec{item.label, item.subtitle, item.value, rowIcon(i)};
+    const int height = GUI.rowListHeight(renderer, spec, area.width);
+    if (y + height > area.bottom()) break;
+    ++drawn;
+    const bool selected = props.selectedIndex == static_cast<int16_t>(i);
+    selectedDrawn = selectedDrawn || selected;
+
+    const fui::Rect row{area.x, static_cast<int16_t>(y), area.width, static_cast<int16_t>(height)};
+    fui::State state = selected ? fui::StateSelected : fui::StateNormal;
+    if (props.action != fui::NO_ACTION && item.enabled) {
+      frame.hit(row, props.action, item.actionValue, props.inputMask, state);
+    }
+    const bool revealed = props.reveal && props.reveal->index == static_cast<int16_t>(i);
+    if (revealed && props.reveal->action != fui::NO_ACTION) {
+      const int cellH = height - designToLogical(renderer, 1);
+      frame.hit(fui::Rect{static_cast<int16_t>(row.right() - revealWidth), row.y, static_cast<int16_t>(revealWidth),
+                          static_cast<int16_t>(cellH)},
+                props.reveal->action, item.actionValue, fui::InputTouch, fui::StateNormal);
+    }
+    state = frame.stateFor(props.action, item.actionValue, state);
+    // A touch hides the cursor row; a finger's press (focus/active) still shows.
+    const bool highlight = fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||
+                           (fui::hasState(state, fui::StateSelected) && !focusvis::hidden());
+    GUI.drawRowListRow(renderer, Rect(row.x, row.y, row.width, row.height), spec, highlight,
+                       revealed ? revealWidth : 0);
+    y += height;
+  }
+  if (props.scrollIndicator && drawn > 0 && (top > 0 || drawn < props.count)) {
+    fui::drawListScrollIndicator(frame.target(), area, props.count, drawn, top,
+                                 std::max<int16_t>(props.scrollIndicatorWidth, 0),
+                                 props.scrollIndicatorSide == 1 ? 1 : 0, std::max<int16_t>(props.scrollIndicatorInset, 0));
+  }
+  if (props.nav) {
+    props.nav->onListRendered(top, drawn, selectedDrawn);
+    if (drawn > 0) props.nav->drawnCount = props.count;
+  }
 }
 
 void UiListActivity::drawFooter() {

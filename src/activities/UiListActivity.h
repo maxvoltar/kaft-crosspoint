@@ -6,6 +6,7 @@
 
 #include "activities/Activity.h"
 #include "components/UiAppHost.h"
+#include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 
 // Base for activities hosting a single FreeInkUI list screen. UiAppHost owns
@@ -73,10 +74,21 @@ class UiListActivity : public Activity, protected UiAppHost {
   // variants. Return true when a button consumed the pass.
   virtual bool handleButtons();
   virtual void onBackButton() { finish(); }
+  // Themed rows (BaseTheme::hasRowList): the theme draws each row and the base
+  // keeps the viewport, hit rects and swipe-to-delete. A screen calls
+  // prepareThemedRows before syncListViewport and drawRows instead of
+  // screen.list; with no themed rows both fall back to the SDK list.
+  // rowIcon names the icon of row `index` (themed rows only).
+  virtual UIIcon rowIcon(int index) const { return UIIcon::None; }
+  bool prepareThemedRows(freeink::ui::ListProps& props);
+  void drawRows(UiScreen& screen, const freeink::ui::ListProps& props, bool themed);
   // Header band, drawn before the app renders. Default paints GUI.drawHeader
   // with headerTitle(); override either for custom chrome.
   virtual const char* headerTitle() const { return nullptr; }
   virtual void drawChrome();
+  // Whether the header draws a back button: not on tab roots of themes that
+  // leave it out (BaseTheme::tabRootsHaveBack).
+  bool headerBackButton() const;
   // Button hints, drawn after the app renders. Default: Back/Select/Up/Down.
   virtual void drawFooter();
 

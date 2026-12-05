@@ -386,6 +386,41 @@ class BaseTheme {
   // not repeatable).
   virtual void drawOptionPicker(const GfxRenderer&, const OptionPickerSpec&, const OptionPickerLayout&,
                                 bool /*veil*/) const {}
+  // Designed header for a folder path ("Root > a > b"). A theme that returns
+  // true from hasBreadcrumbHeader() draws it, in the header band like
+  // drawHeader; the caller keeps the actions. `path` is "/" or "/a/b".
+  // drawBreadcrumbHeader fills `layout` with what it drew: a tap on piece i
+  // means "keep the first depth[i] folders of the path".
+  static constexpr int BREADCRUMB_MAX_PIECES = 8;
+  struct BreadcrumbLayout {
+    int count = 0;
+    Rect rect[BREADCRUMB_MAX_PIECES];
+    int depth[BREADCRUMB_MAX_PIECES] = {};
+  };
+  virtual bool hasBreadcrumbHeader() const { return false; }
+  virtual void drawBreadcrumbHeader(const GfxRenderer&, Rect, const char* /*root*/, const char* /*path*/,
+                                    BreadcrumbLayout& layout) const {
+    layout.count = 0;
+  }
+  // false = root screens of the tab bar draw no back button in the header.
+  virtual bool tabRootsHaveBack() const { return true; }
+  // Designed list rows. A theme that returns true from hasRowList() sizes and
+  // draws each row (full width, divider included); UiListActivity keeps the
+  // viewport, hit rects and swipe-to-delete.
+  struct ListRowSpec {
+    const char* title = nullptr;
+    const char* description = nullptr;  // wraps to two lines
+    const char* value = nullptr;        // right aligned, e.g. a file extension
+    UIIcon icon = UIIcon::None;
+  };
+  virtual bool hasRowList() const { return false; }
+  virtual int rowListMinHeight(const GfxRenderer&) const { return 0; }
+  virtual int rowListHeight(const GfxRenderer&, const ListRowSpec&, int /*width*/) const { return 0; }
+  // Width of the swipe-revealed delete cell at a row's right edge.
+  virtual int rowListRevealWidth(const GfxRenderer&) const { return 0; }
+  // `highlight` paints the focus plate; `revealWidth` > 0 draws the delete cell.
+  virtual void drawRowListRow(const GfxRenderer&, const Rect& /*row*/, const ListRowSpec&, bool /*highlight*/,
+                              int /*revealWidth*/) const {}
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;

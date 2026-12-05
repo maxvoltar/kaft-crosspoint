@@ -58,6 +58,25 @@ void rollBackStatePath(const std::string& oldPath, const std::string& newPath, c
     LOG_ERR("FileBrowser", "Failed to roll back rename state: %s -> %s", newPath.c_str(), oldPath.c_str());
   }
 }
+
+size_t pathDepth(const std::string& path) {
+  size_t depth = 0;
+  for (size_t i = 0; i < path.size(); ++i) {
+    if (path[i] != '/' && (i == 0 || path[i - 1] == '/')) ++depth;
+  }
+  return depth;
+}
+
+// "/a/b/c" keeping 2 folders is "/a/b".
+std::string pathPrefix(const std::string& path, const size_t depth) {
+  size_t end = 0;
+  size_t seen = 0;
+  for (size_t i = 0; i < path.size() && seen < depth; ++i) {
+    if (path[i] != '/' && (i == 0 || path[i - 1] == '/')) ++seen;
+    if (seen > 0 && (i + 1 == path.size() || path[i + 1] == '/')) end = i + 1;
+  }
+  return seen == 0 ? "/" : path.substr(0, end);
+}
 }  // namespace
 
 std::string getFileExtension(const std::string& filename);
@@ -527,8 +546,59 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
   requestUpdate(true);
 }
 
+void FileBrowserActivity::showFolder(const std::string& path) {
+#if FREEINK_CAP_TOUCH
+  // A revealed delete cell belongs to a row of the old folder.
+  closeSwipeDelete();
+#endif
+  {
+    // buildScreen() runs on the render task and reads basepath plus `files`
+    // through the row provider; mutate only under the render lock.
+    RenderLock lock(*this);
+    const std::string oldPath = basepath;
+    basepath = path;
+    loadFiles();
+
+    nav.selected = 0;
+    const std::string prefix = path == "/" ? path : path + "/";
+    if (oldPath.size() > prefix.size() && oldPath.compare(0, prefix.size(), prefix) == 0) {
+      const size_t end = oldPath.find('/', prefix.size());
+      nav.selected = static_cast<int>(findEntry(oldPath.substr(prefix.size(), end - prefix.size()) + "/"));
+    }
+    nav.top = 0;
+    nav.follow(listCount());
+  }
+  requestUpdate();
+}
+
+bool FileBrowserActivity::pathInHeader() const { return mode == Mode::Books && GUI.hasBreadcrumbHeader(); }
+
+bool FileBrowserActivity::handleBreadcrumbTap() {
+  int x = 0;
+  int y = 0;
+  if (!pathInHeader() || !mappedInput.wasScreenTapped(x, y)) return false;
+  std::string target;
+  {
+    // The render task writes `crumbs` while it draws the header.
+    RenderLock lock(*this);
+    const size_t current = pathDepth(basepath);
+    for (int i = 0; i < crumbs.count; ++i) {
+      const Rect& r = crumbs.rect[i];
+      if (x < r.x || x >= r.x + r.width || y < r.y || y >= r.y + r.height) continue;
+      if (static_cast<size_t>(crumbs.depth[i]) >= current) return false;
+      target = pathPrefix(basepath, crumbs.depth[i]);
+      break;
+    }
+  }
+  if (target.empty()) return false;
+  app.clearTapFlash();
+  showFolder(target);
+  return true;
+}
+
 bool FileBrowserActivity::handleCustomInput() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
+  if (handleBreadcrumbTap()) return true;
 
   // Long press BACK (1s+) goes to root folder (Books mode only).
   // In firmware-pick mode we keep navigation simple: short Back = up dir / cancel.
@@ -566,24 +636,7 @@ bool FileBrowserActivity::handleButtons() {
     // Short press: go up one directory, or go home if at root
     if (mappedInput.getHeldTime() < GO_HOME_MS) {
       if (basepath != "/") {
-        const std::string oldPath = basepath;
-
-        {
-          // buildScreen() runs on the render task and reads basepath plus `files`
-          // through the row provider; mutate only under the render lock.
-          RenderLock lock(*this);
-          basepath.replace(basepath.find_last_of('/'), std::string::npos, "");
-          if (basepath.empty()) basepath = "/";
-          loadFiles();
-
-          const auto pos = oldPath.find_last_of('/');
-          const std::string dirName = oldPath.substr(pos + 1) + "/";
-          nav.selected = static_cast<int>(findEntry(dirName));
-          nav.top = 0;
-          nav.follow(listCount());
-        }
-
-        requestUpdate();
+        showFolder(pathPrefix(basepath, pathDepth(basepath) - 1));
       } else if (mode == Mode::PickFirmware) {
         // Firmware picker at root: cancel back to caller instead of going home.
         ActivityResult res;
@@ -618,11 +671,13 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   // Content below the GUI.drawHeader band, above the button hints.
   screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                 static_cast<int16_t>(listBottomInset()), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  fui::ListProps props;
+  const bool themed = prepareThemedRows(props);
+  if (!themed) screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   // Full path band at the bottom: separator on top, left-truncated so the
   // deepest directory stays visible.
-  {
+  if (!pathInHeader()) {
     const int pathLineHeight = renderer.getLineHeight(SMALL_FONT_ID);
     const fui::Rect band = screen.takeBottom(static_cast<int16_t>(pathLineHeight + metrics.verticalSpacing));
     screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));
@@ -655,7 +710,6 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
     return;
   }
 
-  fui::ListProps props;
   props.rowProvider = &FileBrowserActivity::provideRow;
   props.rowProviderCtx = this;
   props.count = static_cast<uint16_t>(files.size());
@@ -679,12 +733,17 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
 #if FREEINK_CAP_TOUCH
   if (mode == Mode::Books) configureSwipeDelete(screen, props);
 #endif
-  screen.list(props);
+  drawRows(screen, props, themed);
 }
 
 void FileBrowserActivity::drawChrome() {
   const auto pageWidth = renderer.getScreenWidth();
   const auto& metrics = UITheme::getInstance().getMetrics();
+  const Rect band{0, metrics.topPadding, pageWidth, metrics.headerHeight};
+  if (pathInHeader()) {
+    GUI.drawBreadcrumbHeader(renderer, band, tr(STR_SD_CARD), basepath.c_str(), crumbs);
+    return;
+  }
 
   std::string folderName =
       (mode == Mode::PickFirmware)
@@ -692,7 +751,7 @@ void FileBrowserActivity::drawChrome() {
           : ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1));
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str());
+  GUI.drawHeader(renderer, band, folderName.c_str());
 }
 
 void FileBrowserActivity::drawFooter() {

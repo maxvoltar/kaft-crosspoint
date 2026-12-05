@@ -4,6 +4,7 @@
 // outline around a pill. Sizes are design pixels (designToLogical).
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
+#include <I18n.h>
 
 #include <algorithm>
 #include <string>
@@ -11,6 +12,7 @@
 
 #include "KaftTheme.h"
 #include "components/MaskIcon.h"
+#include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 
 namespace {
@@ -23,6 +25,16 @@ constexpr int PILL_FONT = UI_10_FONT_ID;
 constexpr int SUBTITLE_LEVEL = 10;  // #5c5b59
 
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
+
+// Options that delete or forget something get a trash icon before the label.
+// Matched by label so the shared OptionPopup needs no flag; callers pass the
+// bare tr(STR_DELETE) / tr(STR_FORGET_BUTTON).
+bool isDeleteAction(const std::string& label) {
+  for (const char* text : {tr(STR_DELETE), tr(STR_FORGET_BUTTON)}) {
+    if (label == text) return true;
+  }
+  return false;
+}
 
 struct Header {
   std::vector<std::string> title, subtitle, message;
@@ -142,10 +154,22 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
     const Rect& rc = layout.option[row];
     const bool current = index == spec.current;
     kaftPlate(renderer, rc, radius, true, true, current);
-    const std::string label =
-        renderer.truncatedText(PILL_FONT, spec.options[index].c_str(), labelWidth, EpdFontFamily::BOLD);
-    centered(renderer, PILL_FONT, rc.x, rc.width, rc.y + (rc.height - renderer.getLineHeight(PILL_FONT)) / 2, label,
-             !current, EpdFontFamily::BOLD);
+    const int textY = rc.y + (rc.height - renderer.getLineHeight(PILL_FONT)) / 2;
+    if (isDeleteAction(spec.options[index])) {
+      // 18 px icon, 4 px gap, label: centred as one group.
+      const int icon = D(renderer, 18);
+      const int gap = D(renderer, 4);
+      const std::string label = renderer.truncatedText(PILL_FONT, spec.options[index].c_str(),
+                                                       labelWidth - icon - gap, EpdFontFamily::BOLD);
+      const int groupW = icon + gap + renderer.getTextWidth(PILL_FONT, label.c_str(), EpdFontFamily::BOLD);
+      const int gx = rc.x + (rc.width - groupW) / 2;
+      drawMaskArt(renderer, icon_k_trash, KAFT_ICON_SRC, gx, rc.y + (rc.height - icon) / 2, icon, !current);
+      renderer.drawText(PILL_FONT, gx + icon + gap, textY, label.c_str(), !current, EpdFontFamily::BOLD);
+    } else {
+      const std::string label =
+          renderer.truncatedText(PILL_FONT, spec.options[index].c_str(), labelWidth, EpdFontFamily::BOLD);
+      centered(renderer, PILL_FONT, rc.x, rc.width, textY, label, !current, EpdFontFamily::BOLD);
+    }
     // The cursor rings the pill from outside, so it also shows on the dark one.
     if (index == spec.cursor) {
       renderer.drawRoundedRect(rc.x - ring, rc.y - ring, rc.width + 2 * ring, rc.height + 2 * ring, 2, radius + ring,
