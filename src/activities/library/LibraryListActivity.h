@@ -56,8 +56,9 @@ class LibraryListActivity final : public UiTabListActivity {
   bool handleCustomInput() override;
   bool handleButtons() override;
   void navigateButtons() override;
-  // The FreeInkUI header owns both the title and search touch target.
-  void drawChrome() override {}
+  // Themes with a segmented header draw it here; otherwise the FreeInkUI header
+  // (buildHeader) owns both the title and the search touch target.
+  void drawChrome() override;
   void drawFooter() override;
   // OptionPopup is a self-contained modal: it owns rendering (and the button
   // hints) whenever it is up.
@@ -118,6 +119,9 @@ class LibraryListActivity final : public UiTabListActivity {
 
   // Screen building
   void buildHeader(UiScreen& screen);
+  // The theme draws the title, actions and tabs as one band (not degraded).
+  bool themedFilterHeader() const;
+  bool handleHeaderTap();
   // Materializes ListItems and their strings for the visible window only.
   void buildRows(UiScreen& screen);
   static void formatInitialHeading(uint32_t initial, std::string& out);
@@ -197,4 +201,7 @@ class LibraryListActivity final : public UiTabListActivity {
   // Row options modal (Recent long-press menu); owned here so it outlives the
   // touch event that opened it.
   OptionPopup optionPopup;
+
+  // Hit rects of the theme-drawn header (render task writes, loop task reads).
+  BaseTheme::SegmentedHeaderLayout headerHits;
 };

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <string>
 
 #include "KaftTheme.h"
 #include "components/HeaderBackTapTarget.h"
@@ -21,6 +22,7 @@
 namespace {
 // Title and path: the largest bold UI face (the design's 22 px is not built in).
 constexpr int TITLE_FONT = UI_12_FONT_ID;
+constexpr int PILL_FONT = UI_10_FONT_ID;  // Medium 14 as bold, like the status bar
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr int DIVIDER_LEVEL = 3;  // #b8b6b2
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
@@ -40,7 +42,9 @@ struct Band {
 };
 
 // Status row, divider and the geometry of the title row inside `rect`.
-Band drawBand(const KaftTheme& theme, const GfxRenderer& r, const Rect& rect) {
+// `belowDesign` design px of extra content (the filter row) sit between the
+// title row and the bottom padding.
+Band drawBand(const KaftTheme& theme, const GfxRenderer& r, const Rect& rect, const int belowDesign = 0) {
   int t, right, b, left;
   r.getOrientedViewableTRBL(&t, &right, &b, &left);
   const int shift = BaseTheme::HEADER_STATUS_TOP - UITheme::getInstance().getMetrics().topPadding;
@@ -53,8 +57,8 @@ Band drawBand(const KaftTheme& theme, const GfxRenderer& r, const Rect& rect) {
   const int divider = D(r, 1);
   kaftGrayFill(r, rect.x, bottom - divider, rect.width, divider, DIVIDER_LEVEL);
   const int height = D(r, CONTENT);
-  return Band{rect.x + left + D(r, 16), rect.x + rect.width - right - D(r, 8), bottom - divider - D(r, 12) - height,
-              height};
+  return Band{rect.x + left + D(r, 16), rect.x + rect.width - right - D(r, 8),
+              bottom - divider - D(r, 12) - D(r, belowDesign) - height, height};
 }
 
 void drawFit(const GfxRenderer& r, const int x, const int y, const char* text, const int maxW) {
@@ -93,14 +97,11 @@ void drawChevron(const GfxRenderer& r, const Band& band, const int x) {
 }
 }  // namespace
 
-void KaftTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
-                           const bool backButton) const {
-  // Short bands (home) and untitled ones keep the shared layout.
-  if (!title || rect.height < UITheme::getInstance().getMetrics().headerHeight) {
-    BaseTheme::drawHeader(renderer, rect, title, subtitle, backButton);
-    return;
-  }
-  const Band band = drawBand(*this, renderer, rect);
+namespace {
+// Back arrow (touch boards), title and optional subtitle on the title row.
+// `reserveRight` keeps room for the actions.
+void drawTitleRow(const GfxRenderer& renderer, const Band& band, const char* title, const char* subtitle,
+                  const bool backButton, const int reserveRight) {
   int textX = band.x0;
   if (backButton && gpio.hasTouch()) {
     const int box = D(renderer, CONTENT);
@@ -118,7 +119,7 @@ void KaftTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
     HeaderBackTapTarget::clear();
   }
 
-  int textRight = band.x1;
+  int textRight = band.x1 - reserveRight;
   if (subtitle && subtitle[0]) {
     const int w = renderer.getTextWidth(SMALL_FONT_ID, subtitle);
     renderer.drawText(SMALL_FONT_ID, band.x1 - w, band.top + (band.height - renderer.getLineHeight(SMALL_FONT_ID)) / 2,
@@ -126,6 +127,90 @@ void KaftTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
     textRight -= w + D(renderer, 12);
   }
   drawFit(renderer, textX, band.textTop(renderer, TITLE_FONT), title, textRight - textX);
+}
+}  // namespace
+
+void KaftTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
+                           const bool backButton) const {
+  // Short bands (home) and untitled ones keep the shared layout.
+  if (!title || rect.height < UITheme::getInstance().getMetrics().headerHeight) {
+    BaseTheme::drawHeader(renderer, rect, title, subtitle, backButton);
+    return;
+  }
+  drawTitleRow(renderer, drawBand(*this, renderer, rect), title, subtitle, backButton, 0);
+}
+
+// Figma "Library" header: title row with action icons, then a segmented filter
+// (40 + 8 + 36 design px) above the 12 px padding and the divider.
+namespace {
+constexpr int FILTER_ROW = 36;  // 32 control + 4 below
+constexpr int FILTER_GAP = 8;   // title row to filter row
+}  // namespace
+
+int KaftTheme::segmentedHeaderHeight(const GfxRenderer& renderer) const {
+  return UITheme::getInstance().getMetrics().headerHeight + D(renderer, FILTER_ROW + FILTER_GAP);
+}
+
+void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const SegmentedHeaderSpec& spec,
+                                    SegmentedHeaderLayout& layout) const {
+  layout = SegmentedHeaderLayout();
+  const Band band = drawBand(*this, r, rect, FILTER_ROW + FILTER_GAP);
+
+  // Actions, right-aligned: refresh then search, 40 px boxes with a 24 px icon.
+  const int box = D(r, CONTENT);
+  const int icon = D(r, 24);
+  int x = band.x1;
+  const auto action = [&](const MaskArt& art, Rect& hit) {
+    x -= box;
+    hit = Rect(x, band.top, box, band.height);
+    drawMaskArt(r, art, KAFT_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
+  };
+  if (spec.search) action(icon_k_search, layout.search);
+  if (spec.refresh) action(icon_k_refresh, layout.refresh);
+  // 8 px between a long title (search query) and the icons.
+  drawTitleRow(r, band, spec.title, nullptr, spec.back, band.x1 - x + (x < band.x1 ? D(r, 8) : 0));
+
+  // Segmented control: group corners 8, equal slots 2 apart, selected = ink.
+  const int count = std::min(spec.count, SEGMENTED_HEADER_MAX);
+  if (count <= 0) return;
+  int t, right, b, left;
+  r.getOrientedViewableTRBL(&t, &right, &b, &left);
+  const int gap = D(r, 2);
+  const int x0 = rect.x + left + D(r, 16);
+  const int width = rect.x + rect.width - right - D(r, 16) - x0;
+  const int y = band.top + band.height + D(r, FILTER_GAP);
+  const int h = D(r, 32);
+  const int ring = D(r, 3);
+  layout.count = count;
+  for (int i = 0; i < count; ++i) {
+    const int sx = x0 + (width + gap) * i / count;
+    const int ex = x0 + (width + gap) * (i + 1) / count - gap;
+    const Rect rc(sx, y, ex - sx, h);
+    layout.segment[i] = rc;
+    const bool selected = i == spec.selected;
+    kaftPlate(r, rc, D(r, 8), i == 0, i == count - 1, selected);
+    // The selected segment shows the sort direction: a 6x4 triangle after the label.
+    const bool arrow = selected && spec.sortArrow != 0;
+    const int arrowW = arrow ? D(r, 6) : 0;
+    const int arrowGap = arrow ? D(r, 4) : 0;
+    const std::string text =
+        r.truncatedText(PILL_FONT, spec.labels[i], rc.width - 2 * D(r, 8) - arrowW - arrowGap, BOLD);
+    const int textW = r.getTextWidth(PILL_FONT, text.c_str(), BOLD);
+    const int tx = rc.x + (rc.width - textW - arrowGap - arrowW) / 2;
+    r.drawText(PILL_FONT, tx, rc.y + (rc.height - r.getLineHeight(PILL_FONT)) / 2, text.c_str(), !selected, BOLD);
+    if (arrow) {
+      const int ax = tx + textW + arrowGap;
+      const int ah = D(r, 4);
+      const int ay = rc.y + (rc.height - ah) / 2;
+      const int up = spec.sortArrow > 0;
+      const int xs[3] = {ax, ax + arrowW, ax + arrowW / 2};
+      const int ys[3] = {up ? ay + ah : ay, up ? ay + ah : ay, up ? ay : ay + ah};
+      r.fillPolygon(xs, ys, 3, false);
+    }
+    if (i == spec.focused) {
+      r.drawRoundedRect(rc.x - ring, rc.y - ring, rc.width + 2 * ring, rc.height + 2 * ring, 2, D(r, 8) + ring, true);
+    }
+  }
 }
 
 void KaftTheme::drawBreadcrumbHeader(const GfxRenderer& r, Rect rect, const char* root, const char* path,

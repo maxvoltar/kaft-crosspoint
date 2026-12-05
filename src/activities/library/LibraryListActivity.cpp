@@ -19,6 +19,7 @@
 #include "RecentBooksStore.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/FocusVisibility.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/icons/headerIcons.h"
@@ -44,6 +45,7 @@ constexpr int RECENT_TAB = 0;
 constexpr int TITLE_TAB = 1;
 constexpr int AUTHOR_TAB = 2;
 constexpr int TAB_SLOTS = AUTHOR_TAB + 1;
+static_assert(TAB_SLOTS <= BaseTheme::SEGMENTED_HEADER_MAX, "every tab needs a segment in the themed header");
 
 constexpr bool isDescending(const library::SortOrder order) {
   return order == library::SortOrder::RecentDesc || order == library::SortOrder::TitleDesc ||
@@ -751,6 +753,7 @@ bool LibraryListActivity::rowTextFor(const int entry, std::string& title, std::s
 
 bool LibraryListActivity::handleCustomInput() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
+  if (handleHeaderTap()) return true;
 
   if (lockNextConfirmRelease && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     lockNextConfirmRelease = false;
@@ -957,6 +960,7 @@ void LibraryListActivity::formatAuthorHeading(const std::string& author, std::st
 }
 
 void LibraryListActivity::buildHeader(UiScreen& screen) {
+  if (GUI.hasSegmentedHeader()) return;  // drawn by the theme in drawChrome()
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& theme = screen.theme();
   fui::HeaderProps header;
@@ -1010,11 +1014,12 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
   const Rect area = UITheme::getContentArea(renderer);
   const auto bottomInset = static_cast<int16_t>(renderer.getScreenHeight() - area.y - area.height);
   buildHeader(screen);
+  const int headerHeight = themedFilterHeader() ? GUI.segmentedHeaderHeight(renderer) : metrics.headerHeight;
   screen.setContentMarginFromScreen(
-      fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
+      fui::Insets{static_cast<int16_t>(metrics.topPadding + headerHeight), 0,
                   static_cast<int16_t>(bottomInset + listBottomInset() + readoutReserved), 0});
 
-  if (!degraded) buildTabBar(screen);
+  if (!degraded && !themedFilterHeader()) buildTabBar(screen);
   if (bookRowCount() == 0) {
     const char* message = tr(STR_LIBRARY_NO_RESULTS);
     if (filterFailed) {
@@ -1051,6 +1056,66 @@ void LibraryListActivity::drawPositionReadout() const {
   const int x = renderer.getScreenWidth() - right - width - SIDE_PADDING;
   const int y = area.y + area.height - listBottomInset() - renderer.getLineHeight(SMALL_FONT_ID);
   renderer.drawText(SMALL_FONT_ID, x, y, buf, true);
+}
+
+bool LibraryListActivity::themedFilterHeader() const { return GUI.hasSegmentedHeader() && !degraded; }
+
+// Themes with a segmented header draw the title, actions and tabs themselves;
+// taps are hit-tested against the rects they returned.
+void LibraryListActivity::drawChrome() {
+  if (!GUI.hasSegmentedHeader()) return;  // the FreeInkUI header owns the band
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int width = renderer.getScreenWidth();
+  if (!themedFilterHeader()) {
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, width, metrics.headerHeight}, headerTitle(), nullptr, false);
+    return;
+  }
+  const char* labels[TAB_SLOTS];
+  for (int i = 0; i < TAB_SLOTS; i++) labels[i] = tabLabelFor(i);
+  BaseTheme::SegmentedHeaderSpec spec;
+  spec.title = headerTitle();
+  spec.labels = labels;
+  spec.count = TAB_SLOTS;
+  spec.selected = activeTab();
+  spec.focused = tabsFocused() && !focusvis::hidden() ? activeTab() : -1;
+  spec.sortArrow = isDescending(sortOrder) ? -1 : 1;
+  spec.refresh = mappedInput.hasTouch();
+  spec.search = true;
+  spec.back = !query.empty();  // leaves the search; tab roots have no back arrow
+  GUI.drawSegmentedHeader(renderer, Rect{0, metrics.topPadding, width, GUI.segmentedHeaderHeight(renderer)}, spec,
+                          headerHits);
+}
+
+bool LibraryListActivity::handleHeaderTap() {
+  int x = 0;
+  int y = 0;
+  if (!themedFilterHeader() || !mappedInput.wasScreenTapped(x, y)) return false;
+  const auto hit = [&](const Rect& r) {
+    return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+  };
+  int action = -1;  // 0 refresh, 1 search, 2.. segment
+  {
+    // The render task writes `headerHits` while it draws the header.
+    RenderLock lock(*this);
+    if (hit(headerHits.refresh)) action = 0;
+    if (hit(headerHits.search)) action = 1;
+    for (int i = 0; i < headerHits.count; i++) {
+      if (hit(headerHits.segment[i])) action = 2 + i;
+    }
+  }
+  if (action < 0) return false;
+  app.clearTapFlash();
+#if FREEINK_CAP_TOUCH
+  closeSwipeDelete();  // a revealed delete cell would outlive search or a rebuild
+#endif
+  if (action == 0) {
+    promptRebuildIndex();
+  } else if (action == 1) {
+    openSearch();
+  } else {
+    selectTab(action - 2, true);
+  }
+  return true;
 }
 
 const char* LibraryListActivity::headerTitle() const {

@@ -79,8 +79,15 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `BaseTheme::tabRootsHaveBack`). The file browser shows its path there as a
   breadcrumb ("SD card > … > folder", `hasBreadcrumbHeader` /
   `drawBreadcrumbHeader`); tapping an ancestor opens it, and the old path band
-  at the bottom is gone. Header actions (refresh, search) and the Library
-  filter row are not restyled yet.
+  at the bottom is gone.
+- Library header: `BaseTheme::hasSegmentedHeader` / `drawSegmentedHeader`
+  (Kaft in `KaftHeader.cpp`). The theme draws the title (or the quoted search
+  query, with a back arrow that clears it), refresh (touch boards) and search
+  icons in 40 px boxes, and the Recent / Title / Author segments (32 px,
+  2 px apart, outer corners 8; the selected one is ink with a sort arrow).
+  Segments are equal width, so long translations truncate. The activity
+  hit-tests the rects it gets back. With no index (degraded) it falls back to
+  a plain title. Other themes keep the FreeInkUI header and tab bar.
 - List rows (Figma "List Item"): `kaft/KaftList.cpp` via `BaseTheme::hasRowList`
   and friends. `UiListActivity::drawRows` draws themed rows instead of the
   SDK list (which cannot draw gray two-tone icons, full-width dividers or the

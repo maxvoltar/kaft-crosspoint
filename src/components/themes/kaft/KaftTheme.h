@@ -129,6 +129,10 @@ class KaftTheme : public BaseTheme {
   void drawBreadcrumbHeader(const GfxRenderer& renderer, Rect rect, const char* root, const char* path,
                             BreadcrumbLayout& layout) const override;
   bool tabRootsHaveBack() const override { return false; }
+  bool hasSegmentedHeader() const override { return true; }
+  int segmentedHeaderHeight(const GfxRenderer& renderer) const override;
+  void drawSegmentedHeader(const GfxRenderer& renderer, Rect rect, const SegmentedHeaderSpec& spec,
+                           SegmentedHeaderLayout& layout) const override;
   bool hasRowList() const override { return true; }
   int rowListMinHeight(const GfxRenderer& renderer) const override;
   int rowListHeight(const GfxRenderer& renderer, const ListRowSpec& spec, int width) const override;

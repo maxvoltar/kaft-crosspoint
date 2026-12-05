@@ -404,6 +404,34 @@ class BaseTheme {
   }
   // false = root screens of the tab bar draw no back button in the header.
   virtual bool tabRootsHaveBack() const { return true; }
+  // Designed header with up to two action icons and a segmented filter row
+  // (Library). A theme that returns true from hasSegmentedHeader() draws the
+  // whole band, `segmentedHeaderHeight` tall, and fills `layout` with the hit
+  // rects it drew; the activity hit-tests and acts. Rects are empty when absent.
+  static constexpr int SEGMENTED_HEADER_MAX = 4;
+  struct SegmentedHeaderSpec {
+    const char* title = nullptr;
+    const char* const* labels = nullptr;
+    int count = 0;
+    int selected = -1;
+    int focused = -1;  // button cursor, -1 = none
+    int sortArrow = 0;  // on the selected segment: 1 up, -1 down, 0 none
+    bool refresh = false;
+    bool search = false;
+    bool back = false;
+  };
+  struct SegmentedHeaderLayout {
+    Rect refresh;
+    Rect search;
+    Rect segment[SEGMENTED_HEADER_MAX];
+    int count = 0;
+  };
+  virtual bool hasSegmentedHeader() const { return false; }
+  virtual int segmentedHeaderHeight(const GfxRenderer&) const { return 0; }
+  virtual void drawSegmentedHeader(const GfxRenderer&, Rect, const SegmentedHeaderSpec&,
+                                   SegmentedHeaderLayout& layout) const {
+    layout = SegmentedHeaderLayout();
+  }
   // Designed list rows. A theme that returns true from hasRowList() sizes and
   // draws each row (full width, divider included); UiListActivity keeps the
   // viewport, hit rects and swipe-to-delete.
