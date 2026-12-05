@@ -35,10 +35,10 @@ class GfxRenderer;
 // declared requests whenever the device is already online. Substitution in
 // url/body/headers/toast: {token}, {cfg.KEY}, and the event's {event.*} vars.
 //
-// sleep.enter exists to act before the chip powers down (a fresh sleep image,
-// a pre-sleep progress push), so subscribing implies "connect": true: the
-// sleep path brings WiFi up to deliver it at sleep entry rather than waiting
-// for the next online session. Delivery stays at-least-once — a failed
+// sleep.enter exists to act before the chip powers down (a pre-sleep progress
+// push), so subscribing implies "connect": true: the sleep path brings WiFi up
+// to deliver it after the sleep screen is drawn rather than waiting for the
+// next online session. Delivery stays at-least-once — a failed
 // sleep-time drain leaves the events queued for the next drain.
 //
 // Whitelist only: unknown names in a manifest are ignored with a log line, so
@@ -76,7 +76,7 @@ uint8_t subscriptionMask(const char* plugin);
 // True when any queued event belongs to a handler marked "connect": true
 // (sleep.enter subscriptions imply it; see above): the sleep path may then
 // bring WiFi up, bounded, so delivery happens before the chip powers down
-// (e.g. a fresh sleep image) instead of in the next online session.
+// instead of in the next online session.
 bool wantsConnectAny();
 
 // Appends the event to each subscribing plugin's outbox. No-op without

@@ -122,8 +122,8 @@ void refreshSubscriptions() {
       const char* requiredMeta = requireMeta | "";
       if (requiredMeta[0] != '\0') metaHashes[e] = metaKeyHash(requiredMeta);
     }
-    // sleep.enter exists to act before the chip powers down (sleep image,
-    // pre-sleep sync), so subscribing implies "connect": true; requiring the
+    // sleep.enter exists to act before the chip powers down (pre-sleep
+    // sync), so subscribing implies "connect": true; requiring the
     // flag would make the common case silently defer to the next session.
     if (mask & eventBit(Event::SleepEnter)) connectMask |= eventBit(Event::SleepEnter);
     if (mask == 0) continue;

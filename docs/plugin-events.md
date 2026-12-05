@@ -33,9 +33,10 @@ full folder path (root included) within 63 bytes; a plugin past either limit
 is logged and not subscribed.
 
 `sleep.enter` gets special timing: it exists to act before the chip powers
-down (a fresh sleep image, a pre-sleep progress push), so the sleep path
-actively brings WiFi up to deliver it at sleep entry instead of waiting for
-the next online session. See "sleep.enter delivery" below.
+down (a pre-sleep progress push), so the sleep path actively brings WiFi up
+to deliver it after the sleep screen is drawn instead of waiting for the next
+online session.
+See "sleep.enter delivery" below.
 
 ## The event whitelist
 
@@ -62,9 +63,9 @@ visible page as read. `end_percent` is not related to `reader.session`'s
 `end_progress_bp`, which is the progress when a reading session ended.
 
 `sleep.enter` carries the reader snapshot because sleeping straight out of a
-book is the common flow, and the reader's own `reader.exit` fires after the
-sleep-time drain: binding a progress-sync handler to both events means the
-current position is pushed on the sleep connection, not the next one.
+book is the common flow, and by the time `reader.exit` fires the reader is
+already gone: `sleep.enter` is the event that holds the position the device
+went to sleep on.
 
 ### `reader.session` contract
 
@@ -149,9 +150,9 @@ One handler per event. A handler is either:
 - **`download`** — `url`, `method` (default `GET`), `headers`, `dest`. The
   response streams straight to `dest` on the SD card (1MB cap, never buffered
   in RAM). `dest` must be an absolute path without `..`. The example above
-  fetches a fresh sleep image: the sleep-entry drain runs before the sleep
-  screen renders, and the CUSTOM sleep mode reads `/sleep.bmp` first, so the
-  fetched image appears on that very sleep. Downloading a book file (`.epub`,
+  fetches a fresh sleep image: the sleep-entry drain runs after the sleep
+  screen is drawn, and the CUSTOM sleep mode reads `/sleep.bmp` first, so the
+  fetched image appears on the next sleep. Downloading a book file (`.epub`,
   `.txt`, `.md`, `.xtc`) also marks the Library index stale, so the book
   appears the next time the Library opens. Hidden files and folders don't
   mark it.
@@ -159,7 +160,8 @@ One handler per event. A handler is either:
 Optional per handler:
 
 - **`toast`** — a template shown as the standard popup after the request
-  succeeds, when a screen is available (sleep entry, web-server session).
+  succeeds, when a screen is available (web-server session). The sleep-time
+  drain shows no toast, so the sleep screen stays as it is.
 - **`require_meta`** — a sidecar key, e.g. `"require_meta": "bookfusion_id"`.
   The event is queued for this handler only when the event's book (`book`, or
   `path` for `book.downloaded`) has a metadata sidecar where that key holds a
@@ -183,12 +185,14 @@ something queued, not only handlers subscribed to `sleep.enter`. So a
 `reader.session` handler that declares `"connect": true` is delivered on the same
 sleep that ends the reading turn.
 
-If WiFi is not already up, the device brings it up for the drain: with battery at
-least 20% and a saved network in range (the last-connected one is preferred;
-with several saved networks a scan picks one), it shows a popup, joins with a
-10-second deadline, drains, and proceeds to sleep. Sleep is
+The drain runs after the sleep screen is drawn, with nothing more shown, so
+the device already looks asleep. A sleep image a plugin fetches here therefore
+shows on the next sleep. If WiFi is not already up, the device brings it up for
+the drain: with battery at least 20% and a saved network in range (the
+last-connected one is preferred; with several saved networks a scan picks one),
+it joins with a 10-second deadline, drains, and powers down. Sleep is
 never blocked on the network — a failed join, low battery, or a mid-drain failure
-just sleeps with the previous image, and the queued events retry on the next
+just powers down, and the queued events retry on the next
 drain like any other (at-least-once; a handler whose action only made sense for
 that particular sleep should tolerate or ignore the late retry, e.g. by checking
 `{event.ts}`). Other events already queued for the same plugin (`reader.exit` and
@@ -280,8 +284,7 @@ belongs on the service's server, keyed by the id in the sidecar.
 A sync plugin writes a service id to the sidecar when it fetches a book, and
 binds a request to `reader.session` with `"connect": true`. The user reads
 offline for a week and
-presses sleep: the device queues the event with the current percent, joins the
-saved network for a few seconds, POSTs
-the compact active-session summary to the plugin's server, shows
-"Synced", and goes to sleep. Nothing was tapped, no browser was involved, and
+presses sleep: the device queues the event with the current percent, draws
+the sleep screen, then joins the saved network for a few seconds, POSTs
+the compact active-session summary to the plugin's server, and powers down. Nothing was tapped, no browser was involved, and
 the firmware contains no mention of the service.

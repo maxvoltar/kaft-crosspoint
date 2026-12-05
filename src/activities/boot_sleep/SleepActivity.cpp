@@ -776,25 +776,20 @@ void SleepActivity::onEnter() {
     return renderTransparentCustomSleepScreen();
   }
 
-  // Slow sleep screens (an image to find and decode) get the full-screen
-  // "Going to sleep" first. Blank and the default screen draw at once, so a
-  // screen before them would only add a refresh.
-  // From the reader it is drawn in the reader's orientation, as the popup was;
-  // every sleep screen after it is portrait.
+  if (APP_STATE.lastSleepFromReader) renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+
+  // Image sleep screens clean to white first, then find and decode the image
+  // on the white screen. The image and any fallback draw without a second clean.
   switch (sleepScreen) {
     case CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM:
     case CrossPointSettings::SLEEP_SCREEN_MODE::COVER:
     case CrossPointSettings::SLEEP_SCREEN_MODE::COVER_CUSTOM:
-      if (APP_STATE.lastSleepFromReader) ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
-      renderer.clearScreen();
-      drawStatusScreen(renderer, {IconSleep, IconSleepW, IconSleepH}, {TitleShhh, TitleShhhW, TitleShhhH},
-                       tr(STR_ENTERING_SLEEP));
-      renderer.displayBuffer();
+      renderBlankSleepScreen();
+      cleanedToWhite = true;
       break;
     default:
       break;
   }
-  if (APP_STATE.lastSleepFromReader) renderer.setOrientation(GfxRenderer::Orientation::Portrait);
 
   switch (SETTINGS.sleepScreen) {
     case (CrossPointSettings::SLEEP_SCREEN_MODE::BLANK):
@@ -882,7 +877,7 @@ void SleepActivity::renderCustomSleepScreen() const {
 // the multi-flash GC waveform (0xF7) that FULL_REFRESH selects (#2471's blinking
 // complaint), except on Metalio.
 void SleepActivity::renderDefaultSleepScreen() const {
-  if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM &&
+  if (!cleanedToWhite && SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM &&
       SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT) {
     renderBlankSleepScreen();
   }
@@ -912,8 +907,8 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
   LOG_DBG("SLP", "bitmap %d x %d, screen %d x %d", bitmap.getWidth(), bitmap.getHeight(), pageWidth, pageHeight);
   LOG_DBG("SLP", "drawing to %d x %d", x, y);
   if (!preserveBackground) {
-    // Keep the popup visible through cover generation, then clean to white to prevent ghosting.
-    if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT) {
+    // Clean to white to prevent ghosting, unless onEnter already did.
+    if (!cleanedToWhite && SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT) {
       renderBlankSleepScreen();
     }
     renderer.clearScreen();

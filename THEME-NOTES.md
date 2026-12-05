@@ -56,10 +56,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `python3 scripts/update_allo.py` (or `... v1.2.3` for a tag), rebuild, and
   commit the regenerated `allo/` folder.
 
-- Boot, "Going to sleep", sleep and crash screens: `drawStatusScreen` in
+- Boot, sleep and crash screens: `drawStatusScreen` in
   `src/activities/boot_sleep/StatusScreen.cpp` (icon, bitmap title, subtitle
-  from `tr()`). The going-to-sleep screen is drawn in the reader's orientation,
-  then everything else is portrait. The brand line "CrossPoint Kaft fork v" is
+  from `tr()`). Image sleep screens (cover, custom) show no screen before the
+  image: the panel goes white, then the image is drawn, in portrait. The brand line "CrossPoint Kaft fork v" is
   in `BootActivity.cpp`.
 - Artwork comes from Figma exports kept in `assets/kaft/` (node ids in the
   header of the script). One command rebuilds `src/images/ScreenArt.h`,
