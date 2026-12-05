@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 #include "CrossPointSettings.h"
@@ -175,16 +176,23 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   }
 
   // Right: clock, book percentage, page count, laid out right to left.
-  const bool showPages = sb.showChapterPageCount && !(sb.bookPageNumbers && extras && extras->bookPageCount <= 0);
+  const bool showPages = sb.showChapterPageCount;
   const bool bookPages = sb.bookPageNumbers && extras && extras->bookPageCount > 0;
+  // Book estimate not ready yet: show "…/…" rather than hiding the slot.
+  const bool bookPending = sb.bookPageNumbers && extras && extras->bookPageCount <= 0;
   int right = x1;
   if (showPages) {
     char cur[16];
     char total[12];
-    const int shownPage = bookPages ? extras->bookPage : currentPage;
-    const int shownCount = bookPages ? extras->bookPageCount : pageCount;
-    snprintf(cur, sizeof(cur), "%s%d", (pageCountEstimated || bookPages) ? "~" : "", shownPage);
-    snprintf(total, sizeof(total), "%d", shownCount);
+    if (bookPending) {
+      strcpy(cur, "\u2026");
+      strcpy(total, "\u2026");
+    } else {
+      const int shownPage = bookPages ? extras->bookPage : currentPage;
+      const int shownCount = bookPages ? extras->bookPageCount : pageCount;
+      snprintf(cur, sizeof(cur), "%s%d", (pageCountEstimated || bookPages) ? "~" : "", shownPage);
+      snprintf(total, sizeof(total), "%d", shownCount);
+    }
     const int totalW = textWidth(renderer, total);
     const int slashW = textWidth(renderer, "/");
     const int curW = textWidth(renderer, cur);
@@ -211,12 +219,20 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     right -= w + ITEM_GAP;
   }
 
-  // Centre: the title takes the space between the clusters.
+  // Title: against an empty side; centred on the bar when both sides match.
   const int titleWidth = right - left;
   if (!title.empty() && titleWidth > ITEM_GAP) {
-    // Centred in the space the side items leave.
     const std::string shown = renderer.truncatedText(FONT, title.c_str(), titleWidth, BOLD);
-    drawText(renderer, left + (titleWidth - textWidth(renderer, shown.c_str())) / 2, top, shown.c_str());
+    const int w = textWidth(renderer, shown.c_str());
+    const bool leftItems = left > x0;
+    const bool rightItems = right < x1;
+    int x = left;
+    if (leftItems == rightItems) {
+      x = std::max(left, std::min((x0 + x1 - w) / 2, right - w));
+    } else if (leftItems) {
+      x = right - w;
+    }
+    if (w <= titleWidth) drawText(renderer, x, top, shown.c_str());  // even "…" may not fit
   }
 
   if (!bar) return;

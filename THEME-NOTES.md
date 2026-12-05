@@ -34,6 +34,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   drawn in `BaseTheme::drawStatusBar`). Page Numbers (Hide, Chapter, Book)
   replaces Chapter Page Count on the same stored key; Book shows estimated
   book pages (`estimatedBookPage`), which settle as more chapters are laid out.
+  Until the first estimate (8 KB of laid-out text), Kaft shows "…/…". Kaft's
+  title sits against an empty side and is centred when both sides match.
   Books with more than 1000 contents entries get no segments. Kaft draws the
   marks 1 design px (2 panel px) wide and skips marks closer than the bar is
   thick; the fill is gray level 13 in gray frames (10, the design value,
