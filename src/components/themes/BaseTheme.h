@@ -433,6 +433,48 @@ class BaseTheme {
                                    SegmentedHeaderLayout& layout) const {
     layout = SegmentedHeaderLayout();
   }
+  // Library as a home screen (Kaft): a title row with three action boxes
+  // (frontlight, add, settings), a segmented control in a band at the bottom
+  // where the tab bar sits, and a Reading shelf above that band. The activity
+  // hit-tests the rects these hooks fill in.
+  struct LibraryHeaderLayout {
+    Rect frontlight;
+    Rect add;
+    Rect settings;
+  };
+  virtual bool hasLibraryHeader() const { return false; }
+  virtual void drawLibraryHeader(const GfxRenderer&, Rect, const char* /*title*/, LibraryHeaderLayout& layout) const {
+    layout = LibraryHeaderLayout();
+  }
+  // Height of the bottom band drawSegmentedFooter fills (the SegmentedHeaderSpec
+  // title is ignored; labels, count, selected and focused are used).
+  virtual int segmentedFooterHeight(const GfxRenderer&) const { return 0; }
+  virtual void drawSegmentedFooter(const GfxRenderer&, Rect, const SegmentedHeaderSpec&,
+                                   SegmentedHeaderLayout& layout) const {
+    layout = SegmentedHeaderLayout();
+  }
+  // The Reading shelf: the front book's cover with up to two covers peeking out
+  // behind it, its progress bar and a text block, or an empty-state message.
+  struct ReadingShelfSpec {
+    enum class Mode : uint8_t { Stack, NothingReading, Welcome };
+    Mode mode = Mode::Stack;
+    const RecentBook* front = nullptr;
+    const RecentBook* behind[2] = {};  // next Reading books, drawn faded behind the front
+    int behindCount = 0;
+    int progress = -1;                    // front book percent, -1 unknown
+    const char* progressText = nullptr;   // caption under the author, or null
+  };
+  struct ReadingShelfLayout {
+    Rect open;     // the cover and text: tap opens the front book
+    Rect addLine;  // Welcome mode: "Tap [+] to start adding books"
+  };
+  virtual bool hasReadingShelf() const { return false; }
+  // Cover thumb height (logical px) the shelf draws; the Library makes thumbs of this size.
+  virtual int readingShelfThumbHeight(const GfxRenderer&) const { return 0; }
+  virtual void drawReadingShelf(GfxRenderer&, Rect /*area*/, const ReadingShelfSpec&,
+                                ReadingShelfLayout& layout) const {
+    layout = ReadingShelfLayout();
+  }
   // Designed list rows. A theme that returns true from hasRowList() sizes and
   // draws each row (full width, divider included); UiListActivity keeps the
   // viewport, hit rects and swipe-to-delete.

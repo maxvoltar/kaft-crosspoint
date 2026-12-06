@@ -145,6 +145,33 @@ void KaftTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
 namespace {
 constexpr int FILTER_ROW = 36;  // 32 control + 4 below
 constexpr int FILTER_GAP = 8;   // title row to filter row
+
+// One row of equal segments: corners 8, 2 design px apart, the selected one ink
+// with a light label, a ring around the button cursor. `width` is physical px,
+// `height` design px.
+void drawSegments(const GfxRenderer& r, const int x0, const int y, const int width, const int height,
+                  const BaseTheme::SegmentedHeaderSpec& spec, BaseTheme::SegmentedHeaderLayout& layout) {
+  const int count = std::min(spec.count, BaseTheme::SEGMENTED_HEADER_MAX);
+  if (count <= 0) return;
+  const int gap = D(r, 2);
+  const int h = D(r, height);
+  const int ring = D(r, 3);
+  layout.count = count;
+  for (int i = 0; i < count; ++i) {
+    const int sx = x0 + (width + gap) * i / count;
+    const int ex = x0 + (width + gap) * (i + 1) / count - gap;
+    const Rect rc(sx, y, ex - sx, h);
+    layout.segment[i] = rc;
+    const bool selected = i == spec.selected;
+    kaftPlate(r, rc, D(r, 8), i == 0, i == count - 1, selected);
+    const std::string text = r.truncatedText(PILL_FONT, spec.labels[i], rc.width - 2 * D(r, 8), BOLD);
+    r.drawText(PILL_FONT, rc.x + (rc.width - r.getTextWidth(PILL_FONT, text.c_str(), BOLD)) / 2,
+               rc.y + (rc.height - r.getLineHeight(PILL_FONT)) / 2, text.c_str(), !selected, BOLD);
+    if (i == spec.focused) {
+      r.drawRoundedRect(rc.x - ring, rc.y - ring, rc.width + 2 * ring, rc.height + 2 * ring, 2, D(r, 8) + ring, true);
+    }
+  }
+}
 }  // namespace
 
 int KaftTheme::segmentedHeaderHeight(const GfxRenderer& renderer) const {
@@ -171,32 +198,53 @@ void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const Segme
   // 8 px between a long title (search query) and the icons.
   drawTitleRow(r, band, spec.title, nullptr, spec.back, band.x1 - x + (x < band.x1 ? D(r, 8) : 0));
 
-  // Segmented control: group corners 8, equal slots 2 apart, selected = ink.
-  const int count = std::min(spec.count, SEGMENTED_HEADER_MAX);
-  if (count <= 0) return;
   int t, right, b, left;
   r.getOrientedViewableTRBL(&t, &right, &b, &left);
-  const int gap = D(r, 2);
   const int x0 = rect.x + left + D(r, 16);
   const int width = rect.x + rect.width - right - D(r, 16) - x0;
-  const int y = band.top + band.height + D(r, FILTER_GAP);
-  const int h = D(r, 32);
-  const int ring = D(r, 3);
-  layout.count = count;
-  for (int i = 0; i < count; ++i) {
-    const int sx = x0 + (width + gap) * i / count;
-    const int ex = x0 + (width + gap) * (i + 1) / count - gap;
-    const Rect rc(sx, y, ex - sx, h);
-    layout.segment[i] = rc;
-    const bool selected = i == spec.selected;
-    kaftPlate(r, rc, D(r, 8), i == 0, i == count - 1, selected);
-    const std::string text = r.truncatedText(PILL_FONT, spec.labels[i], rc.width - 2 * D(r, 8), BOLD);
-    r.drawText(PILL_FONT, rc.x + (rc.width - r.getTextWidth(PILL_FONT, text.c_str(), BOLD)) / 2,
-               rc.y + (rc.height - r.getLineHeight(PILL_FONT)) / 2, text.c_str(), !selected, BOLD);
-    if (i == spec.focused) {
-      r.drawRoundedRect(rc.x - ring, rc.y - ring, rc.width + 2 * ring, rc.height + 2 * ring, 2, D(r, 8) + ring, true);
-    }
-  }
+  drawSegments(r, x0, band.top + band.height + D(r, FILTER_GAP), width, 32, spec, layout);
+}
+
+// Figma "Library" title row (Kaft home): the logo in a 40 px box at x=8 (not
+// tappable), the name after it, and three 40 px action boxes at the right:
+// frontlight, add, settings.
+void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* title,
+                                  LibraryHeaderLayout& layout) const {
+  layout = LibraryHeaderLayout();
+  const Band band = drawBand(*this, r, rect);
+  const int box = D(r, CONTENT);
+  const int icon = D(r, 24);
+  const int logoX = band.x0 - D(r, 16) + D(r, 8);
+  drawMaskArt(r, icon_k_logo, KAFT_ICON_SRC, logoX + (box - icon) / 2, band.top + (band.height - icon) / 2, icon,
+              true);
+  int x = band.x1;
+  const auto action = [&](const MaskArt& art, Rect& hit) {
+    x -= box;
+    hit = Rect(x, band.top, box, band.height);
+    drawMaskArt(r, art, KAFT_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
+  };
+  action(icon_k_settings, layout.settings);
+  action(icon_k_add, layout.add);
+  action(icon_k_sun, layout.frontlight);
+  drawFit(r, logoX + box, band.textTop(r, TITLE_FONT), title, x - D(r, 8) - (logoX + box));
+}
+
+// Bottom band of the Library: 16 px padding around a 40 px control, which takes
+// the tab bar's place. Only the segments are drawn; the title is not.
+namespace {
+constexpr int FOOTER_HEIGHT = 72;  // design px
+constexpr int FOOTER_CONTROL = 40;
+}  // namespace
+
+int KaftTheme::segmentedFooterHeight(const GfxRenderer& renderer) const { return D(renderer, FOOTER_HEIGHT); }
+
+void KaftTheme::drawSegmentedFooter(const GfxRenderer& r, Rect rect, const SegmentedHeaderSpec& spec,
+                                    SegmentedHeaderLayout& layout) const {
+  layout = SegmentedHeaderLayout();
+  int t, right, b, left;
+  r.getOrientedViewableTRBL(&t, &right, &b, &left);
+  const int pad = D(r, 16);
+  drawSegments(r, rect.x + left + pad, rect.y + pad, rect.width - left - right - 2 * pad, FOOTER_CONTROL, spec, layout);
 }
 
 void KaftTheme::drawBreadcrumbHeader(const GfxRenderer& r, Rect rect, const char* root, const char* path,

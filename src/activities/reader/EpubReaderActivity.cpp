@@ -50,6 +50,7 @@
 #include "ReaderLineSpacing.h"
 #include "ReaderToolbarUi.h"
 #include "ReaderUtils.h"
+#include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
@@ -216,6 +217,7 @@ void moveFinishedBookToReadFolder(const std::string& srcPath, const std::string&
   }
 
   RECENT_BOOKS.updatePath(srcPath, dstPath, oldCachePath, cacheMoved ? newCachePath : oldCachePath);
+  READ_STATE.updatePath(srcPath, dstPath);
   syncEngine::sleepBookMoved(srcPath, dstPath);
   if (APP_STATE.openEpubPath == srcPath) {
     APP_STATE.openEpubPath = dstPath;
@@ -843,6 +845,11 @@ void EpubReaderActivity::loop() {
       RECENT_BOOKS.addBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), epub->getThumbBmpPath());
       recentsEntryRemoved = false;
     }
+  }
+
+  // Finished is recorded whether or not the book leaves recents. The check skips the SD write on later frames.
+  if (atEndOfBook && !READ_STATE.isFinished(epub->getPath())) {
+    READ_STATE.markFinished(epub->getPath());
   }
 
   if (atEndOfBook) {

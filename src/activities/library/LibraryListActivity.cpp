@@ -1,6 +1,8 @@
 #include "LibraryListActivity.h"
 
 #include <BoardConfig.h>
+#include <Epub.h>
+#include <FsHelpers.h>
 #include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
@@ -10,6 +12,8 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <Utf8.h>
+#include <Txt.h>
+#include <Xtc.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -17,8 +21,12 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
+#include "ReadStateStore.h"
 #include "RecentBooksStore.h"
+#include "activities/ActivityManager.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "activities/util/DetailsActivity.h"
+#include "activities/util/FrontlightPanelActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/FocusVisibility.h"
 #include "components/UIScale.h"
@@ -28,6 +36,7 @@
 #include "components/icons/search32.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
+#include "util/BookProgress.h"
 
 namespace fui = freeink::ui;
 
@@ -46,6 +55,11 @@ constexpr int RECENT_TAB = 0;
 constexpr int TITLE_TAB = 1;
 constexpr int AUTHOR_TAB = 2;
 constexpr int TAB_SLOTS = AUTHOR_TAB + 1;
+// Kaft's shelves take the same tab slots: Reading, Unread, Finished.
+constexpr int READING_TAB = RECENT_TAB;
+constexpr int UNREAD_TAB = TITLE_TAB;
+constexpr int FINISHED_TAB = AUTHOR_TAB;
+constexpr char KAFT_BRAND[] = "Kaft";
 static_assert(TAB_SLOTS <= BaseTheme::SEGMENTED_HEADER_MAX, "every tab needs a segment in the themed header");
 
 constexpr bool isDescending(const library::SortOrder order) {
@@ -98,6 +112,8 @@ void LibraryListActivity::onEnter() {
   // Recent is backed by the resident store. Prune before opening the index so
   // its persistence write never overlaps the long-lived index reader.
   if (RECENT_BOOKS.pruneMissing()) RECENT_BOOKS.saveToFile();
+  // Before the index opens, for the same reason: thumbs are written to the card.
+  if (kaftShelves()) makeShelfCovers();
 
   // Rebuild when the index is missing, invalid, or was built with the other
   // metadata mode. Otherwise entering the screen stays instant.
@@ -115,6 +131,7 @@ void LibraryListActivity::onEnter() {
     LOG_ERR("LIB", "index was built without duplicate detection");
   }
   resolvePinned();
+  if (kaftShelves()) refreshReading();
 
   // Entered while Confirm was still held (typical when launched from the home
   // menu): ignore its release, or we would open whatever sits at row 0.
@@ -158,6 +175,7 @@ int LibraryListActivity::selectedEntry() const {
 // list the reader narrowed down on purpose, and the ascending toggle asks for
 // oldest-first, which pinned fresh reads would contradict.
 int LibraryListActivity::pinnedCount() const {
+  if (kaftShelves()) return 0;
   if (openedOnly()) return pinnedTotal;
   if (activeTabIndex != RECENT_TAB || !query.empty() || !isDescending(sortOrder)) return 0;
   return pinnedTotal;
@@ -166,6 +184,7 @@ int LibraryListActivity::pinnedCount() const {
 // With the setting on, the unfiltered Recent tab is the store alone, in either
 // direction. Search still covers the whole index.
 bool LibraryListActivity::openedOnly() const {
+  if (kaftShelves()) return false;
   return SETTINGS.libraryRecentOpenedOnly != 0 && activeTabIndex == RECENT_TAB && query.empty();
 }
 
@@ -261,7 +280,9 @@ void LibraryListActivity::activateIndex(const int index) {
 bool LibraryListActivity::deleteEligible() const { return !groupsCollapsed && (!query.empty() || !groupable()); }
 
 void LibraryListActivity::onRowLongPress(const int index) {
-  if (isRecentSort(sortOrder)) {
+  if (kaftShelves()) {
+    openBookSheet(index);
+  } else if (isRecentSort(sortOrder)) {
     showRecentBookOptions(index);
   } else if (deleteEligible()) {
     promptDeleteBook(index);
@@ -359,6 +380,7 @@ void LibraryListActivity::promptRebuildIndex() {
 void LibraryListActivity::resetAfterRebuild() {
   // Sort positions, group starts, and pinned rows all point into the old order.
   applyFilter();
+  if (kaftShelves()) refreshReading();
   resolvePinned();
   auto& nav = activeNav();
   const int count = listCount();
@@ -438,6 +460,7 @@ void LibraryListActivity::promptDeleteBookByPath(const std::string& path, const 
         LOG_DBG("LIB", "deleting %s", path.c_str());
         if (!removeBookFile(path)) LOG_ERR("LIB", "cannot delete %s", path.c_str());
         RECENT_BOOKS.removeByPath(path);  // saves on removal
+        READ_STATE.markUnread(path);      // a deleted book is no longer finished
         GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
         rebuildIndex();
       }
@@ -498,17 +521,22 @@ void LibraryListActivity::selectTab(const int index, const bool toggleIfActive) 
   closeSwipeDelete();
 #endif
   if (index < 0 || index >= TAB_SLOTS) return;
-  if (toggleIfActive && index == activeTab()) descendingTabs ^= static_cast<uint8_t>(1u << index);
-  sortOrder = orderForTab(index, descendingTabs);
+  // Kaft's shelves have no direction: a tap on the active one changes nothing.
+  if (toggleIfActive && index == activeTab() && !kaftShelves()) {
+    descendingTabs ^= static_cast<uint8_t>(1u << index);
+  }
+  activeTabIndex = index;
+  sortOrder = kaftShelves() ? library::SortOrder::TitleAsc : orderForTab(index, descendingTabs);
   // The filter and the overlap rows hold positions in the old order, so they
   // must be rebuilt.
   applyFilter();
-  activeTabIndex = index;
   refreshOverlap();
+  if (kaftShelves()) refreshReading();
   // Tab changes happen only while the bar owns focus. A tab's remembered row
-  // must not pull focus back into the list after the switch.
+  // must not pull focus back into the list after the switch. Kaft has no tab
+  // strip focus: a shelf's first book is selected.
   auto& nav = activeNav();
-  nav.selected = 0;
+  nav.selected = kaftShelves() && bookRowCount() > 0 ? 1 : 0;
   nav.top = 0;
   requestUpdate();
 }
@@ -527,7 +555,8 @@ fui::TabIndicator LibraryListActivity::tabIndicator(const int index) const {
 }
 
 int LibraryListActivity::bookRowCount() const {
-  if (!query.empty()) return static_cast<int>(filteredCount);
+  if (readingTab()) return 0;
+  if (filterActive()) return static_cast<int>(filteredCount);
   if (openedOnly()) return pinnedTotal;
   // Pinned books already in the index are skipped below the pins, not doubled;
   // pinned books the index missed still show, so the difference stays split.
@@ -542,7 +571,7 @@ int LibraryListActivity::listCount() const { return groupsCollapsed ? static_cas
 // With pins active, entries below pinnedCount() belong to the store and must
 // not reach this; the rest walk past the pinned books' own sort rows.
 int LibraryListActivity::rowFor(const int entry) const {
-  if (!query.empty()) {
+  if (filterActive()) {
     if (entry < 0 || entry >= static_cast<int>(filteredCount) || !filtered) return 0;
     return filtered[entry];
   }
@@ -555,7 +584,9 @@ int LibraryListActivity::rowFor(const int entry) const {
   return row;
 }
 
-bool LibraryListActivity::groupable() const { return !degraded && !isRecentSort(sortOrder) && bookRowCount() > 0; }
+bool LibraryListActivity::groupable() const {
+  return !degraded && !kaftShelves() && !isRecentSort(sortOrder) && bookRowCount() > 0;
+}
 
 uint32_t LibraryListActivity::titleInitialFor(const int entry) {
   const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(entry)));
@@ -651,9 +682,11 @@ void LibraryListActivity::applyFilter() {
   // The header shows the active query in place of the screen title, so the
   // reader can see what narrowed the list without reopening the keyboard.
   headerSearchTitle = query.empty() ? std::string() : "“" + query + "”";
-  if (query.empty()) return;
+  if (!filterActive()) return;
 
-  const std::string needle = library::fold(query);
+  // Kaft's Unread and Finished shelves keep the books their read state picks.
+  const bool byShelf = kaftShelves() && !readingTab();
+  const std::string needle = query.empty() ? std::string() : library::fold(query);
   const int total = static_cast<int>(index.bookCount());
   if (total <= 0) return;
 
@@ -666,10 +699,18 @@ void LibraryListActivity::applyFilter() {
 
   uint16_t matchCount = 0;
   std::string author;
+  // Shelf paths, read once per row. Reserved here so the loop does not regrow it.
+  std::string path;
+  path.reserve(128);
   for (int row = 0; row < total; row++) {
     const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(row));
     library::ClixRecord record{};
     if (ordinal == 0xFFFF || !index.readRecord(ordinal, record)) continue;
+    if (byShelf && !(index.readPath(record, path) && onShelf(path))) continue;
+    if (query.empty()) {
+      matches[matchCount++] = static_cast<uint16_t>(row);
+      continue;
+    }
     if (library::matchesQuery(std::string_view(record.fold, record.foldLen), needle)) {
       matches[matchCount++] = static_cast<uint16_t>(row);
       continue;
@@ -754,7 +795,11 @@ bool LibraryListActivity::rowTextFor(const int entry, std::string& title, std::s
 
 bool LibraryListActivity::handleCustomInput() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
-  if (handleHeaderTap()) return true;
+  if (kaftShelves()) {
+    if (handleKaftInput()) return true;
+  } else if (handleHeaderTap()) {
+    return true;
+  }
 
   if (lockNextConfirmRelease && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     lockNextConfirmRelease = false;
@@ -769,6 +814,7 @@ bool LibraryListActivity::handleCustomInput() {
 }
 
 bool LibraryListActivity::handleButtons() {
+  if (kaftShelves()) return handleKaftButtons();
   const int count = listCount();
 
   // Every hold action fires at the threshold, mid-hold, including the ones
@@ -809,6 +855,10 @@ bool LibraryListActivity::handleButtons() {
 }
 
 void LibraryListActivity::navigateButtons() {
+  if (kaftShelves()) {
+    navigateKaftRows();
+    return;
+  }
   const int count = listCount();
   if (mappedInput.wasPressed(MappedInputManager::Button::NavNext) ||
       mappedInput.wasPressed(MappedInputManager::Button::NavPrevious)) {
@@ -851,7 +901,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   auto& nav = activeNav();
   const int count = listCount();
   const bool authorGrouped = isAuthorSort(sortOrder);
-  const bool grouped = !isRecentSort(sortOrder);
+  const bool grouped = !isRecentSort(sortOrder) && !kaftShelves();
 
   fui::ListProps props;
   props.count = static_cast<uint16_t>(count);
@@ -1032,16 +1082,24 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
   const Rect area = UITheme::getContentArea(renderer);
   const auto bottomInset = static_cast<int16_t>(renderer.getScreenHeight() - area.y - area.height);
   buildHeader(screen);
-  const int headerHeight = themedFilterHeader() ? GUI.segmentedHeaderHeight(renderer) : metrics.headerHeight;
-  screen.setContentMarginFromScreen(
-      fui::Insets{static_cast<int16_t>(metrics.topPadding + headerHeight), 0,
-                  static_cast<int16_t>(bottomInset + listBottomInset() + readoutReserved), 0});
+  // Kaft: the title row is the plain header height (the segmented filter is
+  // gone), and the bottom band takes the place of the tab bar.
+  const bool kaft = kaftShelves();
+  const int headerHeight = !kaft && themedFilterHeader() ? GUI.segmentedHeaderHeight(renderer) : metrics.headerHeight;
+  const int bottomSpace = kaft ? GUI.segmentedFooterHeight(renderer) + (mappedInput.hasTouch() ? 0 : metrics.buttonHintsHeight)
+                               : listBottomInset();
+  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + headerHeight), 0,
+                                                static_cast<int16_t>(bottomInset + bottomSpace + readoutReserved), 0});
 
   if (!degraded && !themedFilterHeader()) buildTabBar(screen);
+  // The Reading shelf is drawn by drawKaftChrome(), not by rows.
+  if (readingTab()) return;
   if (bookRowCount() == 0) {
     const char* message = tr(STR_LIBRARY_NO_RESULTS);
     if (filterFailed) {
       message = tr(STR_LIBRARY_SEARCH_UNAVAILABLE);
+    } else if (kaft) {
+      message = activeTab() == UNREAD_TAB ? tr(STR_LIBRARY_NO_UNREAD) : tr(STR_LIBRARY_NO_FINISHED);
     } else if (openedOnly() && index.bookCount() > 0) {
       message = tr(STR_LIBRARY_NO_OPENED);
     } else if (query.empty()) {
@@ -1076,11 +1134,17 @@ void LibraryListActivity::drawPositionReadout() const {
   renderer.drawText(SMALL_FONT_ID, x, y, buf, true);
 }
 
-bool LibraryListActivity::themedFilterHeader() const { return GUI.hasSegmentedHeader() && !degraded; }
+bool LibraryListActivity::themedFilterHeader() const {
+  return GUI.hasSegmentedHeader() && (!degraded || kaftShelves());
+}
 
 // Themes with a segmented header draw the title, actions and tabs themselves;
 // taps are hit-tested against the rects they returned.
 void LibraryListActivity::drawChrome() {
+  if (kaftShelves()) {
+    drawKaftChrome();
+    return;
+  }
   if (!GUI.hasSegmentedHeader()) return;  // the FreeInkUI header owns the band
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int width = renderer.getScreenWidth();
@@ -1174,6 +1238,11 @@ void LibraryListActivity::render(RenderLock&& lock) {
 }
 
 void LibraryListActivity::drawFooter() {
+  if (kaftShelves()) {
+    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_OPEN), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    return;
+  }
   if (!GUI.hasRowList()) drawPositionReadout();  // themed lists show no "x/y books"
   drawHoldHelp();                                 // button boards only
 
@@ -1184,4 +1253,408 @@ void LibraryListActivity::drawFooter() {
   const auto labels = mappedInput.mapLabels(backLabel, tabsFocused() ? tr(STR_TOGGLE) : confirmLabel,
                                             canSearch ? tr(STR_SEARCH) : tr(STR_DIR_UP), tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+}
+
+// --- Kaft Library home ------------------------------------------------------
+// The Kaft home is the same list machinery with other chrome: a title row with
+// three actions, the Reading / Unread / Finished shelves at the bottom, and the
+// Reading shelf drawn by the theme instead of rows.
+
+bool LibraryListActivity::kaftShelves() const { return GUI.hasLibraryHeader(); }
+
+bool LibraryListActivity::isHomeActivity() const { return kaftShelves(); }
+
+bool LibraryListActivity::readingTab() const { return kaftShelves() && activeTabIndex == READING_TAB; }
+
+bool LibraryListActivity::filterActive() const {
+  return !query.empty() || (kaftShelves() && activeTabIndex != READING_TAB);
+}
+
+// Unread: indexed, not in the recent list, not finished. Finished: finished.
+bool LibraryListActivity::onShelf(const std::string& path) const {
+  const bool finished = READ_STATE.isFinished(path);
+  if (activeTabIndex == FINISHED_TAB) return finished;
+  if (finished) return false;
+  for (const auto& book : RECENT_BOOKS.getBooks()) {
+    if (book.path == path) return false;
+  }
+  return true;
+}
+
+// Reading: recent books whose file is still on the card and not finished. The
+// progress caption reads the front book's cache, so it runs once per change.
+void LibraryListActivity::refreshReading() {
+  const auto& books = RECENT_BOOKS.getBooks();
+  readingCount = 0;
+  for (size_t i = 0; i < books.size() && readingCount < RecentBooksStore::MAX_RECENT_BOOKS; i++) {
+    const RecentBook& book = books[i];
+    if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path)) continue;
+    readingIdx[readingCount++] = static_cast<uint8_t>(i);
+  }
+  if (readingFront >= readingCount) readingFront = 0;
+
+  const std::string front = readingCount > 0 ? books[readingIdx[readingFront]].path : std::string();
+  if (front == progressPath) return;
+  progressPath = front;
+  progressText[0] = '\0';
+  progressPercent = -1;
+  if (front.empty()) return;
+  const int percent = loadBookProgress(front);
+  progressPercent = percent;
+  if (percent >= 0) snprintf(progressText, sizeof(progressText), tr(STR_PERCENT_READ), percent);
+}
+
+// Kaft has no Home screen to make cover thumbs, so the shelf makes them for the
+// first three Reading books (the ones it draws), once each, behind a popup.
+// One book parser lives at a time; both exceed the stack budget.
+void LibraryListActivity::makeShelfCovers() {
+  const int height = GUI.readingShelfThumbHeight(renderer);
+  if (height <= 0) return;
+  const int pixels = UITheme::coverThumbPixels(height);
+  bool popupShown = false;
+  const auto showPopup = [&] {
+    if (popupShown) return;
+    popupShown = true;
+    GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+  };
+  // Books whose cover could not be made this session (at most the 10 recents),
+  // so a book without a usable cover is not parsed again on every visit.
+  static std::vector<std::string> failed;
+  const auto fail = [&](const std::string& path) {
+    if (failed.size() < RecentBooksStore::MAX_RECENT_BOOKS) failed.push_back(path);
+  };
+  int made = 0;
+  // Copies: updateBook below changes the store's list.
+  const std::vector<RecentBook> books = RECENT_BOOKS.getBooks();
+  for (const RecentBook& book : books) {
+    if (made >= 3) break;
+    if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path)) continue;
+    made++;
+    if (std::find(failed.begin(), failed.end(), book.path) != failed.end()) continue;
+    if (!book.coverBmpPath.empty() && Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str())) {
+      continue;
+    }
+    std::string coverBmpPath;
+    if (FsHelpers::hasReflowableBookExtension(book.path) && !Txt::isTxtOrMd(book.path)) {
+      auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
+      if (!epub) {
+        LOG_ERR("LIB", "OOM: cover EPUB");
+        continue;
+      }
+      coverBmpPath = epub->getThumbBmpPath();
+      if (!Storage.exists(epub->getThumbBmpPath(pixels).c_str())) {
+        showPopup();
+        const bool ok = epub->load(false, true) ? epub->generateThumbBmp(pixels)
+                                                : epub->generateThumbBmpFromSource(pixels);
+        if (!ok) {
+          fail(book.path);
+          continue;
+        }
+      }
+    } else if (FsHelpers::hasXtcExtension(book.path)) {
+      auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
+      if (!xtc) {
+        LOG_ERR("LIB", "OOM: cover XTC");
+        continue;
+      }
+      coverBmpPath = xtc->getThumbBmpPath();
+      if (!Storage.exists(xtc->getThumbBmpPath(pixels).c_str())) {
+        showPopup();
+        if (!xtc->load() || !xtc->generateThumbBmp(pixels)) {
+          fail(book.path);
+          continue;
+        }
+      }
+    } else {
+      continue;
+    }
+    if (coverBmpPath != book.coverBmpPath) RECENT_BOOKS.updateBook(book.path, book.title, book.author, coverBmpPath);
+  }
+}
+
+void LibraryListActivity::cycleReading(const int step) {
+  if (readingCount <= 1) return;
+  const int n = readingCount;
+  readingFront = static_cast<uint8_t>(((readingFront + step) % n + n) % n);
+  refreshReading();
+  requestUpdate();
+}
+
+void LibraryListActivity::openFrontBook() {
+  const auto& books = RECENT_BOOKS.getBooks();
+  if (readingCount == 0 || readingIdx[readingFront] >= books.size()) return;
+  const std::string path = books[readingIdx[readingFront]].path;
+  openBookByPath(path);
+}
+
+// Path of an index or recent row, as openSelectedBook resolves it.
+bool LibraryListActivity::pathForRow(const int entry, std::string& path) {
+  if (entry < pinnedCount()) {
+    const RecentBook* book = storeBook(entry);
+    if (!book) return false;
+    path = book->path;
+    return true;
+  }
+  if (!index.isOpen()) return false;
+  const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(entry)));
+  library::ClixRecord record{};
+  return ordinal != 0xFFFF && index.readRecord(ordinal, record) && index.readPath(record, path);
+}
+
+void LibraryListActivity::openBookSheet(const int entry) {
+  std::string path;
+  std::string title;
+  std::string author;
+  if (!pathForRow(entry, path) || !rowTextFor(entry, title, author)) return;
+  showBookSheet(path, title, author);
+}
+
+void LibraryListActivity::openFrontBookSheet() {
+  const auto& books = RECENT_BOOKS.getBooks();
+  if (readingCount == 0 || readingIdx[readingFront] >= books.size()) return;
+  const RecentBook& book = books[readingIdx[readingFront]];
+  const std::string path = book.path;
+  const std::string title = book.title;
+  const std::string author = book.author;
+  showBookSheet(path, title, author);
+}
+
+// The book sheet: read state, details, removal. The read-state option names the
+// opposite of the book's state, so Finished offers Mark as unread.
+void LibraryListActivity::showBookSheet(const std::string& path, const std::string& title,
+                                        const std::string& author) {
+  const bool finished = READ_STATE.isFinished(path);
+  const char* options[] = {finished ? tr(STR_MARK_UNREAD) : tr(STR_MARK_FINISHED), tr(STR_BOOK_DETAILS),
+                           tr(STR_REMOVE_FROM_DEVICE)};
+  app.clearTapFlash();
+  optionPopup.show(title.c_str(), author.c_str(), options, 3, 0,
+                   [this, path, title, author, finished](const int choice) {
+                     swallowHeldReleases();
+                     switch (choice) {
+                       case 0:
+                         if (finished) {
+                           READ_STATE.markUnread(path);
+                           RECENT_BOOKS.removeByPath(path);
+                         } else {
+                           READ_STATE.markFinished(path);
+                         }
+                         resetAfterRebuild();
+                         requestUpdate(true);
+                         break;
+                       case 1:
+                         openBookDetails(title, author, path);
+                         break;
+                       case 2:
+                         promptDeleteBookByPath(path, title);
+                         break;
+                       default:
+                         break;
+                     }
+                   });
+  requestUpdate();
+}
+
+void LibraryListActivity::openBookDetails(const std::string& title, const std::string& author,
+                                          const std::string& path) {
+  DetailsSpec spec;
+  spec.header = tr(STR_BOOK_DETAILS);
+  spec.title = title;
+  spec.author = author;
+  const size_t slash = path.find_last_of('/');
+  spec.metadata = slash == std::string::npos ? path : path.substr(slash + 1);
+  spec.actionLabel = tr(STR_DONE);
+  auto details = makeUniqueNoThrow<DetailsActivity>(renderer, mappedInput, std::move(spec));
+  if (!details) {
+    LOG_ERR("LIB", "OOM: book details");
+    return;
+  }
+  startActivityForResult(std::move(details), [this](const ActivityResult&) { swallowHeldReleases(); });
+}
+
+// Same pushActivity call ActivityManager::loop makes for the status-bar gesture.
+void LibraryListActivity::openFrontlight() {
+  app.clearTapFlash();
+  activityManager.pushActivity(std::make_unique<FrontlightPanelActivity>(renderer, mappedInput));
+}
+
+// Taps on the Kaft home: the title row's actions, the bottom band, the shelf.
+// Other taps fall through to the rows.
+bool LibraryListActivity::handleKaftInput() {
+  if (readingTab()) {
+    const auto swipe = mappedInput.wasSwipe();
+    if (swipe == MappedInputManager::SwipeDir::Left) {
+      cycleReading(1);
+      return true;
+    }
+    if (swipe == MappedInputManager::SwipeDir::Right) {
+      cycleReading(-1);
+      return true;
+    }
+  }
+  int x = 0;
+  int y = 0;
+  bool longPress = false;
+  if (readingTab() && mappedInput.wasScreenLongPress(x, y)) {
+    longPress = true;
+  } else if (!mappedInput.wasScreenTapped(x, y)) {
+    return false;
+  }
+
+  BaseTheme::LibraryHeaderLayout header;
+  BaseTheme::SegmentedHeaderLayout footer;
+  BaseTheme::ReadingShelfLayout shelf;
+  {
+    // The render task writes these while it draws the chrome.
+    RenderLock lock(*this);
+    header = libraryHits;
+    footer = footerHits;
+    shelf = shelfHits;
+  }
+  const auto hit = [x, y](const Rect& r) {
+    return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+  };
+  if (longPress) {
+    if (!hit(shelf.open)) return false;
+    app.clearTapFlash();
+    openFrontBookSheet();
+    return true;
+  }
+  if (hit(header.frontlight)) {
+    openFrontlight();
+    return true;
+  }
+  if (hit(header.add)) {
+    app.clearTapFlash();
+    activityManager.goToFileTransfer();
+    return true;
+  }
+  if (hit(header.settings)) {
+    app.clearTapFlash();
+    activityManager.goToSettings();
+    return true;
+  }
+  for (int i = 0; i < footer.count; i++) {
+    if (!hit(footer.segment[i])) continue;
+    app.clearTapFlash();
+    if (i != activeTab()) selectTab(i, false);
+    return true;
+  }
+  if (readingTab()) {
+    if (hit(shelf.addLine)) {
+      app.clearTapFlash();
+      activityManager.goToFileTransfer();
+      return true;
+    }
+    if (hit(shelf.open)) {
+      openFrontBook();
+      return true;
+    }
+  }
+  return false;
+}
+
+// Buttons on the Kaft home. Reading: Left/Right (or Previous/Next) turn the
+// shelf, Confirm opens the front book. Lists: Left/Right step the shelves, Back
+// returns to Reading, Confirm opens the row. Rows move in navigateKaftRows().
+bool LibraryListActivity::handleKaftButtons() {
+  using Button = MappedInputManager::Button;
+  if (mappedInput.wasLongPressed(Button::Confirm, LONG_PRESS_MS)) {
+    if (readingTab()) {
+      openFrontBookSheet();
+    } else if (listCount() > 0) {
+      openBookSheet(selectedEntry());
+    }
+    return true;
+  }
+  if (readingTab()) {
+    if (mappedInput.wasReleased(Button::Left) || mappedInput.wasReleased(Button::NavPrevious)) {
+      cycleReading(-1);
+      return true;
+    }
+    if (mappedInput.wasReleased(Button::Right) || mappedInput.wasReleased(Button::NavNext)) {
+      cycleReading(1);
+      return true;
+    }
+    if (mappedInput.wasReleased(Button::Confirm)) {
+      openFrontBook();
+      return true;
+    }
+    // Reading is the root of the Library: Back has nowhere to go.
+    return mappedInput.wasReleased(Button::Back);
+  }
+  if (mappedInput.wasReleased(Button::Left)) {
+    stepTab(-1);
+    return true;
+  }
+  if (mappedInput.wasReleased(Button::Right)) {
+    stepTab(1);
+    return true;
+  }
+  if (mappedInput.wasReleased(Button::Back)) {
+    selectTab(READING_TAB, false);
+    return true;
+  }
+  if (mappedInput.wasReleased(Button::Confirm)) {
+    if (listCount() > 0) activateIndex(selectedEntry());
+    return true;
+  }
+  return false;
+}
+
+// Previous and Next move through the rows of a list shelf. Ring 0, the old tab
+// strip, is not used on Kaft.
+void LibraryListActivity::navigateKaftRows() {
+  const int count = listCount();
+  if (count <= 0) return;
+  buttonNavigator.onNextPress([this, count] { moveRingTo(ringPos() >= count ? 1 : ringPos() + 1); });
+  buttonNavigator.onPreviousPress([this, count] { moveRingTo(ringPos() <= 1 ? count : ringPos() - 1); });
+  buttonNavigator.onNextContinuous([this, count] {
+    moveRingTo(ButtonNavigator::nextPageIndex(selectedEntry(), count, activeNav().pageRows()) + 1);
+  });
+  buttonNavigator.onPreviousContinuous([this, count] {
+    moveRingTo(ButtonNavigator::previousPageIndex(selectedEntry(), count, activeNav().pageRows()) + 1);
+  });
+}
+
+// Title row, bottom band and the Reading shelf, drawn before the rows. The rows
+// keep clear of the band: buildScreen reserves it.
+void LibraryListActivity::drawKaftChrome() {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int width = renderer.getScreenWidth();
+  const int headerH = metrics.headerHeight;
+  const Rect content = UITheme::getContentArea(renderer);
+  const int footerH = GUI.segmentedFooterHeight(renderer);
+  const int footerY = content.y + content.height - footerH;
+
+  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, width, headerH}, KAFT_BRAND, libraryHits);
+
+  const char* labels[3] = {tr(STR_LIBRARY_TAB_READING), tr(STR_LIBRARY_TAB_UNREAD), tr(STR_LIBRARY_TAB_FINISHED)};
+  BaseTheme::SegmentedHeaderSpec spec;
+  spec.labels = labels;
+  spec.count = 3;
+  spec.selected = activeTab();
+  GUI.drawSegmentedFooter(renderer, Rect{0, footerY, width, footerH}, spec, footerHits);
+
+  if (!readingTab()) {
+    shelfHits = BaseTheme::ReadingShelfLayout();
+    return;
+  }
+  const auto& books = RECENT_BOOKS.getBooks();
+  BaseTheme::ReadingShelfSpec shelf;
+  const bool noBooks = !index.isOpen() ? books.empty() : index.bookCount() == 0;
+  const size_t frontIdx = readingCount > 0 ? readingIdx[readingFront] : 0;
+  if (noBooks) {
+    shelf.mode = BaseTheme::ReadingShelfSpec::Mode::Welcome;
+  } else if (readingCount == 0 || frontIdx >= books.size()) {
+    shelf.mode = BaseTheme::ReadingShelfSpec::Mode::NothingReading;
+  } else {
+    shelf.front = &books[frontIdx];
+    shelf.progressText = progressText[0] ? progressText : nullptr;
+    shelf.progress = progressPercent;
+    for (int k = 1; k <= 2 && k < readingCount; k++) {
+      shelf.behind[shelf.behindCount++] = &books[readingIdx[(readingFront + k) % readingCount]];
+    }
+  }
+  const int shelfTop = metrics.topPadding + headerH;
+  GUI.drawReadingShelf(renderer, Rect{content.x, shelfTop, content.width, footerY - shelfTop}, shelf, shelfHits);
 }

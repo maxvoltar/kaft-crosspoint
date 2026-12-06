@@ -77,12 +77,31 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   a 1 px divider below it (`headerHeight`), tab bar 72 (padding 16, items 40,
   icon 24).
 - Screen header (Figma "Header"): `kaft/KaftHeader.cpp` overrides
-  `drawHeader` (title row, divider; tab roots draw no back arrow,
-  `BaseTheme::tabRootsHaveBack`). The file browser shows its path there as a
+  `drawHeader` (title row, divider). With no tab bar, the old tab roots
+  (Settings, Transfer) draw a back arrow home (`BaseTheme::tabRootsHaveBack`). The file browser shows its path there as a
   breadcrumb ("SD card > … > folder", `hasBreadcrumbHeader` /
   `drawBreadcrumbHeader`); tapping an ancestor opens it, and the old path band
   at the bottom is gone.
-- Library header: `BaseTheme::hasSegmentedHeader` / `drawSegmentedHeader`
+- Library home (Figma "Library — reading now"): on Kaft the Library is the
+  home screen (`ActivityManager::goHome`; Home is not used). `BaseTheme`
+  hooks `hasLibraryHeader` / `drawLibraryHeader` (logo, "Kaft", frontlight,
+  add books, settings), `drawSegmentedFooter` (Reading / Unread / Finished,
+  40 px, in a 72 px band where the tab bar was) and `drawReadingShelf`
+  (`kaft/KaftLibrary.cpp`: the front book's cover, up to two faded covers
+  behind it, progress bar, title, author, "N% read"; Welcome text on an
+  empty card). The activity side is the `kaftShelves()` mode of
+  `LibraryListActivity`; it reuses the Recent / Title / Author tab slots.
+  Read state: Reading = in `RecentBooksStore` (10 books) and not finished;
+  Finished = in `ReadStateStore` (`/.crosspoint/finished.json`, 200 paths,
+  set at the end of a book by both readers or from the book sheet); Unread =
+  the rest. Unread and Finished are title-sorted index rows through the
+  search-filter path. Long press opens the book sheet (Mark as finished or
+  unread, Book details, Remove from device). The shelf makes its own cover
+  thumbs at the front cover's size (`makeShelfCovers`, before the index
+  opens). Search, manual rebuild and the online icon are not on the Kaft
+  Library; OPDS stays a row on Add books.
+- Library header (other themes' segmented header):
+  `BaseTheme::hasSegmentedHeader` / `drawSegmentedHeader`
   (Kaft in `KaftHeader.cpp`). The theme draws the title (or the quoted search
   query, with a back arrow that clears it), refresh (touch boards), search and
   online-catalogs icons in 40 px boxes (online only with OPDS servers
@@ -107,7 +126,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   "x/y books" readout under a themed list; on touch boards the hold-help
   line (button boards only) goes too, so the list reaches the tab bar.
 - Bottom tab bar (touch only): `src/components/NavTabBar.cpp`. The theme says
-  whether there is a bar (`BaseTheme::navBarHeight`, Kaft overrides it);
+  whether there is a bar (`BaseTheme::navBarHeight`; Kaft returns 0, so Kaft
+  has no tab bar and the Files screen is not reachable from the home screen);
   screens report their tab with `Activity::navTab()`; list screens leave room
   with `UiListActivity::listBottomInset()`. Taps are hit-tested in
   `ActivityManager::loop` only while the last frame drew the bar. Home has no

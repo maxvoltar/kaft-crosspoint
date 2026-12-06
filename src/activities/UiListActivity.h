@@ -26,6 +26,8 @@ class UiListActivity : public Activity, protected UiAppHost {
   void render(RenderLock&&) override;
 
  protected:
+  // Set before the first frame to draw it with a clean (half) refresh, e.g. after leaving a book.
+  bool cleanNextRefresh = false;
   // Base-owned row action; subclass-registered actions start at ACTION_USER.
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
   static constexpr freeink::ui::ActionId ACTION_SWIPE_DELETE = 2;

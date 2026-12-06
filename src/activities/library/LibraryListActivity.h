@@ -35,6 +35,9 @@ class LibraryListActivity final : public UiTabListActivity {
 
   void onEnter() override;
   NavTabBar::Tab navTab() const override { return NavTabBar::Tab::Library; }
+  // Kaft: this screen is the home screen, so the home gesture leaves it alone.
+  bool isHomeActivity() const override;
+  void setCleanInitialRefresh(bool clean) { cleanNextRefresh = clean; }
   void onExit() override;
 
  protected:
@@ -211,4 +214,48 @@ class LibraryListActivity final : public UiTabListActivity {
 
   // Hit rects of the theme-drawn header (render task writes, loop task reads).
   BaseTheme::SegmentedHeaderLayout headerHits;
+
+  // --- Kaft Library home (GUI.hasLibraryHeader) ------------------------------
+  // The Reading, Unread and Finished shelves are tabs 0..2 of the tab machinery.
+  // Unread and Finished are title-sorted lists without groups, filtered by read
+  // state; Reading draws the shelf (BaseTheme::drawReadingShelf) instead of rows.
+  bool kaftShelves() const;
+  bool readingTab() const;
+  // A list filter is active: a search query, or the Unread / Finished shelf.
+  bool filterActive() const;
+  bool onShelf(const std::string& path) const;
+  // Recomputes the Reading books and the front book's progress caption. Call
+  // whenever the store, the read state or the front book changes.
+  void refreshReading();
+  // Makes missing cover thumbs for the books the Reading shelf shows.
+  void makeShelfCovers();
+  void cycleReading(int step);
+  void openFrontBook();
+  bool pathForRow(int entry, std::string& path);
+  void openBookSheet(int entry);
+  void openFrontBookSheet();
+  void showBookSheet(const std::string& path, const std::string& title, const std::string& author);
+  void openBookDetails(const std::string& title, const std::string& author, const std::string& path);
+  void openFrontlight();
+  bool handleKaftInput();
+  bool handleKaftButtons();
+  void navigateKaftRows();
+  void drawKaftChrome();
+
+  // Reading shelf: indexes into RECENT_BOOKS of the books still being read, in
+  // recent order, and the one in front. Fixed arrays, so no heap.
+  static_assert(RecentBooksStore::MAX_RECENT_BOOKS <= 255, "readingIdx holds uint8_t indices");
+  uint8_t readingIdx[RecentBooksStore::MAX_RECENT_BOOKS] = {};
+  uint8_t readingCount = 0;
+  uint8_t readingFront = 0;
+  // Progress caption of the front book, read once per change: loadBookProgress
+  // opens the book's cache. The path is a copy, since the store can change under it.
+  std::string progressPath;
+  char progressText[24] = {};
+  int progressPercent = -1;  // front book, -1 unknown
+  // Hit rects of the Kaft title row, bottom band and shelf (render writes,
+  // loop reads, under RenderLock).
+  BaseTheme::LibraryHeaderLayout libraryHits;
+  BaseTheme::SegmentedHeaderLayout footerHits;
+  BaseTheme::ReadingShelfLayout shelfHits;
 };

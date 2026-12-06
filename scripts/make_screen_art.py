@@ -16,7 +16,9 @@ Inputs (Figma file UqA1GqkJgcLfs31Yyye0Y7, exported as SVG / PNG at 2x)
   restart 1:283, warmth 36:5416, orientation-portrait 43:5892, -portrait-inverted
   44:5908, -landscape 44:5934, -landscape-inverted 44:5989. Lists, headers,
   pickers: trash 1:401, chevron-right 1:81, folder-closed 53:8487, book 1:407,
-  usb 1:261, hotspot 68:10388, refresh 1:495, search 49:7284, online 76:16688. Titles: boot 26:1762, sleep 28:1839, going-to-sleep 36:4805
+  usb 1:261, hotspot 68:10388, refresh 1:495, search 49:7284, online 76:16688,
+  sun 1:324, add 107:10264, finished 107:12145, info 107:12101 (logo and settings
+  as above). Titles: boot 26:1762, sleep 28:1839, going-to-sleep 36:4805
   (same title art as sleep, so not used), crash 26:1804.:
   assets/kaft/icons/*.svg    24x24 icon components
   assets/kaft/titles/*.png   title blocks at 2x (556 px wide); only the title
@@ -91,6 +93,12 @@ KAFT_ICONS = [
     ("icon_k_refresh_mask", "refresh"),
     ("icon_k_search_mask", "search"),
     ("icon_k_online_mask", "online"),
+    ("icon_k_logo_mask", "logo"),
+    ("icon_k_sun_mask", "sun"),
+    ("icon_k_add_mask", "add"),
+    ("icon_k_settings_mask", "settings"),
+    ("icon_k_finished_mask", "finished"),
+    ("icon_k_info_mask", "info"),
 ]
 
 

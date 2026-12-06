@@ -10,6 +10,7 @@
 
 #include "CrossPointSettings.h"
 #include "ProgressFile.h"
+#include "ReadStateStore.h"
 #include "ReaderActivity.h"
 #include "ReaderUtils.h"
 #include "XtcReaderChapterSelectionActivity.h"
@@ -299,6 +300,8 @@ bool XtcReaderActivity::pageTurn(bool isForward) {
   if (isForward) {
     if (currentPage < xtc->getPageCount()) {
       currentPage++;
+      // Reaching the end-of-book screen marks the book finished, as the EPUB reader does.
+      if (isAtEndOfBook() && !READ_STATE.isFinished(bookPath)) READ_STATE.markFinished(bookPath);
       return true;
     }
   } else {
@@ -317,6 +320,7 @@ bool XtcReaderActivity::skipPages(int amount) {
   if (newPage > static_cast<int>(xtc->getPageCount())) newPage = static_cast<int>(xtc->getPageCount());
   if (newPage != static_cast<int>(currentPage)) {
     currentPage = static_cast<uint32_t>(newPage);
+    if (isAtEndOfBook() && !READ_STATE.isFinished(bookPath)) READ_STATE.markFinished(bookPath);
     return true;
   }
   return false;

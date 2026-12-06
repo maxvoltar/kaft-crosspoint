@@ -20,6 +20,7 @@
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
 #include "components/HeaderBackTapTarget.h"
+#include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
@@ -154,7 +155,9 @@ void ActivityManager::loop() {
     // panels' etched glass makes unreliable). The reader keeps its clean page
     // (no status bar there to tap). Touch boards only, like the swipe itself.
     bool statusBarTap = false;
-    if (mappedInput.hasTouch() && (currentActivity->name == "Home" || currentActivity->name == "FileBrowser" ||
+    if (mappedInput.hasTouch() && (currentActivity->name == "Home" ||
+                                   (currentActivity->name == "Library" && GUI.hasLibraryHeader()) ||
+                                   currentActivity->name == "FileBrowser" ||
                                    currentActivity->name == "Settings" || currentActivity->name == "SettingsList" ||
                                    currentActivity->name == "NetworkModeSelection")) {
       int tx = 0;
@@ -439,6 +442,17 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
   // EEGO A4: after a gray reader page, a fast refresh leaves the page ghosting
   // in Home's dithered areas.
   if (BoardConfig::isEegoA4() && isReaderActivity()) cleanInitialRefresh = true;
+  // Kaft: the Library is the home screen (initialMenuItem has no Library equivalent).
+  if (static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme) == CrossPointSettings::UI_THEME::KAFT) {
+    auto library = makeUniqueNoThrow<LibraryListActivity>(renderer, mappedInput);
+    if (!library) {
+      LOG_ERR("ACT", "OOM: library activity");
+      return;
+    }
+    library->setCleanInitialRefresh(cleanInitialRefresh);
+    replaceActivity(std::move(library));
+    return;
+  }
   replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
 }
 void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }

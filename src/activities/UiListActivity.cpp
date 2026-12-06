@@ -375,5 +375,6 @@ void UiListActivity::render(RenderLock&&) {
   }
   drawFooter();
   NavTabBar::draw(renderer, navTab());
-  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  renderer.displayBuffer(cleanNextRefresh ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+  cleanNextRefresh = false;
 }

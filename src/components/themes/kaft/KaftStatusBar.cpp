@@ -286,9 +286,9 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
 
 int KaftTheme::headerStatusRowStrip() const { return HEADER_STRIP; }
 
-int KaftTheme::navBarHeight(const GfxRenderer& renderer) const {
-  return gpio.hasTouch() ? designToLogical(renderer, 72) : 0;
-}
+// Kaft has no bottom tab bar: the Library is the home screen and the
+// header back arrow reaches it from Settings, Transfer and Files.
+int KaftTheme::navBarHeight(const GfxRenderer&) const { return 0; }
 
 void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::ui::Rect& band) const {
   const int corner = BoardConfig::ACTIVE.cornerRadius;
