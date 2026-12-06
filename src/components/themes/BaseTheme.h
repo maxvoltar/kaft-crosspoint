@@ -443,7 +443,9 @@ class BaseTheme {
     Rect settings;
   };
   virtual bool hasLibraryHeader() const { return false; }
-  virtual void drawLibraryHeader(const GfxRenderer&, Rect, const char* /*title*/, LibraryHeaderLayout& layout) const {
+  // `divider`: the line under the title row (the lists have it, Reading not).
+  virtual void drawLibraryHeader(const GfxRenderer&, Rect, const char* /*title*/, bool /*divider*/,
+                                 LibraryHeaderLayout& layout) const {
     layout = LibraryHeaderLayout();
   }
   // Height of the bottom band drawSegmentedFooter fills (the SegmentedHeaderSpec
@@ -459,13 +461,18 @@ class BaseTheme {
     enum class Mode : uint8_t { Stack, NothingReading, Welcome };
     Mode mode = Mode::Stack;
     const RecentBook* front = nullptr;
-    const RecentBook* behind[2] = {};  // next Reading books, drawn faded behind the front
-    int behindCount = 0;
+    // Neighbours in the carousel, nearest first, drawn faded behind the front:
+    // later books peek out on the right, earlier ones on the left.
+    const RecentBook* right[2] = {};
+    int rightCount = 0;
+    const RecentBook* left[2] = {};
+    int leftCount = 0;
     int progress = -1;                    // front book percent, -1 unknown
     const char* progressText = nullptr;   // caption under the author, or null
   };
   struct ReadingShelfLayout {
-    Rect open;     // the cover and text: tap opens the front book
+    Rect open;     // the whole shelf: a tap opens the front book...
+    Rect front;    // ...unless it lands left or right of this front cover
     Rect addLine;  // Welcome mode: "Tap [+] to start adding books"
   };
   virtual bool hasReadingShelf() const { return false; }

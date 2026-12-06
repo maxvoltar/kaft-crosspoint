@@ -9,6 +9,8 @@
 
 #include <algorithm>
 
+#include "BookPagesFile.h"
+
 namespace {
 uint32_t readLe32(const uint8_t* p) {
   return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
@@ -56,4 +58,25 @@ int loadBookProgress(const std::string& path) {
     return xtc->calculateProgress(page);
   }
   return -1;
+}
+
+bool loadBookPages(const std::string& bookPath, int& page, int& total) {
+  if (!FsHelpers::hasReflowableBookExtension(bookPath)) return false;
+  // The constructor only derives the cache path; load() is never called, so the EPUB is not parsed.
+  auto epub = makeUniqueNoThrow<Epub>(bookPath, "/.crosspoint");
+  if (!epub) return false;
+  HalFile file;
+  if (!Storage.openFileForRead("HOME", epub->getCachePath() + "/" + BookPagesFile::FILE_NAME, file)) return false;
+  uint8_t data[BookPagesFile::SIZE]{};
+  const int size = file.read(data, sizeof(data));
+  file.close();
+  if (size != static_cast<int>(BookPagesFile::SIZE) || data[0] != BookPagesFile::MAGIC ||
+      data[1] != BookPagesFile::VERSION)
+    return false;
+  const int cachedPage = data[2] | (data[3] << 8);
+  const int cachedTotal = data[4] | (data[5] << 8);
+  if (cachedPage <= 0 || cachedPage > cachedTotal) return false;
+  page = cachedPage;
+  total = cachedTotal;
+  return true;
 }

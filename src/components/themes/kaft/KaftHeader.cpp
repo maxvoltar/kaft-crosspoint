@@ -43,8 +43,10 @@ struct Band {
 
 // Status row, divider and the geometry of the title row inside `rect`.
 // `belowDesign` design px of extra content (the filter row) sit between the
-// title row and the bottom padding.
-Band drawBand(const KaftTheme& theme, const GfxRenderer& r, const Rect& rect, const int belowDesign = 0) {
+// title row and the bottom padding. `withDivider` false leaves the line out (the
+// Library home); the row keeps its place.
+Band drawBand(const KaftTheme& theme, const GfxRenderer& r, const Rect& rect, const int belowDesign = 0,
+              const bool withDivider = true) {
   int t, right, b, left;
   r.getOrientedViewableTRBL(&t, &right, &b, &left);
   const int shift = BaseTheme::HEADER_STATUS_TOP - UITheme::getInstance().getMetrics().topPadding;
@@ -55,7 +57,7 @@ Band drawBand(const KaftTheme& theme, const GfxRenderer& r, const Rect& rect, co
 
   const int bottom = rect.y + rect.height;
   const int divider = D(r, 1);
-  kaftGrayFill(r, rect.x, bottom - divider, rect.width, divider, DIVIDER_LEVEL);
+  if (withDivider) kaftGrayFill(r, rect.x, bottom - divider, rect.width, divider, DIVIDER_LEVEL);
   const int height = D(r, CONTENT);
   return Band{rect.x + left + D(r, 16), rect.x + rect.width - right - D(r, 8),
               bottom - divider - D(r, 12) - D(r, belowDesign) - height, height};
@@ -208,10 +210,10 @@ void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const Segme
 // Figma "Library" title row (Kaft home): the logo in a 40 px box at x=8 (not
 // tappable), the name after it, and three 40 px action boxes at the right:
 // frontlight, add, settings.
-void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* title,
+void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* title, const bool divider,
                                   LibraryHeaderLayout& layout) const {
   layout = LibraryHeaderLayout();
-  const Band band = drawBand(*this, r, rect);
+  const Band band = drawBand(*this, r, rect, 0, divider);
   const int box = D(r, CONTENT);
   const int icon = D(r, 24);
   const int logoX = band.x0 - D(r, 16) + D(r, 8);

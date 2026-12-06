@@ -25,6 +25,7 @@
 #include <iterator>
 #include <limits>
 
+#include "../../util/BookPagesFile.h"
 #include "../../util/BookmarkFile.h"
 #include "BookFontSystem.h"
 #include "BookmarkEntry.h"
@@ -2190,6 +2191,22 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
                  : section->getVisibleTextOffsetForPage(static_cast<uint16_t>(currentPage));
   }
   return EpubReaderUtils::saveProgress(*epub, spineIndex, currentPage, pageCount, offset);
+}
+
+// The Library's "Page X of Y": the status bar's estimate, written when the
+// book is left or the device sleeps (not per page turn), and dropped while the
+// current layout has no estimate yet.
+void EpubReaderActivity::cacheLibraryState() {
+  if (!epub || !section || section->currentPage < 0 || section->pageCount == 0) return;
+  const auto [bookPage, bookPages] = estimatedBookPage(section->currentPage + 1, section->pageCount);
+  if (bookPage == cachedBookPage && bookPages == cachedBookPages) return;
+  if (bookPages > 0) {
+    BookPagesFile::writeAtomic(epub->getCachePath(), bookPage, bookPages);
+  } else {
+    BookPagesFile::remove(epub->getCachePath());
+  }
+  cachedBookPage = bookPage;
+  cachedBookPages = bookPages;
 }
 
 void EpubReaderActivity::rememberCurrentContentOffset() {

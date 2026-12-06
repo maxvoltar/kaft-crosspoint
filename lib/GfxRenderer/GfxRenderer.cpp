@@ -2210,6 +2210,32 @@ void GfxRenderer::veilGray(int x, int y, int width, int height, const int permil
     for (int px = px0; px < px1; ++px) row[px] = lut[grayUnder(px, py)];
   }
 }
+
+void GfxRenderer::remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const {
+  if (uiScaleActive_) {
+    const PhysicalScope off(*this);
+    spRect(x, y, width, height);
+    remapGray(x, y, width, height, lut);
+    return;
+  }
+  if (!grayFrameActive_ || _stripActive) return;
+  const int lx0 = std::max({x, clipLeft_, 0});
+  const int ly0 = std::max({y, clipTop_, 0});
+  const int lx1 = std::min({x + width, clipRight_, getScreenWidth()});
+  const int ly1 = std::min({y + height, clipBottom_, getScreenHeight()});
+  if (lx0 >= lx1 || ly0 >= ly1) return;
+  int ax, ay, bx, by;
+  rotateCoordinates(orientation, lx0, ly0, &ax, &ay, panelWidth, panelHeight);
+  rotateCoordinates(orientation, lx1 - 1, ly1 - 1, &bx, &by, panelWidth, panelHeight);
+  const int px0 = std::max(std::min(ax, bx), 0);
+  const int px1 = std::min(std::max(ax, bx) + 1, static_cast<int>(panelWidth));
+  const int py0 = std::max(std::min(ay, by), 0);
+  const int py1 = std::min(std::max(ay, by) + 1, static_cast<int>(panelHeight));
+  for (int py = py0; py < py1; ++py) {
+    uint8_t* row = grayInk_ + py * panelWidth;
+    for (int px = px0; px < px1; ++px) row[px] = lut[grayUnder(px, py)];
+  }
+}
 #endif  // CROSSPOINT_GRAY_UI
 
 // drawIcon at outSize x outSize physical pixels, smoothly scaled from the

@@ -1,13 +1,13 @@
 // Kaft Library, Reading tab (Figma "Library - Reading"): the front book's cover
 // with up to two covers peeking out behind it, a progress bar, and the title,
 // author and progress text. Also the empty states of the Reading tab.
-#include <FreeInkUIGfxRenderer.h>
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
 #include <HalStorage.h>
 #include <I18n.h>
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 #include "KaftTheme.h"
@@ -15,6 +15,7 @@
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
 #include "components/icons/kaftIcons.h"
+#include "UiFontIds.h"
 #include "fontIds.h"
 
 namespace {
@@ -28,16 +29,42 @@ constexpr int BAR_H = 8;      // thick progress bar
 constexpr int TEXT_W = 278;   // text block width
 constexpr int TEXT_GAP = 4;
 constexpr int GRAY_TEXT_LEVEL = 10;  // #5c5b59, the list rows' value gray
-constexpr int VEIL = 350;     // covers behind the front: 35% gray veil (permille)
+constexpr int COVER_RADIUS = 8;
+constexpr int BAR_TRACK_LEVEL = 2;  // #c4c3bf, Figma track 77% gray
+constexpr int BAR_FILL_LEVEL = 13;  // as the reader status bar's fill on gray frames
+// Cover art reads darker on the panel than on screen: a tone curve
+// (level^1.5, 0 white .. 15 black) lifts the mid-tones and keeps black and
+// paper. Neighbours then fade toward paper as in Figma ("Faded 1" 25%,
+// "Faded 2" 50%). One table per look, built once.
+constexpr int FADE_PERMILLE[3] = {0, 250, 500};
+struct CoverLuts {
+  uint8_t lut[3][16];
+  CoverLuts() {
+    for (int f = 0; f < 3; ++f) {
+      for (int level = 0; level < 16; ++level) {
+        const float t = static_cast<float>(level) / 15.0f;
+        const int toned = static_cast<int>(15.0f * t * sqrtf(t) + 0.5f);
+        lut[f][level] = static_cast<uint8_t>(toned - (toned * FADE_PERMILLE[f] + 500) / 1000);
+      }
+    }
+  }
+};
+const CoverLuts& coverLuts() {
+  static const CoverLuts luts;
+  return luts;
+}
 }  // namespace
 
-// Thumbs are made at the front cover's full size; smaller slots scale them down.
-int KaftTheme::readingShelfThumbHeight(const GfxRenderer& renderer) const { return D(renderer, COVER_H); }
+// Thumb generation fits the art in a box 0.6 x the requested height, so ask for
+// enough height that a 2:3 cover is as wide as the front slot; smaller slots
+// scale the art down.
+int KaftTheme::readingShelfThumbHeight(const GfxRenderer& renderer) const {
+  return (D(renderer, COVER_W) * 5 + 2) / 3;
+}
 
 void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const ReadingShelfSpec& spec,
                                  ReadingShelfLayout& layout) const {
   layout = ReadingShelfLayout();
-  namespace fui = freeink::ui;
   const int lineTitle = renderer.getLineHeight(UI_12_FONT_ID);
   const int lineSmall = renderer.getLineHeight(UI_10_FONT_ID);
   const int textW = D(renderer, TEXT_W);
@@ -109,7 +136,8 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   const bool hasCaption = spec.progressText && spec.progressText[0];
   int textH = static_cast<int>(titleLines.size()) * lineTitle;
   if (hasAuthor) textH += textGap + lineSmall;
-  if (hasCaption) textH += textGap + lineSmall;
+  const int lineCaption = renderer.getLineHeight(UI_CAPTION_FONT_ID);
+  if (hasCaption) textH += textGap + lineCaption;
 
   // The cover gives way first when the area is short: it keeps its aspect.
   const int avail = area.height - 2 * pad;
@@ -121,55 +149,102 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   const int frontX = area.x + (area.width - coverW) / 2;
   const int frontY = area.y + std::max(pad, (area.height - stackH) / 2);
 
-  // A book without a thumb (not made yet, or no cover) gets the placeholder.
-  // drawBitmap scales the full-size thumb down to fit a smaller slot.
+  // Each cover is fitted into its box with the art's own aspect, so the rounded
+  // frame hugs the art. `h` aligns it in the box (-1 left, 0 centre, 1 right),
+  // `bottom` sits it on the box's bottom edge, else it is centred. A book
+  // without a thumb (not made yet, or no cover) gets the placeholder box.
   const int thumbHeight = readingShelfThumbHeight(renderer);
-  const auto drawCover = [&](const RecentBook& book, const Rect& slot) {
-    bool drawn = false;
+  const auto drawCover = [&](const RecentBook& book, const Rect& box, const int h, const bool bottom) {
     if (!book.coverBmpPath.empty()) {
       const std::string thumb = UITheme::getCoverThumbPath(book.coverBmpPath, thumbHeight);
       HalFile file;
       if (Storage.openFileForRead("LIB", thumb, file)) {
         Bitmap bitmap(file);
-        if (bitmap.parseHeaders() == BmpReaderError::Ok) {
-          drawn = slot.height >= renderer.bitmapHeight(bitmap)
-                      ? drawCoverThumbFill(renderer, bitmap, slot)
-                      : renderer.drawBitmap(bitmap, slot.x, slot.y, slot.width, slot.height);
+        const int bw = bitmap.parseHeaders() == BmpReaderError::Ok ? renderer.bitmapWidth(bitmap) : 0;
+        const int bh = bw > 0 ? renderer.bitmapHeight(bitmap) : 0;
+        if (bw > 0 && bh > 0) {
+          // Down only: drawBitmap does not enlarge.
+          int w = bw;
+          int ht = bh;
+          if (w > box.width) {
+            ht = ht * box.width / w;
+            w = box.width;
+          }
+          if (ht > box.height) {
+            w = w * box.height / ht;
+            ht = box.height;
+          }
+          const int x = h < 0 ? box.x : h > 0 ? box.x + box.width - w : box.x + (box.width - w) / 2;
+          const int y = bottom ? box.y + box.height - ht : box.y + (box.height - ht) / 2;
+          const Rect art(x, y, w, ht);
+          const bool drawn = renderer.drawBitmap(bitmap, art.x, art.y, art.width, art.height);
+          file.close();
+          if (drawn) return art;
+        } else {
+          file.close();
         }
-        file.close();
       }
     }
-    if (!drawn) drawCoverPlaceholder(renderer, slot);
+    drawCoverPlaceholder(renderer, box);
+    return box;
   };
 
-  // Covers behind the front, scaled from the design: 162x243 at +53,+16 and
-  // 141x211 at +106,+32. Drawn back to front so the front overlaps them.
+  // Neighbours behind the front, scaled from the design: 162x243 at +53,+16
+  // and 141x211 at +106,+32 on the right (later books), mirrored on the left
+  // (earlier books), each kept against its outer edge so it peeks out the
+  // same. Farthest first so nearer covers overlap them; each gets its corners
+  // rounded after its tone pass. A near neighbour's outer corners can paint a
+  // small paper notch over the far one behind it (accepted; it is 50% faded).
+  const int radius = D(renderer, COVER_RADIUS);
   struct Behind {
     int dx, dy, w, h;
   };
   constexpr Behind BEHIND[2] = {{53, 16, 162, 243}, {106, 32, 141, 211}};
-  for (int i = std::min(spec.behindCount, 2) - 1; i >= 0; --i) {
-    const RecentBook* book = spec.behind[i];
-    if (!book) continue;
+  const auto drawNeighbour = [&](const RecentBook* book, const int i, const bool onRight) {
+    if (!book) return;
     const Behind& b = BEHIND[i];
-    const Rect slot(frontX + D(renderer, b.dx) * scale / 1000, frontY + D(renderer, b.dy) * scale / 1000,
-                    D(renderer, b.w) * scale / 1000, D(renderer, b.h) * scale / 1000);
-    drawCover(*book, slot);
-    renderer.veilGray(slot.x, slot.y, slot.width, slot.height, VEIL);
+    const int w = D(renderer, b.w) * scale / 1000;
+    const int dx = D(renderer, b.dx) * scale / 1000;
+    const int x = onRight ? frontX + dx : frontX + coverW - dx - w;
+    const Rect box(x, frontY + D(renderer, b.dy) * scale / 1000, w, D(renderer, b.h) * scale / 1000);
+    const Rect art = drawCover(*book, box, onRight ? 1 : -1, false);
+#if CROSSPOINT_GRAY_UI
+    renderer.remapGray(art.x, art.y, art.width, art.height, coverLuts().lut[i + 1]);
+#endif
+    renderer.maskRoundedRectOutsideCorners(art.x, art.y, art.width, art.height, radius);
+  };
+  for (int i = 1; i >= 0; --i) {
+    if (i < spec.rightCount) drawNeighbour(spec.right[i], i, true);
+    if (i < spec.leftCount) drawNeighbour(spec.left[i], i, false);
   }
-  drawCover(*spec.front, Rect(frontX, frontY, coverW, coverH));
+  // The front sits on the bar's gap, centred.
+  const Rect front = drawCover(*spec.front, Rect(frontX, frontY, coverW, coverH), 0, true);
+#if CROSSPOINT_GRAY_UI
+  renderer.remapGray(front.x, front.y, front.width, front.height, coverLuts().lut[0]);
+#endif
+  renderer.maskRoundedRectOutsideCorners(front.x, front.y, front.width, front.height, radius);
+  layout.front = front;
 
-  // Progress bar, the same thick bar as the cover grid's book card.
+  // Progress bar: a fully rounded track with a rounded fill (Figma "Progress
+  // Bar", Thick). Gray frames draw ink for smooth ends, then tint it.
   const int barY = frontY + coverH + gap;
+  const int fillW = coverW * std::clamp(spec.progress, 0, 100) / 100;
+  const int barR = barH / 2;
+#if CROSSPOINT_GRAY_UI
+  if (renderer.isGrayFrame()) {
+    renderer.fillRoundedRect(frontX, barY, coverW, barH, barR, Color::Black);
+    renderer.tintGray(frontX, barY, coverW, barH, BAR_TRACK_LEVEL);
+    if (fillW > 0) {
+      // The fill keeps its round ends, so a small value still shows a full dot.
+      const int w = std::max(fillW, barH);
+      renderer.fillRoundedRect(frontX, barY, w, barH, barR, Color::Black);
+      renderer.tintGray(frontX, barY, w, barH, BAR_FILL_LEVEL);
+    }
+  } else
+#endif
   {
-    fui::GfxRendererFrame<1> ui(renderer, UI_10_FONT_ID);
-    fui::ProgressBarProps bar;
-    bar.value = std::max(0, spec.progress);
-    bar.track = fui::Paint::dither(fui::Color::LightGray);
-    fui::progressBar(ui.frame,
-                     fui::Rect{static_cast<int16_t>(frontX), static_cast<int16_t>(barY),
-                               static_cast<int16_t>(coverW), static_cast<int16_t>(barH)},
-                     bar);
+    renderer.fillRoundedRect(frontX, barY, coverW, barH, barR, Color::LightGray);
+    if (fillW > 0) renderer.fillRoundedRect(frontX, barY, std::max(fillW, barH), barH, barR, Color::Black);
   }
 
   // Title, author, caption: centred under the bar.
@@ -186,8 +261,8 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   }
   if (hasCaption) {
     y += textGap;
-    centred(UI_10_FONT_ID, y, spec.progressText, EpdFontFamily::REGULAR, true);
-    y += lineSmall;
+    centred(UI_CAPTION_FONT_ID, y, spec.progressText, EpdFontFamily::BOLD, true);  // Allo Medium (wght 600)
+    y += lineCaption;
   }
-  layout.open = Rect(area.x, frontY, area.width, y - frontY);
+  layout.open = area;
 }

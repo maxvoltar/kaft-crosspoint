@@ -133,6 +133,7 @@ class SdCardFontSystem {
   bool loadBundledUiTtf(GfxRenderer& renderer);
   // Build the three UI sizes from uiTtfSources_ and bind them to the slots.
   bool buildUiTtf(GfxRenderer& renderer);
+  void buildUiMediumTtf(GfxRenderer& renderer);
   // Unbind and free the vector UI font, if one is loaded.
   void unloadUiTtf(GfxRenderer& renderer);
   // ReadFn for streamed sources: serves the PSRAM prefix cache first, SD after.
@@ -228,6 +229,9 @@ class SdCardFontSystem {
   // uiTtf_[0] owns the FreeType faces; the other two are sized variants of it.
   TtfSource* uiTtfSources_ = nullptr;
   std::unique_ptr<TtfEpdFont> uiTtf_[3];
+  // UI_CAPTION_FONT_ID: its own FreeType faces over the same sources, since
+  // a variable font's weight is fixed per face (variants share the master's).
+  std::unique_ptr<TtfEpdFont> uiMediumTtf_;
 #endif  // CROSSPOINT_VECTOR_FONTS
 };
 

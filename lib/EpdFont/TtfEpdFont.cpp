@@ -79,7 +79,7 @@ void TtfEpdFont::resolveFaces() {
 
   // bold
   faces_[Bold].srcIndex = haveB ? Bold : Regular;
-  faces_[Bold].weight = haveB ? 400 : 700;
+  faces_[Bold].weight = haveB ? 400 : syntheticBoldWeight_;
   faces_[Bold].wantItalic = false;
 
   // italic

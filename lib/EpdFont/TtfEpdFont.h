@@ -69,6 +69,10 @@ class TtfEpdFont {
   // Returns false if the regular source is missing or unparseable.
   bool load(uint16_t pointSize, bool twoBit = true, size_t glyphCacheBytes = 32 * 1024, uint16_t maxGlyphs = 768);
 
+  // Weight of a Bold style made from the regular source (wght axis or faux
+  // bold) when the family has no bold file. Call before load(). Default 700.
+  void setSyntheticBoldWeight(int weight) { syntheticBoldWeight_ = weight; }
+
   // Initialize as a sized variant of an existing (master) font family. Borrows
   // the master font's sources and FreeType faces (no re-parsing of font files
   // and no duplicate FT_Face allocations in memory).
@@ -218,6 +222,7 @@ class TtfEpdFont {
   uint8_t shapingCoverage_[4] = {};
   Source sources_[4];                    // indexed by Style role
   Face faces_[4];                        // 0=regular 1=bold 2=italic 3=bold-italic
+  int syntheticBoldWeight_ = 700;
   TtfEpdFont* master_ = nullptr;         // if non-null, this is a variant borrowing master's FT faces
   uint8_t faceLocks_[4] = {0, 0, 0, 0};  // face in use by glyph fault (prevents FT_Face deinit)
   uint32_t size26_6_ = 0;                // exact 26.6 ppem (pt @150DPI), no whole-pixel rounding

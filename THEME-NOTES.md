@@ -87,9 +87,23 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   hooks `hasLibraryHeader` / `drawLibraryHeader` (logo, "Kaft", frontlight,
   add books, settings), `drawSegmentedFooter` (Reading / Unread / Finished,
   40 px, in a 72 px band where the tab bar was) and `drawReadingShelf`
-  (`kaft/KaftLibrary.cpp`: the front book's cover, up to two faded covers
-  behind it, progress bar, title, author, "N% read"; Welcome text on an
-  empty card). The activity side is the `kaftShelves()` mode of
+  (`kaft/KaftLibrary.cpp`: a carousel of the Reading books, most recent
+  first and in front, no wrap; up to two neighbours peek out on each side,
+  faded toward paper 25% / 50% as in Figma. Covers and the progress bar have
+  rounded corners; cover art gets a tone curve (level^1.5) because it reads
+  dark on the panel. Under the cover: title, author and "Page X of Y (Z%)",
+  or "N% read" until the book has been opened on this firmware. Welcome
+  text on an empty card). Taps between the header and the bottom band open
+  the front book; left or right of its cover they step the carousel. The
+  page count is the reader's status-bar estimate, cached in the book's
+  `pages.bin` (`src/util/BookPagesFile.h`) when the book is left or the
+  device sleeps (`ReaderActivity::cacheLibraryState`), and removed while the
+  current layout has no estimate. The
+  progress line uses Allo at wght 600 (`UI_CAPTION_FONT_ID` in
+  `src/UiFontIds.h`, its own FreeType face in `SdCardFontSystem`). The home
+  header has a divider only on Unread and Finished. Cover frames hug the
+  art (thumbs are made 5/3 of the slot width tall, since generation fits art
+  in a 0.6-wide box). The activity side is the `kaftShelves()` mode of
   `LibraryListActivity`; it reuses the Recent / Title / Author tab slots.
   Read state: Reading = in `RecentBooksStore` (10 books) and not finished;
   Finished = in `ReadStateStore` (`/.crosspoint/finished.json`, 200 paths,

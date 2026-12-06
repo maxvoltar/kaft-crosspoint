@@ -253,6 +253,7 @@ cache. This cache directory exists at `.crosspoint` on the SD card. The structur
 .crosspoint/
 ├── epub_<hash>/         # one directory per book, named by content hash
 │   ├── progress.bin     # reading position (chapter, page, etc.)
+│   ├── pages.bin        # estimated book page and total (Kaft Library)
 │   ├── cover.bmp        # generated cover image
 │   ├── book.bin         # metadata: title, author, spine, TOC
 │   ├── css_rules.cache  # parsed CSS rule cache

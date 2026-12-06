@@ -251,7 +251,7 @@ class LibraryListActivity final : public UiTabListActivity {
   // Progress caption of the front book, read once per change: loadBookProgress
   // opens the book's cache. The path is a copy, since the store can change under it.
   std::string progressPath;
-  char progressText[24] = {};
+  char progressText[40] = {};
   int progressPercent = -1;  // front book, -1 unknown
   // Hit rects of the Kaft title row, bottom band and shelf (render writes,
   // loop reads, under RenderLock).

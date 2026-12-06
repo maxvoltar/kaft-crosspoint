@@ -289,6 +289,11 @@ class EpubReaderActivity final : public ReaderActivity {
   int getProgressBasisPoints() const override;
   void renderBook() override;
   void onEndOfBookRendered() override;
+  void cacheLibraryState() override;
+
+  // Last book page / total written to pages.bin (-1: none yet this session).
+  int cachedBookPage = -1;
+  int cachedBookPages = -1;
 
  public:
   explicit EpubReaderActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string bookPath,

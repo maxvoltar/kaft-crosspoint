@@ -1299,13 +1299,24 @@ void LibraryListActivity::refreshReading() {
   progressText[0] = '\0';
   progressPercent = -1;
   if (front.empty()) return;
-  const int percent = loadBookProgress(front);
-  progressPercent = percent;
-  if (percent >= 0) snprintf(progressText, sizeof(progressText), tr(STR_PERCENT_READ), percent);
+  // The cached page estimate needs one small read; the percent alone opens the
+  // book's metadata cache, so it is only the fallback.
+  int page = 0;
+  int total = 0;
+  if (loadBookPages(front, page, total)) {
+    // One metric for both numbers: the percent of the same page estimate.
+    progressPercent = page * 100 / total;
+    snprintf(progressText, sizeof(progressText), tr(STR_PAGE_OF_PERCENT), page, total, progressPercent);
+    return;
+  }
+  // No estimate cached yet (book not opened on this firmware): percent only.
+  progressPercent = loadBookProgress(front);
+  if (progressPercent >= 0) snprintf(progressText, sizeof(progressText), tr(STR_PERCENT_READ), progressPercent);
 }
 
-// Kaft has no Home screen to make cover thumbs, so the shelf makes them for the
-// first three Reading books (the ones it draws), once each, behind a popup.
+// Kaft has no Home screen to make cover thumbs, so the shelf makes them for
+// every Reading book (at most the 10 recents; the carousel can show any),
+// once each, behind a popup.
 // One book parser lives at a time; both exceed the stack budget.
 void LibraryListActivity::makeShelfCovers() {
   const int height = GUI.readingShelfThumbHeight(renderer);
@@ -1323,13 +1334,10 @@ void LibraryListActivity::makeShelfCovers() {
   const auto fail = [&](const std::string& path) {
     if (failed.size() < RecentBooksStore::MAX_RECENT_BOOKS) failed.push_back(path);
   };
-  int made = 0;
   // Copies: updateBook below changes the store's list.
   const std::vector<RecentBook> books = RECENT_BOOKS.getBooks();
   for (const RecentBook& book : books) {
-    if (made >= 3) break;
     if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path)) continue;
-    made++;
     if (std::find(failed.begin(), failed.end(), book.path) != failed.end()) continue;
     if (!book.coverBmpPath.empty() && Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str())) {
       continue;
@@ -1372,10 +1380,12 @@ void LibraryListActivity::makeShelfCovers() {
   }
 }
 
+// The carousel runs from the most recent book (left) to the oldest; it stops at
+// both ends.
 void LibraryListActivity::cycleReading(const int step) {
-  if (readingCount <= 1) return;
-  const int n = readingCount;
-  readingFront = static_cast<uint8_t>(((readingFront + step) % n + n) % n);
+  const int next = readingFront + step;
+  if (next < 0 || next >= readingCount) return;
+  readingFront = static_cast<uint8_t>(next);
   refreshReading();
   requestUpdate();
 }
@@ -1546,7 +1556,16 @@ bool LibraryListActivity::handleKaftInput() {
       return true;
     }
     if (hit(shelf.open)) {
-      openFrontBook();
+      // Beside the front cover: bring that neighbour to the front.
+      if (shelf.front.width > 0 && x >= shelf.front.x + shelf.front.width && readingFront + 1 < readingCount) {
+        app.clearTapFlash();
+        cycleReading(1);
+      } else if (shelf.front.width > 0 && x < shelf.front.x && readingFront > 0) {
+        app.clearTapFlash();
+        cycleReading(-1);
+      } else {
+        openFrontBook();
+      }
       return true;
     }
   }
@@ -1626,7 +1645,7 @@ void LibraryListActivity::drawKaftChrome() {
   const int footerH = GUI.segmentedFooterHeight(renderer);
   const int footerY = content.y + content.height - footerH;
 
-  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, width, headerH}, KAFT_BRAND, libraryHits);
+  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, width, headerH}, KAFT_BRAND, !readingTab(), libraryHits);
 
   const char* labels[3] = {tr(STR_LIBRARY_TAB_READING), tr(STR_LIBRARY_TAB_UNREAD), tr(STR_LIBRARY_TAB_FINISHED)};
   BaseTheme::SegmentedHeaderSpec spec;
@@ -1651,8 +1670,11 @@ void LibraryListActivity::drawKaftChrome() {
     shelf.front = &books[frontIdx];
     shelf.progressText = progressText[0] ? progressText : nullptr;
     shelf.progress = progressPercent;
-    for (int k = 1; k <= 2 && k < readingCount; k++) {
-      shelf.behind[shelf.behindCount++] = &books[readingIdx[(readingFront + k) % readingCount]];
+    for (int k = 1; k <= 2 && readingFront + k < readingCount; k++) {
+      shelf.right[shelf.rightCount++] = &books[readingIdx[readingFront + k]];
+    }
+    for (int k = 1; k <= 2 && readingFront - k >= 0; k++) {
+      shelf.left[shelf.leftCount++] = &books[readingIdx[readingFront - k]];
     }
   }
   const int shelfTop = metrics.topPadding + headerH;

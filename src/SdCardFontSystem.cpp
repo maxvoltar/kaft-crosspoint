@@ -22,6 +22,7 @@
 #include "BookFontSystem.h"
 #include "CrossPointSettings.h"
 #include "ReaderFontSizes.h"
+#include "UiFontIds.h"
 #include "fontIds.h"
 
 // Out-of-line ctor/dtor: TtfEpdFont is complete here, so unique_ptr<TtfEpdFont>
@@ -604,6 +605,8 @@ void SdCardFontSystem::restoreBuiltinUiFonts(GfxRenderer& renderer) {
     renderer.removeFont(kUiFontSizes[i].fontId);
     renderer.insertFont(kUiFontSizes[i].fontId, *builtinUiFont(i));
   }
+  renderer.removeFont(UI_CAPTION_FONT_ID);
+  renderer.insertFont(UI_CAPTION_FONT_ID, *builtinUiFont(0));
 }
 
 const EpdFontFamily* SdCardFontSystem::builtinUiFont(const size_t slot) const {
@@ -944,6 +947,12 @@ void SdCardFontSystem::unloadUiTtf(GfxRenderer& renderer) {
       renderer.removeFont(ui.fontId);
     }
   }
+  if (uiMediumTtf_) {
+    renderer.unregisterTtfFont(UI_CAPTION_FONT_ID);
+    renderer.removeFont(UI_CAPTION_FONT_ID);
+    renderer.insertFont(UI_CAPTION_FONT_ID, *builtinUiFont(0));
+    uiMediumTtf_.reset();
+  }
   // Variants borrow the master's faces, and the master reads the sources.
   for (size_t i = std::size(uiTtf_); i-- > 0;) uiTtf_[i].reset();
   if (uiTtfSources_) {
@@ -1006,7 +1015,31 @@ bool SdCardFontSystem::buildUiTtf(GfxRenderer& renderer) {
     renderer.insertFont(id, font);
     renderer.registerTtfFont(id, uiTtf_[i].get());
   }
+  buildUiMediumTtf(renderer);
   return true;
+}
+
+// Optional: on failure the id keeps the built-in small UI family (Bold).
+void SdCardFontSystem::buildUiMediumTtf(GfxRenderer& renderer) {
+  static constexpr size_t kGlyphCacheBytes = 32 * 1024;  // a few captions per screen
+  static constexpr uint16_t kMaxGlyphs = 256;
+  auto font = makeUniqueNoThrow<TtfEpdFont>();
+  if (!font) return;
+  font->setTextWeight(SETTINGS.uiTextWeight);
+  font->setSyntheticBoldWeight(600);
+  addTtfSources(*font, uiTtfSources_);
+  // Figma caption: 13 px where UI 10 pt is the 15 px body, at the board's UI scale.
+  const uint8_t points = static_cast<uint8_t>(10.0f * 13.0f / 15.0f * BoardConfig::DEFAULT_DEVICE.uiScale + 0.5f);
+  if (!font->load(scaledUiPointSize(points), /*twoBit=*/true, kGlyphCacheBytes, kMaxGlyphs)) return;
+  font->setGlyphLoadFailureFlag(&uiTtfFailed_);
+  if (!font->build(" ") || uiTtfFailed()) return;
+  uiMediumTtf_ = std::move(font);
+  renderer.removeFont(UI_CAPTION_FONT_ID);
+  auto family = uiMediumTtf_->family();
+  family.setGlyphFallback(builtinUiFont(0));
+  family.setGlyphLoadFailureFlag(&uiTtfFailed_);
+  renderer.insertFont(UI_CAPTION_FONT_ID, family);
+  renderer.registerTtfFont(UI_CAPTION_FONT_ID, uiMediumTtf_.get());
 }
 
 void SdCardFontSystem::applyTextWeights() {
@@ -1017,6 +1050,7 @@ void SdCardFontSystem::applyTextWeights() {
   for (auto& font : uiTtf_) {
     if (font) font->setTextWeight(SETTINGS.uiTextWeight);
   }
+  if (uiMediumTtf_) uiMediumTtf_->setTextWeight(SETTINGS.uiTextWeight);
   for (auto& font : ttfUi_) {
     if (font) font->setTextWeight(SETTINGS.uiTextWeight);
   }

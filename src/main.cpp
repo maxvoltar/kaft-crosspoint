@@ -55,6 +55,7 @@
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/UITheme.h"
 #include "components/icons/hiResIcons.h"
+#include "UiFontIds.h"
 #include "fontIds.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
@@ -701,10 +702,12 @@ void setupDisplayAndFonts(bool seamless = false) {
   // UI faces follow the board's UI scale; reader fonts keep their own sizes.
   if (kNativeUiFaces) {
     renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
+    renderer.insertFont(UI_CAPTION_FONT_ID, smallFontFamily);
     renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
     renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
   } else {
     renderer.insertUiFont(UI_10_FONT_ID, ui10FontFamily);
+    renderer.insertUiFont(UI_CAPTION_FONT_ID, smallFontFamily);
     renderer.insertUiFont(UI_12_FONT_ID, ui12FontFamily);
     renderer.insertUiFont(SMALL_FONT_ID, smallFontFamily);
   }

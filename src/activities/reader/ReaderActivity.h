@@ -58,6 +58,8 @@ class ReaderActivity : public Activity {
   virtual void renderBook() = 0;
   virtual void applyInitialOrientation();
   virtual void onEndOfBookRendered() {}
+  // Small per-book state the Library reads without opening the book; on exit and sleep.
+  virtual void cacheLibraryState() {}
 
   bool handleBackNavigation();
   /** True while the end-of-book suggestion menu is on screen and owning input. */
