@@ -49,7 +49,7 @@ constexpr int FILL_LEVEL = 13;
 // Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }
 
-// Ink bounds of a status icon, in mask pixels: the union of both layers.
+// Ink bounds of a status icon, in mask pixels: the union of all layers.
 struct InkBox {
   int left, right, top, bottom;
 };
@@ -60,7 +60,8 @@ InkBox inkBox(const MaskArt& art) {
     for (int x = 0; x < STATUS_ICON_SRC; ++x) {
       const int i = y * STATUS_ICON_SRC + x;
       const int bit = 0x80 >> (i & 7);
-      const bool inked = (art.ink && !(art.ink[i >> 3] & bit)) || (art.gray && !(art.gray[i >> 3] & bit));
+      const auto has = [&](const uint8_t* layer) { return layer && !(layer[i >> 3] & bit); };
+      const bool inked = has(art.ink) || has(art.gray) || has(art.dark);
       if (!inked) continue;
       box.left = std::min(box.left, x);
       box.right = std::max(box.right, x);

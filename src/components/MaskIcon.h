@@ -12,18 +12,21 @@ class GfxRenderer;
 void drawMaskIcon(const GfxRenderer& renderer, const uint8_t* bits, int srcW, int srcH, bool inkIsZero, int x, int y,
                   int w, int h, bool black = true, int level = -1);
 
-// A two-tone icon: `ink` is the primary layer, `gray` the secondary one (the
-// design's #92908d). Either may be null; both are bit 0 = ink masks.
+// A multi-tone icon: `ink` is the primary layer, `gray` and `dark` the design's
+// secondary grays (#92908d, #5c5b59). Any may be null; all are bit 0 = ink masks.
 struct MaskArt {
   const uint8_t* ink;
   const uint8_t* gray;
+  const uint8_t* dark = nullptr;
 };
 
-// Panel gray level of the secondary layer: #92908d. The same fraction of the way
-// from the icon's colour to its plate, so it also works as paper ink on black.
+// Panel gray levels of the secondary layers: #92908d and #5c5b59. The same
+// fraction of the way from the icon's colour to its plate, so they also work as
+// paper ink on black.
 constexpr int MASK_SECONDARY_LEVEL = 6;
+constexpr int MASK_DARK_LEVEL = 10;
 
-// Draws the gray layer, then the ink over it. `black` false is paper ink (on a
+// Draws the gray layers, then the ink over them. `black` false is paper ink (on a
 // dark plate).
 void drawMaskArt(const GfxRenderer& renderer, const MaskArt& art, int srcSize, int x, int y, int size,
                  bool black = true);
