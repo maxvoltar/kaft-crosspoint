@@ -214,8 +214,8 @@ void KaftTheme::drawKeyboard(const GfxRenderer& renderer, const fui::Rect& panel
       if (spec.mainTouchable) addHit(interactions, rc, overflow, key, spec.keyAction, spec.inputMask);
       const fui::State state = interactions.stateFor(spec.keyAction, key.value, fui::StateNormal);
       const bool ink = spec.selectedIndex == flatIndex || (spec.hasInkValue && key.value == spec.inkValue);
-      drawFace(renderer, rc, radius, border, Look::Paper, ink, fui::hasState(state, fui::StateActive),
-               faceFor(key, spec));
+      const bool pressed = fui::hasState(state, fui::StateActive) || key.value == spec.flashValue;
+      drawFace(renderer, rc, radius, border, Look::Paper, ink, pressed, faceFor(key, spec));
     }
   }
 

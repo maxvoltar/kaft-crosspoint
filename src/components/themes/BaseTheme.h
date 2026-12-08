@@ -405,6 +405,8 @@ class BaseTheme {
     bool mainTouchable = true;  // false while the variant row owns the touches
     bool shiftActive = false;   // shift key shows its active border
     bool modeActive = false;    // mode key shows its active border
+    // Main key drawn pressed (tap feedback) until the clear frame; INT16_MIN = none.
+    int16_t flashValue = INT16_MIN;
     const char* okLabel = nullptr;
     const char* modeLabel = nullptr;
     const char* langLabel = nullptr;

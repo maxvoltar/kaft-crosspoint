@@ -116,6 +116,22 @@ class KeyboardEntryActivity : public Activity {
   // on dual-core targets.
   std::atomic<bool> interactionsReady{false};
 
+  // Tap feedback: loop() stores the accepted tap's key; the next render draws
+  // it pressed (exchange clears it). A tap is shorter than the press dwell, so
+  // the router's active state never reaches the screen. INT16_MIN, not -1:
+  // -1 is the shift key.
+  static constexpr int16_t NO_FLASH_KEY = INT16_MIN;
+  // int32 because Xtensa has no 16-bit compare-and-swap; the value still holds an int16 key.
+  std::atomic<int32_t> flashKey{NO_FLASH_KEY};
+  // The key still drawn pressed. Render task only; a rendered frame keeps it
+  // until the clear frame, so unrelated redraws do not drop it.
+  int16_t flashShown = NO_FLASH_KEY;
+  // Set by render() after a flashed frame is on the panel; loop() turns it into
+  // flashClearDue once no tap has arrived for FLASH_IDLE_MS.
+  std::atomic<bool> flashPending{false};
+  std::atomic<unsigned long> flashShownAt{0};
+  std::atomic<bool> flashClearDue{false};
+
   int delPressCount = 0;
   bool hintVisible = false;
   unsigned long hintShowTime = 0;
@@ -166,6 +182,9 @@ class KeyboardEntryActivity : public Activity {
   // MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS into the contact.
   static constexpr uint16_t TOUCH_LONG_PRESS_MS = 440;
   static constexpr uint16_t TOUCH_DEL_LONG_PRESS_MS = 990;
+  // Quiet time after a flashed frame before the key is drawn normal again. Each
+  // e-ink refresh takes about a second, so a clear frame between taps would double the wait.
+  static constexpr uint16_t FLASH_IDLE_MS = 600;
 
   // App-specific key id: toggles the URL snippet panel (URL fields only).
   static constexpr int16_t URL_PANEL_KEY = -3;

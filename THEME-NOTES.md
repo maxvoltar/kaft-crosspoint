@@ -212,7 +212,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `keyboardPanelHeight`, `drawKeyboard`; Kaft in `kaft/KaftKeyboard.cpp`).
   `KeyboardEntryActivity` keeps the layouts, selection and input. Key labels
   use Allo Medium at 20 px (`UI_KEY_FONT_ID`). Panels on the bottom edge are
-  placed with `UITheme::getBottomDock()`.
+  placed with `UITheme::getBottomDock()`. A tapped key is drawn pressed through
+  `KeyboardDrawSpec::flashValue` in the same frame as its letter, and cleared after
+  `FLASH_IDLE_MS` without taps. `I2cBusLock` raises the holder's priority during
+  I2C transfers so taps still register during an e-ink refresh.
 - Home covers: a book whose cover could not be made is not tried again until
   the next boot, and Home draws once when no cover changed.
 
@@ -235,6 +238,10 @@ git fetch upstream
 git pull --rebase upstream feat-metalio-eink4plus
 git submodule update --init --recursive
 ```
+
+The `freeink-sdk` submodule points at the owner's fork, `maxvoltar/freeink-sdk`,
+branch `kaft`, which carries Kaft's SDK fixes on top of upstream. Push SDK commits
+to that fork before committing the new submodule pointer here.
 
 Once #4277 is merged, move the base to `develop`:
 

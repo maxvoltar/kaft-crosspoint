@@ -756,13 +756,21 @@ void KeyboardEntryActivity::loop() {
       syncSelectionToValue(result.event.value);
       if (activateValue(result.event.value, result.event.longPress)) {
         haptic_feedback::touchAction(result.event.longPress);
+        // Done/OK returns false above, so an exiting tap never flashes.
+        if (!result.event.longPress) {
+          // A new tap replaces any clear that was due; its frame will show the key.
+          flashClearDue = false;
+          flashKey.store(result.event.value);
+        }
         requestUpdate();
       }
       // A long-press that opened the variant row also owns the release after it.
       if (accentOpen) accentSwallowRelease = true;
       return;
     }
-    if (result.activeChanged) {
+    // Keyboard theme skips press repaints (taps show through flashKey); a cancel still repaints
+    // so a key drawn pressed does not stay inverted.
+    if (result.activeChanged && (!GUI.hasKeyboard() || !pressedDown)) {
       requestUpdate();
     }
     // A tap that routes to nothing dismisses the variant row, except the
@@ -951,6 +959,13 @@ void KeyboardEntryActivity::loop() {
 
   if (hintVisible && !cursorMode && millis() - hintShowTime > 4000) {
     hintVisible = false;
+    requestUpdate();
+  }
+
+  // Restore the flashed key only once taps have gone quiet, not between taps.
+  if (flashPending && flashKey.load() == NO_FLASH_KEY && millis() - flashShownAt.load() >= FLASH_IDLE_MS) {
+    flashPending = false;
+    flashClearDue = true;
     requestUpdate();
   }
 }
@@ -1197,6 +1212,18 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const int bottomEdge =
       mappedInput.hasTouch() ? renderer.getScreenHeight() : renderer.getScreenHeight() - metrics.buttonHintsHeight;
   const int bottomHitOverflow = std::max(0, bottomEdge - keysRect.bottom());
+  // Taken once per frame; a tap that lands during this render stays set for the next one.
+  // A tap wins over a due clear, so the new key is drawn pressed without a clear frame first.
+  const int16_t incomingFlash = static_cast<int16_t>(flashKey.exchange(NO_FLASH_KEY));
+  const bool flashedFrame = incomingFlash != NO_FLASH_KEY;
+  if (flashedFrame) {
+    flashShown = incomingFlash;
+    // Restart the idle timer for this flash; a stale armed timer would queue a second clear.
+    flashPending = false;
+    flashClearDue = false;
+  } else if (flashClearDue.exchange(false)) {
+    flashShown = NO_FLASH_KEY;
+  }
 
   if (GUI.hasKeyboard()) {
     BaseTheme::KeyboardDrawSpec spec;
@@ -1212,6 +1239,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     spec.mainTouchable = !accentOpen;
     spec.shiftActive = shifted;
     spec.modeActive = symbols;
+    spec.flashValue = flashShown;
     spec.okLabel = tr(STR_DONE);
     // Kaft English labels its mode key in the layout tables ("123").
     const bool abcLabel = symbols || (inputType == InputType::Url && urlPanel);
@@ -1258,6 +1286,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   GUI.drawSideButtonHints(renderer, ">", "<");
 
   renderer.displayBuffer();
+  // Idle-clear timing starts when this flashed frame is on the panel; loop() requests the clear.
+  if (flashedFrame && GUI.hasKeyboard()) {
+    flashShownAt = millis();
+    flashPending = true;
+  }
 }
 
 void KeyboardEntryActivity::onComplete(std::string text) {
