@@ -40,9 +40,29 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_hotspot;
     case UIIcon::Usb:
       return &icon_k_usb;
+    case UIIcon::WifiSignal100:
+      return &icon_k_wifiSignal100;
+    case UIIcon::WifiSignal66:
+      return &icon_k_wifiSignal66;
+    case UIIcon::WifiSignal33:
+      return &icon_k_wifiSignal33;
+    case UIIcon::Lock:
+      return &icon_k_lock;
+    case UIIcon::Next:
+      return &icon_k_play;
     default:  // files of any kind
       return &icon_k_book;
   }
+}
+
+// Draws a row icon at its design size. Ink-only icons keep the list's secondary
+// gray; icons with their own layers (#92908d, #5c5b59) draw those.
+void drawRowIcon(const GfxRenderer& r, const MaskArt& art, const int x, const int y, const int size) {
+  if (art.ink) {
+    drawMaskIcon(r, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true, MASK_SECONDARY_LEVEL);
+    return;
+  }
+  drawMaskArt(r, art, KAFT_ICON_SRC, x, y, size, true);
 }
 
 // The icon text starts at: the row's content left plus icon and gap.
@@ -124,12 +144,18 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   const MaskArt* art = iconArt(spec.icon);
   if (art) {
     const int size = D(r, ICON);
-    drawMaskIcon(r, art->ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2),
-                 size, size, true, MASK_SECONDARY_LEVEL);
+    drawRowIcon(r, *art, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size);
   }
 
   const int textX = row.x + textInset(r, art != nullptr);
   int textRight = row.x + row.width - revealWidth - pad;
+  // Trailing icon at the right edge, the value (if any) to its left.
+  if (const MaskArt* trailing = iconArt(spec.trailingIcon)) {
+    const int size = D(r, ICON);
+    const int x = textRight - size;
+    drawRowIcon(r, *trailing, x, row.y + (twoLine ? pad : (body - size) / 2), size);
+    textRight = x - D(r, ICON_GAP);
+  }
   if (spec.value && spec.value[0]) {
     const int w = r.getTextWidth(FONT, spec.value);
     const int x = textRight - w;

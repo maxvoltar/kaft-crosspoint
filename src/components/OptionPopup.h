@@ -73,6 +73,14 @@ class OptionPopup {
     activate(currentIndex, std::move(onSelect));
   }
 
+  // As above, with a subject line under the title (the Wi-Fi network name).
+  void showMessage(const char* titleStr, const char* headlineStr, const char* messageStr,
+                   const char* const* options, int optionCount, int currentIndex,
+                   std::function<void(int)> onSelect) {
+    showMessage(titleStr, messageStr, options, optionCount, currentIndex, std::move(onSelect));
+    headline = headlineStr ? headlineStr : "";
+  }
+
   // Skip the dark veil over the host's page (a host that draws a blank screen).
   // Sticky: stays in effect for later show() calls on this popup.
   void setVeil(bool enabled) { veilEnabled = enabled; }

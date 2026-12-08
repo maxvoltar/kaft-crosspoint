@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "activities/Activity.h"
+#include "components/OptionPopup.h"
 #include "components/UiAppHost.h"
 #include "util/ButtonNavigator.h"
 
@@ -56,6 +57,7 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   std::vector<WifiNetworkInfo> networks;
   // Number of real (scanned) networks, excluding the synthetic hidden-network entry
   size_t realNetworkCount = 0;
+  std::string connectedSsid;  // SSID the radio was joined to at the last scan, if any
 
   // Row buffers derived from `networks`, rebuilt only when it changes
   // (processWifiScanResults()) instead of on every repaint — buildListScreen()
@@ -76,8 +78,10 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   // Password to potentially save (from keyboard or saved credentials)
   std::string enteredPassword;
 
-  // Cached MAC address string for display
+  // Station MAC: the bare address, and the "MAC address <mac>" label for the
+  // non-Kaft sub-header.
   std::string cachedMacAddress;
+  std::string cachedMacLabel;
 
   // Whether network was connected using a saved password (skip save prompt)
   bool usedSavedPassword = false;
@@ -94,9 +98,10 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   // Saved SSIDs already attempted during the current auto-connect session.
   std::vector<std::string> autoAttemptedSsids;
 
-  // Save/forget prompt selection (0 = Yes, 1 = No)
-  int savePromptSelection = 0;
-  int forgetPromptSelection = 0;
+  // Save/forget prompts: an OptionPopup over the list. promptPending is set
+  // while the popup is open and no choice has been taken from it.
+  OptionPopup prompt;
+  bool promptPending = false;
 
   // Connection timeout
   static constexpr unsigned long CONNECTION_TIMEOUT_MS = 15000;
@@ -113,9 +118,10 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   static void listScreen(UiScreen& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onScanEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onPromptEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiScreen& screen);
-  void buildPromptDialog(UiScreen& screen);
+  void openSavePrompt();
+  void openForgetPrompt();
+  void onPromptDismissed();
 
   void renderNetworkList(const Rect* screen, const ThemeMetrics* metrics);
   void renderPasswordEntry(const Rect* screen, const ThemeMetrics* metrics) const;

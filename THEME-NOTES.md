@@ -154,6 +154,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   shows a clipped last row (`themedPartialRow`). The Library draws no
   "x/y books" readout under a themed list; on touch boards the hold-help
   line (button boards only) goes too, so the list reaches the tab bar.
+  The Wi-Fi network list (`WifiSelectionActivity`) also draws themed rows,
+  through the shared `components/ThemedRowList`: a "MAC address" row on top,
+  a leading signal icon (full / two arcs / one arc at -60 and -70 dBm), a
+  trailing lock on encrypted networks and a trailing triangle on "Add hidden
+  network...". A gray "Connected" (the radio is joined to it at scan time; the
+  scan keeps a live connection) or "Saved" label sits left of the lock. No
+  legend line.
 - Bottom tab bar (touch only): `src/components/NavTabBar.cpp`. The theme says
   whether there is a bar (`BaseTheme::navBarHeight`; Kaft returns 0, so Kaft
   has no tab bar and the Files screen is not reachable from the home screen);
@@ -198,8 +205,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   sheet is applied once per show and again only when the host cleared the page
   (`GfxRenderer::clearCount`). Fonts: Allo 18 bold title, 12 gray subtitle, 15
   body, 15 bold pills (Medium is drawn Bold). Delete and Forget options get a
-  trash icon before the label, matched by their translated label. The Wi-Fi save/forget prompts are
-  still their own screen.
+  trash icon before the label, matched by their translated label. The Wi-Fi save and forget prompts use this
+  sheet too (title, network name as subtitle, question); closing it without a
+  choice counts as No / Cancel.
 - The Metalio build has no Noto Sans. Its built-in reading font is Allo,
   loaded from the same flash bytes as the UI font (`loadBundledReaderTtf` in
   `src/SdCardFontSystem.cpp`) and shown as "Allo" in the font list. A font

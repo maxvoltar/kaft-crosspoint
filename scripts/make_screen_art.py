@@ -118,6 +118,11 @@ KAFT_ICONS = [
     ("icon_k_radioChecked_mask", "radio-checked"),
     ("icon_k_radioUnchecked_mask", "radio-unchecked"),
     ("icon_k_x_mask", "x"),
+    ("icon_k_wifiSignal100_mask", "wifi-signal-100"),
+    ("icon_k_wifiSignal66_mask", "wifi-signal-66"),
+    ("icon_k_wifiSignal33_mask", "wifi-signal-33"),
+    ("icon_k_lock_mask", "lock"),
+    ("icon_k_play_mask", "play"),
 ]
 
 
