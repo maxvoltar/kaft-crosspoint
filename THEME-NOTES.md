@@ -234,6 +234,10 @@ theme was built on (`899f10e7` at the start). If that branch was rewritten or
 deleted, use `899f10e7` (or the newest upstream commit under the theme commits,
 shown by `git log`) in its place.
 
+After every update from the main project, change the date, version and commit
+in the README table "How current it is with CrossPoint". `git log` shows the
+newest upstream commit under the Kaft commits.
+
 After that, update with `git pull --rebase upstream develop`. If a rebase
 stops on a conflict, the likely files are the registration files listed above,
 plus `platformio.ini` (one line: `extra_configs`).
