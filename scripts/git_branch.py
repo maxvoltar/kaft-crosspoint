@@ -4,6 +4,10 @@ CROSSPOINT_VERSION for development environments.
 
 Results in a version string like:  1.1.0-dev-feat-kosync-xpath-05c6cf8
 Release environments are unaffected; they set CROSSPOINT_VERSION in the ini.
+
+The Kaft build (metalio_eink4_plus) uses [kaft] version instead:
+  0.1.0                     release build (KAFT_RELEASE=1)
+  0.1.0-dev.1735-65ef328+   any other build
 """
 
 import configparser
@@ -63,17 +67,17 @@ def get_git_short_sha(project_dir):
     )
 
 
-def get_base_version(project_dir):
+def get_ini_version(project_dir, section):
     ini_path = os.path.join(project_dir, 'platformio.ini')
     if not os.path.isfile(ini_path):
-        warn(f'platformio.ini not found at {ini_path}; base version will be "0.0.0"')
+        warn(f'platformio.ini not found at {ini_path}; version will be "0.0.0"')
         return '0.0.0'
     config = configparser.ConfigParser()
     config.read(ini_path, encoding='utf-8')
-    if not config.has_option('crosspoint', 'version'):
-        warn('No [crosspoint] version in platformio.ini; base version will be "0.0.0"')
+    if not config.has_option(section, 'version'):
+        warn(f'No [{section}] version in platformio.ini; version will be "0.0.0"')
         return '0.0.0'
-    return config.get('crosspoint', 'version')
+    return config.get(section, 'version')
 
 
 def inject_version(env):
@@ -86,16 +90,22 @@ def inject_version(env):
         return
 
     project_dir = env['PROJECT_DIR']
-    base_version = get_base_version(project_dir)
-    branch = get_git_branch(project_dir)
     short_sha = get_git_short_sha(project_dir)
     if kaft:
-        # Kaft build number: the commit count goes up with every commit, and
-        # "+" marks a build with uncommitted changes.
-        count = run_git_value(project_dir, ['rev-list', '--count', 'HEAD'], 'commit count')
-        dirty = run_git_value(project_dir, ['status', '--porcelain', '--untracked-files=no'], 'status')
-        version_string = f'{base_version}-kaft.{count}-{short_sha}{"+" if dirty else ""}'
+        kaft_version = get_ini_version(project_dir, 'kaft')
+        if os.environ.get('KAFT_RELEASE') == '1':
+            # Release build (.github/workflows/kaft-release.yml): the plain
+            # version, which matches the release tag.
+            version_string = kaft_version
+        else:
+            # Build number: the commit count goes up with every commit, and
+            # "+" marks a build with uncommitted changes.
+            count = run_git_value(project_dir, ['rev-list', '--count', 'HEAD'], 'commit count')
+            dirty = run_git_value(project_dir, ['status', '--porcelain', '--untracked-files=no'], 'status')
+            version_string = f'{kaft_version}-dev.{count}-{short_sha}{"+" if dirty else ""}'
     else:
+        base_version = get_ini_version(project_dir, 'crosspoint')
+        branch = get_git_branch(project_dir)
         version_string = f'{base_version}-dev-{branch}-{short_sha}'
 
     def add_version(build_env, node):

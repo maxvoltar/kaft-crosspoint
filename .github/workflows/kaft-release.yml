@@ -1,0 +1,102 @@
+name: Kaft release
+
+# Build the Kaft firmware and attach it to a release when the release is
+# published. The release tag must equal [kaft] version in platformio.ini
+# (for example 0.1.0, no "v"): the device's updater looks for
+# kaft-<tag>-metalio_eink4_plus.bin (src/network/OtaUpdater.cpp).
+#
+# Run it by hand (Actions > Kaft release > Run workflow) to test the build;
+# that run keeps the firmware as a workflow artifact and touches no release.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PIO_ENV: metalio_eink4_plus
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+          submodules: recursive
+          # The license file lists the source commit.
+          fetch-depth: 0
+
+      - name: Read the Kaft version
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n '/^\[kaft\]/,/^\[/s/^version = //p' platformio.ini | head -n1)"
+          test -n "$version"
+          if [ -n "$RELEASE_TAG" ] && [ "$RELEASE_TAG" != "$version" ]; then
+            echo "::error::Release tag $RELEASE_TAG does not match [kaft] version $version in platformio.ini."
+            exit 1
+          fi
+          echo "asset=kaft-${version}-${PIO_ENV}.bin" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: false
+
+      # Same PlatformIO setup as ci.yml.
+      - name: Install PlatformIO Core
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.2.0.zip
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+
+      - name: Pin pioarduino core inside the platform penv
+        run: |
+          set -euo pipefail
+          pio pkg install -e "$PIO_ENV"
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.2.0"
+          ~/.platformio/penv/bin/pio --version
+
+      - name: Build Kaft
+        env:
+          KAFT_RELEASE: '1'
+        run: pio run -e "$PIO_ENV"
+
+      - name: Prepare assets
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp ".pio/build/${PIO_ENV}/firmware.bin" "dist/${{ steps.version.outputs.asset }}"
+          python3 scripts/build_release_license.py --env "$PIO_ENV" --output dist/LICENSE
+
+      - name: Keep the firmware as a workflow artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.version.outputs.asset }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" "dist/${{ steps.version.outputs.asset }}" dist/LICENSE \
+            --repo "$GITHUB_REPOSITORY" --clobber

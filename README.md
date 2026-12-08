@@ -1,302 +1,136 @@
-# CrossPoint Reader
+# Kaft
 
-[![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)
+Kaft is e-reader firmware for small e-ink devices, with a user interface
+designed from scratch. It is a fork of
+[CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader):
+CrossPoint does the hard work of reading books and talking to the hardware,
+and Kaft replaces what you see and touch.
 
-CrossPoint is open-source e-reader firmware - community-built, fully hackable, free forever. It's maintained by a growing community of developers and readers who believe your device should do what you want - not what a manufacturer decided for you.
+Kaft is an early, personal project. Expect rough edges and changes between
+versions.
 
-### Now running on:
+## The thinking behind it
 
-- **ESP32C3-based** Xteink X4 and X3.
-- **ESP32S3-based** Xteink X4Pro and X4Classic, Seeed reTerminal Sticky, M5PaperMono, Metalio E-Ink 4, EEGOREAD A4 and Boox Picco.
-- **ESP32C61-based** OnePage Reader
+The goal is to design an e-reader interface for small devices, starting from
+scratch, and to rethink what readers need from their reading device.
 
-Check [our Devices page](https://crosspointreader.com/devices) for the full list.
+Most e-reader software copies the conventions of older e-reader software.
+Kaft questions each of them instead: if a screen, setting or control does not
+help someone read, it should not be there. So far that has led to these
+choices:
 
-![CrossPoint Reader running on Xteink device](./docs/images/cover.jpg)
+- **Your books are the home screen.** The device opens on what you are
+  reading now, with the cover in front. Unread and finished books are one tap
+  away. There is no separate home screen and no tab bar.
+- **Made for touch.** Controls have a comfortable minimum size, sheets close
+  with a tap outside or a swipe down, and the selection cursor stays hidden
+  until you press a button.
+- **A progress bar that shows the book's shape.** The bar in the reader is cut
+  into chapters, so you can see how far the next break is. Page numbers can
+  count the chapter or the whole book.
+- **Real type.** The interface uses the [Allo](https://github.com/joshpuckett/allo)
+  typeface, and books use the `.ttf` and `.otf` fonts you put on the memory
+  card. Text size and weight are adjustable for both; for books this needs a
+  font from the card.
+- **Grays, not dither.** The interface uses the panel's 16 gray levels as flat
+  tones for icons, covers and smooth text edges.
+- **Quiet moments.** Boot, sleep and error screens are designed screens. When
+  the device goes to sleep it shows the cover of your book first and does its
+  background work after.
 
-> If you're planning to buy an Xteink device, consider purchasing an **X3/X4 Developer Edition** through https://crosspointreader.com. CrossPoint receives a small share of each sale, helping fund development costs.
+The interface is designed in Figma first and then built to match.
 
-## What can CrossPoint do?
+## Supported devices
 
-- **Reader engine**: EPUB 2/3 rendering with embedded-style option, image handling, hyphenation, kerning, adaptive table layouts, native CJK ruby annotations, chapter navigation, footnotes, bookmarks, dictionary lookups ([StarDict](docs/dictionary.md)), go-to-percent, auto page turn, orientation control, focus reading, KOReader progress sync and more.
+| Device | Status |
+| --- | --- |
+| Metalio E-Ink 4 Plus | Supported. This is the device Kaft is designed and tested on. |
 
-- **Various formats**: native handling for `.epub`, `.xtc/.xtch`, `.txt`, and `.bmp`.
+Kaft needs what the 4 Plus has: a touch screen, 16 gray levels and extra
+memory (PSRAM) for `.ttf` fonts. The other devices CrossPoint runs on are not
+supported and get no Kaft builds. For those, use
+[CrossPoint Reader](https://crosspointreader.com) itself.
 
-- **Touch reading**: follow EPUB links and look up words in the dictionary on touch-enabled devices.
+## Install
 
-- **Highlights and clippings**: highlight text in EPUBs and save excerpts as clippings. Use the reader menu on button devices, or hold a word and drag the selection handles on touch devices. Look up selected words or phrases in the dictionary. Enable Sync Clippings to sync saved excerpts through a compatible CrossPoint Sync server. See [Clippings and Highlights](USER_GUIDE.md#53-clippings-and-highlights).
+You need a Metalio E-Ink 4 Plus, a USB-C cable and a computer with Chrome or
+Edge.
 
-- **Screenshots.**
+1. Download `kaft-<version>-metalio_eink4_plus.bin` from the
+   [latest release](https://github.com/maxvoltar/kaft-crosspoint/releases/latest).
+2. Connect the device to your computer with the USB-C cable and wake it.
+3. Open the CrossPoint flash tools at <https://crosspointreader.com/#flash-tools>
+   and select the Metalio E-Ink 4 Plus.
+4. Choose "Custom .bin" and give it the file you downloaded. The page adds the
+   other parts the device needs.
+5. Wait for it to finish. The device restarts into Kaft.
 
-- **Custom fonts**: install your favorite fonts on the SD card.
+Installing does not touch the books on the memory card.
 
-- **Tilt page turn (X3 and Sticky)**.
+To add reading fonts, copy `.ttf` or `.otf` files to a `fonts` folder on the
+memory card. See [SD card fonts](docs/sd-card-fonts.md).
 
-- **Bluetooth page turners**: pair a remote under Settings → Connectivity → Bluetooth Page Turner. Map short and long presses to page turns, chapter navigation, the reader menu, or clipping selection.
+### Update
 
-- **USB Drive mode (X4Pro)**: access the SD card as USB mass storage.
+Install the newer file the same way. The device can also look for a new Kaft
+release itself over Wi-Fi: Settings > Check for Updates.
 
-- **Library workflow**: indexed title/author search, recently-added and alphabetical views, multilingual grouping, folder browser, recent books, and SD-cache management.
+### Go back to CrossPoint
 
-- **Wireless workflows**:
-  
-  - File transfer web UI
-  - EPUB Optimizer
-  - Web settings UI/API (edit many device settings from browser)
-  - WebSocket fast uploads
-  - WebDAV handler
-  - AP mode (hotspot) and STA mode (join existing Wi-Fi), both with QR helpers
-  - Calibre wireless connect flow
-  - OPDS browser with saved servers (up to 8), search, pagination, and direct download; hold Back for one second and release in a catalog to return to the main menu
-  - OTA update checks and installs from GitHub releases
+Open the same flash tools page, select the Metalio E-Ink 4 Plus and install a
+CrossPoint release.
 
-- **Customization**: night mode, multiple themes (Classic, Lyra, Lyra Extended, RoundedRaff), sleep screen modes including transparent overlays, front/side button remapping, status bar controls, power-button behavior, refresh cadence, and more.
+## Versions
 
-- **Localization**: 34 UI languages and counting, including CJK font fallback and RTL support.
+Kaft has its own version number, separate from CrossPoint's. The device shows
+it when it starts, at the top of Settings and under Settings > About.
 
-- **SD card plugins**: install plugins for book catalogs, downloads, and tools in the device's web interface. Enable Plugins under Settings → Connectivity to show them on Home. On-device plugins use existing firmware screens and operations. JavaScript runs in a browser on your phone or computer, and its page must stay open while it works. Plugins follow [CrossPoint's reading-focused scope](SCOPE.md#out-of-scope). See the [plugin guide](docs/sd-plugins.md).
+- `0.1.0` is a release, downloaded from this page.
+- `0.1.0-dev.1735-65ef328` is a build made from source: the version it is
+  working toward, a build number that goes up with every change, and the exact
+  commit. A `+` at the end means it had unsaved changes.
 
-### Coming soon:
+Each [release](https://github.com/maxvoltar/kaft-crosspoint/releases) lists what
+changed.
 
-- More themes.
+## Build it yourself
 
-- Much more! stay tuned.
-
----
-
-## USB-locked devices (Xteink Unlocker)
-
-Some Xteink units purchased from third-party stores (e.g. AliExpress) ship with USB flashing locked from the factory.
-If your device is locked, you will need to use the **Xteink Unlocker** tool available at
-https://crosspointreader.com/#unlock-tool before you can flash CrossPoint.
-
-**You do not need this tool if you bought your device directly from xteink.com.** Those units are not locked.
-
-**Not sure if your device is locked?** Power it on, connect the USB-C cable, and try flashing via the web flasher first (see
-[Install firmware](#install-firmware) below). If the browser's serial device picker does not show your device, try a different
-USB port or browser before assuming the device is locked. Only reach for the unlocker if the device still doesn't appear.
-
-> ### ⚠️ WARNING: READ THIS BEFORE USING THE UNLOCKER ⚠️
-> 
-> **The only officially supported firmwares in the unlock tool are CrossPoint and CrossInk.**
-> 
-> Flashing any other firmware on a USB-locked device may **permanently brick the device** or leave it **permanently
-> stuck on that firmware with no recovery path**. Once USB flashing is re-locked, your only way back is via OTA, and if
-> the firmware you flashed doesn't support OTA, **there is no way out**.
-
-## Install firmware
-
-### Web installer (recommended)
-
-1. Connect your device to your computer via USB-C and wake/unlock the device
-2. Go to https://crosspointreader.com/#flash-tools, select your device (X3, X4, Xteink X4Pro, Seeed reTerminal Sticky, or M5PaperMono), and choose an official CrossPoint release.
-
-### Web installer (specific version)
-
-1. Connect your device to your computer via USB-C and wake/unlock the device
-2. Download the firmware file for your device from [Releases](https://github.com/crosspoint-reader/crosspoint-reader/releases), or compile yourself.
-3. Go to https://crosspointreader.com/#flash-tools, select your device, click "Custom .bin" and upload the firmware file.
-
-### Revert to Official Firmware
-
-To revert to the official firmware, you can also flash the latest official firmware using https://crosspointreader.com/#flash-tools.
-
-### Command line
-
-1. Install [`esptool`](https://github.com/espressif/esptool):
+You need [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html)
+6.2 or newer, running on Python 3.13.
 
 ```bash
-pip install esptool
+git clone --recursive https://github.com/maxvoltar/kaft-crosspoint.git
 ```
-
-2. Download the firmware file for your device from the [releases page](https://github.com/crosspoint-reader/crosspoint-reader/releases).
-3. Connect your device via USB-C.
-4. Find the device port. On Linux, run `dmesg` after connecting. On macOS:
 
 ```bash
-log stream --predicate 'subsystem == "com.apple.iokit"' --info
+cd kaft-crosspoint
 ```
 
-5. Flash an X3 or X4:
+Build and flash a connected device:
 
 ```bash
-esptool.py --chip esp32c3 --port /dev/ttyACM0 --baud 921600 write_flash 0x10000 /path/to/firmware.bin
+pio run -e metalio_eink4_plus -t upload
 ```
 
-   Flash an Xteink X4Pro, Seeed reTerminal Sticky, or M5PaperMono:
+[THEME-NOTES.md](THEME-NOTES.md) explains how the Kaft code is laid out, how
+to run the desktop preview and how to pull in changes from CrossPoint.
 
-```bash
-esptool.py --chip esp32s3 --port /dev/ttyACM0 --baud 921600 write_flash 0x10000 /path/to/firmware.bin
-```
+### Making a release
 
-### Manual
+1. Set the new version under `[kaft]` in `platformio.ini` and push.
+2. Publish a GitHub release whose tag is that version, for example `0.2.0`
+   (no `v`).
+3. The "Kaft release" workflow builds the firmware and attaches
+   `kaft-<version>-metalio_eink4_plus.bin` to the release.
 
-See [Development quick start](#development-quick-start) below.
+The tag must equal the version in `platformio.ini`, or the workflow stops.
 
----
+## Credits and license
 
-## Custom SD-card fonts
+Kaft is built on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader)
+and the [FreeInk SDK](https://github.com/Free-Ink/freeink-sdk), and would not
+exist without the people who make them. Metalio E-Ink 4 Plus support comes
+from the CrossPoint community.
 
-On devices with external RAM enabled in CrossPoint, copy `.ttf`, `.otf`, or `.ttc` files to the SD card and select them as reader fonts. Put one file in `/fonts/` or `/.fonts/`, or put one family's files in a subfolder. See the [SD card font guide](./docs/sd-card-fonts.md) for the folder layout and styles.
-
-On other devices, convert the font to `.cpfont` first. `.cpfont` files also work on devices with external RAM enabled and have better performance. No firmware reflash is needed to add fonts.
-
-To make `.cpfont` files:
-
-1. Go to https://crosspointreader.com/fonts and open the "SD-card font builder" form.
-2. Upload up to four styles (regular, bold, italic, bold-italic), set the family name, point sizes, and Unicode range.
-3. Download the generated `.cpfont` files.
-4. Copy them to your SD card under `/fonts/YourFont/` (or `/.fonts/YourFont/` to hide the folder).
-5. Select the font on the device from the font settings.
-
-Conversion runs the firmware repo's `lib/EpdFont/scripts/fontconvert_sdcard.py` script unmodified, so output matches a local host build.
-
----
-
-## Documentation
-
-- [User Guide](./USER_GUIDE.md)
-- [Web server usage](./docs/webserver.md)
-- [Web server endpoints](./docs/webserver-endpoints.md)
-- [Project scope](./SCOPE.md)
-- [Contributing docs](./docs/contributing/README.md)
-- [Touch and UI development](./docs/contributing/touch-and-ui.md) - how to build new screens on the FreeInkUI activity bases (UiListActivity and friends), plus build envs for the non-Xteink touch devices
-
----
-
-## Development quick start
-
-### Prerequisites
-
-- [pioarduino PlatformIO Core](https://github.com/pioarduino/platformio-core) or [VS Code + pioarduino IDE](https://github.com/pioarduino/pioarduino-vscode-ide)
-- Python 3.8+
-- `clang-format` 21
-- USB-C cable supporting data transfer
-
-### Setup
-
-```bash
-git clone --recursive https://github.com/crosspoint-reader/crosspoint-reader
-cd crosspoint-reader
-
-# if cloned without --recursive:
-git submodule update --init --recursive
-```
-
-### Nix/NixOS
-
-Nix/NixOS users can enter the development shell with either `nix develop` (flakes) or `nix-shell`:
-
-```bash
-nix develop -f nix
-# or
-nix-shell nix
-```
-
-To flash a connected ESP32-C3 device, enable PlatformIO's udev rules in your NixOS configuration:
-
-```nix
-services.udev.packages = with pkgs; [ platformio-core.udev ];
-```
-
-After rebuilding the system configuration, reconnect the device or reload udev rules.
-
-### Build / flash / monitor
-
-```bash
-pio run --target upload
-```
-
-### Contributor pre-PR checks
-
-```bash
-./bin/clang-format-fix
-pio check -e default
-pio run -e default
-```
-
-### Debugging
-
-After flashing the new features, it’s recommended to capture detailed logs from the serial port.
-
-First, make sure all required Python packages are installed:
-
-```python
-python3 -m pip install pyserial colorama matplotlib
-```
-
-After that run the script:
-
-```sh
-# For Linux
-# This was tested on Debian and should work on most Linux systems.
-python3 scripts/debugging_monitor.py
-
-# For macOS
-python3 scripts/debugging_monitor.py /dev/cu.usbmodem2101
-```
-
-Minor adjustments may be required for Windows.
-
----
-
-## Internals
-
-CrossPoint Reader is pretty aggressive about caching data down to the SD card to minimise RAM usage. The ESP32-C3 only has ~380KB of usable RAM, so we have to be careful. A lot of the decisions made in the design of the firmware were based on this constraint.
-
-### Data caching
-
-The first time chapters of a book are loaded, they are cached to the SD card. Subsequent loads are served from the
-cache. This cache directory exists at `.crosspoint` on the SD card. The structure is as follows:
-
-```text
-.crosspoint/
-├── epub_<hash>/         # one directory per book, named by content hash
-│   ├── progress.bin     # reading position (chapter, page, etc.)
-│   ├── pages.bin        # estimated book page and total (Kaft Library)
-│   ├── cover.bmp        # generated cover image
-│   ├── book.bin         # metadata: title, author, spine, TOC
-│   ├── css_rules.cache  # parsed CSS rule cache
-│   ├── img_*            # rendered image cache files
-│   └── sections/        # per-chapter layout cache
-│       ├── 0.bin
-│       ├── 1.bin
-│       └── ...
-├── settings.json        # device settings
-├── state.json           # resume/runtime state
-└── recent.json          # recent books list
-```
-
-Removing `/.crosspoint` clears all cached metadata and forces a full regeneration on next open. Book deletes, overwrites, and moves done through the firmware or web UI clear or re-key matching caches; manual SD-card edits may leave stale cache directories behind.
-
-For more details on the internal file structures, see the [file formats document](./docs/file-formats.md).
-
----
-
-## Contributing
-
-Contributions are welcome. If you're new to the codebase, start with the [contributing docs](./docs/contributing/README.md). For things to work on, check the [ideas discussion board](https://github.com/crosspoint-reader/crosspoint-reader/discussions/categories/ideas) — leave a comment before starting so we don't duplicate effort.
-
-Everyone here is a volunteer, so please be respectful and patient. For governance and community expectations, see [GOVERNANCE.md](./GOVERNANCE.md).
-
----
-
-## Community forks
-
-One of the best things about open source is that anyone can take the code in a different direction. If you need something outside CrossPoint's [scope](./SCOPE.md), check out the community forks:
-
-- [CrossInk](https://github.com/uxjulia/CrossInk) — UX focused with minimal reading stats and broader customizations for the reading experience.
-
-- [papyrix-reader](https://github.com/bigbag/papyrix-reader) — Adds FB2 and MD format support. Actively maintained with Arabic script support. Custom themes.
-
-- [inx](https://github.com/obijuankenobiii/inx) — Completely reimagines the user interface with tabbed navigation.
-
-- [Witch(hunt) Reader](https://github.com/jpirnay/witchhunt-reader) — More faithful CSS styling and background work for slightly snappier interaction. Weather information panel. Markdown support.
-
-**Note:** Many of these features will make their way into CrossPoint over time. Each project chooses its own priorities and tradeoffs.
-
-Want to build your own device? Be sure to check out the [Silkscreen](https://silkscreenreader.com) project or [OnePage Reader](https://github.com/MoveCall/onepage-reader).
-
----
-
-CrossPoint Reader is **not affiliated with Xteink or any device manufacturer**.
+The code is under the [MIT License](LICENSE), as CrossPoint is. Fonts and
+third-party code keep their own licenses, listed in [licenses](licenses/).

@@ -1,7 +1,9 @@
 # Theme notes
 
-A private CrossPoint build for the Metalio E-Ink 4 Plus, with a custom theme
-("Kaft", which starts as a copy of Lyra) to design on. Not for upstream.
+Working notes for Kaft: a CrossPoint fork for the Metalio E-Ink 4 Plus with
+its own theme ("Kaft", which started as a copy of Lyra). Not for upstream.
+[README.md](README.md) is the introduction; this file is for whoever works on
+the code.
 
 Built for the 4 Plus or better: features may assume PSRAM, the 16-level gray
 UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
@@ -61,6 +63,14 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   from `tr()`). Image sleep screens (cover, custom) show no screen before the
   image: the panel goes white, then the image is drawn, in portrait. The brand line "CrossPoint Kaft fork v" is
   in `BootActivity.cpp`.
+- Version: Kaft has its own number, `[kaft] version` in `platformio.ini`
+  (`[crosspoint] version` stays the upstream version). `scripts/git_branch.py`
+  turns it into the string the device shows: `0.1.0` for a release build
+  (`KAFT_RELEASE=1`, set by `.github/workflows/kaft-release.yml`), otherwise
+  `0.1.0-dev.<commit count>-<commit>` with a `+` for uncommitted changes. The
+  updater reads this repository's releases and looks for
+  `kaft-<tag>-metalio_eink4_plus.bin` (`src/network/OtaUpdater.cpp`), so
+  release tags are the bare version. The README has the release steps.
 - Artwork comes from Figma exports kept in `assets/kaft/` (node ids in the
   header of the script). One command rebuilds `src/images/ScreenArt.h`,
   `src/components/icons/tabIcons.h`, `statusBarIcons.h`,
@@ -193,9 +203,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 
 On the device: Settings > Display > UI Theme > Kaft.
 
-## Tools this needs (already installed on this Mac)
+## Tools this needs
 
-- PlatformIO Core 6.2 or newer, at `~/.local/bin/pio`. Install it with
+- PlatformIO Core 6.2 or newer (the commands below expect it at
+  `~/.local/bin/pio`). Install it with
   `pipx install --python python3.13 platformio`: the build fails on Python 3.15.
 - SDL2 for the preview: `brew install sdl2`.
 
@@ -229,7 +240,7 @@ plus `platformio.ini` (one line: `extra_configs`).
 
 ## Back up to GitHub
 
-The private copy is https://github.com/maxvoltar/crosspoint-theme (remote
+The GitHub copy is https://github.com/maxvoltar/kaft-crosspoint (remote
 `origin`, branch `theme`). After new commits, run `git push`. After pulling
 updates from the main project, the history has been rewritten, so run:
 

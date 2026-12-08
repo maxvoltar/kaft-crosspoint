@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   build-release:
+    # Upstream's release build. Kaft releases use kaft-release.yml.
+    if: github.repository == 'crosspoint-reader/crosspoint-reader'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
