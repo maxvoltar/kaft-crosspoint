@@ -29,9 +29,8 @@ choices:
   into chapters, so you can see how far the next break is. Page numbers can
   count the chapter or the whole book.
 - **Real type.** The interface uses the [Allo](https://github.com/joshpuckett/allo)
-  typeface, and books use the `.ttf` and `.otf` fonts you put on the memory
-  card. Text size and weight are adjustable for both; for books this needs a
-  font from the card.
+  typeface. Books use it too, or any `.ttf` or `.otf` font you put on the
+  memory card. Text size and weight are adjustable for both.
 - **Grays, not dither.** The interface uses the panel's 16 gray levels as flat
   tones for icons, covers and smooth text edges.
 - **Quiet moments.** Boot, sleep and error screens are designed screens. When

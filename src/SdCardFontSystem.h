@@ -35,7 +35,9 @@ class SdCardFontSystem {
   SdCardFontSystem(const SdCardFontSystem&) = delete;
   SdCardFontSystem& operator=(const SdCardFontSystem&) = delete;
   /// Discover SD card fonts and load user's saved selection. Call once during setup.
-  void begin(GfxRenderer& renderer, const EpdFontFamily& small, const EpdFontFamily& ui10, const EpdFontFamily& ui12);
+  /// The built-in raster UI families may be null on a board with no raster UI
+  /// faces (Metalio); the UI ids are then bound to Allo.
+  void begin(GfxRenderer& renderer, const EpdFontFamily* small, const EpdFontFamily* ui10, const EpdFontFamily* ui12);
 
   /// Ensure the correct SD font family is loaded for the current settings.
   /// Call before entering the reader or after settings change.
@@ -131,9 +133,12 @@ class SdCardFontSystem {
   bool loadUiTtf(const SdCardFontFamilyInfo& family, GfxRenderer& renderer);
   // Bind the UI font slots to the Allo font compiled into flash.
   bool loadBundledUiTtf(GfxRenderer& renderer);
+  // Metalio only: load Allo from flash as the reader face at the snapped built-in size.
+  void loadBundledReaderTtf(GfxRenderer& renderer);
   // Build the three UI sizes from uiTtfSources_ and bind them to the slots.
   bool buildUiTtf(GfxRenderer& renderer);
-  void buildUiMediumTtf(GfxRenderer& renderer);
+  // Build kUiMediumFaces[index] from uiTtfSources_ and bind its font id.
+  void buildUiMediumTtf(GfxRenderer& renderer, size_t index);
   // Unbind and free the vector UI font, if one is loaded.
   void unloadUiTtf(GfxRenderer& renderer);
   // ReadFn for streamed sources: serves the PSRAM prefix cache first, SD after.
@@ -207,6 +212,8 @@ class SdCardFontSystem {
   uint32_t sourceSlotGenerations_[2] = {};
   std::unique_ptr<TtfEpdFont> ttf_;
   TtfSource* ttfSources_ = nullptr;
+  // ttf_ is the bundled Allo reader face (no SD family; ttfFamily_ stays empty).
+  bool readerBundledAllo_ = false;
   std::string ttfFamily_;     // loaded vector family name ("" = none)
   int ttfFontId_ = 0;         // renderer font id for ttf_ (0 = none)
   uint8_t ttfPointSize_ = 0;  // size ttf_ was built at
@@ -229,9 +236,9 @@ class SdCardFontSystem {
   // uiTtf_[0] owns the FreeType faces; the other two are sized variants of it.
   TtfSource* uiTtfSources_ = nullptr;
   std::unique_ptr<TtfEpdFont> uiTtf_[3];
-  // UI_CAPTION_FONT_ID: its own FreeType faces over the same sources, since
-  // a variable font's weight is fixed per face (variants share the master's).
-  std::unique_ptr<TtfEpdFont> uiMediumTtf_;
+  // The Medium faces (caption, keyboard keys): each has its own FreeType faces
+  // over the same sources, since a variable font's weight is fixed per face.
+  std::unique_ptr<TtfEpdFont> uiMediumTtf_[2];
 #endif  // CROSSPOINT_VECTOR_FONTS
 };
 

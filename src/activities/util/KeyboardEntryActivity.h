@@ -68,6 +68,22 @@ class KeyboardEntryActivity : public Activity {
   int selRow = 0;
   int selCol = 0;
 
+  // Long-press variant row for Kaft English letters, drawn above the panel.
+  // Eight keys at most (the longest set); the text buffer holds one UTF-8
+  // character each, so the row adds about 250 bytes and no heap.
+  static constexpr uint8_t ACCENT_MAX = 8;
+  static constexpr int16_t ACCENT_VALUE_BASE = 3000;
+  bool accentOpen = false;
+  // Touch: the release that ends the long-press that opened the row.
+  bool accentSwallowRelease = false;
+  uint8_t accentCount = 0;
+  int accentSel = 0;       // button focus over the variants
+  int16_t accentBase = 0;  // letter key that opened the row
+  freeink::ui::KeyboardKey accentKeys[ACCENT_MAX];
+  char accentText[ACCENT_MAX][5];
+  freeink::ui::KeyboardRow accentRow;
+  freeink::ui::KeyboardLayout accentLayout;
+
   bool confirmHeld = false;
   bool confirmLongHandled = false;
 
@@ -128,6 +144,14 @@ class KeyboardEntryActivity : public Activity {
   // screen needs a repaint; OK/cancel finish the activity instead.
   bool activateValue(int16_t value, bool longPress);
   bool clearAllOrAltOnSelected();
+  // True when Kaft draws the English tables of this activity (see currentLayout()).
+  bool usesKaftEnglish() const;
+  int keysHeightFor(int rows, bool hasTouch) const;
+  // Opens the variant row for a letter. False when the key has no variants.
+  bool openAccent(int16_t value);
+  void closeAccent();
+  // Inserts variant `index` (or nothing when out of range) and closes the row.
+  void insertAccent(int index);
 
   void insertUtf8(const char* out);
   bool backspaceUtf8();

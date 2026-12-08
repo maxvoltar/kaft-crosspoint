@@ -1,0 +1,264 @@
+#include "TapTargetsActivity.h"
+
+#include <GfxRenderer.h>
+#include <I18n.h>
+
+#include <algorithm>
+
+#include "CrossPointSettings.h"
+#include "MappedInputManager.h"
+#include "ReaderUtils.h"
+#include "components/MaskIcon.h"
+#include "components/UITheme.h"
+#include "components/icons/kaftIcons.h"
+
+namespace {
+using ReaderUtils::TapZone;
+
+// Figma "Tap targets" frame, in design px (designToLogical).
+constexpr int CARD_COLUMNS = 2;
+constexpr int CARD_COUNT = CrossPointSettings::TAP_TARGETS_COUNT;
+constexpr int GRID_PADDING = 32;
+constexpr int GRID_GAP = 16;
+constexpr int CARD_BORDER = 2;
+constexpr int CARD_RADIUS = 8;
+constexpr int CARD_PADDING = 8;
+constexpr int ZONE_GAP = 8;
+constexpr int DIVIDER = 2;
+constexpr int FOCUS_OFFSET = 4;
+constexpr int ICON = 24;
+constexpr int MENU_ROW_PADDING = 16;
+
+struct Box {
+  int x, y, w, h;
+};
+
+struct ZoneBox {
+  TapZone zone;
+  Box box;
+};
+
+// One card's zones and ink lines, laid out in logical units. Max 5 zones
+// (middle-menu card) and 4 lines; fixed arrays, no heap.
+struct CardParts {
+  ZoneBox zones[5];
+  int zoneCount = 0;
+  Box lines[4];
+  int lineCount = 0;
+};
+
+void addZone(CardParts& p, TapZone zone, Box box) { p.zones[p.zoneCount++] = {zone, box}; }
+void addLine(CardParts& p, Box box) { p.lines[p.lineCount++] = box; }
+
+// Zones sit `gap` away from each divider on both sides, as in the Figma
+// frame: zone | gap | line | gap | zone.
+
+// Splits a band into a left and a right zone, with a vertical line between.
+void splitColumns(CardParts& p, const Box band, const int gap, const int line, const TapZone left,
+                  const TapZone right) {
+  const int sep = 2 * gap + line;
+  const int leftW = (band.w - sep) / 2;
+  const int rightX = band.x + leftW + sep;
+  addZone(p, left, {band.x, band.y, leftW, band.h});
+  addZone(p, right, {rightX, band.y, band.x + band.w - rightX, band.h});
+  addLine(p, {band.x + leftW + gap, band.y, line, band.h});
+}
+
+void layoutCard(const int layout, const Box in, const int gap, const int line, const int menuH, CardParts& p) {
+  p = CardParts{};
+  const int sep = 2 * gap + line;
+  switch (layout) {
+    case CrossPointSettings::TAP_TARGETS_ROWS: {
+      const int rowH = (in.h - 2 * sep) / 3;
+      const int y2 = in.y + rowH + sep;
+      const int y3 = y2 + rowH + sep;
+      addZone(p, TapZone::Prev, {in.x, in.y, in.w, rowH});
+      addZone(p, TapZone::Menu, {in.x, y2, in.w, rowH});
+      addZone(p, TapZone::Next, {in.x, y3, in.w, in.y + in.h - y3});
+      addLine(p, {in.x, y2 - gap - line, in.w, line});
+      addLine(p, {in.x, y3 - gap - line, in.w, line});
+      break;
+    }
+    case CrossPointSettings::TAP_TARGETS_MENU_TOP: {
+      const int y2 = in.y + menuH + sep;
+      addZone(p, TapZone::Menu, {in.x, in.y, in.w, menuH});
+      addLine(p, {in.x, y2 - gap - line, in.w, line});
+      splitColumns(p, {in.x, y2, in.w, in.y + in.h - y2}, gap, line, TapZone::Prev, TapZone::Next);
+      break;
+    }
+    case CrossPointSettings::TAP_TARGETS_MENU_MIDDLE: {
+      const int rowH = (in.h - 2 * sep) / 3;
+      const int y2 = in.y + rowH + sep;
+      const int y3 = y2 + rowH + sep;
+      splitColumns(p, {in.x, in.y, in.w, rowH}, gap, line, TapZone::Prev, TapZone::Next);
+      addLine(p, {in.x, y2 - gap - line, in.w, line});
+      addZone(p, TapZone::Menu, {in.x, y2, in.w, rowH});
+      addLine(p, {in.x, y3 - gap - line, in.w, line});
+      splitColumns(p, {in.x, y3, in.w, in.y + in.h - y3}, gap, line, TapZone::Prev, TapZone::Next);
+      break;
+    }
+    case CrossPointSettings::TAP_TARGETS_COLUMNS:
+    default: {
+      const int colW = (in.w - 2 * sep) / 3;
+      const int x2 = in.x + colW + sep;
+      const int x3 = x2 + colW + sep;
+      addZone(p, TapZone::Prev, {in.x, in.y, colW, in.h});
+      addZone(p, TapZone::Menu, {x2, in.y, colW, in.h});
+      addZone(p, TapZone::Next, {x3, in.y, in.x + in.w - x3, in.h});
+      addLine(p, {x2 - gap - line, in.y, line, in.h});
+      addLine(p, {x3 - gap - line, in.y, line, in.h});
+      break;
+    }
+  }
+}
+
+const MaskArt& iconFor(const TapZone zone) {
+  switch (zone) {
+    case TapZone::Prev:
+      return icon_k_arrowLeft;
+    case TapZone::Next:
+      return icon_k_arrowRight;
+    case TapZone::Menu:
+    default:
+      return icon_k_menu;
+  }
+}
+
+// Card rectangles, row-major, for the current screen size.
+void cardBoxes(const GfxRenderer& renderer, Box out[CARD_COUNT]) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int pad = designToLogical(renderer, GRID_PADDING);
+  const int gap = designToLogical(renderer, GRID_GAP);
+  const int screenW = renderer.getScreenWidth();
+  const int top = metrics.topPadding + metrics.headerHeight + pad;
+  const int bottom = renderer.getScreenHeight() - metrics.buttonHintsHeight - pad;
+  const int availH = bottom - top;
+
+  const int cardW = (screenW - 2 * pad - gap) / CARD_COLUMNS;
+  // Keep the 2:3 card shape unless the screen is too short for two of them.
+  const int cardH = std::min(cardW * 3 / 2, (availH - gap) / 2);
+  const int gridW = 2 * cardW + gap;
+  const int gridX = (screenW - gridW) / 2;
+  const int gridY = top;
+
+  for (int i = 0; i < CARD_COUNT; ++i) {
+    const int row = i / CARD_COLUMNS;
+    const int col = i % CARD_COLUMNS;
+    out[i] = {gridX + col * (cardW + gap), gridY + row * (cardH + gap), cardW, cardH};
+  }
+}
+
+bool contains(const Box& b, const int x, const int y) {
+  return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+}
+
+void drawCard(const GfxRenderer& renderer, const Box card, const int layout, const bool selected, const bool focused) {
+  const int border = designToLogical(renderer, CARD_BORDER);
+  const int radius = designToLogical(renderer, CARD_RADIUS);
+  const int gap = designToLogical(renderer, ZONE_GAP);
+  const int line = designToLogical(renderer, DIVIDER);
+  const int icon = designToLogical(renderer, ICON);
+  const int menuH = icon + 2 * designToLogical(renderer, MENU_ROW_PADDING);
+
+  if (selected) renderer.fillRoundedRect(card.x, card.y, card.w, card.h, radius, Color::Black);
+  renderer.drawRoundedRect(card.x, card.y, card.w, card.h, border, radius, true);
+
+  // Dividers and icons are ink on paper, paper on the selected ink fill.
+  const bool ink = !selected;
+  const int inset = border + designToLogical(renderer, CARD_PADDING);
+  const Box inner{card.x + inset, card.y + inset, card.w - 2 * inset, card.h - 2 * inset};
+
+  CardParts parts;
+  layoutCard(layout, inner, gap, line, menuH, parts);
+  for (int i = 0; i < parts.lineCount; ++i) {
+    const Box& l = parts.lines[i];
+    renderer.fillRect(l.x, l.y, l.w, l.h, ink);
+  }
+  for (int i = 0; i < parts.zoneCount; ++i) {
+    const Box& z = parts.zones[i].box;
+    drawMaskArt(renderer, iconFor(parts.zones[i].zone), KAFT_ICON_SRC, z.x + (z.w - icon) / 2,
+                z.y + (z.h - icon) / 2, icon, ink);
+  }
+
+  if (focused) {
+    const int off = designToLogical(renderer, FOCUS_OFFSET);
+    renderer.drawRoundedRect(card.x - off, card.y - off, card.w + 2 * off, card.h + 2 * off, border, radius + off,
+                             true);
+  }
+}
+}  // namespace
+
+void TapTargetsActivity::onEnter() {
+  Activity::onEnter();
+  focus = SETTINGS.tapTargets < CARD_COUNT ? SETTINGS.tapTargets : 0;
+  requestUpdate();
+}
+
+void TapTargetsActivity::select(const uint8_t index) {
+  focus = index;
+  SETTINGS.tapTargets = index;
+  SETTINGS.saveToFile();
+  requestUpdate();
+}
+
+void TapTargetsActivity::loop() {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    finish();
+    return;
+  }
+
+  int x = 0;
+  int y = 0;
+  if (mappedInput.wasScreenTapped(x, y)) {
+    Box cards[CARD_COUNT];
+    cardBoxes(renderer, cards);
+    for (int i = 0; i < CARD_COUNT; ++i) {
+      if (contains(cards[i], x, y)) {
+        select(static_cast<uint8_t>(i));
+        return;
+      }
+    }
+    return;
+  }
+
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    select(focus);
+    return;
+  }
+
+  const int row = focus / CARD_COLUMNS;
+  const int col = focus % CARD_COLUMNS;
+  int next = focus;
+  if (mappedInput.wasReleased(MappedInputManager::Button::Left)) {
+    next = row * CARD_COLUMNS;
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Right)) {
+    next = row * CARD_COLUMNS + (CARD_COLUMNS - 1);
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Up)) {
+    next = col;
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Down)) {
+    next = (CARD_COUNT / CARD_COLUMNS - 1) * CARD_COLUMNS + col;
+  }
+  if (next != focus) {
+    focus = static_cast<uint8_t>(next);
+    requestUpdate();
+  }
+}
+
+void TapTargetsActivity::render(RenderLock&&) {
+  renderer.clearScreen();
+
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                 tr(STR_TAP_TARGETS));
+
+  Box cards[CARD_COUNT];
+  cardBoxes(renderer, cards);
+  for (int i = 0; i < CARD_COUNT; ++i) {
+    // The focus ring only shows once the buttons move away from the selected card.
+    drawCard(renderer, cards[i], i, i == SETTINGS.tapTargets, i == focus && focus != SETTINGS.tapTargets);
+  }
+
+  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  renderer.displayBuffer();
+}

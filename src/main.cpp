@@ -85,12 +85,14 @@ FontCacheManager fontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts
 static unsigned long allowSleepAt = 0;
 
 // Fonts
+#if !FREEINK_DEVICE_METALIO_EINK4_PLUS
 EpdFont notosans14RegularFont(&notosans_14_regular);
 EpdFont notosans14BoldFont(&notosans_14_bold);
 EpdFont notosans14ItalicFont(&notosans_14_italic);
 EpdFont notosans14BoldItalicFont(&notosans_14_bolditalic);
 EpdFontFamily notosans14FontFamily(14, &notosans14RegularFont, &notosans14BoldFont, &notosans14ItalicFont,
                                    &notosans14BoldItalicFont);
+#endif
 #ifndef OMIT_FONTS
 EpdFont notosans12RegularFont(&notosans_12_regular);
 EpdFont notosans12BoldFont(&notosans_12_bold);
@@ -113,37 +115,21 @@ EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFo
 
 #endif  // OMIT_FONTS
 
-// Boards with a UI scale draw the UI faces from 2-bit data. A 1.5x board has
-// the faces at their drawn sizes (12, 15 and 18 pt); another scale gets the
-// 8, 10 and 12 pt faces scaled at runtime (GfxRenderer::insertUiFont).
-// Unscaled boards keep the 1-bit faces; the faces a build does not pick are
-// dropped by the linker.
-#include <builtinFonts/ubuntu_10_bold_2bit.h>
-#include <builtinFonts/ubuntu_10_regular_2bit.h>
-#include <builtinFonts/ubuntu_12_bold_2bit.h>
-#include <builtinFonts/ubuntu_12_regular_2bit.h>
-#include <builtinFonts/ubuntu_15_bold_2bit.h>
-#include <builtinFonts/ubuntu_15_regular_2bit.h>
-#include <builtinFonts/ubuntu_18_bold_2bit.h>
-#include <builtinFonts/ubuntu_18_regular_2bit.h>
-#include <builtinFonts/ubuntu_8_regular_2bit.h>
-constexpr bool kScaledUi = BoardConfig::DEFAULT_DEVICE.uiScale != 1.0f;
-constexpr bool kNativeUiFaces = BoardConfig::DEFAULT_DEVICE.uiScale == 1.5f;
+// Other boards draw UI text in these 1-bit faces. The Metalio E-Ink 4 Plus
+// (uiScale 1.5) has no raster UI faces: its UI ids are bound to Allo, the
+// bundled TTF in flash, by sdFontSystem.begin().
+#if !FREEINK_DEVICE_METALIO_EINK4_PLUS
+EpdFont smallFont(&ubuntu_8_regular);
+EpdFontFamily smallFontFamily(8, &smallFont);
 
-EpdFont smallFont(kNativeUiFaces ? &ubuntu_12_regular_2bit : kScaledUi ? &ubuntu_8_regular_2bit : &ubuntu_8_regular);
-EpdFontFamily smallFontFamily(kNativeUiFaces ? 12 : 8, &smallFont);
+EpdFont ui10RegularFont(&ubuntu_10_regular);
+EpdFont ui10BoldFont(&ubuntu_10_bold);
+EpdFontFamily ui10FontFamily(10, &ui10RegularFont, &ui10BoldFont);
 
-EpdFont ui10RegularFont(kNativeUiFaces ? &ubuntu_15_regular_2bit
-                        : kScaledUi    ? &ubuntu_10_regular_2bit
-                                       : &ubuntu_10_regular);
-EpdFont ui10BoldFont(kNativeUiFaces ? &ubuntu_15_bold_2bit : kScaledUi ? &ubuntu_10_bold_2bit : &ubuntu_10_bold);
-EpdFontFamily ui10FontFamily(kNativeUiFaces ? 15 : 10, &ui10RegularFont, &ui10BoldFont);
-
-EpdFont ui12RegularFont(kNativeUiFaces ? &ubuntu_18_regular_2bit
-                        : kScaledUi    ? &ubuntu_12_regular_2bit
-                                       : &ubuntu_12_regular);
-EpdFont ui12BoldFont(kNativeUiFaces ? &ubuntu_18_bold_2bit : kScaledUi ? &ubuntu_12_bold_2bit : &ubuntu_12_bold);
-EpdFontFamily ui12FontFamily(kNativeUiFaces ? 18 : 12, &ui12RegularFont, &ui12BoldFont);
+EpdFont ui12RegularFont(&ubuntu_12_regular);
+EpdFont ui12BoldFont(&ubuntu_12_bold);
+EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
+#endif
 
 // Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
 RTC_NOINIT_ATTR uint32_t silentRebootMagic;
@@ -684,6 +670,8 @@ void setupDisplayAndFonts(bool seamless = false) {
   }
   fontCacheManager.setFontDecompressor(&fontDecompressor);
   renderer.setFontCacheManager(&fontCacheManager);
+#if !FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // Metalio has no Noto Sans: its built-in reader font is Allo, bound by sdFontSystem.begin().
   renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily);
 #ifndef OMIT_FONTS
   renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily);
@@ -696,23 +684,22 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(NOTOSANS_16_FONT_ID, notosans14FontFamily);
   renderer.insertFont(NOTOSANS_18_FONT_ID, notosans14FontFamily);
 #endif  // OMIT_FONTS
+#endif  // !FREEINK_DEVICE_METALIO_EINK4_PLUS
 #if CROSSPOINT_HIRES_UI_ICONS
   renderer.setHiResIcons(kHiResIcons, sizeof(kHiResIcons) / sizeof(kHiResIcons[0]));
 #endif
-  // UI faces follow the board's UI scale; reader fonts keep their own sizes.
-  if (kNativeUiFaces) {
-    renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
-    renderer.insertFont(UI_CAPTION_FONT_ID, smallFontFamily);
-    renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
-    renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
-  } else {
-    renderer.insertUiFont(UI_10_FONT_ID, ui10FontFamily);
-    renderer.insertUiFont(UI_CAPTION_FONT_ID, smallFontFamily);
-    renderer.insertUiFont(UI_12_FONT_ID, ui12FontFamily);
-    renderer.insertUiFont(SMALL_FONT_ID, smallFontFamily);
-  }
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // No raster UI faces: begin() binds Allo to the UI ids before anything draws.
+  sdFontSystem.begin(renderer, nullptr, nullptr, nullptr);
+#else
+  renderer.insertUiFont(UI_10_FONT_ID, ui10FontFamily);
+  renderer.insertUiFont(UI_CAPTION_FONT_ID, smallFontFamily);
+  renderer.insertUiFont(UI_KEY_FONT_ID, ui12FontFamily);
+  renderer.insertUiFont(UI_12_FONT_ID, ui12FontFamily);
+  renderer.insertUiFont(SMALL_FONT_ID, smallFontFamily);
 
-  sdFontSystem.begin(renderer, smallFontFamily, ui10FontFamily, ui12FontFamily);
+  sdFontSystem.begin(renderer, &smallFontFamily, &ui10FontFamily, &ui12FontFamily);
+#endif
 
   LOG_DBG("MAIN", "Fonts setup");
 }

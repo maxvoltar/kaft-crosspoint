@@ -53,7 +53,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Allo is the default UI font (Settings > Display > UI Font > Allo; an SD font
   still overrides it). Its bytes are compiled into flash from
   `lib/EpdFont/builtinFonts/allo/allo_ui.h` and loaded by `loadBundledUiTtf` in
-  `src/SdCardFontSystem.cpp`; the built-in bitmap fonts cover missing glyphs.
+  `src/SdCardFontSystem.cpp`. The bundled file keeps Allo's full character
+  set. The Metalio build has no bitmap UI fonts, so Allo is its only UI font;
+  on other boards the built-in bitmap fonts cover missing glyphs.
   To update Allo from GitHub: `pip install fonttools brotli`, then
   `python3 scripts/update_allo.py` (or `... v1.2.3` for a tag), rebuild, and
   commit the regenerated `allo/` folder.
@@ -196,10 +198,23 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   body, 15 bold pills (Medium is drawn Bold). Delete and Forget options get a
   trash icon before the label, matched by their translated label. The Wi-Fi save/forget prompts are
   still their own screen.
-- Built with `-DOMIT_FONTS`: only the 14 pt Noto Sans reading face is built
-  in, as a fallback for when no .ttf font is available, and the 12/16/18 ids
-  draw it (`src/main.cpp`). Without a .ttf font, reader size changes do
-  nothing. Flash is about 91% full.
+- The Metalio build has no Noto Sans. Its built-in reading font is Allo,
+  loaded from the same flash bytes as the UI font (`loadBundledReaderTtf` in
+  `src/SdCardFontSystem.cpp`) and shown as "Allo" in the font list. A font
+  from the card still takes its place. Flash is about 79% full.
+- Dictionary definitions and book descriptions draw in the UI body font
+  (`DICT_TEXT_FONT_ID` in `src/util/DictHtmlPages.h`), not the reading font.
+- Tap targets (reader menu, and Settings > Controls > Taps and gestures):
+  four touch layouts, Columns, Rows, Menu on top and Menu in the middle.
+  `ReaderUtils::tapZoneAt` maps a tap to previous, menu or next;
+  `TapTargetsActivity` is the picker.
+- Keyboard (Figma "Keyboard"): a theme hook (`BaseTheme::hasKeyboard`,
+  `keyboardPanelHeight`, `drawKeyboard`; Kaft in `kaft/KaftKeyboard.cpp`).
+  `KeyboardEntryActivity` keeps the layouts, selection and input. Key labels
+  use Allo Medium at 20 px (`UI_KEY_FONT_ID`). Panels on the bottom edge are
+  placed with `UITheme::getBottomDock()`.
+- Home covers: a book whose cover could not be made is not tried again until
+  the next boot, and Home draws once when no cover changed.
 
 On the device: Settings > Display > UI Theme > Kaft.
 

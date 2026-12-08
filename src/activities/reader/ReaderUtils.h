@@ -99,12 +99,35 @@ struct TouchPageTurn {
   unsigned long heldMs;
 };
 
-// Centered reader-menu tap target: the middle third in each direction, or the
-// middle half of the height on screens at least 7:4 tall (the 960x540 and
-// 1216x684 panels), where a third leaves the menu target hard to hit.
+enum class TapZone : uint8_t { Prev, Menu, Next };
+
+// Touch zone for a tap under the SETTINGS.tapTargets layout.
+inline TapZone tapZoneAt(const int width, const int height, const int x, const int y) {
+  const bool leftHalf = x < width / 2;
+  const bool topThird = y < height / 3;
+  const bool bottomThird = y >= height - height / 3;
+  switch (SETTINGS.tapTargets) {
+    case CrossPointSettings::TAP_TARGETS_ROWS:
+      if (topThird) return TapZone::Prev;
+      if (bottomThird) return TapZone::Next;
+      return TapZone::Menu;
+    case CrossPointSettings::TAP_TARGETS_MENU_TOP:
+      if (topThird) return TapZone::Menu;
+      return leftHalf ? TapZone::Prev : TapZone::Next;
+    case CrossPointSettings::TAP_TARGETS_MENU_MIDDLE:
+      if (!topThird && !bottomThird) return TapZone::Menu;
+      return leftHalf ? TapZone::Prev : TapZone::Next;
+    case CrossPointSettings::TAP_TARGETS_COLUMNS:
+    default:
+      if (x < width / 3) return TapZone::Prev;
+      if (x >= width - width / 3) return TapZone::Next;
+      return TapZone::Menu;
+  }
+}
+
+// True when the tap lands in the reader-menu zone of the current layout.
 inline bool isInMenuTapZone(const int width, const int height, const int x, const int y) {
-  const int zoneHeight = height * 4 >= width * 7 ? height / 4 : height / 3;
-  return x >= width / 3 && x < width - width / 3 && y >= zoneHeight && y < height - zoneHeight;
+  return tapZoneAt(width, height, x, y) == TapZone::Menu;
 }
 
 inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const MappedInputManager& input,
@@ -136,21 +159,27 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
     return result;
   }
 
-  const int width = renderer.getScreenWidth();
-  const int height = renderer.getScreenHeight();
-  // Reserve the centered reader-menu tap target (isTouchMenuTap below) when
-  // this view has a menu.
+  TapZone zone = tapZoneAt(renderer.getScreenWidth(), renderer.getScreenHeight(), x, y);
+  // Reserve the reader-menu tap target (isTouchMenuTap below) when this view
+  // has a menu.
   if (reserveReaderMenuTap && SETTINGS.showReaderMenu == CrossPointSettings::READER_MENU_TAP &&
-      isInMenuTapZone(width, height, x, y)) {
+      zone == TapZone::Menu) {
     return result;
   }
 
   // Give the whole page to the sole tap-enabled direction. When both accept
-  // taps, split at the left third. RTL books and Inverted Tap each reverse
-  // the shared zones.
+  // taps, the Next side takes the Next zone and the Menu zone. RTL books and
+  // Inverted Tap each swap the Prev and Next zones.
   const bool inverted = (SETTINGS.pageTurnGesture == CrossPointSettings::INVERTED_TAP ||
                          SETTINGS.previousPageGesture == CrossPointSettings::INVERTED_TAP) != rtlBook;
-  const bool nextZone = inverted ? x < (width * 2) / 3 : x >= width / 3;
+  if (inverted) {
+    if (zone == TapZone::Prev) {
+      zone = TapZone::Next;
+    } else if (zone == TapZone::Next) {
+      zone = TapZone::Prev;
+    }
+  }
+  const bool nextZone = zone != TapZone::Prev;
   result.next = nextTaps && (!prevTaps || nextZone);
   result.prev = prevTaps && (!nextTaps || !nextZone);
   result.heldMs = gpio.lastTouchHeldMs();

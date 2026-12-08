@@ -96,7 +96,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["frontButtonRight"] = frontButtonRight;
   // Font family and size — both use dynamic getter/setters in SettingsList (the
   // option lists depend on the SD font registry), so the generic loop skips them.
-  doc["fontFamily"] = STORED_NOTOSANS;
+  doc["fontFamily"] = STORED_BUILTIN_FONT;
   doc["fontSize"] = fontPointSize;
   // SD card font family name — not in SettingsList, save manually
   if (sdFontFamilyName[0] != '\0') {
@@ -265,7 +265,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   fontPointSize = storedFontSize;
 
   // Font family — uses dynamic getter/setter in SettingsList so the generic loop skips it.
-  const uint8_t storedFontFamily = doc["fontFamily"] | STORED_NOTOSANS;
+  const uint8_t storedFontFamily = doc["fontFamily"] | STORED_BUILTIN_FONT;
   fontFamily = NOTOSANS;
   // These controls use board-specific display-index mappings and are skipped by
   // the generic settings loop. Persisted action IDs remain stable across boards.
@@ -306,7 +306,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
         break;
     }
   }
-  if (storedFontFamily != STORED_NOTOSANS) needsResave = true;
+  if (storedFontFamily != STORED_BUILTIN_FONT) needsResave = true;
   // Dictionary folder name — uses dynamic getter/setter in SettingsList, load manually
   copyToField(dictionaryName, doc["dictionaryName"] | "", sizeof(dictionaryName));
   // Language -- stored as code string for stability across enum reorders.
@@ -427,6 +427,12 @@ int CrossPointSettings::getReaderFontId() const {
   // in the page render loop) so rendering is correct even before it has run.
   const uint8_t pt =
       snapToNearestPointSize(BUILTIN_READER_POINT_SIZES, std::size(BUILTIN_READER_POINT_SIZES), fontPointSize);
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // Metalio's built-in reader font is Allo, loaded as a TTF face per size (no
+  // Noto ids exist here). ensureLoaded() has bound it before rendering.
+  if (sdFontIdResolver) return sdFontIdResolver(sdFontResolverCtx, "", pt);
+  return 0;
+#endif
   switch (pt) {
     case 12:
       return NOTOSANS_12_FONT_ID;

@@ -112,6 +112,10 @@ Rect UITheme::getContentArea(const GfxRenderer& renderer) {
               renderer.getScreenHeight() - viTop - viBottom};
 }
 
+Rect UITheme::getBottomDock(const GfxRenderer& renderer, const int height) {
+  return Rect{0, renderer.getScreenHeight() - height, renderer.getScreenWidth(), height};
+}
+
 // Content area excluding the button hints.
 Rect UITheme::getScreenSafeArea(const GfxRenderer& renderer, bool hasFrontButtonHints, bool hasSideButtonHints) {
   auto orientation = renderer.getOrientation();

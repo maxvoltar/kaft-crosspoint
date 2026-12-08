@@ -5,6 +5,7 @@
 #include <BoardConfig.h>
 #include <Epub/ReaderRenderSpec.h>
 #include <PersistableStore.h>
+#include <I18nKeys.h>
 #include <SdCardFontRegistry.h>
 #include <VectorFontSupport.h>
 
@@ -114,9 +115,15 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 
   // Font family options (built-in fonts only; SD card fonts use sdFontFamilyName)
   enum FONT_FAMILY { NOTOSANS = 0, FONT_FAMILY_COUNT };
+  // Name of the built-in family: Metalio builds ship Allo in its place.
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  static constexpr StrId BUILTIN_FONT_NAME = StrId::STR_ALLO_FONT;
+#else
+  static constexpr StrId BUILTIN_FONT_NAME = StrId::STR_NOTO_SANS;
+#endif
   static constexpr uint8_t LEGACY_NOTOSERIF = 0;
   // Persisted IDs stay stable even though the built-in menu now starts at zero.
-  static constexpr uint8_t STORED_NOTOSANS = 1;
+  static constexpr uint8_t STORED_BUILTIN_FONT = 1;
   static constexpr uint8_t LEGACY_OPENDYSLEXIC = 2;
   static constexpr uint8_t BUILTIN_FONT_COUNT = FONT_FAMILY_COUNT;
   // Reader font size is a point size, not an enum slot — see fontPointSize.
@@ -249,6 +256,15 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // How the reader menu opens on touch boards. Persisted under the legacy
   // "tapForReaderMenu" key: 0/1 keep their old Off/Tap meaning.
   enum SHOW_READER_MENU { READER_MENU_OFF = 0, READER_MENU_TAP = 1, READER_MENU_SWIPE_UP = 2, SHOW_READER_MENU_COUNT };
+
+  // Touch zone layout for page turns and the reader-menu tap (see ReaderUtils::tapZoneAt).
+  enum TAP_TARGETS {
+    TAP_TARGETS_COLUMNS = 0,
+    TAP_TARGETS_ROWS,
+    TAP_TARGETS_MENU_TOP,
+    TAP_TARGETS_MENU_MIDDLE,
+    TAP_TARGETS_COUNT
+  };
 
   enum QUICK_RESUME_SLEEP_SCREEN {
     QUICK_RESUME_NEVER = 0,
@@ -436,6 +452,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // up-swipe). Only surfaced on home-key boards, where Home is the capacitive
   // key and the bottom edge is free; elsewhere it stays at the Tap default.
   uint8_t showReaderMenu = READER_MENU_TAP;
+  // Touch zone layout (TAP_TARGETS).
+  uint8_t tapTargets = TAP_TARGETS_COLUMNS;
   // Frontlight quick-panel state. Category-less SettingsList entries persist
   // these without adding them to the regular Settings screen.
   uint8_t frontlightBrightness = 60;

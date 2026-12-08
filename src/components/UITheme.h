@@ -32,6 +32,10 @@ class UITheme {
   // their content bounds from so every screen clears the bezel identically.
   // Zero-inset on rectangular panels, so no visible change there.
   static Rect getContentArea(const GfxRenderer& renderer);
+  // A panel docked to the bottom glass edge (keyboard, tab bar, reader status
+  // bar): full screen width, flush with the edge. Designs draw these to the
+  // glass, so never place them from the viewable insets or button-hint metrics.
+  static Rect getBottomDock(const GfxRenderer& renderer, int height);
   Rect getScreenSafeArea(const GfxRenderer& renderer, bool hasFrontButtonHints = false,
                          bool hasSideButtonHints = false);
   // Header rect for GUI.drawHeader() on a screen laid out in getScreenSafeArea():

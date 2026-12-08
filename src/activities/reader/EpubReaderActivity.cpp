@@ -53,6 +53,7 @@
 #include "ReaderUtils.h"
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
+#include "TapTargetsActivity.h"
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
@@ -1427,6 +1428,11 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
     }
     case EpubReaderMenuActivity::MenuAction::TOGGLE_BOOKMARK: {
       addBookmark();
+      break;
+    }
+    case EpubReaderMenuActivity::MenuAction::TAP_TARGETS: {
+      startActivityForResult(std::make_unique<TapTargetsActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) { requestUpdate(); });
       break;
     }
   }
@@ -2864,7 +2870,7 @@ std::string EpubReaderActivity::textRowName(int row) const {
 }
 
 std::string EpubReaderActivity::textRowValue(int row) const {
-  static constexpr StrId kFamily[] = {StrId::STR_NOTO_SANS};
+  static constexpr StrId kFamily[] = {CrossPointSettings::BUILTIN_FONT_NAME};
   switch (row) {
     case 0:
       if (SETTINGS.sdFontFamilyName[0] != '\0') return SETTINGS.sdFontFamilyName;

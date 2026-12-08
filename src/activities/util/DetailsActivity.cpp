@@ -233,7 +233,7 @@ void DetailsActivity::render(RenderLock&&) {
   }
 
   if (!pages.empty()) {
-    const int fontId = SETTINGS.getReaderFontId();
+    const int fontId = DICT_TEXT_FONT_ID;
     auto* fcm = renderer.getFontCacheManager();
     auto scope = fcm->createPrewarmScope();
     pages[0]->render(renderer, fontId, descriptionRect.x, descriptionRect.y);  // scan pass

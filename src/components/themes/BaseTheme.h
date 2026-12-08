@@ -15,6 +15,8 @@ struct HeaderProps;
 struct Rect;
 struct BitmapRef;
 struct ListItem;
+struct KeyboardLayout;
+class InteractionSink;
 }  // namespace ui
 }  // namespace freeink
 
@@ -386,6 +388,32 @@ class BaseTheme {
   // not repeatable).
   virtual void drawOptionPicker(const GfxRenderer&, const OptionPickerSpec&, const OptionPickerLayout&,
                                 bool /*veil*/) const {}
+  // Designed keyboard entry. A theme that returns true from hasKeyboard() draws
+  // the key panel, the long-press variant row and their touch hits; the activity
+  // keeps the layouts, selection and routing. Other themes keep fui::keyboard.
+  // Columns come from the layout: insetUnits and widthUnits count columns.
+  struct KeyboardDrawSpec {
+    const freeink::ui::KeyboardLayout* layout = nullptr;
+    // Variant row drawn above the panel, or null when closed.
+    const freeink::ui::KeyboardLayout* accent = nullptr;
+    uint16_t keyAction = 0;
+    uint16_t inputMask = 0;
+    int16_t selectedIndex = -1;        // button focus over the main keys (flat index)
+    int16_t accentSelectedIndex = -1;  // button focus over the variant keys
+    bool hasInkValue = false;          // main key drawn as ink while the variant row is open
+    int16_t inkValue = 0;
+    bool mainTouchable = true;  // false while the variant row owns the touches
+    bool shiftActive = false;   // shift key shows its active border
+    bool modeActive = false;    // mode key shows its active border
+    const char* okLabel = nullptr;
+    const char* modeLabel = nullptr;
+    const char* langLabel = nullptr;
+    int bottomHitOverflow = 0;  // extra hit height under the last row
+  };
+  virtual bool hasKeyboard() const { return false; }
+  virtual int keyboardPanelHeight(const GfxRenderer&, int /*rows*/) const { return 0; }
+  virtual void drawKeyboard(const GfxRenderer&, const freeink::ui::Rect& /*panel*/, const KeyboardDrawSpec&,
+                            freeink::ui::InteractionSink& /*interactions*/) const {}
   // Designed header for a folder path ("Root > a > b"). A theme that returns
   // true from hasBreadcrumbHeader() draws it, in the header band like
   // drawHeader; the caller keeps the actions. `path` is "/" or "/a/b".

@@ -163,4 +163,9 @@ class KaftTheme : public BaseTheme {
                           OptionPickerLayout& layout) const override;
   void drawOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec& spec, const OptionPickerLayout& layout,
                         bool veil) const override;
+  // Figma "Keyboard" (KaftKeyboard.cpp).
+  bool hasKeyboard() const override { return true; }
+  int keyboardPanelHeight(const GfxRenderer& renderer, int rows) const override;
+  void drawKeyboard(const GfxRenderer& renderer, const freeink::ui::Rect& panel, const KeyboardDrawSpec& spec,
+                    freeink::ui::InteractionSink& interactions) const override;
 };

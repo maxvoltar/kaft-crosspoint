@@ -98,6 +98,11 @@ KAFT_ICONS = [
     ("icon_k_add_mask", "add"),
     ("icon_k_settings_mask", "settings"),
     ("icon_k_finished_mask", "finished"),
+    ("icon_k_arrowLeft_mask", "arrow-left"),
+    ("icon_k_arrowRight_mask", "arrow-right"),
+    ("icon_k_menu_mask", "alignment-justified"),
+    ("icon_k_backspace_mask", "backspace"),
+    ("icon_k_shift_mask", "shift-active"),
     ("icon_k_info_mask", "info"),
 ]
 
