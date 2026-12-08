@@ -86,6 +86,13 @@ These override the general guidance above where they conflict.
   investigation, implementation, and review work to subagents, and run
   independent pieces in parallel. The main agent still owns builds,
   verification, commits, and handoff.
+- **Keep the README current.** `README.md` is Kaft's public front page. In
+  the same batch as the change, update it when a change alters what it
+  says: the design choices under "The thinking behind it", supported
+  devices, install or update steps, version format, build command, or
+  release steps. After pulling changes from upstream CrossPoint, update the
+  table "How current it is with CrossPoint" (date, version, commit). Do not
+  list every feature there; details belong in `THEME-NOTES.md`.
 - **Use the cheapest model.** Start every subagent on the cheapest model
   (`haiku`), including the four firmware-handoff reviewers. Move up a tier
   only when a cheap agent's result is wrong or unusable, and say so.
