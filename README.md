@@ -51,8 +51,6 @@ device. This README was written the same way.
 
 Kaft is built on top of CrossPoint and takes in its changes from time to time.
 
-| | |
-| --- | --- |
 | Last update from CrossPoint | 3 December 2026 |
 | CrossPoint version | 2.1.0 (in development) |
 | CrossPoint commit | [`899f10e7`](https://github.com/crosspoint-reader/crosspoint-reader/commit/899f10e7) on the Metalio E-Ink 4 Plus branch ([pull request 4277](https://github.com/crosspoint-reader/crosspoint-reader/pull/4277)) |
