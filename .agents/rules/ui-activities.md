@@ -27,11 +27,13 @@ when changing a screen.
 - Global Home/Back/control-center gestures and header Back taps have shared
   routing. Reader overlays/end-of-book menus consume input before page turns.
   Reuse these owners instead of per-screen gesture or coordinate handlers.
-- Panels docked to the bottom edge (keyboard, tab bar, reader status bar) sit
-  flush with the glass: place them with `UITheme::getBottomDock()`. Do not
-  derive their position from the board's viewable insets, `buttonHintsHeight`,
-  or by centring them in a taller box; each of those has lifted a Kaft panel
-  a few pixels off the edge. Design padding goes inside the panel.
+- Panels docked to the bottom edge sit flush with the glass. Place new ones
+  with `UITheme::getBottomDock()`, as the Kaft keyboard does; the reader status
+  bar and tab bar measure from the screen height themselves. Do not derive a
+  docked panel's position from the board's viewable insets,
+  `buttonHintsHeight`, or by centring it in a taller box; each of those has
+  lifted a Kaft panel a few pixels off the edge. Design padding goes inside
+  the panel.
 - Cover-grid themes and vector fonts require PSRAM capability; other boards
   retain supported list themes and `.cpfont` fonts.
 
