@@ -152,38 +152,58 @@ bool contains(const Box& b, const int x, const int y) {
   return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
 }
 
+// One design px is two panel px (designToLogical). Strokes and radii are drawn
+// in panel px: through logical units the 2 px border rounds to 5 panel px.
+constexpr int PANEL_PX = 2;
+
+// Draws a logical-unit line in panel px, `PANEL_PX * DIVIDER` thick across it.
+void drawDivider(const GfxRenderer& renderer, const Box& l, const bool ink) {
+  int x = l.x, y = l.y, w = l.w, h = l.h;
+  renderer.physicalRect(x, y, w, h);
+  const int thick = PANEL_PX * DIVIDER;
+  if (w < h) {
+    x += (w - thick) / 2;
+    w = thick;
+  } else {
+    y += (h - thick) / 2;
+    h = thick;
+  }
+  const GfxRenderer::PhysicalScope physical(renderer);
+  renderer.fillRect(x, y, w, h, ink);
+}
+
 void drawCard(const GfxRenderer& renderer, const Box card, const int layout, const bool selected, const bool focused) {
-  const int border = designToLogical(renderer, CARD_BORDER);
-  const int radius = designToLogical(renderer, CARD_RADIUS);
   const int gap = designToLogical(renderer, ZONE_GAP);
   const int line = designToLogical(renderer, DIVIDER);
   const int icon = designToLogical(renderer, ICON);
   const int menuH = icon + 2 * designToLogical(renderer, MENU_ROW_PADDING);
 
-  if (selected) renderer.fillRoundedRect(card.x, card.y, card.w, card.h, radius, Color::Black);
-  renderer.drawRoundedRect(card.x, card.y, card.w, card.h, border, radius, true);
+  {
+    int x = card.x, y = card.y, w = card.w, h = card.h;
+    renderer.physicalRect(x, y, w, h);
+    const int border = PANEL_PX * CARD_BORDER;
+    const int radius = PANEL_PX * CARD_RADIUS;
+    const GfxRenderer::PhysicalScope physical(renderer);
+    if (selected) renderer.fillRoundedRect(x, y, w, h, radius, Color::Black);
+    renderer.drawRoundedRect(x, y, w, h, border, radius, true);
+    if (focused) {
+      const int off = PANEL_PX * FOCUS_OFFSET;
+      renderer.drawRoundedRect(x - off, y - off, w + 2 * off, h + 2 * off, border, radius + off, true);
+    }
+  }
 
   // Dividers and icons are ink on paper, paper on the selected ink fill.
   const bool ink = !selected;
-  const int inset = border + designToLogical(renderer, CARD_PADDING);
+  const int inset = designToLogical(renderer, CARD_BORDER + CARD_PADDING);
   const Box inner{card.x + inset, card.y + inset, card.w - 2 * inset, card.h - 2 * inset};
 
   CardParts parts;
   layoutCard(layout, inner, gap, line, menuH, parts);
-  for (int i = 0; i < parts.lineCount; ++i) {
-    const Box& l = parts.lines[i];
-    renderer.fillRect(l.x, l.y, l.w, l.h, ink);
-  }
+  for (int i = 0; i < parts.lineCount; ++i) drawDivider(renderer, parts.lines[i], ink);
   for (int i = 0; i < parts.zoneCount; ++i) {
     const Box& z = parts.zones[i].box;
     drawMaskArt(renderer, iconFor(parts.zones[i].zone), KAFT_ICON_SRC, z.x + (z.w - icon) / 2,
                 z.y + (z.h - icon) / 2, icon, ink);
-  }
-
-  if (focused) {
-    const int off = designToLogical(renderer, FOCUS_OFFSET);
-    renderer.drawRoundedRect(card.x - off, card.y - off, card.w + 2 * off, card.h + 2 * off, border, radius + off,
-                             true);
   }
 }
 }  // namespace
