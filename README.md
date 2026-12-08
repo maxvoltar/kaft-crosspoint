@@ -51,6 +51,7 @@ device. This README was written the same way.
 
 Kaft is built on top of CrossPoint and takes in its changes from time to time.
 
+| What | Details |
 | --- | --- |
 | Last update from CrossPoint | 3 December 2026 |
 | CrossPoint version | 2.1.0 (in development) |
