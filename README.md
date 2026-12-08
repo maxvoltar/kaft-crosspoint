@@ -40,6 +40,13 @@ choices:
 
 The interface is designed in Figma first and then built to match.
 
+## Made with AI
+
+Everything Kaft adds to CrossPoint was made with AI. The interface is designed
+by a person in Figma; the code that builds it was written by AI coding agents
+([Claude Code](https://claude.com/claude-code)), then checked on a real
+device. This README was written the same way.
+
 ## How current it is with CrossPoint
 
 Kaft is built on top of CrossPoint and takes in its changes from time to time.
