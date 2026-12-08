@@ -197,8 +197,14 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   // Home key); everywhere else the bottom-edge up-swipe is Home and the
   // center tap is the primary path, so the setting stays at its Tap default.
   // Persisted under the legacy "tapForReaderMenu" key: old saves map
-  // 0 = Off, 1 = Tap.
-  if (BoardConfig::hasHomeKey())
+  // 0 = Off, 1 = Tap. The Metalio E-Ink 4 Plus keeps Tap: its tap target
+  // layouts always have a menu zone.
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  constexpr bool kReaderMenuGestureChoice = false;
+#else
+  const bool kReaderMenuGestureChoice = BoardConfig::hasHomeKey();
+#endif
+  if (kReaderMenuGestureChoice)
     emit(SettingInfo::Enum(StrId::STR_SHOW_READER_MENU, &CrossPointSettings::showReaderMenu,
                            {StrId::STR_STATE_OFF, StrId::STR_STATE_TAP, StrId::STR_STATE_SWIPE_UP}, "tapForReaderMenu",
                            StrId::STR_CAT_CONTROLS));
