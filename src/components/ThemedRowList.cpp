@@ -48,6 +48,7 @@ void drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer,
     BaseTheme::ListRowSpec spec{item.label, item.subtitle, item.value, options.icon ? options.icon(i) : UIIcon::None,
                                 hasHeading ? item.sectionHeading : nullptr, options.subtitleLines};
     spec.trailingIcon = options.trailingIcon ? options.trailingIcon(i) : UIIcon::None;
+    spec.valueMedium = options.valueMedium && options.valueMedium(i);
     const int height = GUI.rowListHeight(renderer, spec, area.width);
     const bool partial = y + height > area.bottom();
     if (partial && (!options.partialRow || area.bottom() - y < props.partialTrailingMinHeight)) break;

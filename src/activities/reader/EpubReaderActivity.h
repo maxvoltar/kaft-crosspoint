@@ -226,7 +226,8 @@ class EpubReaderActivity final : public ReaderActivity {
   // released the section.
   ChapterPosition chapterPosition() const;
   int bookPercentFor(const ChapterPosition& position) const;
-  void openReaderMenu();
+  // `target`: the sheet to show; any sheet but the main menu keeps its page.
+  void openReaderMenu(Overlay target = Overlay::Toolbar);
   // The toolbar and its panels are UI drawn over the page: on a gray-UI panel
   // their frames go out as 16-level images like any other screen's. Begun when
   // the chrome is painted, ended once that paint has been pushed.

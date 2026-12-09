@@ -29,8 +29,9 @@ constexpr int PLATE_RADIUS = 8;
 constexpr int SECONDARY_LEVEL = 10;  // #5c5b59
 constexpr int DIVIDER_LEVEL = 3;     // #b8b6b2
 constexpr int DISABLED_LEVEL = 6;
-constexpr int SLIDER_PAD = 32;
-constexpr int SLIDER_H = 104;        // 32 + 40 + 32, plus the divider inside the row
+constexpr int SLIDER_PAD_X = 16;  // Figma 255:41841 / 261:54866: 16 left and right, 12 above and below
+constexpr int SLIDER_PAD_Y = 12;
+constexpr int SLIDER_H = 65;      // 12 + 40 + 12, then the 1 px divider
 constexpr int SLIDER_BUTTON = 40;
 constexpr int SLIDER_GAP = 2;
 constexpr int SLIDER_THUMB_MIN = 33;  // the 0% fill is this wide, so the min label fits
@@ -243,12 +244,12 @@ void kaftReaderSubHeader(const GfxRenderer& r, const Rect& rc, const char* title
 int kaftReaderSliderHeight(const GfxRenderer& r) { return kaftReaderPx(r, SLIDER_H); }
 
 void kaftReaderSliderRects(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus) {
-  const int pad = kaftReaderPx(r, SLIDER_PAD);
+  const int padX = kaftReaderPx(r, SLIDER_PAD_X);
   const int btn = kaftReaderPx(r, SLIDER_BUTTON);
   const int gap = kaftReaderPx(r, SLIDER_GAP);
-  const int top = rc.y + pad;
-  const int left = rc.x + pad;
-  const int right = rc.x + rc.width - pad;
+  const int top = rc.y + kaftReaderPx(r, SLIDER_PAD_Y);
+  const int left = rc.x + padX;
+  const int right = rc.x + rc.width - padX;
   minus = Rect(left, top, btn, btn);
   plus = Rect(right - btn, top, btn, btn);
   track = Rect(left + btn + gap, top, (right - btn - gap) - (left + btn + gap), btn);

@@ -375,16 +375,18 @@ int EpubReaderActivity::bookPercentFor(const ChapterPosition& position) const {
   return static_cast<int>(std::clamp(fraction, 0.0f, 1.0f) * 100.0f + 0.5f);
 }
 
-void EpubReaderActivity::openReaderMenu() {
+void EpubReaderActivity::openReaderMenu(const Overlay target) {
   pendingManualTurn = 0;
   // Reached from a child activity's result handler (footnotes, bookmarks,
   // go-to-percent... cancelled back to the menu), so the framebuffer holds
   // that screen, not the page: re-render the page and let renderBook() put
   // the toolbar on top. The in-reader fast path is openOverlay().
-  overlay = Overlay::Toolbar;
-  spacingPage = 0;
-  settingsPage = 0;
-  pickerPage = -1;
+  overlay = target;
+  if (target == Overlay::Toolbar) {
+    spacingPage = 0;
+    settingsPage = 0;
+    pickerPage = -1;
+  }
   panelCursorShown = !mappedInput.hasTouch();
   if (!toolbarUi) toolbarUi = std::make_unique<ReaderToolbarUi>(renderer);
   toolbarUi->begin();
@@ -3397,8 +3399,8 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     t.sub = std::move(sub);
     t.icon = icon;
   };
-  // Visible rows of the Advanced settings and Page turning sheets, in order; also counted
-  // for the "N options" value of the rows that open them.
+  // Visible rows of the Advanced settings and Page turning sheets, in order; Page turning's
+  // are also counted for the "N options" value of its row.
   const auto advancedRows = [](int (&rows)[6]) {
     int n = 0;
     rows[n++] = ID_STATUS_BAR;
@@ -3425,7 +3427,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     return n;
   };
   constexpr int kSpacingRows = 9;
-  // Value of a row or tile that opens a sheet and has no value of its own.
+  // Value of a row that opens a sheet and has no value of its own (not main menu tiles).
   const auto optionCount = [](const int n) {
     if (n == 1) return std::string(I18N.get(StrId::STR_ONE_OPTION));
     char text[32];
@@ -3583,11 +3585,8 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     case Overlay::Toolbar:
       tile(ID_NAVIGATION, StrId::STR_NAVIGATION, &icon_k_list, std::to_string(bookPercent) + "%");
       tile(ID_TYPOGRAPHY, StrId::STR_FONT, &icon_k_type, fontFamilyLabel());
-      tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_device, optionCount(kSpacingRows));
-      {
-        int rows[6];
-        tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_advanced, optionCount(advancedRows(rows)));
-      }
+      tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_device);
+      tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_advanced);
       // The action toggles: on a bookmarked page it removes the bookmark.
       tile(ID_ADD_BOOKMARK, currentPageBookmarked ? StrId::STR_REMOVE_BOOKMARK : StrId::STR_ADD_BOOKMARK,
            &icon_k_bookmarks);
@@ -3640,7 +3639,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       pagedRows(static_cast<int>(std::size(kIds)), settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (kIds[i]) {
           case ID_FONT:
-            setRow(it, Kind::Row, ID_FONT, StrId::STR_FONT, fontFamilyLabel());
+            setRow(it, Kind::Row, ID_FONT, StrId::STR_READER_FONT_FAMILY, fontFamilyLabel());
             break;
           case ID_SIZE:
             setRow(it, Kind::Row, ID_SIZE, StrId::STR_READER_MENU_FONT_SIZE, std::to_string(SETTINGS.fontPointSize));
@@ -3983,7 +3982,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       break;
 
     case Overlay::Font: {
-      back(StrId::STR_FONT);
+      back(StrId::STR_READER_FONT_FAMILY);
       const int currentFont = currentFontIndex();
       const auto& families = sdFontSystem.registry().getFamilies();
       pagedRows(fontCount(), pickerPage, currentFont, [&](ReaderToolbarUi::Item& r, const int i) {
@@ -4284,7 +4283,9 @@ void EpubReaderActivity::activateMenuId(const int id) {
       runMenuLeaf(MA::GO_HOME);
       return;
     case ID_SUN: {
-      // Frontlight and night mode, the same panel the status-bar swipe opens.
+      // Frontlight and night mode, the same panel the status-bar swipe opens. Closing
+      // it returns to the menu sheet it was opened from.
+      const Overlay from = overlay.load();
       overlay = Overlay::None;
       discardOverlayPage();
       {
@@ -4293,7 +4294,7 @@ void EpubReaderActivity::activateMenuId(const int id) {
         releaseDictionaries();
       }
       startActivityForResult(std::make_unique<FrontlightPanelActivity>(renderer, mappedInput),
-                             [this](const ActivityResult&) { requestUpdate(); });
+                             [this, from](const ActivityResult&) { openReaderMenu(from); });
       return;
     }
     case ID_BACK:

@@ -238,7 +238,7 @@ class SdCardFontSystem {
   std::unique_ptr<TtfEpdFont> uiTtf_[3];
   // The Medium faces (caption, keyboard keys, small labels): each has its own FreeType faces
   // over the same sources, since a variable font's weight is fixed per face.
-  std::unique_ptr<TtfEpdFont> uiMediumTtf_[3];
+  std::unique_ptr<TtfEpdFont> uiMediumTtf_[4];
 #endif  // CROSSPOINT_VECTOR_FONTS
 };
 

@@ -263,14 +263,18 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         trailing = 0;
         endPad = 0;
         break;
-      case Kind::Slider:
+      case Kind::Slider: {
+        // The block carries its own padding and divider, so it runs flush to the sheet
+        // foot; only a full-width button (Go to %'s Confirm) gets 16 above it.
         it.rect = box(l, y, rowW, kaftReaderSliderHeight(r));
         it.divider = true;
         y += kaftReaderSliderHeight(r);
-        trailing = gap * 2;
+        const bool beforeButton = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Button;
+        trailing = beforeButton ? gap * 2 : 0;
         y += trailing;
-        endPad = pad;
+        endPad = 0;
         break;
+      }
       case Kind::Button:
         it.rect = box(contentLeft, y, contentW, px(r, BUTTON_H));
         y += px(r, BUTTON_H);

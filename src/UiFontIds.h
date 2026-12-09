@@ -16,6 +16,13 @@
 // family.
 #define UI_SMALL_FONT_ID (1263682134)
 
+// Figma label/medium (15 px, Medium): Allo with its Bold style at wght 500.
+// Without a vector UI font it draws the built-in UI 10 family.
+#define UI_VALUE_FONT_ID (1263682135)
+
 static_assert(UI_SMALL_FONT_ID != UI_CAPTION_FONT_ID && UI_SMALL_FONT_ID != UI_KEY_FONT_ID,
+              "UI font id collision");
+static_assert(UI_VALUE_FONT_ID != UI_CAPTION_FONT_ID && UI_VALUE_FONT_ID != UI_KEY_FONT_ID &&
+                  UI_VALUE_FONT_ID != UI_SMALL_FONT_ID,
               "UI font id collision");
 static_assert(UI_SMALL_FONT_ID != 0, "Font ID collision with sentinel");

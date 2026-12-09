@@ -532,6 +532,7 @@ class BaseTheme {
     const char* heading = nullptr;      // section label above the row
     uint8_t descriptionLines = 2;       // wrap limit; 1 truncates instead
     UIIcon trailingIcon = UIIcon::None;  // right edge, before the value (e.g. a lock)
+    bool valueMedium = false;            // value in Figma label/medium (UI_VALUE_FONT_ID)
   };
   virtual bool hasRowList() const { return false; }
   virtual int rowListMinHeight(const GfxRenderer&) const { return 0; }

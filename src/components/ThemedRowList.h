@@ -12,6 +12,7 @@ class GfxRenderer;
 struct ThemedRowOptions {
   std::function<UIIcon(int index)> icon;          // leading icon of row `index`
   std::function<UIIcon(int index)> trailingIcon;  // trailing icon of row `index`
+  std::function<bool(int index)> valueMedium;     // row `index` draws its value in Medium
   uint8_t subtitleLines = 2;                      // wrap limit of a row subtitle (1 truncates)
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit
 };

@@ -248,11 +248,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `EpubReaderActivity::buildMenuSheet` finds the lowest page height that still
   needs no more pages). The main menu and More actions don't page. Pickers open
   on their choice's page.
-  A row or tile that opens a sheet and has no value of its own shows how many
-  rows that sheet has now ("5 options", `STR_N_OPTIONS`/`STR_ONE_OPTION`):
-  Spacing & layout and Advanced settings in the main menu, Page turning in
-  Advanced settings. The counts come from the same row lists the sheets build
-  (`advancedRows`, `pageTurningRows`, `kSpacingRows`), so hidden rows aren't counted.
+  A row inside a sheet that opens another sheet and has no value of its own shows
+  how many rows that sheet has now ("5 options", `STR_N_OPTIONS`/`STR_ONE_OPTION`):
+  today Page turning in Advanced settings. Main menu tiles don't get it (owner).
+  The count comes from the row list the sheet builds (`pageTurningRows`), so
+  hidden rows aren't counted.
   Font > Font (the family picker) is one of them: a radio list of the built-in font (Kaft
   mark) and the SD families, "Variable" when the font file has an `fvar` table
   (`SdCardFontFamilyInfo::variable`, read at scan). A tap re-lays out the book.
@@ -293,7 +293,18 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   With a sheet open, a live re-layout pushes page and sheet in one refresh
   (text pages; pages with images still show the page first).
   Go to % is a sheet with a slider; Chapters is a full screen whose X closes
-  the menu and returns to the book. Save clipping and Dictionary lookup left
+  the menu and returns to the book. Its entry holding the current page (the
+  same `currentTocIndex` as the Navigation row) shows "You are here" in the
+  row's value slot (Figma 244:15893, `EpubReaderChapterSelectionActivity::
+  refreshTocWindow`), in Allo Medium like Figma (`UI_VALUE_FONT_ID`, 15 px
+  wght 500, one more FreeType face like `UI_SMALL_FONT_ID`; only this label
+  uses it, through `ThemedRowOptions::valueMedium`), and the list opens on that
+  entry. Sliders (Go to %, Font size, Screen margin) are 16 px from the sides and
+  12 px above and below, then a divider, flush to the sheet foot (Figma
+  255:41841, 261:54866). The Font sheet's first row and the family picker are
+  titled "Font family" (`STR_READER_FONT_FAMILY`); the tile and sheet stay
+  "Font". The control panel opened from the menu header (sun) returns to the
+  sheet it was opened from (`openReaderMenu(from)`). Save clipping and Dictionary lookup left
   the menu and return after text selection. The menu draws its own header band,
   not the shared Kaft header, so shared header changes do not reach it (known
   debt). Leaf actions still dispatch through `EpubReaderMenuActivity::MenuAction`

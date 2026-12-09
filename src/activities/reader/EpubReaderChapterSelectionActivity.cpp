@@ -8,6 +8,7 @@
 
 #include "MappedInputManager.h"
 #include "components/MaskIcon.h"
+#include "components/ThemedRowList.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/icons/kaftIcons.h"
@@ -88,6 +89,8 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
     fui::ListItem item;
     item.label = windowLabels[i].c_str();
     item.actionValue = static_cast<int16_t>(clamped + i);
+    // The entry holding the current page, as in Figma 244:15893.
+    if (clamped + i == currentTocIndex) item.value = tr(STR_YOU_ARE_HERE);
     windowItems[i] = item;
   }
   windowStart = clamped;
@@ -184,7 +187,16 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   refreshTocWindow(nav.top);
   props.items = windowItems;
   props.itemsWindowFirst = static_cast<uint16_t>(windowStart);
-  drawRows(screen, props, themed);
+  if (!themed) {
+    drawRows(screen, props, themed);
+    return;
+  }
+  // "You are here" is Medium in Figma (244:15893); other list values stay Regular.
+  ThemedRowOptions options;
+  options.subtitleLines = rowSubtitleLines();
+  options.partialRow = themedPartialRow();
+  options.valueMedium = [this](const int index) { return index == currentTocIndex; };
+  drawThemedRowList(screen, renderer, props, options);
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {

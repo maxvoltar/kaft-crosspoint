@@ -8,6 +8,7 @@
 #include "KaftTheme.h"
 #include "components/MaskIcon.h"
 #include "components/icons/kaftIcons.h"
+#include "UiFontIds.h"
 #include "fontIds.h"
 
 namespace {
@@ -164,12 +165,16 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     textRight = x - D(r, ICON_GAP);
   }
   if (spec.value && spec.value[0]) {
-    const int w = r.getTextWidth(FONT, spec.value);
+    // Regular by default; Medium (label/medium) where the design asks for it.
+    const int font = spec.valueMedium ? UI_VALUE_FONT_ID : FONT;
+    const auto style = spec.valueMedium ? BOLD : EpdFontFamily::REGULAR;
+    const int valueH = r.getLineHeight(font);
+    const int w = r.getTextWidth(font, spec.value, style);
     const int x = textRight - w;
-    const int y = row.y + (body - lineH) / 2;
-    r.drawText(FONT, x, y, spec.value);
+    const int y = row.y + (body - valueH) / 2;
+    r.drawText(font, x, y, spec.value, true, style);
 #if CROSSPOINT_GRAY_UI
-    r.tintGray(x, y, w, lineH, VALUE_LEVEL);
+    r.tintGray(x, y, w, valueH, VALUE_LEVEL);
 #endif
     textRight = x - D(r, ICON_GAP);
   }
