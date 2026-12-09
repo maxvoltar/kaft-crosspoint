@@ -55,10 +55,17 @@ const MaskArt* iconArt(const UIIcon icon) {
   }
 }
 
-// Draws a row icon at its design size. Ink-only icons keep the list's secondary
-// gray; icons with their own layers (#92908d, #5c5b59) draw those.
-void drawRowIcon(const GfxRenderer& r, const MaskArt& art, const int x, const int y, const int size) {
-  if (art.ink) {
+// Draws a row icon at its design size. Folder, book and the like keep the
+// list's secondary gray; the Wi-Fi signal icons, lock and triangle draw their
+// own Figma colors.
+bool ownColors(const UIIcon icon) {
+  return icon == UIIcon::WifiSignal100 || icon == UIIcon::WifiSignal66 || icon == UIIcon::WifiSignal33 ||
+         icon == UIIcon::Lock || icon == UIIcon::Next;
+}
+
+void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y,
+                 const int size) {
+  if (!ownColors(icon) && art.ink) {
     drawMaskIcon(r, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true, MASK_SECONDARY_LEVEL);
     return;
   }
@@ -144,7 +151,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   const MaskArt* art = iconArt(spec.icon);
   if (art) {
     const int size = D(r, ICON);
-    drawRowIcon(r, *art, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size);
+    drawRowIcon(r, spec.icon, *art, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size);
   }
 
   const int textX = row.x + textInset(r, art != nullptr);
@@ -153,7 +160,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   if (const MaskArt* trailing = iconArt(spec.trailingIcon)) {
     const int size = D(r, ICON);
     const int x = textRight - size;
-    drawRowIcon(r, *trailing, x, row.y + (twoLine ? pad : (body - size) / 2), size);
+    drawRowIcon(r, spec.trailingIcon, *trailing, x, row.y + (twoLine ? pad : (body - size) / 2), size);
     textRight = x - D(r, ICON_GAP);
   }
   if (spec.value && spec.value[0]) {
