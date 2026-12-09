@@ -1,5 +1,13 @@
 # Kaft
 
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/photos/library.jpg" alt="Kaft library screen showing the book you are reading" width="100%"></td>
+    <td width="33%"><img src="docs/images/photos/keyboard.jpg" alt="Kaft on-screen keyboard" width="100%"></td>
+    <td width="33%"><img src="docs/images/photos/reader-menu.jpg" alt="Kaft reader menu over a book page" width="100%"></td>
+  </tr>
+</table>
+
 Kaft is e-reader firmware for small e-ink devices, with a user interface
 designed from scratch. It is a fork of
 [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader):
