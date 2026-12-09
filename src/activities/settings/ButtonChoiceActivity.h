@@ -1,0 +1,38 @@
+#pragma once
+
+#include <functional>
+#include <vector>
+
+#include "activities/UiListActivity.h"
+
+// A full-screen list of radio rows for one setting: the current choice is checked, a tap applies
+// the choice and returns. Rows that don't fit go to the next page with the bottom pager, spread
+// evenly over the fewest pages (the Kaft paging rule).
+class ButtonChoiceActivity final : public UiListActivity {
+ public:
+  ButtonChoiceActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, StrId title, std::vector<StrId> labels,
+                       int current, std::function<void(int)> onSelect);
+  void onEnter() override;
+
+ private:
+  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
+
+  const StrId title;
+  const std::vector<StrId> labels;
+  const int current;
+  const std::function<void(int)> onSelect;
+  std::vector<freeink::ui::ListItem> items_;
+  int page_ = 0;
+  int pages_ = 1;
+  int perPage_ = 1;
+  int pageRows_ = 0;
+  bool startPageSet_ = false;
+
+  int listCount() const override { return pageRows_; }
+  UIIcon rowIcon(int index) const override;
+  const char* headerTitle() const override { return I18N.get(title); }
+  void buildScreen(UiScreen& screen) override;
+  void activateIndex(int index) override;
+  void onPageAction(const freeink::ui::ActionEvent& event);
+  void changePage(int delta);
+};

@@ -161,8 +161,10 @@ enum UIIcon {
   Next,  // trailing right-pointing triangle
   Badge1,  // Button mapping: numbered badge of a row
   Badge2,
-  Badge3,  // the locked power key (drawn in the secondary gray)
-  Badge4
+  Badge3,
+  Badge4,
+  RadioChecked,  // option rows of a full-screen choice list
+  RadioUnchecked
 };
 
 // Default theme implementation (Classic Theme)
@@ -537,6 +539,7 @@ class BaseTheme {
     uint8_t descriptionLines = 2;       // wrap limit; 1 truncates instead
     UIIcon trailingIcon = UIIcon::None;  // right edge, before the value (e.g. a lock)
     bool valueMedium = false;            // value in Figma label/medium (UI_VALUE_FONT_ID)
+    bool divider = true;                 // the line under the row (the last row of a list may drop it)
     bool muted = false;                  // title and value in the secondary gray (a fixed, locked row)
   };
   virtual bool hasRowList() const { return false; }
@@ -551,6 +554,9 @@ class BaseTheme {
   virtual void drawRowListRow(const GfxRenderer&, const Rect& /*row*/, const ListRowSpec&, bool /*highlight*/,
                               int /*revealWidth*/) const {}
   // Button mapping: the device drawing with its numbered badges, centred in `area`.
+  // Bottom pager of a paged full-screen list: chevrons and "Page x of y".
+  virtual void drawRowPager(const GfxRenderer&, const Rect& /*rect*/, const char* /*text*/, bool /*prevEnabled*/,
+                            bool /*nextEnabled*/) const {}
   virtual void drawButtonDevice(const GfxRenderer&, const Rect& /*area*/) const {}
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,

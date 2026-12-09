@@ -124,13 +124,14 @@ KAFT_ICONS = [
     ("icon_k_wifiSignal33_mask", "wifi-signal-33"),
     ("icon_k_lock_mask", "lock"),
     ("icon_k_play_mask", "play"),
-    # Button mapping: row badges (dark ink; badge 3, the locked power key, is the secondary gray) and the badges drawn on the device.
+    # Button mapping: row badges (dark ink) and the secondary-gray badges drawn on the device and the badges drawn on the device.
     ("icon_k_badge1_mask", "badge-1"),
     ("icon_k_badge2_mask", "badge-2"),
     ("icon_k_badge3_mask", "badge-3"),
     ("icon_k_badge4_mask", "badge-4"),
     ("icon_k_deviceBadge1_mask", "device-badge-1"),
     ("icon_k_deviceBadge2_mask", "device-badge-2"),
+    ("icon_k_deviceBadge3_mask", "device-badge-3"),
     ("icon_k_deviceBadge4_mask", "device-badge-4"),
 ]
 # Button mapping device drawing: 123.387 x 205.645 design px, rasterized at 2 panel px per design px.

@@ -153,6 +153,8 @@ class KaftTheme : public BaseTheme {
   int rowListHeadingHeight(const GfxRenderer& renderer) const override;
   void drawRowListRow(const GfxRenderer& renderer, const Rect& row, const ListRowSpec& spec, bool highlight,
                       int revealWidth) const override;
+  void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
+                    bool nextEnabled) const override;
   void drawButtonDevice(const GfxRenderer& renderer, const Rect& area) const override;
   // Figma "Frontlight panel" (KaftControlCenter.cpp).
   bool hasControlCenter() const override { return true; }

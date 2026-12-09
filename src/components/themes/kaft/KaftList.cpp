@@ -12,6 +12,7 @@
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
 #include "components/icons/buttonDeviceArt.h"
 #endif
+#include "KaftReaderMenu.h"
 #include "fontIds.h"
 
 namespace {
@@ -62,6 +63,10 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_badge3;
     case UIIcon::Badge4:
       return &icon_k_badge4;
+    case UIIcon::RadioChecked:
+      return &icon_k_radioChecked;
+    case UIIcon::RadioUnchecked:
+      return &icon_k_radioUnchecked;
     default:  // files of any kind
       return &icon_k_book;
   }
@@ -73,7 +78,8 @@ const MaskArt* iconArt(const UIIcon icon) {
 bool ownColors(const UIIcon icon) {
   return icon == UIIcon::WifiSignal100 || icon == UIIcon::WifiSignal66 || icon == UIIcon::WifiSignal33 ||
          icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::Badge1 || icon == UIIcon::Badge2 ||
-         icon == UIIcon::Badge3 || icon == UIIcon::Badge4;
+         icon == UIIcon::Badge3 || icon == UIIcon::Badge4 || icon == UIIcon::RadioChecked ||
+         icon == UIIcon::RadioUnchecked;
 }
 
 void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y,
@@ -123,15 +129,23 @@ void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int le
 
 int KaftTheme::rowListMinHeight(const GfxRenderer& r) const { return D(r, ROW) + D(r, 1); }
 
+void KaftTheme::drawRowPager(const GfxRenderer& r, const Rect& rect, const char* text, const bool prevEnabled,
+                             const bool nextEnabled) const {
+  kaftGrayFill(r, rect.x, rect.y, rect.width, D(r, 1), DIVIDER_LEVEL);
+  kaftReaderPager(r, Rect(rect.x, rect.y + D(r, 1), rect.width, rect.height - D(r, 1)), text, prevEnabled,
+                  nextEnabled);
+}
+
 // Band plus divider, summed the way drawRowListRow draws them.
 int KaftTheme::rowListHeadingHeight(const GfxRenderer& r) const { return D(r, HEADING_BAND) + D(r, 1); }
 
 int KaftTheme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, const int width) const {
   const int heading = spec.heading ? rowListHeadingHeight(r) : 0;
-  if (!spec.description) return heading + rowListMinHeight(r);
+  const int noDivider = spec.divider ? 0 : D(r, 1);
+  if (!spec.description) return heading + rowListMinHeight(r) - noDivider;
   const int textW = width - textInset(r, spec.icon != UIIcon::None) - D(r, PAD);
   const int lines = descriptionLines(r, spec.description, textW, spec.descriptionLines);
-  return heading + std::max(D(r, DESC_MIN_ROW), D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines)) + D(r, 1);
+  return heading + std::max(D(r, DESC_MIN_ROW), D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines)) + D(r, 1) - noDivider;
 }
 
 int KaftTheme::rowListRevealWidth(const GfxRenderer& r) const { return D(r, ROW); }
@@ -156,7 +170,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     kaftGrayFill(r, full.x, full.y + band, full.width, divider, DIVIDER_LEVEL);
     row = Rect(full.x, full.y + band + divider, full.width, full.height - band - divider);
   }
-  const int body = row.height - divider;
+  const int body = row.height - (spec.divider ? divider : 0);
 
   if (highlight) kaftPlate(r, Rect(row.x, row.y, row.width - revealWidth, body), 0, false, false, false);
 
@@ -216,7 +230,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
                 size);
   }
 
-  kaftGrayFill(r, row.x, row.y + body, row.width, divider, DIVIDER_LEVEL);
+  if (spec.divider) kaftGrayFill(r, row.x, row.y + body, row.width, divider, DIVIDER_LEVEL);
 }
 
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
@@ -249,7 +263,7 @@ void KaftTheme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
   const int rightX = artX + artW + L(7.1f);
   drawMaskArt(r, icon_k_deviceBadge1, KAFT_ICON_SRC, rightX, badgeY(0.235f), size);
   drawMaskArt(r, icon_k_deviceBadge2, KAFT_ICON_SRC, rightX, badgeY(0.459f), size);
-  drawMaskArt(r, icon_k_badge3, KAFT_ICON_SRC, rightX, badgeY(0.658f), size);
+  drawMaskArt(r, icon_k_deviceBadge3, KAFT_ICON_SRC, rightX, badgeY(0.658f), size);
   drawMaskArt(r, icon_k_deviceBadge4, KAFT_ICON_SRC, artX - L(9.5f) - size, badgeY(0.930f), size);
 }
 #else

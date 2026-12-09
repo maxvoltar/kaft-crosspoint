@@ -78,7 +78,7 @@ The Control Center is available on all touch devices. Devices with a frontlight 
 
 * **Open the panel:** Swipe down from the top edge of the screen, from almost any screen (Home, Browse Files, Reading Mode, etc.). You can also tap the status bar on Home, Browse Files, or Settings. On devices with a frontlight, drag the brightness slider (and the warmth slider, where available) to adjust the light live, or tap the light button next to the slider to turn it on or off.
 * **Quick controls:** On Kaft (Metalio E-Ink 4 Plus) the control panel has three tiles: **Sleep device**, **Invert colors**, and, on builds with Bluetooth support, **Bluetooth** (enables or disables the page turner; the tile shows Enabled or Disabled). A dark tile means on. Bluetooth reconnection follows the normal rules after you close the panel; enabling it does not pair a new remote. Other devices keep a row of icons: moon for night mode, circular arrows to refresh the screen, an underlined **T** to cycle reading direction, the Settings Controls pointer to toggle reader touch controls, and the Bluetooth button.
-* **Quick toggle:** On devices with a frontlight, set **Settings → Controls → Power button → Double click** to **Frontlight** (the default on X4 Pro and EEGO A4), then double-click the **Power** button to turn the frontlight on or off instantly, without opening the panel.
+* **Quick toggle:** On devices with a frontlight, set **Settings → Controls → Button mapping → Power → Double click** to **Frontlight** (the default on X4 Pro and EEGO A4), then double-click the **Power** button to turn the frontlight on or off instantly, without opening the panel.
 
 > [!NOTE]
 > Frontlight brightness and warmth are intentionally not listed in **[Display Settings](#361-display)** — the swipe panel is the only place to adjust them. The on/off state can also be toggled with the Power-button double-click above.
@@ -276,10 +276,10 @@ Text settings (font, size, weight, spacing, margins, alignment, hyphenation, Foc
 
 #### 3.6.3 Controls
 
-Controls are grouped into Power button,
+Controls are grouped into
 Button mapping, Taps and gestures, and Haptic feedback where supported by the device.
 
-- **Button mapping**: a drawing of the device with a number on each button, and one row per button. **Shortcut** (Metalio E-Ink 4 Plus) opens its **tap**, **double tap** and **long press** actions. **Power** is fixed and shown locked. **Home** opens its gestures. **Volume** opens **Volume buttons**, where **Side buttons** sets what the upper and lower page buttons do ("Previous page / Next page" (default), "Next page / Previous page", "Next page / Next page", "Previous page / Previous page", or "Disabled"); and **Orient side buttons** (see below).
+- **Button mapping**: a drawing of the device with a number on each button, and one row per button. **Shortcut** (Metalio E-Ink 4 Plus) opens its **tap**, **double tap** and **long press** actions. **Power** opens **Power button**, with **Short click** and **Double click** (holding the key to turn the device off is fixed and shown locked). Choices open as a list of radio rows, paged when long. **Home** opens its gestures. **Volume** opens **Volume buttons**, where **Side buttons** sets what the upper and lower page buttons do ("Previous page / Next page" (default), "Next page / Previous page", "Next page / Next page", "Previous page / Previous page", or "Disabled"); and **Orient side buttons** (see below).
 
 - **Haptic feedback** (devices with a vibration motor, such as the Metalio E-Ink 4 Plus): choose "On touch" (a short buzz when a tap is accepted, anywhere in the device), "On touch + page turn" (also when a page key is pressed), or "Off". **Haptic intensity** (Low, Medium, High) appears while haptic feedback is on. Swipes never vibrate. See the
 [Controls guide](docs/controls.md) for the menu hierarchy and X4 Pro double-click actions.

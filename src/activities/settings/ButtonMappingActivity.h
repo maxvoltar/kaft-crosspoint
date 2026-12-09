@@ -25,8 +25,7 @@ class ButtonMappingActivity final : public UiListActivity {
 
   int listCount() const override { return rowCount_; }
   UIIcon rowIcon(int index) const override { return badge(buttons_[index]); }
-  UIIcon rowTrailingIcon(int index) const override { return buttons_[index] == Button::Power ? UIIcon::Lock : UIIcon::None; }
-  bool rowMuted(int index) const override { return buttons_[index] == Button::Power; }
+  bool lastRowDivider() const override { return false; }
   const char* headerTitle() const override { return tr(STR_BUTTON_MAPPING); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;

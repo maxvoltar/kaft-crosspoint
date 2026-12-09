@@ -157,7 +157,6 @@ void SettingsActivity::rebuildSettings() {
           addAction(section, title, action);
         }
       };
-      addGroup(ControlsGroup::Power, StrId::STR_POWER_BUTTON, SettingAction::ControlsPower);
       addGroup(ControlsGroup::Side, StrId::STR_BUTTON_MAPPING, SettingAction::ControlsSide);
       addGroup(ControlsGroup::Touch, StrId::STR_TAPS_AND_GESTURES, SettingAction::ControlsTouch);
       addGroup(ControlsGroup::Haptic, StrId::STR_VIBRATION, SettingAction::ControlsHaptic);
@@ -348,14 +347,10 @@ void SettingsActivity::toggleSelectedSetting() {
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
         return;
       }
-      case SettingAction::ControlsPower:
       case SettingAction::ControlsTouch:
       case SettingAction::ControlsHaptic: {
         ControlsGroup group = ControlsGroup::Root;
         switch (setting.action) {
-          case SettingAction::ControlsPower:
-            group = ControlsGroup::Power;
-            break;
           case SettingAction::ControlsTouch:
             group = ControlsGroup::Touch;
             break;

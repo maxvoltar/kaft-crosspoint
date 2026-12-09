@@ -4,11 +4,14 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include "SettingsList.h"
+
 #include <memory>
 #include <utility>
 
 #include "CrossPointSettings.h"
 #include "ButtonOptionsActivity.h"
+#include "components/MaskIcon.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -76,8 +79,7 @@ void ButtonMappingActivity::rebuildRows() {
         break;
       case Button::Power:
         item.label = tr(STR_BTN_POWER);
-        values_[i] = tr(STR_BTN_POWER_VALUE);
-        item.enabled = false;  // fixed: the design shows it locked
+        values_[i] = std::string("1x ") + I18N.get(shortPowerButtonOptions()[shortPowerButtonDisplayValue()].label);
         break;
       case Button::Home:
         item.label = tr(STR_BTN_HOME);
@@ -89,7 +91,7 @@ void ButtonMappingActivity::rebuildRows() {
 }
 
 void ButtonMappingActivity::activateIndex(const int index) {
-  if (index < 0 || index >= rowCount_ || buttons_[index] == Button::Power) return;
+  if (index < 0 || index >= rowCount_) return;
   app.clearTapFlash();
   nav.selected = index;
   std::unique_ptr<Activity> activity;
@@ -104,7 +106,8 @@ void ButtonMappingActivity::activateIndex(const int index) {
       activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::Volume);
       break;
     case Button::Power:
-      return;
+      activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::Power);
+      break;
   }
   if (!activity) {
     LOG_ERR("SET", "OOM: Button mapping child");
@@ -116,13 +119,16 @@ void ButtonMappingActivity::activateIndex(const int index) {
 void ButtonMappingActivity::buildScreen(UiScreen& screen) {
   rebuildRows();
   const auto& metrics = UITheme::getInstance().getMetrics();
+  // The rows end flush at the bottom, above only the bezel inset (the design has no hint bar).
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
   screen.setContentMarginFromScreen(
       fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                  static_cast<int16_t>(listBottomInset()), 0});
+                  static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
   // The rows sit at the bottom as in the design; the drawing and its divider take the space above them.
   if (GUI.hasRowList() && BoardConfig::isMetalioEInk4Plus()) {
-    constexpr int SLACK = 3;  // keeps the last row clear of rounding
-    const int art = screen.body().height - rowCount_ * GUI.rowListMinHeight(renderer) - SLACK;
+    // The last row has no line under it, so it is one divider shorter.
+    const int rows = rowCount_ * GUI.rowListMinHeight(renderer) - designToLogical(renderer, 1);
+    const int art = screen.body().height - rows;
     if (art > 0) {
       const fui::Rect band = screen.takeTop(static_cast<int16_t>(art));
       GUI.drawButtonDevice(renderer, Rect{band.x, band.y, band.width, band.height});
