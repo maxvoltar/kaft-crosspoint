@@ -21,7 +21,7 @@ Not supported: dictionaries with 64-bit index offsets (`idxoffsetbits=64` in the
 ## Setting Up a Dictionary
 
 1. Copy your dictionary folder(s) to `/dictionaries/` on the SD card — one dictionary per folder, e.g. `/dictionaries/webster/webster.idx` + `webster.dict.dz`. A hidden `/.dictionaries/` folder (dot-prefixed) works the same way, for keeping it out of the file browser.
-2. Open **Settings → Reader → Dictionary** on the device.
+2. Open the reader menu and choose **Advanced settings → Dictionary** on the device.
 3. Select a dictionary from the list, or **None** to disable lookups.
 
 The Dictionary setting only appears when at least one usable dictionary folder exists. Folders containing more than one dictionary (multiple `.idx` stems) are skipped as ambiguous.

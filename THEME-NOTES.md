@@ -327,7 +327,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   front-button remap, the reader menu style and "Show reader menu" settings,
   `HomeActivity` (`ActivityManager::goHome` opens the Library) and
   the list reader menu. Old settings files still load: unknown keys are
-  ignored. Browse files is a top-level row of Settings (folder icon, after the
+  ignored. The Reader section is gone from Settings: all its rows were hidden on the device, and the
+  last visible one, Clear reading cache, moved to System (`SettingsSection::General`). Settings
+  now has System, Display, Controls, Library and Connectivity. Browse files is a top-level row of Settings (folder icon, after the
   sections; the only way in on touch). It opens the file browser as a child of
   Settings (`closeToCaller`), so Back at the root returns to Settings. The
   breadcrumb header draws the Figma back box at x=8 and the path from x=52
