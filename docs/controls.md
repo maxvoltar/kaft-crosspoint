@@ -3,9 +3,8 @@
 Open **Settings → Controls** to configure buttons and touch input. The available
 options depend on the device.
 
-- **Home button gestures** opens the existing gesture assignments.
 - **Power button** contains **Short click** and **Double click**.
-- **Button mapping** contains **Side buttons** (what the upper and lower page buttons do, written out in full), **Orient side buttons**, and on the Metalio E-Ink 4 Plus the shortcut button's tap, double tap and long press actions.
+- **Button mapping** shows the device with a number on each button and one row per button: **Shortcut** (tap, double tap and long press actions; Metalio E-Ink 4 Plus), **Volume** (opens **Volume buttons**: **Side buttons**, written out in full, **Orient side buttons** and page turn long press), **Power** (fixed, shown locked) and **Home** (tap, double tap and long press actions).
 - **Taps and gestures** contains **Touch controls while reading** and the page/menu gestures.
 - **Haptic feedback** (devices with a vibration motor) contains the haptic mode (On touch, On touch + page turn, Off) and, while it is on, **Haptic intensity**. It applies to taps everywhere; swipes never vibrate.
 
@@ -18,7 +17,7 @@ its assigned action. Set Double click to **Ignore** to remove this wait.
 Reader actions such as page turn and footnotes apply while reading. Sleep,
 screen refresh, Confirm, and the frontlight retain their usual behavior.
 
-On X4 Pro, set **Home button gestures → Tap → Browse Files** to return from
+On X4 Pro, set **Button mapping → Home → Tap → Browse Files** to return from
 a reading page to the folder containing the current book. You can also assign
 Browse Files to Double Tap or Long Press. These assignments apply while reading;
 the default Tap action remains Home. Set Double Tap to Ignore if you want a

@@ -19,7 +19,7 @@
 #include "ClearCacheActivity.h"
 #include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
-#include "HomeButtonSettingsActivity.h"
+#include "ButtonMappingActivity.h"
 #include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
 #include "LanguageSelectActivity.h"
@@ -99,14 +99,15 @@ bool belongsToControlsGroup(const SettingInfo& setting, ControlsGroup group) {
       return power || field == &CrossPointSettings::pwrBtnFootnoteBack;
     case ControlsGroup::Side:
       return shared || field == &CrossPointSettings::sideButtonLayout ||
-             field == &CrossPointSettings::sideButtonFollowOrientation || shortcut_button::isSetting(field);
+             field == &CrossPointSettings::sideButtonFollowOrientation;
     case ControlsGroup::Touch:
       return field == &CrossPointSettings::touchReaderControls || field == &CrossPointSettings::pageTurnGesture ||
              field == &CrossPointSettings::previousPageGesture;
     case ControlsGroup::Haptic:
       return field == &CrossPointSettings::vibration || field == &CrossPointSettings::hapticIntensity;
     case ControlsGroup::Root:
-      return !belongsToControlsGroup(setting, ControlsGroup::Power) &&
+      // The shortcut key's gestures live on its own screen under Button mapping.
+      return !shortcut_button::isSetting(field) && !belongsToControlsGroup(setting, ControlsGroup::Power) &&
              !belongsToControlsGroup(setting, ControlsGroup::Side) &&
              !belongsToControlsGroup(setting, ControlsGroup::Touch) &&
              !belongsToControlsGroup(setting, ControlsGroup::Haptic);
@@ -147,9 +148,6 @@ void SettingsActivity::rebuildSettings() {
   addAction(SettingsSection::General, StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts);
   if (section == SettingsSection::Controls) {
     if (controlsGroup == ControlsGroup::Root) {
-      if (BoardConfig::hasHomeKey()) {
-        addAction(section, StrId::STR_HOME_BUTTON, SettingAction::HomeButton);
-      }
       const auto addGroup = [&](ControlsGroup group, StrId title, SettingAction action) {
         if (std::any_of(all.begin(), all.end(),
                         [&](const SettingInfo& setting) {
@@ -244,7 +242,7 @@ const char* SettingsActivity::headerTitle() const {
     case ControlsGroup::Power:
       return tr(STR_POWER_BUTTON);
     case ControlsGroup::Side:
-      return tr(STR_BUTTON_MAPPING);
+      return tr(STR_VOLUME_BUTTONS);
     case ControlsGroup::Touch:
       return tr(STR_TAPS_AND_GESTURES);
     case ControlsGroup::Haptic:
@@ -340,17 +338,23 @@ void SettingsActivity::toggleSelectedSetting() {
     auto resultHandler = [this](const ActivityResult&) { SETTINGS.saveToFile(); };
 
     switch (setting.action) {
+      case SettingAction::ControlsSide: {
+        // Button mapping: the device drawing and one row per button.
+        auto activity = makeUniqueNoThrow<ButtonMappingActivity>(renderer, mappedInput);
+        if (!activity) {
+          LOG_ERR("SET", "OOM: Button mapping");
+          return;
+        }
+        startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+        return;
+      }
       case SettingAction::ControlsPower:
-      case SettingAction::ControlsSide:
       case SettingAction::ControlsTouch:
       case SettingAction::ControlsHaptic: {
         ControlsGroup group = ControlsGroup::Root;
         switch (setting.action) {
           case SettingAction::ControlsPower:
             group = ControlsGroup::Power;
-            break;
-          case SettingAction::ControlsSide:
-            group = ControlsGroup::Side;
             break;
           case SettingAction::ControlsTouch:
             group = ControlsGroup::Touch;
@@ -359,22 +363,12 @@ void SettingsActivity::toggleSelectedSetting() {
             group = ControlsGroup::Haptic;
             break;
           default:
-            break;  // Only the four group actions reach this branch.
+            break;  // Only the three group actions reach this branch.
         }
         // The activity stack owns the child until Back returns to this menu.
         auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, SettingsSection::Controls, group);
         if (!activity) {
           LOG_ERR("SET", "OOM: Controls settings (%u bytes)", static_cast<unsigned>(sizeof(SettingsActivity)));
-          return;
-        }
-        startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
-        return;
-      }
-      case SettingAction::HomeButton: {
-        // Activities must outlive this call and are owned by the activity stack.
-        auto activity = makeUniqueNoThrow<HomeButtonSettingsActivity>(renderer, mappedInput);
-        if (!activity) {
-          LOG_ERR("SET", "OOM: Home button settings");
           return;
         }
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });

@@ -9,6 +9,9 @@
 #include "components/MaskIcon.h"
 #include "components/icons/kaftIcons.h"
 #include "UiFontIds.h"
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#include "components/icons/buttonDeviceArt.h"
+#endif
 #include "fontIds.h"
 
 namespace {
@@ -51,6 +54,14 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_lock;
     case UIIcon::Next:
       return &icon_k_play;
+    case UIIcon::Badge1:
+      return &icon_k_badge1;
+    case UIIcon::Badge2:
+      return &icon_k_badge2;
+    case UIIcon::Badge3:
+      return &icon_k_badge3;
+    case UIIcon::Badge4:
+      return &icon_k_badge4;
     default:  // files of any kind
       return &icon_k_book;
   }
@@ -61,7 +72,8 @@ const MaskArt* iconArt(const UIIcon icon) {
 // own Figma colors.
 bool ownColors(const UIIcon icon) {
   return icon == UIIcon::WifiSignal100 || icon == UIIcon::WifiSignal66 || icon == UIIcon::WifiSignal33 ||
-         icon == UIIcon::Lock || icon == UIIcon::Next;
+         icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::Badge1 || icon == UIIcon::Badge2 ||
+         icon == UIIcon::Badge3 || icon == UIIcon::Badge4;
 }
 
 void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y,
@@ -188,7 +200,12 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
       y += D(r, DESC_LINE);
     }
   } else {
-    drawFit(r, textX, row.y + (body - lineH) / 2, spec.title, textRight - textX, BOLD);
+    const int titleY = row.y + (body - lineH) / 2;
+    drawFit(r, textX, titleY, spec.title, textRight - textX, BOLD);
+#if CROSSPOINT_GRAY_UI
+    // A muted row's title takes the value's gray.
+    if (spec.muted) r.tintGray(textX, titleY, std::min(textRight - textX, r.getTextWidth(FONT, spec.title, BOLD)), lineH, VALUE_LEVEL);
+#endif
   }
 
   if (revealWidth > 0) {
@@ -201,3 +218,40 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 
   kaftGrayFill(r, row.x, row.y + body, row.width, divider, DIVIDER_LEVEL);
 }
+
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+// Button mapping (Figma "Button mapping"): the device drawing (123.4 x 205.6 design px) with a badge by
+// each button, centred in `area`, then the 1 design px divider above the rows at the bottom of `area`.
+// The drawing scales to fill the area (within the width); the badges keep their size and stay at the
+// same gap from the art, at the same fraction of its height, so they follow the buttons.
+void KaftTheme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
+  const float k = static_cast<float>(D(r, 1000)) / 1000.0f;  // logical px per design px
+  const auto L = [k](const float px) { return static_cast<int>(lroundf(px * k)); };
+  constexpr float ART_W = 123.4f, ART_H = 205.6f;
+  constexpr float PAD_Y = 41.7f;        // art to the area edge at the design's natural size
+  constexpr float LEFT_EXTRA = 33.5f;   // badge 4: width plus gap, left of the art
+  constexpr float RIGHT_EXTRA = 31.1f;  // badges 1 to 3: gap plus width, right of the art
+  constexpr float SIDE_PAD = 16.0f;
+  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), DIVIDER_LEVEL);
+  const float availH = static_cast<float>(area.height - D(r, 1));
+  float f = (availH / k - 2 * PAD_Y) / ART_H;
+  const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - LEFT_EXTRA - RIGHT_EXTRA) / ART_W;
+  if (fWidth < f) f = fWidth;
+  if (f <= 0.2f) return;
+  const int artW = L(ART_W * f);
+  const int artH = L(ART_H * f);
+  const int blockW = artW + L(LEFT_EXTRA + RIGHT_EXTRA);
+  const int artX = area.x + (area.width - blockW) / 2 + L(LEFT_EXTRA);
+  const int artY = area.y + (static_cast<int>(availH) - artH) / 2;
+  drawMaskIcon(r, kButtonDeviceMask, BUTTON_DEVICE_W, BUTTON_DEVICE_H, true, artX, artY, artW, artH);
+  const int size = D(r, ICON);
+  const auto badgeY = [&](const float fraction) { return artY + static_cast<int>(lroundf(fraction * artH)) - size / 2; };
+  const int rightX = artX + artW + L(7.1f);
+  drawMaskArt(r, icon_k_deviceBadge1, KAFT_ICON_SRC, rightX, badgeY(0.235f), size);
+  drawMaskArt(r, icon_k_deviceBadge2, KAFT_ICON_SRC, rightX, badgeY(0.459f), size);
+  drawMaskArt(r, icon_k_badge3, KAFT_ICON_SRC, rightX, badgeY(0.658f), size);
+  drawMaskArt(r, icon_k_deviceBadge4, KAFT_ICON_SRC, artX - L(9.5f) - size, badgeY(0.930f), size);
+}
+#else
+void KaftTheme::drawButtonDevice(const GfxRenderer&, const Rect&) const {}  // the art is for the 4 Plus only
+#endif

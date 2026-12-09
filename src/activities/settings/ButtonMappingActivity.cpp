@@ -1,0 +1,142 @@
+#include "ButtonMappingActivity.h"
+
+#include <BoardConfig.h>
+#include <Logging.h>
+#include <Memory.h>
+
+#include <memory>
+#include <utility>
+
+#include "CrossPointSettings.h"
+#include "ButtonOptionsActivity.h"
+#include "components/UITheme.h"
+
+namespace fui = freeink::ui;
+
+namespace {
+const char* actionLabel(const uint8_t CrossPointSettings::* field) {
+  const uint8_t value = SETTINGS.*field;
+  return I18N.get(home_button::ACTION_LABELS[value < static_cast<uint8_t>(HomeButtonAction::Count) ? value : 0]);
+}
+
+// The side keys' layout only changes page turning in the reader; menus always use up/down.
+StrId volumeValue() {
+  switch (SETTINGS.sideButtonLayout) {
+    case CrossPointSettings::NEXT_PREV:
+      return StrId::STR_VOLUME_NEXT_PREV;
+    case CrossPointSettings::SIDE_BUTTONS_DISABLED:
+      return StrId::STR_VOLUME_MENUS_ONLY;
+    case CrossPointSettings::NEXT_NEXT:
+      return StrId::STR_VOLUME_NEXT_NEXT;
+    case CrossPointSettings::PREV_PREV:
+      return StrId::STR_VOLUME_PREV_PREV;
+    default:
+      return StrId::STR_VOLUME_PREV_NEXT;
+  }
+}
+}  // namespace
+
+ButtonMappingActivity::ButtonMappingActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+    : UiListActivity("ButtonMapping", renderer, mappedInput) {
+  // The numbers follow the device drawing: 1 shortcut, 2 volume, 3 power, 4 home.
+  if (BoardConfig::isMetalioEInk4Plus()) buttons_[rowCount_++] = Button::Shortcut;
+  buttons_[rowCount_++] = Button::Volume;
+  buttons_[rowCount_++] = Button::Power;
+  if (BoardConfig::hasHomeKey()) buttons_[rowCount_++] = Button::Home;
+}
+
+UIIcon ButtonMappingActivity::badge(const Button button) {
+  switch (button) {
+    case Button::Shortcut:
+      return UIIcon::Badge1;
+    case Button::Volume:
+      return UIIcon::Badge2;
+    case Button::Power:
+      return UIIcon::Badge3;
+    case Button::Home:
+      return UIIcon::Badge4;
+  }
+  return UIIcon::None;
+}
+
+// Values follow the settings, so rows are rebuilt on every build (render task, under the lock).
+void ButtonMappingActivity::rebuildRows() {
+  for (int i = 0; i < rowCount_; ++i) {
+    auto& item = rows_[i];
+    item = fui::ListItem{};
+    item.actionValue = static_cast<int16_t>(i);
+    switch (buttons_[i]) {
+      case Button::Shortcut:
+        item.label = tr(STR_BTN_SHORTCUT);
+        values_[i] = std::string("1x ") + actionLabel(shortcut_button::FIELDS[0]);
+        break;
+      case Button::Volume:
+        item.label = tr(STR_BTN_VOLUME);
+        values_[i] = I18N.get(volumeValue());
+        break;
+      case Button::Power:
+        item.label = tr(STR_BTN_POWER);
+        values_[i] = tr(STR_BTN_POWER_VALUE);
+        item.enabled = false;  // fixed: the design shows it locked
+        break;
+      case Button::Home:
+        item.label = tr(STR_BTN_HOME);
+        values_[i] = std::string(actionLabel(home_button::FIELDS[0])) + "/" + actionLabel(home_button::FIELDS[2]);
+        break;
+    }
+    item.value = values_[i].c_str();
+  }
+}
+
+void ButtonMappingActivity::activateIndex(const int index) {
+  if (index < 0 || index >= rowCount_ || buttons_[index] == Button::Power) return;
+  app.clearTapFlash();
+  nav.selected = index;
+  std::unique_ptr<Activity> activity;
+  switch (buttons_[index]) {
+    case Button::Shortcut:
+      activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::Shortcut);
+      break;
+    case Button::Home:
+      activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::Home);
+      break;
+    case Button::Volume:
+      activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::Volume);
+      break;
+    case Button::Power:
+      return;
+  }
+  if (!activity) {
+    LOG_ERR("SET", "OOM: Button mapping child");
+    return;
+  }
+  startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+}
+
+void ButtonMappingActivity::buildScreen(UiScreen& screen) {
+  rebuildRows();
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  screen.setContentMarginFromScreen(
+      fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
+                  static_cast<int16_t>(listBottomInset()), 0});
+  // The rows sit at the bottom as in the design; the drawing and its divider take the space above them.
+  if (GUI.hasRowList() && BoardConfig::isMetalioEInk4Plus()) {
+    constexpr int SLACK = 3;  // keeps the last row clear of rounding
+    const int art = screen.body().height - rowCount_ * GUI.rowListMinHeight(renderer) - SLACK;
+    if (art > 0) {
+      const fui::Rect band = screen.takeTop(static_cast<int16_t>(art));
+      GUI.drawButtonDevice(renderer, Rect{band.x, band.y, band.width, band.height});
+    }
+  }
+  fui::ListProps props;
+  const bool themed = prepareThemedRows(props);
+  props.items = rows_;
+  props.count = static_cast<uint16_t>(rowCount_);
+  props.action = ACTION_ROW;
+  props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
+  props.valueInset = 8;
+  props.labelText = screen.theme().smallText;
+  props.labelText.maxLines = 2;
+  syncListViewport(screen, props);
+  drawRows(screen, props, themed);
+}

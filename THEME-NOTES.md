@@ -262,9 +262,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   turning (Tap targets, Next/Previous page gestures, Page turn long press, which
   acts on held buttons and held taps alike, and Auto page turn), with its option
   sheets. The buttons act everywhere, so their mapping lives in Settings >
-  Controls > Button mapping (Side buttons written out in full, Orient side
-  buttons, and on the 4 Plus the Shortcut button's tap / double tap / long press
-  actions). Haptic feedback lives
+  Controls > Button mapping (see below). Haptic feedback lives
   in Settings > Controls > Haptic feedback (it applies everywhere), not in the
   reader menu. More actions holds only the three
   action tiles. The main menu, Navigation, Go to %, More actions, the
@@ -346,6 +344,33 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   opens the Library (no menu Home), and the reader menu is always the sheet
   (it needs a screen-sized buffer); a saved "Show reader menu: Off" now behaves
   as Tap. Kaft is only supported on the Metalio.
+
+### Button mapping (Settings > Controls)
+
+Figma "Button mapping" (node 308:68959, Metalio 4 Plus frame only; the device art is compiled in for that board only). Code:
+`ButtonMappingActivity` (`src/activities/settings/`). A device drawing with a
+numbered badge by each button, then one row per button: 1 Shortcut
+(`1x` + its tap action), 2 Volume (shows the shared Side buttons layout), 3 Power
+(locked, gray, not tappable), 4 Home (tap action / long press action). The
+design's Home row shows "3"; it is built as 4 to match the badge on the drawing.
+"1x" in the Shortcut value is a symbol, not translated. Other themes get the rows without art. Rows open `ButtonOptionsActivity` (one class, `Kind` Shortcut / Home / Volume): Kaft list rows
+(bold title, current value at the right, optional description) in the reader menu's style; a row with
+choices opens the Kaft option sheet, an on/off row flips on tap and shows On / Off. Shortcut and Home:
+Tap, Double tap, Long press. Volume ("Volume buttons"): Side buttons (value in short form, sheet in full),
+Orient side buttons (with a description), Page turn long press. The Home gestures row is gone from the
+Controls root: the Home row here is the way in. The side keys are one shared setting, and the front
+Previous/Next keys follow them, so there is one Volume row. Menus always use up/down on the side keys;
+the layout only changes page turning in the reader, so "Disabled" shows as "Up/down" in the mapping row.
+The drawing scales to the free space and the badges keep their size, at the same gap and the same
+fraction of the drawing's height, so they follow the buttons; a 1 design px divider sits above the rows.
+A tap on the header back button vibrates (`MappedInputManager::wasHeaderBackTap`, checked in
+`ActivityManager::loop`). Art: `assets/kaft/icons/button-device.svg`,
+`badge-*.svg`, `device-badge-*.svg` (Figma exports, node ids in the design),
+generated into `buttonDeviceArt.h` and `kaftIcons.h` by `make_screen_art.py`.
+Theme hook `BaseTheme::drawButtonDevice` (Kaft: `KaftList.cpp`) draws the art at
+the design offsets; `ListRowSpec::muted` and `UiListActivity::rowTrailingIcon/rowMuted`
+carry the locked Power row. The art sits above the rows, which are bottom-aligned
+as in the design.
 
 ## Tools this needs
 

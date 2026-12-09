@@ -171,6 +171,9 @@ void ActivityManager::loop() {
       return;
     }
 
+    // The header back button is not an interactive UI element, so its tap vibrates here.
+    if (mappedInput.hasTouch() && mappedInput.wasHeaderBackTap()) haptic_feedback::touchAction();
+
     // Bottom tab bar (touch themes): a tap on another tab replaces the whole
     // stack with that screen; a tap on the current tab does nothing. Only while
     // the last frame drew the bar: popups and menus draw none.

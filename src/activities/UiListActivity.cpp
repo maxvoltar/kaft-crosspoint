@@ -260,6 +260,8 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, con
   }
   ThemedRowOptions options;
   options.icon = [this](const int index) { return rowIcon(index); };
+  options.trailingIcon = [this](const int index) { return rowTrailingIcon(index); };
+  options.muted = [this](const int index) { return rowMuted(index); };
   options.subtitleLines = rowSubtitleLines();
   options.partialRow = themedPartialRow();
   drawThemedRowList(screen, renderer, props, options);

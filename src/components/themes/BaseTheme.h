@@ -158,7 +158,11 @@ enum UIIcon {
   WifiSignal66,
   WifiSignal33,
   Lock,  // trailing mark of an encrypted network
-  Next   // trailing right-pointing triangle
+  Next,  // trailing right-pointing triangle
+  Badge1,  // Button mapping: numbered badge of a row
+  Badge2,
+  Badge3,  // the locked power key (drawn in the secondary gray)
+  Badge4
 };
 
 // Default theme implementation (Classic Theme)
@@ -533,6 +537,7 @@ class BaseTheme {
     uint8_t descriptionLines = 2;       // wrap limit; 1 truncates instead
     UIIcon trailingIcon = UIIcon::None;  // right edge, before the value (e.g. a lock)
     bool valueMedium = false;            // value in Figma label/medium (UI_VALUE_FONT_ID)
+    bool muted = false;                  // title and value in the secondary gray (a fixed, locked row)
   };
   virtual bool hasRowList() const { return false; }
   virtual int rowListMinHeight(const GfxRenderer&) const { return 0; }
@@ -545,6 +550,8 @@ class BaseTheme {
   // `row` includes the heading band, if any.
   virtual void drawRowListRow(const GfxRenderer&, const Rect& /*row*/, const ListRowSpec&, bool /*highlight*/,
                               int /*revealWidth*/) const {}
+  // Button mapping: the device drawing with its numbered badges, centred in `area`.
+  virtual void drawButtonDevice(const GfxRenderer&, const Rect& /*area*/) const {}
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;

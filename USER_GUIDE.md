@@ -276,10 +276,10 @@ Text settings (font, size, weight, spacing, margins, alignment, hyphenation, Foc
 
 #### 3.6.3 Controls
 
-Controls are grouped into Home button gestures, Power button,
+Controls are grouped into Power button,
 Button mapping, Taps and gestures, and Haptic feedback where supported by the device.
 
-- **Button mapping**: **Side buttons** sets what the upper and lower page buttons do ("Previous page / Next page" (default), "Next page / Previous page", "Next page / Next page", "Previous page / Previous page", or "Disabled"); **Orient side buttons** (see below); and on the Metalio E-Ink 4 Plus the **Shortcut button tap**, **double tap** and **long press** actions.
+- **Button mapping**: a drawing of the device with a number on each button, and one row per button. **Shortcut** (Metalio E-Ink 4 Plus) opens its **tap**, **double tap** and **long press** actions. **Power** is fixed and shown locked. **Home** opens its gestures. **Volume** opens **Volume buttons**, where **Side buttons** sets what the upper and lower page buttons do ("Previous page / Next page" (default), "Next page / Previous page", "Next page / Next page", "Previous page / Previous page", or "Disabled"); and **Orient side buttons** (see below).
 
 - **Haptic feedback** (devices with a vibration motor, such as the Metalio E-Ink 4 Plus): choose "On touch" (a short buzz when a tap is accepted, anywhere in the device), "On touch + page turn" (also when a page key is pressed), or "Off". **Haptic intensity** (Low, Medium, High) appears while haptic feedback is on. Swipes never vibrate. See the
 [Controls guide](docs/controls.md) for the menu hierarchy and X4 Pro double-click actions.
@@ -289,7 +289,7 @@ Button mapping, Taps and gestures, and Haptic feedback where supported by the de
 - **Orient Side Buttons**: Available on all supported devices with side page buttons, including touch and button-only devices. Reverse the reader's selected **Layout (reader only)** in both landscape modes when enabled. Normal portrait always keeps the selected layout, and upside-down portrait always reverses it, whether this option is on or off. Layouts that give both buttons the same action, or disable them, are unchanged. This option is off by default, including when upgrading from a version without it. Existing saved choices are preserved.
 
 - **Page turn long press**: Set the action for a long press of a page-turn button.
-  Open **Settings → Controls → Side buttons** on supported devices (on Kaft: the reader menu, **Advanced settings → Page turning → Page turn long press**):
+  Open **Settings → Controls → Side buttons** on supported devices (on Kaft: **Settings → Controls → Button mapping → Volume**) (on Kaft: the reader menu, **Advanced settings → Page turning → Page turn long press**):
 
   - "Off" (default) - No special long-press action.
   - "Chapter Skip" - In EPUBs, hold Next to open the next chapter or Previous to return to the chapter start. At the chapter start, hold Previous to open the previous chapter.
