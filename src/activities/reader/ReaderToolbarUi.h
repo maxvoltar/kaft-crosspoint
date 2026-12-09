@@ -128,15 +128,15 @@ class ReaderToolbarUi : public UiAppHost {
   // Id of the focused item, 0 if none.
   int cursorId() const;
 
-  // Paging for sheets over the page: such a sheet is at most kMaxSheetPercent
-  // of the screen height (kMaxSheetPercentLandscape when wider than tall). rowBudget() is the height left for its rows (below
-  // the back header, above the bezel inset and, with a pager, the pager row);
-  // rowHeight() is the height buildSheet() gives a row item.
+  // Paging for sub-sheets: a sheet is at most kMaxSheetPercent of the screen
+  // height (kMaxSheetPercentLandscape when wider than tall). rowBudget() is the
+  // height left for its rows (below the back header, above the bezel inset and,
+  // with a pager, the pager row); rowHeight() is the height buildSheet() gives a row item.
   static constexpr int kMaxSheetPercent = 60;
   static constexpr int kMaxSheetPercentLandscape = 80;
-  static int rowBudget(const GfxRenderer& renderer, bool withPager);
-  // Row space of a sub-sheet under the header band (main menu style): the screen below
-  // the band, less the sheet's top chrome, the bezel inset and, with a pager, the pager row.
+  static int rowBudget(const GfxRenderer& renderer, bool withPager, bool overPage = true);
+  // Row space of a sub-sheet under the header band (main menu style): the same cap,
+  // and never more than the screen below the band.
   static int bandRowBudget(const GfxRenderer& renderer, bool withPager);
   // Top of a sub-sheet's first item: top padding (plus the top rule over the page) and the back header.
   static int subSheetTop(const GfxRenderer& renderer, bool overPage);

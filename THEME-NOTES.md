@@ -228,13 +228,31 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (`EpubReaderMenuActivity` was a list screen; only its action enum remains)
   are removed. The main sheet
   tiles and sub-sheets are in `ReaderToolbarUi` and `kaft/KaftReaderMenu.cpp`.
-  Font, Spacing & layout and Advanced settings (`Sheet::overPage`) have
+  Rule (owner): a sheet whose changes you need to see on the page shows the
+  live book; every other sheet gets the header band and the dim. So the pickers
+  that change how the page looks (font, font size, font weight, orientation,
+  line height, word and letter spacing, paragraph indentation, text alignment,
+  screen margin, publisher fonts, image display) and the Font sheet itself
+  (Font, Font size, Font weight, Text anti-aliasing, Focus reading) are sheets
+  over the live book
+  (`Sheet::overPage`, `EpubReaderActivity::isTextSheet`); the Status bar
+  screens are a full-screen panel with the real status bar as their preview.
+  The live sheets have
   no header band and no dim: the book stays fully visible above the sheet, so
-  each change is seen on the real page. Such a sheet is at most 60% of the
-  screen height in portrait, 80% in landscape (`ReaderToolbarUi::kMaxSheetPercent*`,
-  `rowBudget`/`rowHeight`); rows that don't fit, counted by their real height,
-  go to the next page with the bottom pager, never a scroll (`pagedRows` in
-  `EpubReaderActivity::buildMenuSheet`). Pickers open on their choice's page.
+  each change is seen on the real page. Every sub-sheet, live or dimmed, is at
+  most 60% of the screen height in portrait, 80% in landscape
+  (`ReaderToolbarUi::kMaxSheetPercent*`, `rowBudget`/`rowHeight`); a dimmed
+  sheet also stays below the header band (`bandRowBudget`). Rows that don't
+  fit, counted by their real height, go to the next page with the bottom pager,
+  never a scroll, and spread evenly over the fewest pages (`pagedRows` in
+  `EpubReaderActivity::buildMenuSheet` finds the lowest page height that still
+  needs no more pages). The main menu and More actions don't page. Pickers open
+  on their choice's page.
+  A row or tile that opens a sheet and has no value of its own shows how many
+  rows that sheet has now ("5 options", `STR_N_OPTIONS`/`STR_ONE_OPTION`):
+  Spacing & layout and Advanced settings in the main menu, Page turning in
+  Advanced settings. The counts come from the same row lists the sheets build
+  (`advancedRows`, `pageTurningRows`, `kSpacingRows`), so hidden rows aren't counted.
   Font > Font (the family picker) is one of them: a radio list of the built-in font (Kaft
   mark) and the SD families, "Variable" when the font file has an `fvar` table
   (`SdCardFontFamilyInfo::variable`, read at scan). A tap re-lays out the book.
@@ -249,9 +267,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   actions). Haptic feedback lives
   in Settings > Controls > Haptic feedback (it applies everywhere), not in the
   reader menu. More actions holds only the three
-  action tiles. Page turning and its
-  sheets use the main menu's look (even though Advanced settings shows the live book) (header band, dimmed book) and its sizing: they
-  page only when rows don't fit below the band (`bandRowBudget`).
+  action tiles. The main menu, Navigation, Go to %, More actions, the
+  list sheets Spacing & layout and Advanced settings, Dictionary, Page
+  turning and its sheets (incl. Auto page turn) use the main menu's look (header
+  band, dimmed book), with the same height cap as the live sheets.
   A child row (`Item::child`: Publisher fonts under Embedded style, Chapter
   markers under the Book progress bar) has a 24 px arrow icon and its label and
   description at x = 52. A segmented control block is 16 px left/right and 12 px

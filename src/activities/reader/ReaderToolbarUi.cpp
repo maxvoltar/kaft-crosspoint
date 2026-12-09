@@ -128,11 +128,11 @@ void ReaderToolbarUi::screenFn(UiScreen& screen, void* user) {
   static_cast<ReaderToolbarUi*>(user)->buildSheet(screen);
 }
 
-int ReaderToolbarUi::rowBudget(const GfxRenderer& r, const bool withPager) {
+int ReaderToolbarUi::rowBudget(const GfxRenderer& r, const bool withPager, const bool overPage) {
   int t = 0, rt = 0, b = 0, l = 0;
   r.getOrientedViewableTRBL(&t, &rt, &b, &l);
-  // Same chrome as buildSheet() for an overPage sub-sheet.
-  const int chrome = subSheetTop(r, true) + std::max(0, b) + (withPager ? kaftReaderRowHeight(r) : 0);
+  // Same chrome as buildSheet() for a sub-sheet.
+  const int chrome = subSheetTop(r, overPage) + std::max(0, b) + (withPager ? kaftReaderRowHeight(r) : 0);
   const bool landscape = r.getScreenWidth() > r.getScreenHeight();
   return r.getScreenHeight() * (landscape ? kMaxSheetPercentLandscape : kMaxSheetPercent) / 100 - chrome;
 }
@@ -140,8 +140,9 @@ int ReaderToolbarUi::rowBudget(const GfxRenderer& r, const bool withPager) {
 int ReaderToolbarUi::bandRowBudget(const GfxRenderer& r, const bool withPager) {
   int t = 0, rt = 0, b = 0, l = 0;
   r.getOrientedViewableTRBL(&t, &rt, &b, &l);
-  return r.getScreenHeight() - px(r, HEADER_H) - subSheetTop(r, false) - std::max(0, b) -
-         (withPager ? kaftReaderRowHeight(r) : 0);
+  const int belowBand = r.getScreenHeight() - px(r, HEADER_H) - subSheetTop(r, false) - std::max(0, b) -
+                        (withPager ? kaftReaderRowHeight(r) : 0);
+  return std::min(belowBand, rowBudget(r, withPager, false));
 }
 
 int ReaderToolbarUi::subSheetTop(const GfxRenderer& r, const bool overPage) {

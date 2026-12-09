@@ -25,12 +25,19 @@ control does not help someone read, it should not be there.**
   a swipe down; there is no Cancel row. The selection cursor stays hidden
   until a button is pressed.
 - **Pages, not scrolling.** E-ink redraws slowly, so long content turns pages
-  instead of scrolling. Swipe gestures are fine. A reader settings sheet that
-  keeps the book visible is at most 60% of the screen height in portrait
-  and 80% in landscape; rows that don't fit go to the next page with the bottom pager.
+  instead of scrolling. Swipe gestures are fine. A reader menu sheet is at most
+  60% of the screen height in portrait and 80% in landscape; rows that don't
+  fit go to the next page with the bottom pager, spread evenly over the fewest
+  pages.
 - **The book stays visible.** Reader settings sit over the book, and the book
   updates live as a setting changes, so the reader sees the result, not a
   preview.
+- **Preview only where it helps.** A reader menu sheet whose changes you need to
+  see on the page (the pickers that change how the text looks, and the Font
+  sheet) shows the live,
+  undimmed book with no header. Every other sheet (lists, navigation, actions,
+  page turning, dictionary) shows the status row, the menu header and the dimmed
+  book.
 - **Real type.** Text uses TrueType: the built-in Allo typeface or any `.ttf`
   or `.otf` on the memory card, including variable fonts. Do not add bitmap
   fonts or `.cpfont` paths for Kaft features.

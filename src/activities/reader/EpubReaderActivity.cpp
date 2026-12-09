@@ -3013,11 +3013,13 @@ bool syncAvailable() {
 // The Bluetooth row shows once a page turner is paired and the radio is built in.
 }  // namespace
 
+// Kaft rule: a sheet whose changes you need to see on the page shows the live,
+// undimmed book (no header); every other sheet gets the header band and the dim.
+// So the pickers that change how the page looks are live, and so is the Font sheet
+// (its toggles change the page); Spacing & layout and Advanced are not.
 bool EpubReaderActivity::isTextSheet(const Overlay o) {
   switch (o) {
     case Overlay::Typography:
-    case Overlay::Spacing:
-    case Overlay::Advanced:
     case Overlay::Font:
     case Overlay::FontSize:
     case Overlay::FontWeight:
@@ -3030,7 +3032,6 @@ bool EpubReaderActivity::isTextSheet(const Overlay o) {
     case Overlay::Margin:
     case Overlay::Publisher:
     case Overlay::ImageDisplay:
-    case Overlay::Dictionary:
     case Overlay::StatusBar:
     case Overlay::StatusBarOption:
       return true;
@@ -3396,6 +3397,41 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     t.sub = std::move(sub);
     t.icon = icon;
   };
+  // Visible rows of the Advanced settings and Page turning sheets, in order; also counted
+  // for the "N options" value of the rows that open them.
+  const auto advancedRows = [](int (&rows)[6]) {
+    int n = 0;
+    rows[n++] = ID_STATUS_BAR;
+    rows[n++] = ID_PAGE_TURNING;
+    rows[n++] = ID_EMBEDDED;
+#if CROSSPOINT_VECTOR_FONTS
+    // Publisher fonts only apply with the book's styles on; the saved value is kept while hidden.
+    if (SETTINGS.embeddedStyle != 0) rows[n++] = ID_PUBLISHER;
+#endif
+    rows[n++] = ID_IMAGE_DISPLAY;
+    rows[n++] = ID_DICTIONARY;
+    return n;
+  };
+  const auto pageTurningRows = [](int (&rows)[5]) {
+    int n = 0;
+    if (BoardConfig::hasTouch()) {  // the touch rows are left off other boards
+      rows[n++] = ID_TAP_TARGETS;
+      rows[n++] = ID_PAGE_TURN_OPTION + 0;
+      rows[n++] = ID_PAGE_TURN_OPTION + 1;
+    }
+    // Page turn long press stays here: it acts on held page buttons and held taps alike.
+    rows[n++] = ID_PAGE_TURN_OPTION + 2;
+    rows[n++] = ID_AUTO_TURN;
+    return n;
+  };
+  constexpr int kSpacingRows = 9;
+  // Value of a row or tile that opens a sheet and has no value of its own.
+  const auto optionCount = [](const int n) {
+    if (n == 1) return std::string(I18N.get(StrId::STR_ONE_OPTION));
+    char text[32];
+    snprintf(text, sizeof(text), I18N.get(StrId::STR_N_OPTIONS), n);
+    return std::string(text);
+  };
   const auto row = [&sheet](const Kind kind, const int id, const StrId label, std::string value = {},
                             const bool on = false) -> ReaderToolbarUi::Item& {
     auto& r = sheet.add(kind, id);
@@ -3410,14 +3446,14 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     sheet.title = I18N.get(title);
     sheet.add(Kind::Back, ID_BACK);
   };
-  // Rows of a sheet over the page, split into pages so the sheet stays within
-  // 60% of the screen height; a pager joins when they don't all fit. fill(item, i)
-  // sets row i (kind, id, texts); rows are measured through a scratch item, since
+  // Rows of a sub-sheet, split into pages so the sheet stays within its height cap:
+  // when they don't all fit, a pager joins and the rows spread evenly over the
+  // fewest pages. fill(item, i) sets row i (kind, id, texts); rows are measured through a scratch item, since
   // a sheet holds only the rows it shows. focus = row whose page opens when page < 0.
   // Radio rows (pickers) all have the row height, so they skip the measuring.
   int fullReserve = -1;  // >= 0: a full-screen panel with this much of the bottom left to the status bar
-  // Sheets over the live page are capped by height; sheets under the menu's header band
-  // (main menu style, e.g. Page turning) may use all the space below the band.
+  // Every sub-sheet is capped at 60% of the screen (80% in landscape); a sheet under the
+  // menu's header band (main menu style, e.g. Page turning) also stays below the band.
   const auto budgetOf = [&](const bool withPager) {
     if (fullReserve >= 0) return ReaderToolbarUi::fullScreenRowBudget(renderer, fullReserve, withPager);
     return sheet.overPage ? ReaderToolbarUi::rowBudget(renderer, withPager)
@@ -3435,34 +3471,53 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     };
     int total = 0;
     for (int i = 0; i < count; ++i) total += heightOf(i);
-    int start = 0, end = count, pages = 1, shown = 0;
-    if (total > budgetOf(false)) {
-      const int budget = budgetOf(true);
-      pages = 0;
-      int pageStart = 0;
-      int used = 0;
-      int lastStart = 0;
-      bool found = false;
+    // Splits the rows into pages no taller than `limit`, in order, and calls onPage(page, start, end)
+    // for each; returns the page count. A page holds at least one row and stops at the sheet's
+    // item capacity (back item and pager need two).
+    const auto paginate = [&](const int limit, const auto& onPage) {
+      int pages = 0, pageStart = 0, used = 0;
       for (int i = 0; i <= count; ++i) {
         const int h = i < count ? heightOf(i) : 0;
-        // Close the page at the end, or when row i doesn't fit (a page holds at least one row).
-        // A page also stops at the sheet's item capacity (back item and pager need two).
         const bool full = i - pageStart >= ReaderToolbarUi::kMaxItems - 2;
-        if (i == count || (i > pageStart && (used + h > budget || full))) {
-          const bool wanted = page >= 0 ? pages == page : (focus >= pageStart && focus < i);
-          if (wanted && !found) {
-            start = pageStart;
-            end = i;
-            shown = pages;
-            found = true;
-          }
-          lastStart = pageStart;
+        if (i == count || (i > pageStart && (used + h > limit || full))) {
+          onPage(pages, pageStart, i);
           ++pages;
           pageStart = i;
           used = 0;
         }
         used += h;
       }
+      return pages;
+    };
+    int start = 0, end = count, pages = 1, shown = 0;
+    if (total > budgetOf(false)) {
+      const auto ignore = [](int, int, int) {};
+      const int budget = budgetOf(true);
+      const int fewest = paginate(budget, ignore);
+      // Even pages: the lowest page height that still needs no more than the fewest pages.
+      int lo = 1;
+      for (int i = 0; i < count; ++i) lo = std::max(lo, heightOf(i));
+      int hi = std::max(lo, budget);
+      while (lo < hi) {
+        const int mid = (lo + hi) / 2;
+        if (paginate(mid, ignore) <= fewest) {
+          hi = mid;
+        } else {
+          lo = mid + 1;
+        }
+      }
+      bool found = false;
+      int lastStart = 0;
+      pages = paginate(lo, [&](const int p, const int s, const int e) {
+        const bool wanted = page >= 0 ? p == page : (focus >= s && focus < e);
+        if (wanted && !found) {
+          start = s;
+          end = e;
+          shown = p;
+          found = true;
+        }
+        lastStart = s;
+      });
       if (!found) {  // asked past the end: the last page
         start = lastStart;
         end = count;
@@ -3528,8 +3583,11 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     case Overlay::Toolbar:
       tile(ID_NAVIGATION, StrId::STR_NAVIGATION, &icon_k_list, std::to_string(bookPercent) + "%");
       tile(ID_TYPOGRAPHY, StrId::STR_FONT, &icon_k_type, fontFamilyLabel());
-      tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_device);
-      tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_advanced);
+      tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_device, optionCount(kSpacingRows));
+      {
+        int rows[6];
+        tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_advanced, optionCount(advancedRows(rows)));
+      }
       // The action toggles: on a bookmarked page it removes the bookmark.
       tile(ID_ADD_BOOKMARK, currentPageBookmarked ? StrId::STR_REMOVE_BOOKMARK : StrId::STR_ADD_BOOKMARK,
            &icon_k_bookmarks);
@@ -3578,7 +3636,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 #if CROSSPOINT_VECTOR_FONTS
                                      ID_WEIGHT,
 #endif
-                                     ID_FOCUS};
+                                     ID_TEXT_AA, ID_FOCUS};
       pagedRows(static_cast<int>(std::size(kIds)), settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (kIds[i]) {
           case ID_FONT:
@@ -3593,6 +3651,10 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
                    I18N.get(kWeightIds[SETTINGS.readerTextWeight % std::size(kWeightIds)]));
             break;
 #endif
+          case ID_TEXT_AA:
+            setRow(it, Kind::Toggle, ID_TEXT_AA, StrId::STR_TEXT_AA, {}, SETTINGS.textAntiAliasing,
+                   I18N.get(StrId::STR_TEXT_AA_DETAIL));
+            break;
           default:
             setRow(it, Kind::Toggle, ID_FOCUS, StrId::STR_FOCUS_READING, {}, SETTINGS.focusReadingEnabled,
                    I18N.get(StrId::STR_FOCUS_READING_DETAIL));
@@ -3604,7 +3666,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::Spacing:
       back(StrId::STR_SPACING_AND_LAYOUT);
-      pagedRows(9, spacingPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
+      pagedRows(kSpacingRows, spacingPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (i) {
           case 0:
             setRow(it, Kind::Row, ID_ORIENTATION, StrId::STR_ORIENTATION,
@@ -3645,18 +3707,8 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::Advanced: {
       back(StrId::STR_ADVANCED_SETTINGS);
-      // Rows in order. Publisher fonts only apply with the book's styles on; the saved value is kept while hidden.
-      int rows[7];
-      int n = 0;
-      rows[n++] = ID_STATUS_BAR;
-      rows[n++] = ID_PAGE_TURNING;
-      rows[n++] = ID_EMBEDDED;
-#if CROSSPOINT_VECTOR_FONTS
-      if (SETTINGS.embeddedStyle != 0) rows[n++] = ID_PUBLISHER;
-#endif
-      rows[n++] = ID_TEXT_AA;
-      rows[n++] = ID_IMAGE_DISPLAY;
-      rows[n++] = ID_DICTIONARY;
+      int rows[6];
+      const int n = advancedRows(rows);
       pagedRows(n, settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (rows[i]) {
           case ID_EMBEDDED:
@@ -3671,10 +3723,6 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
             it.child = true;  // a property of Embedded style
             break;
 #endif
-          case ID_TEXT_AA:
-            setRow(it, Kind::Toggle, ID_TEXT_AA, StrId::STR_TEXT_AA, {}, SETTINGS.textAntiAliasing,
-                   I18N.get(StrId::STR_TEXT_AA_DETAIL));
-            break;
           case ID_IMAGE_DISPLAY:
             setRow(it, Kind::Row, ID_IMAGE_DISPLAY, StrId::STR_IMAGE_DISPLAY,
                    I18N.get(kImageIds[SETTINGS.imageRendering % CrossPointSettings::IMAGE_RENDERING_COUNT]));
@@ -3683,7 +3731,10 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
             setRow(it, Kind::Row, ID_STATUS_BAR, StrId::STR_STATUS_BAR, I18N.get(StrId::STR_CUSTOMIZE));
             break;
           case ID_PAGE_TURNING:
-            setRow(it, Kind::Row, ID_PAGE_TURNING, StrId::STR_PAGE_TURNING);
+            {
+              int turning[5];
+              setRow(it, Kind::Row, ID_PAGE_TURNING, StrId::STR_PAGE_TURNING, optionCount(pageTurningRows(turning)));
+            }
             break;
           default:
             setRow(it, Kind::Row, ID_DICTIONARY, StrId::STR_DICTIONARY,
@@ -3705,17 +3756,8 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::PageTurning: {
       back(StrId::STR_PAGE_TURNING);
-      // Rows in order; the touch and Metalio-only rows are left off other boards.
-      int rows[10];
-      int n = 0;
-      if (BoardConfig::hasTouch()) {
-        rows[n++] = ID_TAP_TARGETS;
-        rows[n++] = ID_PAGE_TURN_OPTION + 0;
-        rows[n++] = ID_PAGE_TURN_OPTION + 1;
-      }
-      // Page turn long press stays here: it acts on held page buttons and held taps alike.
-      rows[n++] = ID_PAGE_TURN_OPTION + 2;
-      rows[n++] = ID_AUTO_TURN;
+      int rows[5];
+      const int n = pageTurningRows(rows);
       pagedRows(n, pageTurningPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         if (rows[i] == ID_AUTO_TURN) {
           const int autoRate =
