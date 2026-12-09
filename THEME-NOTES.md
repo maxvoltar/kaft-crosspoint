@@ -349,11 +349,12 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 
 Figma "Button mapping" (node 308:68959, Metalio 4 Plus frame only; the device art is compiled in for that board only). Code:
 `ButtonMappingActivity` (`src/activities/settings/`). A device drawing with a
-numbered badge by each button, then one row per button: 1 Shortcut
-(`1x` + its tap action), 2 Volume (shows the shared Side buttons layout), 3 Power
-(`1x` + its short click action), 4 Home (tap action / long press action). The
+numbered badge by each button, then one row per button: 1 Shortcut,
+2 Volume (the shared Side buttons layout), 3 Power, 4 Home. Shortcut, Power and Home list every action
+that is set (tap, double tap, hold; short click, double click for Power; "Ignore" is skipped), comma
+separated, first word capitalised and the rest lower case, cut with "…" when too long. The
 design's Home row shows "3"; it is built as 4 to match the badge on the drawing.
-"1x" in the Shortcut value is a symbol, not translated. Other themes get the rows without art. Rows open `ButtonOptionsActivity` (one class, `Kind` Shortcut / Home / Volume / Power): Kaft list rows
+Other themes get the rows without art. Rows open `ButtonOptionsActivity` (one class, `Kind` Shortcut / Home / Volume / Power): Kaft list rows
 (bold title, current value at the right, optional description) in the reader menu's style; a row with
 choices opens `ButtonChoiceActivity`, a full screen of radio rows (checked on the current value, a tap
 applies and returns, paged with the bottom pager over the fewest pages, opens on the current value's page; touch pager only), an on/off row flips on tap and shows On / Off. Shortcut and Home:

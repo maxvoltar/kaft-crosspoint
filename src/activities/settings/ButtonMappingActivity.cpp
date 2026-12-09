@@ -17,9 +17,42 @@
 namespace fui = freeink::ui;
 
 namespace {
-const char* actionLabel(const uint8_t CrossPointSettings::* field) {
-  const uint8_t value = SETTINGS.*field;
-  return I18N.get(home_button::ACTION_LABELS[value < static_cast<uint8_t>(HomeButtonAction::Count) ? value : 0]);
+// Appends `label` to a comma-separated list of actions: the first word capitalised, the rest in lower case
+// (only a leading capital that is followed by a lower-case letter, so "KOReader sync" stays as it is).
+void addAction(std::string& list, const char* label) {
+  std::string text = label;
+  if (!list.empty()) {
+    if (text.size() > 1 && text[0] >= 'A' && text[0] <= 'Z' && text[1] >= 'a' && text[1] <= 'z') text[0] += 'a' - 'A';
+    list += ", ";
+  }
+  list += text;
+}
+
+// Every gesture of a Home-style key that has an action, in order tap, double tap, long press.
+std::string gestureActions(uint8_t CrossPointSettings::* const* fields) {
+  std::string list;
+  for (int i = 0; i < 3; ++i) {
+    const uint8_t value = SETTINGS.*fields[i];
+    if (value == static_cast<uint8_t>(HomeButtonAction::Ignore) || value >= static_cast<uint8_t>(HomeButtonAction::Count)) {
+      continue;
+    }
+    addAction(list, I18N.get(home_button::ACTION_LABELS[value]));
+  }
+  return list.empty() ? std::string(I18N.get(StrId::STR_NONE_OPT)) : list;
+}
+
+// Power: short click then double click; holding to turn off is fixed and left out.
+std::string powerActions() {
+  std::string list;
+  const auto add = [&list](const uint8_t stored, const std::vector<ShortPowerButtonOption>& options) {
+    if (stored == CrossPointSettings::IGNORE) return;
+    for (const auto& option : options) {
+      if (option.value == stored) addAction(list, I18N.get(option.label));
+    }
+  };
+  add(SETTINGS.shortPwrBtn, shortPowerButtonOptions());
+  if (CrossPointSettings::hasPowerDoubleClick()) add(SETTINGS.doublePwrBtn, doublePowerButtonOptions());
+  return list.empty() ? std::string(I18N.get(StrId::STR_NONE_OPT)) : list;
 }
 
 // The side keys' layout only changes page turning in the reader; menus always use up/down.
@@ -71,7 +104,7 @@ void ButtonMappingActivity::rebuildRows() {
     switch (buttons_[i]) {
       case Button::Shortcut:
         item.label = tr(STR_BTN_SHORTCUT);
-        values_[i] = std::string("1x ") + actionLabel(shortcut_button::FIELDS[0]);
+        values_[i] = gestureActions(shortcut_button::FIELDS);
         break;
       case Button::Volume:
         item.label = tr(STR_BTN_VOLUME);
@@ -79,11 +112,11 @@ void ButtonMappingActivity::rebuildRows() {
         break;
       case Button::Power:
         item.label = tr(STR_BTN_POWER);
-        values_[i] = std::string("1x ") + I18N.get(shortPowerButtonOptions()[shortPowerButtonDisplayValue()].label);
+        values_[i] = powerActions();
         break;
       case Button::Home:
         item.label = tr(STR_BTN_HOME);
-        values_[i] = std::string(actionLabel(home_button::FIELDS[0])) + "/" + actionLabel(home_button::FIELDS[2]);
+        values_[i] = gestureActions(home_button::FIELDS);
         break;
     }
     item.value = values_[i].c_str();

@@ -195,10 +195,13 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     const int font = spec.valueMedium ? UI_VALUE_FONT_ID : FONT;
     const auto style = spec.valueMedium ? BOLD : EpdFontFamily::REGULAR;
     const int valueH = r.getLineHeight(font);
-    const int w = r.getTextWidth(font, spec.value, style);
+    // A long value gives way to the title: cut with an ellipsis, never drawn over it.
+    const int room = textRight - textX - r.getTextWidth(FONT, spec.title, BOLD) - D(r, ICON_GAP);
+    const std::string shown = r.truncatedText(font, spec.value, std::max(room, 0), style);
+    const int w = r.getTextWidth(font, shown.c_str(), style);
     const int x = textRight - w;
     const int y = row.y + (body - valueH) / 2;
-    r.drawText(font, x, y, spec.value, true, style);
+    r.drawText(font, x, y, shown.c_str(), true, style);
 #if CROSSPOINT_GRAY_UI
     r.tintGray(x, y, w, valueH, VALUE_LEVEL);
 #endif
