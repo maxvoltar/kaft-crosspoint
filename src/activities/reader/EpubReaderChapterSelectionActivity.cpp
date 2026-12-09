@@ -154,7 +154,8 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
       static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
       static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
       static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  // No spacer here: the Figma Chapters list starts directly under the header
+  // divider (Navigation / Chapters, list 244:15602 at y=91 under Header 244:15600).
 
   // Header X, in the band drawChrome paints (outside the content margin).
   const CloseGeom close = closeGeom(renderer);

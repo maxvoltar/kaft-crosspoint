@@ -11,10 +11,14 @@ class MappedInputManager;
 
 // Kaft reader menu sheet, painted over the page that is already on screen:
 //
-//  - a header band (status row, home button, book title, sun button);
+//  - a header band (status row, home button, book title, frontlight button);
 //  - the page between header and sheet, dimmed by the 30% overlay;
 //  - a bottom sheet: the main menu (2x3 tiles) or a sub-sheet (back header,
-//    tile row, list rows, toggles, radio rows, pager, full-width button).
+//    tile row, list rows, toggles, radio rows, pager, segmented control,
+//    full-width button).
+//
+// A text settings sheet (Sheet::overPage) has no header band and no dim: the
+// page stays fully visible above a sheet with a rule along its top.
 //
 // EpubReaderActivity owns the state: it fills the sheet model each render and
 // interprets the action ids routed back. This class owns the layout, the touch
@@ -25,15 +29,17 @@ class ReaderToolbarUi : public UiAppHost {
   static constexpr int kDismiss = -1;
 
   enum class Kind : uint8_t {
-    Header,  // header icon button (home, sun): fixed place in the band
+    Header,  // header icon button (home, frontlight): fixed place in the band
     Back,    // sub-sheet back chevron
     Tile,    // 3-across square tile
     Row,     // label left, value right
     Toggle,  // row with a switch at the right
-    Radio,   // picker row with a radio circle
+    Radio,   // picker row: radio icon, label, value; `icon` is a trailing mark
     Pager,   // "Page x of y": two chevron targets (id previous, id2 next)
-    Slider,  // minus (id), plus (id2), drag track (id3) with the value in `level`
+    Slider,  // minus (id), plus (id2), drag track (id3); label = min text, value = max text, level = fill 0..1000
     Button,  // full-width plate button
+    Segment, // one option of a segmented control (a run of Segments); `on` = selected; `icon` + empty label = icon only
+    Caption, // centred secondary text under a segmented control
   };
 
   struct Item {
@@ -41,7 +47,7 @@ class ReaderToolbarUi : public UiAppHost {
     int id = 0;             // routed id (Pager: previous; Slider: minus)
     int id2 = 0;            // Pager: next; Slider: plus
     int id3 = 0;            // Slider: track, reports a drag position
-    int level = 0;          // Slider: value 0..100
+    int level = 0;          // Slider: fill in permille 0..1000
     bool on = false;        // Toggle state, Radio checked
     bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
     bool enabled2 = true;
@@ -49,7 +55,8 @@ class ReaderToolbarUi : public UiAppHost {
     const MaskArt* icon = nullptr;
     std::string label;
     std::string sub;       // Tile: second line
-    std::string value;     // Row: right-hand value
+    std::string value;     // Row: right-hand value; Slider: max label
+    const char* detail = nullptr;  // Row/Toggle: description under the label (taller row); static text
     freeink::ui::Rect rect{};  // logical px, set by render()
     freeink::ui::Rect rect2{}; // Pager: next chevron target
   };
@@ -59,6 +66,7 @@ class ReaderToolbarUi : public UiAppHost {
   struct Sheet {
     std::string headerTitle;  // book title, centred in the header band
     bool sub = false;      // sub-sheet: back header with `title`
+    bool overPage = false; // no header band or dim: the page stays visible above the sheet
     int backId = 0;        // routed when the back chevron is tapped
     std::string title;
     std::string titleValue;  // sub-sheet header, right-aligned (Go to %: "17%")
@@ -69,6 +77,7 @@ class ReaderToolbarUi : public UiAppHost {
     void clear() {
       headerTitle.clear();
       sub = false;
+      overPage = false;
       backId = 0;
       title.clear();
       titleValue.clear();

@@ -34,8 +34,8 @@ constexpr fui::ActionId ACTION_TILE = 6;  // value = tile index
 constexpr fui::ActionId ACTION_WARMTH_TOGGLE = 7;
 
 // runTile() index of each themed tile.
-// In BaseTheme::ControlCenterTile order: sleep, night, refresh, orientation, Bluetooth.
-constexpr int kThemedTile[BaseTheme::CC_TILES] = {5, 0, 1, 2, 4};
+// In BaseTheme::ControlCenterTile order: sleep, invert colors, Bluetooth.
+constexpr int kThemedTile[BaseTheme::CC_TILES] = {5, 0, 4};
 
 // The warmth button toggles between 0% and this (the last non-zero value); kept across panel opens.
 uint8_t warmRestore = 50;
@@ -164,7 +164,7 @@ void FrontlightPanelActivity::onTileEvent(const fui::ActionEvent& event, void* u
 
 void FrontlightPanelActivity::runTile(const int idx) {
   switch (idx) {
-    case 0:  // Night mode (inverted output polarity, applied to the whole UI)
+    case 0:  // Invert colors (inverted output polarity, applied to the whole UI)
       SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
       SETTINGS.saveToFile();
       // Inversion rewrites every pixel; take the clean waveform so the panel
@@ -391,7 +391,9 @@ BaseTheme::ControlCenterSpec FrontlightPanelActivity::controlCenterSpec() const 
     spec.tileCount = bleturner::status().compiledIn ? BaseTheme::CC_TILES : BaseTheme::CC_TILES - 1;
     for (int i = 0; i < spec.tileCount; ++i) spec.tileTap[i] = true;
     // A tile whose function the slide switch owns shows its state but takes no tap.
-    if (slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)) spec.tileTap[BaseTheme::CC_TILE_NIGHT] = false;
+    if (slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)) {
+      spec.tileTap[BaseTheme::CC_TILE_INVERTED] = false;
+    }
   }
   return spec;
 }
@@ -421,9 +423,7 @@ void FrontlightPanelActivity::buildThemedPanel(UiScreen& screen) {
       frame.hit(fr(ccLayout.toggle[i]), static_cast<fui::ActionId>(toggles[i]), 0, kTouch);
     }
   }
-  const int orientationCount = CrossPointSettings::ORIENTATION_COUNT;
-  state.orientation = (SETTINGS.orientation + orientationCount - renderer.getOrientation()) % orientationCount;
-  state.tileOn[BaseTheme::CC_TILE_NIGHT] = SETTINGS.screenInverted != 0;
+  state.tileOn[BaseTheme::CC_TILE_INVERTED] = SETTINGS.screenInverted != 0;
   state.tileOn[BaseTheme::CC_TILE_BLUETOOTH] = SETTINGS.ble.enabled != 0;
   for (int i = 0; i < spec.tileCount; ++i) {
     if (!spec.tileTap[i]) continue;
@@ -541,8 +541,8 @@ void FrontlightPanelActivity::render(RenderLock&&) {
   // A tile that rewrote the whole frame (night mode) re-drives every pixel
   // once; ordinary repaints stay on the fast path. HALF: strong enough to
   // flip the whole frame's polarity without the FULL waveform's blackout
-  // flash. Any faint residue clears with the panel's dedicated refresh tile
-  // or the next scheduled clean refresh.
+  // flash. Any faint residue clears with the next scheduled clean refresh
+  // (or the generic panel's refresh tile).
   renderer.displayBuffer(cleanRefreshPending ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   cleanRefreshPending = false;
 }

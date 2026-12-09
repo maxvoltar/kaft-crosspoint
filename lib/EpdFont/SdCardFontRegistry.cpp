@@ -240,7 +240,29 @@ unsigned long SdCardFontRegistry::halFileRead(void* ctx, const unsigned long off
   return n < 0 ? 0 : static_cast<unsigned long>(n);
 }
 
-bool SdCardFontRegistry::refineVectorStyles(const char* dirPath, std::vector<SdCardFontFileInfo>& files) {
+// True when the font's table directory lists `fvar` (a variable font). Reads
+// the SFNT header (the first face's, for a TTC) and up to 64 table records.
+static bool hasFvarTable(HalFile& f) {
+  uint8_t head[12];
+  uint32_t base = 0;
+  if (!f.seek(0) || f.read(head, sizeof(head)) != static_cast<int>(sizeof(head))) return false;
+  if (memcmp(head, "ttcf", 4) == 0) {
+    uint8_t off[4];
+    if (f.read(off, sizeof(off)) != static_cast<int>(sizeof(off))) return false;
+    base = (static_cast<uint32_t>(off[0]) << 24) | (off[1] << 16) | (off[2] << 8) | off[3];
+    if (!f.seek(base) || f.read(head, sizeof(head)) != static_cast<int>(sizeof(head))) return false;
+  }
+  const int tables = std::min((head[4] << 8) | head[5], 64);
+  uint8_t record[16];
+  for (int i = 0; i < tables; ++i) {
+    if (f.read(record, sizeof(record)) != static_cast<int>(sizeof(record))) return false;
+    if (memcmp(record, "fvar", 4) == 0) return true;
+  }
+  return false;
+}
+
+bool SdCardFontRegistry::refineVectorStyles(const char* dirPath, std::vector<SdCardFontFileInfo>& files,
+                                            bool& variable) {
   static constexpr int WGHT_REGULAR = 400;
   static constexpr int WGHT_DIST_BOLD = 300;
   static constexpr size_t MIN_FONT_HEADER_SIZE = 12;  // SFNT or TTC header.
@@ -258,6 +280,9 @@ bool SdCardFontRegistry::refineVectorStyles(const char* dirPath, std::vector<SdC
   using freeink::font::FtFont;
   char path[SdCardFontFamilyInfo::PATH_BUFFER_SIZE];
   bool unavailable = false;
+  // Names of the variable faces; checked against the faces kept below. The
+  // name buffers move with their files, so the pointers stay valid.
+  std::vector<const char*> variableFaces;
   const auto invalid = [&](SdCardFontFileInfo& file) {
     snprintf(path, sizeof(path), "%s/%s", dirPath, file.name.get());
     HalFile f = Storage.open(path);
@@ -279,6 +304,7 @@ bool SdCardFontRegistry::refineVectorStyles(const char* dirPath, std::vector<SdC
       return true;
     }
     file.weight = face.weight;
+    if (hasFvarTable(f)) variableFaces.push_back(file.name.get());
     if (face.weight >= 700) file.style |= HINT_BOLD;
     if (face.italic) file.style |= HINT_ITALIC;
     return false;
@@ -345,6 +371,8 @@ bool SdCardFontRegistry::refineVectorStyles(const char* dirPath, std::vector<SdC
             picks[role] == missing ? "(not supplied)" : files[picks[role]].name.get());
     if (picks[role] == missing) continue;
     files[picks[role]].style = static_cast<uint8_t>(role);
+    const char* name = files[picks[role]].name.get();
+    if (std::find(variableFaces.begin(), variableFaces.end(), name) != variableFaces.end()) variable = true;
     selected.push_back(std::move(files[picks[role]]));
   }
   if (selected.size() < files.size()) {
@@ -448,7 +476,7 @@ void SdCardFontRegistry::scanDirectory(const char* dirPath, SdCardFontFamilyInfo
   }
 #if CROSSPOINT_VECTOR_FONTS
   else if (!vectorFiles.empty()) {
-    const bool unavailable = refineVectorStyles(dirPath, vectorFiles);
+    const bool unavailable = refineVectorStyles(dirPath, vectorFiles, family.variable);
     family.vector = true;
     family.files = std::move(vectorFiles);
     return unavailable;
@@ -550,7 +578,7 @@ void SdCardFontRegistry::scanRoot(const char* rootPath) {
         continue;
       }
       family.files.push_back(std::move(info));
-      const bool unavailable = refineVectorStyles(rootPath, family.files);
+      const bool unavailable = refineVectorStyles(rootPath, family.files, family.variable);
       if (family.files.empty()) {
         if (saved && unavailable) {
           if (saved->reader == famName) saved->readerUnavailable = true;

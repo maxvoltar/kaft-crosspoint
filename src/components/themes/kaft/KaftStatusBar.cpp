@@ -127,6 +127,45 @@ int KaftTheme::statusBarReserve(const bool textLane, const int barPx) const {
          PAD;
 }
 
+namespace {
+// Folded page corner (Figma "Bookmark", 32 design px), flush with the top-right
+// viewable edge. A 2 px outline (left and bottom edges with a rounded bottom-left
+// corner, plus the fold line) and, in normal colours, the folded-away triangle
+// filled with ink. With inverted colours the triangle stays paper, so it reads as
+// dark like the page around it and only the outline shows.
+void drawBookmarkCorner(const GfxRenderer& renderer, const int insetTop, const int insetRight) {
+  const int s = designToLogical(renderer, 32);
+  const float u = 32.0f / static_cast<float>(s);  // design px per logical px
+  const int x0 = renderer.getScreenWidth() - insetRight - s;
+  const int y0 = insetTop;
+  const bool fillTriangle = SETTINGS.screenInverted == 0;
+  for (int py = 0; py < s; ++py) {
+    for (int px = 0; px < s; ++px) {
+      const float x = (static_cast<float>(px) + 0.5f) * u;
+      const float y = (static_cast<float>(py) + 0.5f) * u;
+      // Outer bottom-left corner, radius 4.
+      if (x < 4.0f && y > 28.0f) {
+        const float dx = 4.0f - x, dy = y - 28.0f;
+        if (dx * dx + dy * dy > 16.0f) continue;
+      }
+      // Inside the lower-left triangle (x >= 2, y <= 30, below the fold y >= x - 2): paper,
+      // except its rounded inner corner (radius 2 at 4,28).
+      bool inside = x >= 2.0f && y <= 30.0f && y >= x - 2.0f;
+      if (inside && x < 4.0f && y > 28.0f) {
+        const float dx = 4.0f - x, dy = y - 28.0f;
+        inside = dx * dx + dy * dy <= 4.0f;
+      }
+      if (inside) continue;
+      // Above the fold: the triangle (normal colours) or just the 2 px fold line
+      // (between y = x - 2 and y = x - 2 - 2*sqrt(2)).
+      const bool fold = y < x - 2.0f;
+      if (fold && !fillTriangle && y < x - 2.0f - 2.83f) continue;
+      renderer.drawPixel(x0 + px, y0 + py, true);
+    }
+  }
+}
+}  // namespace
+
 void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                               const int pageCount, std::string title, const int paddingBottom, const int,
                               const bool, const bool isPageBookmarked, const bool pageCountEstimated,
@@ -171,10 +210,8 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   const bool clockLeft = clockOn && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT &&
                          halClock.formatTime(clock, sizeof(clock), sb.clock12h);
   if (clockLeft) left += drawText(renderer, left, top, clock) + ITEM_GAP;
-  if (isPageBookmarked && sb.textLaneVisible(halClock.isAvailable())) {
-    BaseTheme::drawBookmarkStatusIcon(renderer, left, rowY + (ROW - BaseTheme::BOOKMARK_ICON_H) / 2);
-    left += BaseTheme::BOOKMARK_ICON_W + ITEM_GAP;
-  }
+  // A bookmarked reader page shows a folded corner at its top right instead of a status-bar icon.
+  if (isPageBookmarked && paddingBottom == 0) drawBookmarkCorner(renderer, orientedTop, orientedRight);
 
   // Right: clock, book percentage, page count, laid out right to left.
   const bool showPages = sb.showChapterPageCount;

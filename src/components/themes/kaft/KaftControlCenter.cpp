@@ -1,4 +1,4 @@
-// Kaft frontlight panel, from the Figma "Frontlight panel" frame. Sizes are
+// Kaft control panel, from the Figma "Frontlight panel" frame. Sizes are
 // design pixels (designToLogical); the panel sits under the status row.
 #include <BoardConfig.h>
 #include <FreeInkUICore.h>
@@ -7,16 +7,21 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "KaftTheme.h"
 #include "components/MaskIcon.h"
 #include "components/icons/controlCenterIcons.h"
 #include "components/icons/statusBarIcons.h"
+#include "UiFontIds.h"
 #include "fontIds.h"
 
 namespace {
 constexpr int FONT = UI_10_FONT_ID;
+constexpr int SMALL = UI_SMALL_FONT_ID;  // Allo 14 px: Medium tile labels, Regular status lines
 constexpr auto BOLD = EpdFontFamily::BOLD;
+constexpr auto REGULAR = EpdFontFamily::REGULAR;
+constexpr int TILE_GRAY_LEVEL = 10;  // #5c5b59, the status line and icon of an off tile
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 // `ink` false is paper ink on a dark plate; the secondary gray of two-tone icons
@@ -45,6 +50,41 @@ void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const in
   textAt(r, tr.x + pad, tr, label, false);
   textAt(r, valueX, tr, value, false);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
+}
+
+// A tile label of up to two lines: the break falls after the first word.
+struct TileLabel {
+  char line[2][40];
+  int count = 1;
+};
+
+TileLabel splitTileLabel(const char* text) {
+  TileLabel out;
+  const char* space = strchr(text, ' ');
+  // One word, or a first word too long for the buffer: a single line.
+  if (space == nullptr || static_cast<size_t>(space - text) >= sizeof(out.line[0])) {
+    snprintf(out.line[0], sizeof(out.line[0]), "%s", text);
+    return out;
+  }
+  const size_t head = static_cast<size_t>(space - text);
+  memcpy(out.line[0], text, head);
+  out.line[0][head] = '\0';
+  snprintf(out.line[1], sizeof(out.line[1]), "%s", space + 1);
+  out.count = 2;
+  return out;
+}
+
+// One line of tile text, centred in the tile. `gray` tints it to the secondary gray.
+void centredText(const GfxRenderer& r, const Rect& box, const int y, const char* text, const bool ink,
+                 const EpdFontFamily::Style style, const bool gray) {
+  const int width = r.getTextWidth(SMALL, text, style);
+  const int x = box.x + (box.width - width) / 2;
+  r.drawText(SMALL, x, y, text, ink, style);
+#if CROSSPOINT_GRAY_UI
+  if (gray && r.isGrayFrame()) r.tintGray(x, y, width, r.getLineHeight(SMALL), TILE_GRAY_LEVEL);
+#else
+  (void)gray;
+#endif
 }
 }  // namespace
 
@@ -75,6 +115,29 @@ void kaftPlate(const GfxRenderer& r, const Rect& rc, const int radius, const boo
   }
 }
 
+// A quick-setting tile: icon, then the label (one or two lines) and an optional
+// status line, centred. Off tiles show the icon and status in the secondary
+// gray; on tiles are black with paper ink.
+void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const MaskArt& art, const char* label,
+              const char* status, const bool on) {
+  kaftPlate(r, rc, radius, true, true, on);
+  const int iconSize = D(r, 24);
+  const int gap = D(r, 8);
+  const int lineH = r.getLineHeight(SMALL);
+  const TileLabel lines = splitTileLabel(label);
+  const int lineCount = lines.count + (status != nullptr ? 1 : 0);
+  const int top = rc.y + (rc.height - (iconSize + gap + lineCount * lineH)) / 2;
+  const MaskArt grayIcon{nullptr, nullptr, art.ink};
+  icon(r, on ? art : grayIcon, Rect(rc.x, top, rc.width, iconSize), !on);
+
+  int y = top + iconSize + gap;
+  for (int i = 0; i < lines.count; ++i) {
+    centredText(r, rc, y, lines.line[i], !on, BOLD, false);
+    y += lineH;
+  }
+  if (status != nullptr) centredText(r, rc, y, status, !on, REGULAR, !on);
+}
+
 void KaftTheme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
                                     ControlCenterLayout& layout) const {
   layout = ControlCenterLayout();
@@ -85,6 +148,7 @@ void KaftTheme::layoutControlCenter(const GfxRenderer& renderer, const ControlCe
   const int width = right - left;
   const int h = D(renderer, 40);
   const int gap = D(renderer, 8);
+  const int rowGap = D(renderer, 16);
   const int seam = D(renderer, 2);
 
   int y = D(renderer, 50) + BoardConfig::ACTIVE.headerOffsetY;  // directly under the status bar
@@ -97,19 +161,19 @@ void KaftTheme::layoutControlCenter(const GfxRenderer& renderer, const ControlCe
     layout.plus[i] = Rect(left + group - h, y, h, h);
     layout.track[i] = Rect(left + h + seam, y, group - 2 * (h + seam), h);
     layout.toggle[i] = toggle ? Rect(right - h, y, h, h) : Rect();
-    y += h + gap;
+    y += h + rowGap;
   }
   if (spec.tileCount > 0) {
-    const int n = spec.tileCount;
-    for (int i = 0; i < n; ++i) {
-      const int x0 = left + (width + gap) * i / n;
-      const int x1 = left + (width + gap) * (i + 1) / n - gap;
-      layout.tile[i] = Rect(x0, y, x1 - x0, h);
+    // Square tiles in a three-across slot grid; a missing Bluetooth tile
+    // leaves the grid short, not stretched.
+    const int side = (width - 2 * gap) / 3;
+    for (int i = 0; i < spec.tileCount; ++i) {
+      layout.tile[i] = Rect(left + i * (side + gap), y, side, side);
     }
-    y += h + gap;
+    y += side + rowGap;
   }
-  // The last gap becomes the bottom padding (16 design px, not 8).
-  layout.bottom = y - gap + D(renderer, 16);
+  // The last gap becomes the bottom padding (16 design px).
+  layout.bottom = y - rowGap + D(renderer, 16);
 }
 
 void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& spec,
@@ -149,12 +213,13 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
     }
   }
 
-  const MaskArt orient[4] = {icon_cc_portrait, icon_cc_landscape, icon_cc_portraitInverted, icon_cc_landscapeInverted};
-  const MaskArt tileIcon[CC_TILES] = {icon_cc_sleep, icon_cc_moon, icon_cc_restart, orient[state.orientation & 3],
-                                      state.tileOn[CC_TILE_BLUETOOTH] ? icon_bluetooth : icon_bluetoothOff};
+  const char* labels[CC_TILES] = {tr(STR_SLEEP_DEVICE), tr(STR_INVERT_COLORS), tr(STR_BLUETOOTH)};
+  const MaskArt tileIcon[CC_TILES] = {icon_cc_sleep, icon_cc_inverted, icon_bluetooth};
   for (int i = 0; i < spec.tileCount; ++i) {
-    kaftPlate(renderer, layout.tile[i], radius, true, true, state.tileOn[i]);
-    icon(renderer, tileIcon[i], layout.tile[i], !state.tileOn[i]);
+    const bool on = state.tileOn[i];
+    const char* status = nullptr;
+    if (i == CC_TILE_BLUETOOTH) status = on ? tr(STR_ENABLED) : tr(STR_DISABLED);
+    drawTile(renderer, layout.tile[i], radius, tileIcon[i], labels[i], status, on);
   }
 
 #if CROSSPOINT_GRAY_UI

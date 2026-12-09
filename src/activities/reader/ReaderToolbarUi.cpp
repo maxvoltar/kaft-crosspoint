@@ -25,8 +25,12 @@ constexpr int HEADER_BUTTON = 40;
 constexpr int HEADER_ICON = 24;
 constexpr int PAD = 16;
 constexpr int GAP = 8;
-constexpr int PAGER_H = 40;
 constexpr int BUTTON_H = 48;
+constexpr int SEGMENT_PAD = 32;  // segmented control block: 32 around, 16 above the caption
+constexpr int SEGMENT_H = 40;
+constexpr int SEGMENT_GAP = 2;
+constexpr int CAPTION_GAP = 16;
+constexpr int CAPTION_H = 20;
 constexpr int TITLE_FONT = UI_12_FONT_ID;
 
 int px(const GfxRenderer& r, const int design) { return kaftReaderPx(r, design); }
@@ -79,11 +83,13 @@ bool ReaderToolbarUi::moveCursor(const int direction) {
     while (first < sheet_.count && sheet_.items[first].kind == Kind::Header) ++first;
     if (first >= sheet_.count) return false;
     int last = sheet_.count - 1;
-    while (last > first && sheet_.items[last].kind == Kind::Header) --last;
+    while (last > first && (sheet_.items[last].kind == Kind::Header || sheet_.items[last].kind == Kind::Caption)) --last;
     sheet_.cursor = direction > 0 ? first : last;
     return true;
   }
-  const int next = sheet_.cursor + (direction > 0 ? 1 : -1);
+  // A caption is text only: the cursor steps over it.
+  int next = sheet_.cursor + (direction > 0 ? 1 : -1);
+  while (next >= 0 && next < sheet_.count && sheet_.items[next].kind == Kind::Caption) next += direction > 0 ? 1 : -1;
   if (next < 0 || next >= sheet_.count) return false;
   sheet_.cursor = next;
   return true;
@@ -135,13 +141,21 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   const int rowW = W - l - rt;
   const int rowH = kaftReaderRowHeight(r);
   const bool sub = sheet_.sub;
+  const bool overPage = sheet_.overPage;
   const int subH = sub ? kaftReaderSubHeaderHeight(r) : 0;
+  const int line = std::max(1, px(r, 1));
+  // Bezel clearance at the bottom: the sheet's paper runs to the glass edge, its
+  // content stops this far above it.
+  const int bottomInset = std::max(0, b);
+  const int rule = std::max(1, px(r, 1));  // overPage: the sheet's top border
 
-  // Pass 1: heights relative to the sheet top.
-  int y = px(r, sub ? 8 : 16);
+  // Pass 1: heights relative to the sheet top. `trailing` is the gap the last
+  // item added below itself; `endPad` replaces it at the sheet's foot.
+  int y = px(r, sub ? 8 : 16) + (overPage ? rule : 0);
   const int subY = y;
   y += subH;
   int trailing = 0;
+  int endPad = pad;
   for (int i = 0; i < sheet_.count; ++i) {
     Item& it = sheet_.items[i];
     switch (it.kind) {
@@ -155,6 +169,8 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         int start = i;
         while (start > 0 && sheet_.items[start - 1].kind == Kind::Tile) --start;
         const int run = i - start;
+        // A tile run in a sub-sheet is a block: 16 above and below, divider under.
+        if (run == 0 && sub) y += pad;
         const int c = run % 3;
         const int rowIdx = run / 3;
         it.rect = box(contentLeft + c * (tileSide + gap), y + rowIdx * (tileSide + gap), tileSide, tileSide);
@@ -163,31 +179,46 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         if (lastInRun) {
           const int rows = run / 3 + 1;
           y += rows * tileSide + (rows - 1) * gap;
-          trailing = gap * 2;
-          y += trailing;
+          if (sub) {
+            y += pad + line;  // 16 below the tiles, then the 1 px divider
+            trailing = 0;
+            endPad = 0;
+          } else {
+            trailing = gap * 2;
+            y += trailing;
+            endPad = pad;
+          }
         }
         break;
       }
       case Kind::Row:
       case Kind::Toggle:
       case Kind::Radio: {
-        it.rect = box(l, y, rowW, rowH);
+        const bool detailed = it.kind != Kind::Radio && it.detail && *it.detail;
+        const int h = detailed ? kaftReaderDetailRowHeight(r, it.detail, rowW, it.kind == Kind::Toggle) : rowH;
+        it.rect = box(l, y, rowW, h);
         const bool more = (i + 1 < sheet_.count) && isRowKind(sheet_.items[i + 1].kind);
-        it.divider = more;
-        // Advance once per run: the row's own height, then a gap after the run.
+        // A run followed by a full-width button or the pager keeps its last divider.
+        const bool beforeButton = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Button;
+        const bool beforePager = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Pager;
+        it.divider = more || beforeButton || beforePager;
+        // Rows run flush to whatever follows and to the sheet foot (the last row
+        // carries its own 16 px padding); only a full-width button gets 16 above it.
         const bool lastInRun = !more;
-        y += rowH;
+        y += h;
         if (lastInRun) {
-          y += gap * 2;
-          trailing = gap * 2;
+          trailing = beforeButton ? gap * 2 : 0;
+          y += trailing;
+          endPad = 0;
         }
         break;
       }
       case Kind::Pager:
-        it.rect = box(contentLeft, y, contentW, px(r, PAGER_H));
-        y += px(r, PAGER_H);
-        trailing = gap * 2;
-        y += trailing;
+        // Full-width row on the paper, under the last row's divider, flush to the sheet foot.
+        it.rect = box(l, y, rowW, rowH);
+        y += rowH;
+        trailing = 0;
+        endPad = 0;
         break;
       case Kind::Slider:
         it.rect = box(l, y, rowW, kaftReaderSliderHeight(r));
@@ -195,16 +226,46 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         y += kaftReaderSliderHeight(r);
         trailing = gap * 2;
         y += trailing;
+        endPad = pad;
         break;
       case Kind::Button:
         it.rect = box(contentLeft, y, contentW, px(r, BUTTON_H));
         y += px(r, BUTTON_H);
         trailing = gap * 2;
         y += trailing;
+        endPad = pad;
+        break;
+      case Kind::Segment: {
+        // Equal widths across the run, 2 px apart; the last takes the remainder.
+        int start = i;
+        while (start > 0 && sheet_.items[start - 1].kind == Kind::Segment) --start;
+        int end = i;
+        while (end + 1 < sheet_.count && sheet_.items[end + 1].kind == Kind::Segment) ++end;
+        const int n = end - start + 1;
+        const int segGap = px(r, SEGMENT_GAP);
+        const int areaX = l + px(r, SEGMENT_PAD);
+        const int areaW = rowW - 2 * px(r, SEGMENT_PAD);
+        const int segW = (areaW - (n - 1) * segGap) / n;
+        const int idx = i - start;
+        const int x = areaX + idx * (segW + segGap);
+        const int w = i == end ? areaX + areaW - x : segW;
+        it.rect = box(x, y + px(r, SEGMENT_PAD), w, px(r, SEGMENT_H));
+        if (i == end) {
+          y += px(r, SEGMENT_PAD) + px(r, SEGMENT_H);
+          trailing = 0;
+          endPad = px(r, SEGMENT_PAD);
+        }
+        break;
+      }
+      case Kind::Caption:
+        it.rect = box(l, y + px(r, CAPTION_GAP), rowW, px(r, CAPTION_H));
+        y += px(r, CAPTION_GAP) + px(r, CAPTION_H);
+        trailing = 0;
+        endPad = px(r, SEGMENT_PAD);
         break;
     }
   }
-  const int total = y - trailing + pad;
+  const int total = y - trailing + endPad + bottomInset;
   const ::Rect dock = UITheme::getBottomDock(r, total);
   const int sheetTop = dock.y;
 
@@ -215,16 +276,18 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   const int button = px(r, HEADER_BUTTON);
   const int headerIcon = px(r, HEADER_ICON);
 
-  kaftReaderVeil(r, sheetTop);
-  kaftReaderPaper(r, ::Rect(0, 0, W, px(r, HEADER_H)));
-  GUI.drawHeaderStatusRow(r, box(l, bandY, rowW, GUI.headerStatusRowStrip()));
+  if (!overPage) {
+    kaftReaderVeil(r, sheetTop);
+    kaftReaderPaper(r, ::Rect(0, 0, W, px(r, HEADER_H)));
+    GUI.drawHeaderStatusRow(r, box(l, bandY, rowW, GUI.headerStatusRowStrip()));
+  }
 
-  // Title row: home (left), book title (centre), sun (right).
+  // Title row: home (left), book title (centre), frontlight (right).
   const int titleY = headerTop + (headerRowH - button) / 2;
   int headerHits = 0;
   for (int i = 0; i < sheet_.count; ++i) {
     Item& it = sheet_.items[i];
-    if (it.kind != Kind::Header) continue;
+    if (it.kind != Kind::Header || overPage) continue;
     const bool leftSide = headerHits == 0;
     ++headerHits;
     const int x = leftSide ? l + px(r, GAP) : W - rt - px(r, GAP) - button;
@@ -234,7 +297,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
                   headerIcon, true);
     }
   }
-  if (!sheet_.headerTitle.empty()) {
+  if (!overPage && !sheet_.headerTitle.empty()) {
     const int textW = r.getTextWidth(TITLE_FONT, sheet_.headerTitle.c_str(), EpdFontFamily::BOLD);
     const int lh = r.getLineHeight(TITLE_FONT);
     const int x = std::max(l + button + 2 * px(r, GAP), l + (rowW - textW) / 2);
@@ -244,6 +307,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
 
   // Sheet.
   kaftReaderPaper(r, ::Rect(0, sheetTop, W, dock.height));
+  if (overPage) kaftReaderRule(r, ::Rect(0, sheetTop, W, rule));
   if (sub) {
     const ::Rect header(l, sheetTop + subY, rowW, subH);
     kaftReaderSubHeader(r, header, sheet_.title.c_str(), sheet_.titleValue.empty() ? nullptr : sheet_.titleValue.c_str());
@@ -265,25 +329,41 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
     switch (it.kind) {
       case Kind::Tile:
         kaftReaderTile(r, rc, it.icon, it.label.c_str(), it.sub.c_str());
+        if (sub && (i + 1 >= sheet_.count || sheet_.items[i + 1].kind != Kind::Tile)) {
+          kaftReaderRule(r, ::Rect(l, rc.y + rc.height + pad, rowW, line));
+        }
         break;
       case Kind::Row:
-        kaftReaderRow(r, rc, it.label.c_str(), it.value.c_str(), it.divider);
+      case Kind::Toggle: {
+        const bool toggle = it.kind == Kind::Toggle;
+        if (it.detail && *it.detail) {
+          kaftReaderDetailRow(r, rc, it.label.c_str(), it.value.c_str(), it.detail, toggle, it.on, it.divider);
+          break;
+        }
+        kaftReaderRow(r, rc, it.label.c_str(), toggle ? nullptr : it.value.c_str(), it.divider);
+        if (toggle) kaftReaderToggle(r, kaftReaderToggleRect(r, rc), it.on);
         break;
-      case Kind::Toggle:
-        kaftReaderRow(r, rc, it.label.c_str(), nullptr, it.divider);
-        kaftReaderToggle(r, kaftReaderToggleRect(r, rc), it.on);
-        break;
+      }
       case Kind::Radio:
-        kaftReaderRadioRow(r, rc, it.label.c_str(), it.on, it.divider);
+        kaftReaderRadioRow(r, rc, it.label.c_str(), it.value.c_str(), it.icon, it.on, it.divider);
         break;
       case Kind::Pager:
         kaftReaderPager(r, rc, it.label.c_str(), it.enabled, it.enabled2);
         break;
       case Kind::Slider:
-        kaftReaderSlider(r, rc, it.level, it.divider);
+        kaftReaderSlider(r, rc, it.label.c_str(), it.value.c_str(), it.level, it.divider);
         break;
       case Kind::Button:
         kaftReaderButton(r, rc, it.icon, it.label.c_str());
+        break;
+      case Kind::Segment: {
+        const bool first = i == 0 || sheet_.items[i - 1].kind != Kind::Segment;
+        const bool last = i + 1 >= sheet_.count || sheet_.items[i + 1].kind != Kind::Segment;
+        kaftReaderSegment(r, rc, it.label.c_str(), it.on, first, last, it.icon);
+        break;
+      }
+      case Kind::Caption:
+        kaftReaderCaption(r, rc, it.label.c_str());
         break;
       default:
         break;
@@ -291,13 +371,14 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   }
   // Back chevron is painted with the sub-header; Header items with the band.
 
-  // Touch targets. The page above the sheet (below the header) dismisses.
-  const int dimTop = px(r, HEADER_H);
+  // Touch targets. The page above the sheet (below the header, if any) dismisses.
+  const int dimTop = overPage ? 0 : px(r, HEADER_H);
   if (sheetTop > dimTop) {
     screen.frame().hit(box(0, dimTop, W, sheetTop - dimTop), ACTION_DISMISS, 0, fui::InputTouch);
   }
   for (int i = 0; i < sheet_.count; ++i) {
     const Item& it = sheet_.items[i];
+    if (it.kind == Kind::Caption || (overPage && it.kind == Kind::Header)) continue;
     if (it.kind == Kind::Pager) {
       const ::Rect prev = kaftReaderPagerPrevRect(r, asRect(it.rect));
       const ::Rect next = kaftReaderPagerNextRect(r, asRect(it.rect));

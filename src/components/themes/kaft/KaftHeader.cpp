@@ -243,7 +243,7 @@ void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* t
   };
   action(icon_k_settings, layout.settings);
   action(icon_k_add, layout.add);
-  action(icon_k_sun, layout.frontlight);
+  action(icon_k_frontlight, layout.frontlight);
   // Title 4 px after the logo box (x=52), like the back-button title row.
   const int titleX = logoX + box + D(r, 4);
   drawFit(r, titleX, band.textTop(r, TITLE_FONT), title, x - D(r, 8) - titleX);

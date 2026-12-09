@@ -7,9 +7,8 @@ If CrossPoint enables external RAM on your device, you can load `.ttf`, `.otf`,
 and `.ttc` files directly. Otherwise, convert them to `.cpfont` files first.
 All devices can use `.cpfont` files.
 
-In the reader’s Text panel, the font-size popup shows as many sizes as fit on screen.
-Swipe up or down to scroll, then tap a size. Navigation buttons move the selection
-and scroll it into view; Select applies it.
+In the reader menu, Font > Font size is a slider over the sizes the font ships.
+Drag it, tap a spot, or use − and +; the book re-lays out behind the menu.
 
 The font releases include a `LICENSE` file with the original font notices.
 If you distribute font copies, keep the applicable notices with those copies.
@@ -237,7 +236,7 @@ a chapter for the first time takes longer than a Latin one, because every
 word is shaped while the chapter is laid out. Page turns do no shaping: the
 shaped words are stored with the chapter's cached layout. If the device runs
 short of memory while a chapter is laid out, some of its words may stay
-unshaped; **Delete Book Cache** lays the chapter out again.
+unshaped; **Clear cache** lays the chapter out again.
 
 ## Available Pre-Built Fonts
 

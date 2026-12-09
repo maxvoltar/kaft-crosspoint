@@ -52,19 +52,19 @@ const char* const menuNames[AboutActivity::ITEM_COUNT] = {
     "Firmware",
     "Chip",
     "Flash",
-    "SD Size",
-    "SD Used",
-    "SD Free",
-    "Display Controller",
+    "SD size",
+    "SD used",
+    "SD free",
+    "Display controller",
 #if FREEINK_DEVICE_PICCO
-    "Display Panel",
+    "Display panel",
 #endif
     "Resolution",
     "Touch",
     "Frontlight",
     "RTC",
-    "Tilt Sensor (IMU)",
-    "MAC Address",
+    "Tilt sensor (IMU)",
+    "MAC address",
 #if FREEINK_DEVICE_EEGO_A4
     "UID",
 #endif

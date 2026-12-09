@@ -24,11 +24,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Experiment: book pages with text smoothing on and no images are drawn as one
   gray frame, as the menus are (`renderContents` in
   `src/activities/reader/EpubReaderActivity.cpp`). Delete that one block to undo.
-- UI font size, 75–125% (Settings > Display > UI Font Size):
+- UI font size, 75–125% (Settings > Display > UI font size):
   `uiFontScale` in `src/CrossPointSettings.h`, applied in
   `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPointSize`).
-- Text weight, Normal to +3 (Settings > Display > UI Text Weight; for books,
-  Text Settings > Style > Text Weight): `uiTextWeight` and `readerTextWeight`
+- Text weight, Normal to +3 (Settings > Display > UI text weight; for books,
+  Text settings > Style > Text weight): `uiTextWeight` and `readerTextWeight`
   in `src/CrossPointSettings.h`. Only .ttf/.otf fonts get it: FreeType grows
   each outline before it is rasterized (`applyRenderOptions` in
   `lib/EpdFont/TtfEpdFont.cpp`), so edges stay smooth and spacing is kept.
@@ -174,7 +174,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   menu rows with the bar: Home is touch-only for reaching other tabs on this
   device. Plugins is a row in Settings and OPDS a row on Transfer; the one
   rule is `NavTabBar::extraEntries`, read by Home, Settings and Transfer.
-- Frontlight panel (Figma "Frontlight panel"): a theme hook
+- Control panel (Figma "Frontlight panel"): a theme hook
   (`BaseTheme::hasControlCenter`, `layoutControlCenter`, `drawControlCenter`),
   so only Kaft draws it (`kaft/KaftControlCenter.cpp`); other themes keep the
   FreeInkUI sheet. `FrontlightPanelActivity` registers the hit rects and runs
@@ -183,8 +183,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   panel gets a 10% black veil on the first frame (`GfxRenderer::veilGray`, gray
   frames only, not repeatable: later frames keep it). Icons:
   `controlCenterIcons.h`, made by `scripts/make_screen_art.py`.
-  The panel has 5 tiles (sleep, night mode, refresh, orientation, Bluetooth):
-  the "touch reader controls" tile of the generic sheet is left out on Kaft.
+  The panel has 3 square tiles (sleep device, invert colors, Bluetooth; the
+  Bluetooth tile only when compiled in): refresh, orientation and the touch
+  reader controls tile of the generic sheet are left out on Kaft.
   The veil needs a gray frame, so the simulator (none) shows no veil. Sleep now
   goes through `enterDeepSleep` / `ActivityManager::goToSleep` from main's loop.
 - Minimum touch height: every tappable button or control is at least 40
@@ -226,6 +227,26 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `hasSingleReaderMenu()` (`CrossPointSettings.h`) hides the List/Toolbar
   setting, and `usesToolbarMenu()` reads the same predicate. The main sheet
   tiles and sub-sheets are in `ReaderToolbarUi` and `kaft/KaftReaderMenu.cpp`.
+  Font, Spacing & layout and Advanced settings (`Sheet::overPage`) have
+  no header band and no dim: the book stays fully visible above the sheet, so
+  each change is seen on the real page. Such sheets show at most 5 rows
+  (`kSheetRowsPerPage`); longer lists get the bottom pager, never a scroll.
+  Font > Font (the family picker) is one of them: a radio list of the built-in font (Kaft
+  mark) and the SD families, "Variable" when the font file has an `fvar` table
+  (`SdCardFontFamilyInfo::variable`, read at scan). A tap re-lays out the book.
+  Auto page turn is a segmented control.
+  Each text setting opens its own sheet over the book instead of a scrolling
+  pop-up: segmented controls (Font weight, Reading orientation with icons,
+  Line height, Word spacing, Letter spacing, Paragraph indentation), sliders
+  with static min/max labels and the value in the header (Font size, Screen
+  margin, Go to %), radio lists (Text alignment, Publisher fonts). A choice
+  applies live and the sheet stays open. Publisher fonts is hidden while
+  Embedded style is off (its saved value is kept). Rows can carry a
+  description line (`Item::detail`, up to 3 lines). The menu's small text
+  uses a 14 px Allo face (`UI_SMALL_FONT_ID`: one more FreeType face over the
+  shared Allo data, glyph cache budget 32 KB per style, in PSRAM).
+  With a sheet open, a live re-layout pushes page and sheet in one refresh
+  (text pages; pages with images still show the page first).
   Go to % is a sheet with a slider; Chapters is a full screen whose X closes
   the menu and returns to the book. Save clipping and Dictionary lookup left
   the menu and return after text selection. The menu draws its own header band,

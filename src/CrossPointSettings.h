@@ -404,8 +404,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Focus Reading - emphasizes the first part of words with bold
   uint8_t focusReadingEnabled = 0;
   uint8_t readerMenuStyle = READER_MENU_LIST;
-  // SD card font family name (empty = use built-in fontFamily)
-  char sdFontFamilyName[32] = "";
+  // SD card font family name (empty = use built-in fontFamily). Sized for any
+  // name the registry accepts; settings store it as a JSON string.
+  char sdFontFamilyName[SdCardFontRegistry::FAMILY_NAME_CAPACITY] = "";
   // SD card font family to use for the whole UI (menus, home);
   // empty = the built-in UI font. Bound to the UI font slots at boot and on
   // change. Independent of the reader font above.

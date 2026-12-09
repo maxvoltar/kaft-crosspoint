@@ -39,6 +39,7 @@ struct SdCardFontFamilyInfo {
   // (size-free). false = a directory of pre-rasterized .cpfont files.
   bool vector = false;
   bool loose = false;  // vector file directly under `root`, no family directory
+  bool variable = false;  // a vector file has an `fvar` table (a variable font)
 
   // Writes the file's SD path, e.g. "/.fonts/NotoSansCJK/NotoSansCJK_14.cpfont".
   // Returns false when `outSize` is too small; `out` is then truncated.
@@ -118,7 +119,8 @@ class SdCardFontRegistry {
   // Reject inspection failures, then prefer suffixes over filename hints OR metadata.
   // Rank nearest 400 (unsuffixed italic: regular weight) or regular weight + 300 for bold.
   // Ties prefer heavier, then lexical. No file reuse.
-  static bool refineVectorStyles(const char* dirPath, std::vector<SdCardFontFileInfo>& files);
+  // Sets `variable` when a selected file is a variable font.
+  static bool refineVectorStyles(const char* dirPath, std::vector<SdCardFontFileInfo>& files, bool& variable);
   static bool scanDirectory(const char* dirPath, SdCardFontFamilyInfo& family);
   void scanRoot(const char* rootPath, SavedFamilies* saved);
 #else

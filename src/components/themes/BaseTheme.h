@@ -338,9 +338,7 @@ class BaseTheme {
   // Tiles left to right; Bluetooth is last and optional. CC_TILES is the count.
   enum ControlCenterTile {
     CC_TILE_SLEEP,
-    CC_TILE_NIGHT,
-    CC_TILE_REFRESH,
-    CC_TILE_ORIENTATION,
+    CC_TILE_INVERTED,
     CC_TILE_BLUETOOTH,
     CC_TILES
   };
@@ -360,7 +358,6 @@ class BaseTheme {
     int percent[2] = {0, 0};
     bool toggleOn[2] = {false, false};
     bool tileOn[CC_TILES] = {};
-    int orientation = 0;  // 0..3 as the quick tile's picture (portrait, landscape, upside down, landscape flipped)
   };
   virtual bool hasControlCenter() const { return false; }
   virtual void layoutControlCenter(const GfxRenderer&, const ControlCenterSpec&, ControlCenterLayout&) const {}

@@ -71,22 +71,29 @@ class EpubReaderActivity final : public ReaderActivity {
   bool pendingReadFolderMove = false;
 
   // Reader menu sheet (ReaderToolbarUi). Toolbar is the main sheet; the others
-  // are sub-sheets that replace it in place (AutoTurn is a radio picker under More).
-  enum class Overlay { None, Toolbar, Navigation, GoToPercent, Typography, Spacing, Advanced, More, AutoTurn };
+  // are sub-sheets that replace it in place. Typography, Spacing and Advanced
+  // are text settings sheets; their option sheets sit under them (FontSize and
+  // FontWeight under Typography, the Spacing rows under Spacing, Publisher under
+  // Advanced). AutoTurn sits under More.
+  enum class Overlay {
+    None, Toolbar, Navigation, GoToPercent, Typography, Spacing, Advanced, More, AutoTurn, Font,
+    FontSize, FontWeight, Orientation, LineHeight, WordSpacing, LetterSpacing, Indent, Alignment, Margin, Publisher
+  };
   // Written by the loop task and read by the render task, which paints the
   // overlay as soon as it sees it open.
   std::atomic<Overlay> overlay{Overlay::None};
+  // Text settings sheets keep the page visible above them (no header band, no dim).
+  static bool isTextSheet(Overlay o);
+  // The sheet Back returns to; None for the main sheet, whose Back closes the menu.
+  static Overlay parentOf(Overlay o);
   int spacingPage = 0;  // Spacing & layout: 0 = page 1 of 2, 1 = page 2
+  int fontPage = 0;     // Font picker page (kSheetRowsPerPage fonts each)
   // Whether the sheet draws its button cursor. Button boards always do; touch
   // boards only once a button has moved it.
   bool panelCursorShown = false;
   // FreeInkUI chrome + tap targets for the overlay; created when it opens,
   // released when it closes.
   std::unique_ptr<ReaderToolbarUi> toolbarUi;
-  // Modal option picker over the panel (same component the Settings screens
-  // use), for enum rows: font size / line spacing / alignment / orientation /
-  // auto page turn. Toggle rows stay one-tap toggles, as in Settings.
-  OptionPopup overlayPopup;
   // True while a clean-page snapshot (renderer.storeBwBuffer) backs the open
   // overlay, letting panel->toolbar steps restore the page without a full
   // re-render. Discarded on close / whenever the page under the overlay changes.
@@ -108,7 +115,10 @@ class EpubReaderActivity final : public ReaderActivity {
   int autoTurnOption = 0;  // current auto page-turn rate index (More panel)
   int goToPercentDraft = 0;  // Go to % sheet: the value the slider shows until Confirm
   bool setGoToPercentDraft(int percent);
-  bool goToPercentDirty = false;  // a drag moved the draft; repaint on lift
+  // Slider drags (Go to %, font size, screen margin): held frames only move the
+  // draft; the sheet changes once, on lift.
+  bool sliderDirty = false;
+  int sliderDraft = 0;  // track position 0..1000 of the drag in progress
   EpubReaderMenuActivity::MenuAction selectedMenuAction = EpubReaderMenuActivity::MenuAction::SELECT_CHAPTER;
 
   // Footnote support
@@ -216,16 +226,20 @@ class EpubReaderActivity final : public ReaderActivity {
   void menuBack();
   void repaintOverlay();
   void runMenuLeaf(EpubReaderMenuActivity::MenuAction action);
-  void showTextPicker(int id);
+  void selectSheetOption(int option);
+  void commitSliderDraft();
+  bool setScreenMarginIndex(int index);
   void buildMenuSheet(ReaderToolbarUi::Sheet& sheet, int bookPercent);
   std::string fontFamilyLabel() const;
   // Persist + re-paginate + re-render under the open panel (live preview).
   void applyTextSettingLive();
   void stepFontSize(int direction);
-  void paintOverlayPopup();
   // Persist the reader text settings, (re)load the selected SD font, and
   // re-paginate the current chapter so changes apply without re-opening the book.
   void applyReaderTextSettings();
+  int fontCount() const;
+  int currentFontIndex() const;
+  void selectFont(int index);
   void openFootnoteSelect(bool reopenMenuOnCancel);
   void openDictionaryWordSelect();
   // Selection to restore when returning from a dictionary lookup.
@@ -247,7 +261,7 @@ class EpubReaderActivity final : public ReaderActivity {
   void restoreSavedPosition();
 
   void renderContents(std::unique_ptr<Page> page, int orientedMarginTop, int orientedMarginRight,
-                      int orientedMarginBottom, int orientedMarginLeft);
+                      int orientedMarginBottom, int orientedMarginLeft, bool sheetOpen);
   bool drawClippingHighlights(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
   void renderStatusBar() const;
   bool loadSpineEnds() const;

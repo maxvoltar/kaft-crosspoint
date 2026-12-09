@@ -30,29 +30,51 @@ int kaftReaderSubHeaderHeight(const GfxRenderer& r);
 Rect kaftReaderBackRect(const GfxRenderer& r, const Rect& header);
 void kaftReaderSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, const char* value = nullptr);
 
-// Slider row for Go to %: [-] [track] [+], 16 px padding, 40 px controls, divider below if asked.
-// The track fills from the left with a dark thumb that carries the value.
+// Slider row for Go to %: [-] [track] [+], 32 px padding, 40 px controls, divider below if asked.
+// The track fills from the left (permille 0..1000) with a dark fill; static min and max
+// labels sit in it. [-] [track] [+] are clipped to an 8 px outer radius, 2 px between parts.
 int kaftReaderSliderHeight(const GfxRenderer& r);
 void kaftReaderSliderRects(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus);
-void kaftReaderSlider(const GfxRenderer& r, const Rect& rc, int value, bool divider);
+void kaftReaderSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, const char* maxLabel, int permille,
+                      bool divider);
 
 // Row: label left (SemiBold 15), value right (secondary). Divider below unless last.
 int kaftReaderRowHeight(const GfxRenderer& r);
 void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, bool divider);
+
+// Row with a description: label (and value or toggle) on the first line, the
+// description (Regular 15) wrapped to up to three lines under it.
+int kaftReaderDetailRowHeight(const GfxRenderer& r, const char* detail, int rowWidth, bool toggle);
+void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value,
+                         const char* detail, bool toggle, bool on, bool divider);
 
 // 40x24 toggle pill at the right edge of `rc`, vertically centred.
 void kaftReaderToggle(const GfxRenderer& r, const Rect& rc, bool on);
 // Rect of the toggle inside a row rect.
 Rect kaftReaderToggleRect(const GfxRenderer& r, const Rect& row);
 
-// Radio row for picker sheets: radio circle left, label. Checked = filled.
-void kaftReaderRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, bool checked, bool divider);
+// Radio row for picker sheets: radio icon left, label, optional secondary value
+// and trailing secondary icon at the right. Divider below unless last.
+void kaftReaderRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value,
+                        const MaskArt* trailing, bool checked, bool divider);
 
-// Pager plate: chevron left, "Page x of y" centred, chevron right.
+// Pager: full-width row on the paper, chevron left, "Page x of y" centred, chevron right.
 void kaftReaderPager(const GfxRenderer& r, const Rect& rc, const char* text, bool prevEnabled, bool nextEnabled);
 // Rects of the two chevrons inside a pager rect.
 Rect kaftReaderPagerPrevRect(const GfxRenderer& r, const Rect& pager);
 Rect kaftReaderPagerNextRect(const GfxRenderer& r, const Rect& pager);
+
+// One option of a segmented control (40 tall): selected = dark plate with paper
+// text, else the light plate. `first`/`last` round the control's outer corners.
+// With `art` and an empty label the 24 px icon is drawn centred instead of text.
+void kaftReaderSegment(const GfxRenderer& r, const Rect& rc, const char* label, bool selected, bool first, bool last,
+                       const MaskArt* art = nullptr);
+
+// Centred secondary text (Medium 15) in `rc`.
+void kaftReaderCaption(const GfxRenderer& r, const Rect& rc, const char* text);
+
+// A divider-gray rule filling `rc` (the top border of a sheet over the page).
+void kaftReaderRule(const GfxRenderer& r, const Rect& rc);
 
 // Full-width plate button with an optional leading icon, label centred.
 void kaftReaderButton(const GfxRenderer& r, const Rect& rc, const MaskArt* icon, const char* label);
