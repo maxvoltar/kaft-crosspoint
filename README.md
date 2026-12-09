@@ -40,6 +40,20 @@ choices:
 
 The interface is designed in Figma first and then built to match.
 
+## What Kaft changes
+
+Compared with CrossPoint, these are the biggest differences:
+
+- A new look, also called Kaft: lists, menus, keyboard and light panel.
+- Your library is the home screen, split into Reading, Unread and Finished.
+- The reading progress bar is cut into chapters, and page numbers can count
+  the whole book.
+- You choose where to tap to turn pages or open the menu, from four layouts.
+- Allo is the built-in typeface, and you can make text heavier.
+- New start, sleep and crash screens.
+- One device only: the Metalio E-Ink 4 Plus.
+- Its own version numbers, releases and updates.
+
 ## Made with AI
 
 Everything Kaft adds to CrossPoint was made with AI. The interface is designed
