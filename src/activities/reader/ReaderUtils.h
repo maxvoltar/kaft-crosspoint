@@ -162,8 +162,7 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
   TapZone zone = tapZoneAt(renderer.getScreenWidth(), renderer.getScreenHeight(), x, y);
   // Reserve the reader-menu tap target (isTouchMenuTap below) when this view
   // has a menu.
-  if (reserveReaderMenuTap && SETTINGS.showReaderMenu == CrossPointSettings::READER_MENU_TAP &&
-      zone == TapZone::Menu) {
+  if (reserveReaderMenuTap && zone == TapZone::Menu) {
     return result;
   }
 
@@ -188,12 +187,9 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
 
 // Tap in the center of the screen (isInMenuTapZone): the tap path into the reader
 // menu on every touch board. Reader pages reserve this rectangle for the menu,
-// so it stays free in tap mode. The Off/Swipe Up
-// alternatives are only surfaced on home-key boards (SettingsList), where the
-// menu stays reachable through the key's long-press function.
+// so it stays free.
 inline bool isTouchMenuTap(const GfxRenderer& renderer, const MappedInputManager& input) {
   if (!input.hasTouch()) return false;
-  if (SETTINGS.showReaderMenu != CrossPointSettings::READER_MENU_TAP) return false;
   int x = 0;
   int y = 0;
   if (!input.wasScreenTapped(x, y)) return false;
@@ -202,16 +198,11 @@ inline bool isTouchMenuTap(const GfxRenderer& renderer, const MappedInputManager
 
 // Reader menu opens on the menu edge-swipe or a center tap. Home-key
 // actions are configured separately from screen gestures.
-// Menu gestures honor showReaderMenu independently of touchReaderControls,
-// which only gates page-turn touch zones in detectTouchPageTurn().
+// Menu gestures work independently of touchReaderControls, which only gates
+// page-turn touch zones in detectTouchPageTurn().
 inline bool isTouchMenuGesture(const GfxRenderer& renderer, const MappedInputManager& input) {
   if (!input.hasTouch()) return false;
   if (input.wasMenuGesture()) return true;
-  // Bottom-edge up-swipe variant: only selectable on home-key boards, where
-  // Home is the capacitive key and the bottom edge is otherwise unused.
-  if (SETTINGS.showReaderMenu == CrossPointSettings::READER_MENU_SWIPE_UP && input.wasReaderMenuSwipeUp()) {
-    return true;
-  }
   return isTouchMenuTap(renderer, input);
 }
 

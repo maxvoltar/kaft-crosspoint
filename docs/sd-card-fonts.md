@@ -16,25 +16,18 @@ The source notices are in [licenses/fonts.txt](../licenses/fonts.txt).
 
 ## Installing Fonts
 
-There are three ways to install `.cpfont` fonts. On devices with external RAM,
+There are two ways to install `.cpfont` fonts. On devices with external RAM,
 you can copy TTF, OTF, and TTC files to the SD card. You can also upload TTF and
 OTF files through File Transfer.
 
-### Option 1: Download from device (recommended)
-
-1. Connect your CrossPoint reader to Wi-Fi
-2. Go to **Settings > Reader > Manage Fonts**
-3. Browse available font families and tap to download
-4. Downloaded fonts appear immediately in **Settings > Reader > Font Family**
-
-### Option 2: Upload via web browser
+### Option 1: Upload via web browser
 
 1. Start **File Transfer** and connect through **Join Network** or **Create Hotspot**
 2. Open the web interface URL shown on the reader
 3. Navigate to the **Fonts** tab
 4. Upload `.cpfont` files, or upload `.ttf` and `.otf` files on a device with external RAM
 
-### Option 3: Manual SD card copy
+### Option 2: Manual SD card copy
 
 1. Download font files from the
    [crosspoint-fonts repository](https://github.com/crosspoint-reader/crosspoint-fonts)
@@ -70,7 +63,7 @@ OTF files through File Transfer.
 If CrossPoint enables external RAM on your device, copy a `.ttf`, `.otf`, or
 `.ttc` file directly into `/fonts/` or `/.fonts/`. The filename without its
 extension becomes the family name. For example, `/fonts/Bookerly.ttf` appears as
-`Bookerly` in **Settings > Reader > Font Family**.
+`Bookerly` in the reader menu under **Font**.
 
 For a family with separate styles, put its files in one subfolder. The folder
 name becomes the family name. For example:
@@ -99,7 +92,7 @@ that file from the SD card. The Fonts page can delete families stored in subfold
 Choose a font under **Settings > Display > UI Font**, below **Refresh Frequency**.
 A `.cpfont` family appears in the picker if it includes 8, 10, and 12 pt files.
 These sizes match the three menu font sizes. If an older install is missing
-a size, update the family in **Manage Fonts** or add the missing files manually.
+a size, add the missing files manually.
 On devices that support vector fonts, installed TTF, OTF, and TTC families also
 appear in the picker.
 
@@ -136,7 +129,7 @@ CrossPoint's built-in fallback-detection codepoints — see `kFallbackProbes` in
 script (`indic::SCRIPTS`). A script outside those gets no UI fallback even with
 the correct `.cpfont` sizes present.
 
-For `.cpfont` families, **Settings > Reader > Font Size** lists every size the family ships,
+For `.cpfont` families, the reader menu's **Size** sheet lists every size the family ships,
 so a family built at 8,10,12,14,16,18 offers all six as reading sizes — the UI
 sizes are not hidden from the list. Reading at 8 pt is your call; if you would
 rather not see the small sizes there, convert two families (one with the UI
@@ -154,7 +147,7 @@ When converting your own font, include the UI sizes:
 
 With **UI Font** set to **Default**:
 
-- Select a non-Latin-capable SD font under **Settings > Reader > Font Family**
+- Select a non-Latin-capable SD font under the reader menu under **Font**
   (see [Installing Fonts](#installing-fonts) and the interval presets for
   `.cpfont` under [Converting Custom Fonts](#converting-custom-fonts)). That
   single selection drives both book content *and* size-matched fallback in
@@ -195,7 +188,7 @@ device:
 
 - **Fonts.** The families above are on the font download page and already
   carry shaping data and Latin letters. Select one under
-  **Settings > Reader > Font Family**.
+  the reader menu under **Font**.
 - **Language.** Text is shaped in the book's language (its `dc:language`), so
   fonts that draw a script differently per language get it right: Marathi and
   Nepali use their own Devanagari letterforms and digits.

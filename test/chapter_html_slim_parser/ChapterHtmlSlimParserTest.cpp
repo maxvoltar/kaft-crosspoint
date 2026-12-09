@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "src/ReaderFontSizes.h"
-#include "src/activities/settings/TextSettingsPreview.h"
 #include "src/clippings/ClippingText.h"
 #include "src/util/ParagraphIndentMigration.h"
 #include "test/ScopedTempDir.h"
@@ -2490,17 +2489,6 @@ TEST(ParagraphIndentation, ReducesOnlyFirstLineAvailableWidth) {
     text.layoutAndExtractLines(renderer, 0, 40, [&](std::unique_ptr<TextBlock>, auto) { ++lines; });
     EXPECT_EQ(lines, spaces == 1 ? 1u : 2u);
   }
-}
-
-TEST(ParagraphIndentation, PreviewKeyTracksOffAndWidths) {
-  textsettings::PreviewKey off;
-  EXPECT_EQ(off.paragraphIndentSpaces, 2);
-  off.paragraphIndentSpaces = 0;
-  auto on = off;
-  on.paragraphIndentSpaces = 5;
-  EXPECT_NE(off, on);
-  on.paragraphIndentSpaces = 2;
-  EXPECT_NE(off, on);
 }
 
 TEST(ParagraphIndentation, MigratesLegacySettingsAndClampsWidths) {

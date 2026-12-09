@@ -16,8 +16,6 @@ enum class SettingType { TOGGLE, ENUM, ACTION, VALUE, STRING };
 
 enum class SettingAction {
   None,
-  RemapFrontButtons,
-  CustomiseStatusBar,
   ClockSettings,
   KOReaderSync,
   OPDSBrowser,
@@ -28,15 +26,12 @@ enum class SettingAction {
   CheckForUpdates,
   SdFirmwareUpdate,
   Language,
-  DownloadFonts,
-  TextSettings,
   Plugins,
   KeyboardLayouts,
   UiFont,
   UiFontScale,
   HomeButton,
   ControlsPower,
-  ControlsFront,
   ControlsSide,
   ControlsTouch,
   About,
@@ -63,6 +58,7 @@ struct SettingInfo {
   bool obfuscated = false;               // Save/load via base64 obfuscation (passwords)
   bool inTextSettings = false;           // Surfaced in the Text Settings screen; hidden from the flat Reader list
 
+  bool deviceHidden = false;  // Persisted and on the web page, but no row on the device (another screen owns it)
   bool webHidden = false;  // Persisted normally, but omitted from the generic Web Settings API
 
   // Direct char[] string fields (for settings stored in CrossPointSettings)
@@ -82,6 +78,11 @@ struct SettingInfo {
 
   SettingInfo& withTextSettings() {
     inTextSettings = true;
+    return *this;
+  }
+
+  SettingInfo& withDeviceHidden() {
+    deviceHidden = true;
     return *this;
   }
 
@@ -189,7 +190,7 @@ struct SettingInfo {
   }
 };
 
-enum class ControlsGroup : uint8_t { Root, Power, Front, Side, Touch };
+enum class ControlsGroup : uint8_t { Root, Power, Side, Touch };
 
 // The rows of one SettingsSection; activating a row toggles/cycles it, opens
 // its option popup, or launches its sub-screen.

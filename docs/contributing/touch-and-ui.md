@@ -4,7 +4,7 @@ CrossPoint runs on touch devices (Seeed Sticky, M5Paper, M5Stack PaperMono, Lily
 
 **There is one supported way to build a new screen: FreeInkUI, hosted through the firmware base classes below.** Touch hit-testing, tap highlighting, long-press, swipe scrolling, and button focus navigation all come from the shared stack; you never hand-roll coordinate math.
 
-The old bridge helpers (`rowTouch`, `colTouch`, manual rect `contains()` checks) are legacy. They survive only for the two remaining hand-rolled surfaces (the theme-driven home screen and the reader page) and must not appear in new code. PRs that add new uses will be asked to convert.
+The old bridge helpers (`rowTouch`, `colTouch`, manual rect `contains()` checks) are legacy. They survive only for the one remaining hand-rolled surface (the reader page) and must not appear in new code. PRs that add new uses will be asked to convert.
 
 ---
 
@@ -129,8 +129,8 @@ Because the back gesture arrives as `Button::Back`, most button-era activities g
 
 | Helper | Status |
 |---|---|
-| `wasScreenTapped` / `wasScreenTouchDown` / `isScreenTouchHeld` | Consumed by the FUI snapshot builder. Direct use only in the two legacy surfaces |
-| `rowTouch` / `colTouch` | Legacy row/column band math. Sole remaining user: `HomeActivity` (theme-driven layout) |
+| `wasScreenTapped` / `wasScreenTouchDown` / `isScreenTouchHeld` | Consumed by the FUI snapshot builder. Direct use only in the legacy surface |
+| `rowTouch` / `colTouch` | Legacy row/column band math. No remaining users |
 | `wasSwipe()` | Raw swipe direction, for behavior beyond the global gestures (reader page turns) |
 | `hasTouch()` | Still fine anywhere: gate touch-only chrome (on-screen Cancel/OK pairs) on it |
 

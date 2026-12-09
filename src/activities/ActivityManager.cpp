@@ -24,7 +24,6 @@
 #include "components/UiAppHelpers.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
-#include "home/HomeActivity.h"
 #include "library/LibraryListActivity.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
@@ -408,23 +407,7 @@ void ActivityManager::goToFullScreenMessage(std::string message, EpdFontFamily::
   replaceActivity(std::make_unique<FullScreenMessageActivity>(renderer, mappedInput, std::move(message), style));
 }
 
-void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefresh) {
-  if (initialMenuItem == HomeMenuItem::NONE && currentActivity) {
-    const auto& activityName = currentActivity->name;
-    if (activityName == "FileBrowser") {
-      initialMenuItem = HomeMenuItem::FILE_BROWSER;
-    } else if (activityName == "Library") {
-      initialMenuItem = HomeMenuItem::LIBRARY;
-    } else if (activityName == "PluginCatalog") {
-      initialMenuItem = HomeMenuItem::PLUGINS;
-    } else if (activityName == "OpdsBookBrowser") {
-      initialMenuItem = HomeMenuItem::OPDS_BROWSER;
-    } else if (activityName == "CrossPointWebServer") {
-      initialMenuItem = HomeMenuItem::FILE_TRANSFER;
-    } else if (activityName == "Settings" || activityName == "SettingsList") {
-      initialMenuItem = HomeMenuItem::SETTINGS_MENU;
-    }
-  }
+void ActivityManager::goHome(bool cleanInitialRefresh) {
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
   // Leaving a book: its anti-aliased greys and the fast page turns before them
   // leave traces that a changed-pixels-only update keeps, so draw Home clean
@@ -442,18 +425,14 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
   // EEGO A4: after a gray reader page, a fast refresh leaves the page ghosting
   // in Home's dithered areas.
   if (BoardConfig::isEegoA4() && isReaderActivity()) cleanInitialRefresh = true;
-  // Kaft: the Library is the home screen (initialMenuItem has no Library equivalent).
-  if (UITheme::getInstance().isKaft()) {
-    auto library = makeUniqueNoThrow<LibraryListActivity>(renderer, mappedInput);
-    if (!library) {
-      LOG_ERR("ACT", "OOM: library activity");
-      return;
-    }
-    library->setCleanInitialRefresh(cleanInitialRefresh);
-    replaceActivity(std::move(library));
+  // The Library is the home screen.
+  auto library = makeUniqueNoThrow<LibraryListActivity>(renderer, mappedInput);
+  if (!library) {
+    LOG_ERR("ACT", "OOM: library activity");
     return;
   }
-  replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
+  library->setCleanInitialRefresh(cleanInitialRefresh);
+  replaceActivity(std::move(library));
 }
 void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }
 

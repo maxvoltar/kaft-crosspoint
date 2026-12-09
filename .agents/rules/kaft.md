@@ -42,6 +42,8 @@ control does not help someone read, it should not be there.**
   "Check for updates", not "Check for Updates".
 - **Fewer settings.** Prefer one good default over a new option. Adding a
   setting needs a reason a reader would give, not a reason a developer would.
+  Reading options live in the reader menu and the control panel, not in
+  Settings. Do not add them back there.
 
 ### How design work flows
 

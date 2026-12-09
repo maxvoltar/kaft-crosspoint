@@ -66,7 +66,6 @@
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
-#include "activities/settings/TextSettingsActivity.h"
 #include "components/MaskIcon.h"
 #include "clippings/ClippingText.h"
 #include "clippings/ClippingsManager.h"
@@ -378,44 +377,20 @@ int EpubReaderActivity::bookPercentFor(const ChapterPosition& position) const {
 
 void EpubReaderActivity::openReaderMenu() {
   pendingManualTurn = 0;
-  if (usesToolbarMenu()) {
-    // Reached from a child activity's result handler (footnotes, bookmarks,
-    // go-to-percent... cancelled back to the menu), so the framebuffer holds
-    // that screen, not the page: re-render the page and let renderBook() put
-    // the toolbar on top. The in-reader fast path is openOverlay().
-    overlay = Overlay::Toolbar;
-    spacingPage = 0;
-    settingsPage = 0;
-    pickerPage = -1;
-    panelCursorShown = !mappedInput.hasTouch();
-    if (!toolbarUi) toolbarUi = std::make_unique<ReaderToolbarUi>(renderer);
-    toolbarUi->begin();
-    toolbarUi->sheet().cursor = -1;
-    discardOverlayPage();
-    requestUpdate();
-    return;
-  }
-  // Child screens (chapter list, text settings) release the section to free its
-  // pagination buffers; chapterPosition() covers that with the cached position.
-  const ChapterPosition position = chapterPosition();
-  const int bookProgressPercent = bookPercentFor(position);
-
-  startActivityForResult(std::make_unique<EpubReaderMenuActivity>(
-                             renderer, mappedInput, epub->getTitle(), position.displayPage(), position.totalPages,
-                             bookProgressPercent, SETTINGS.orientation, !currentPageFootnotes.empty(),
-                             !cachedBookmarks.empty(), CLIPPINGS.hasClippings(), selectedMenuAction),
-                         [this](const ActivityResult& result) {
-                           const auto& menu = std::get<MenuResult>(result.data);
-
-                           if (SETTINGS.orientation != menu.orientation) {
-                             applyOrientation(menu.orientation);
-                           }
-
-                           toggleAutoPageTurn(menu.pageTurnOption);
-                           if (!result.isCancelled) {
-                             onReaderMenuConfirm(static_cast<EpubReaderMenuActivity::MenuAction>(menu.action));
-                           }
-                         });
+  // Reached from a child activity's result handler (footnotes, bookmarks,
+  // go-to-percent... cancelled back to the menu), so the framebuffer holds
+  // that screen, not the page: re-render the page and let renderBook() put
+  // the toolbar on top. The in-reader fast path is openOverlay().
+  overlay = Overlay::Toolbar;
+  spacingPage = 0;
+  settingsPage = 0;
+  pickerPage = -1;
+  panelCursorShown = !mappedInput.hasTouch();
+  if (!toolbarUi) toolbarUi = std::make_unique<ReaderToolbarUi>(renderer);
+  toolbarUi->begin();
+  toolbarUi->sheet().cursor = -1;
+  discardOverlayPage();
+  requestUpdate();
 }
 
 // Runs on the render task, under its lock, right before every chapter build. The page turner's
@@ -894,17 +869,9 @@ void EpubReaderActivity::loop() {
   // open, so the timer must neither flip the page under it nor eat the panel's next
   // Confirm/Back release.
   if (overlay != Overlay::None) {
-    if (usesToolbarMenu()) {
-      // Hold the interval at zero elapsed so closing the panel starts a fresh one.
-      lastPageTurnTime = millis();
-      handleOverlayInput();
-      return;
-    }
-    // The style was switched off while an overlay was up (Settings reached via
-    // the More panel); fall back to the clean page.
-    overlay = Overlay::None;
-    discardOverlayPage();
-    requestUpdate();
+    // Hold the interval at zero elapsed so closing the panel starts a fresh one.
+    lastPageTurnTime = millis();
+    handleOverlayInput();
     return;
   }
 
@@ -1033,7 +1000,7 @@ void EpubReaderActivity::loop() {
         startClipSelection();
         return;
       case HomeButtonAction::ReaderMenu:
-        if (usesToolbarMenu() && section)
+        if (section)
           openOverlay(Overlay::Toolbar);
         else
           openReaderMenu();
@@ -1072,7 +1039,7 @@ void EpubReaderActivity::loop() {
     if (touchMenu) haptic_feedback::touchAction();
     // Toolbar style: the page is on screen and in the framebuffer, so paint the
     // toolbar over it (one refresh) instead of pushing a full-screen menu.
-    if (usesToolbarMenu() && section) {
+    if (section) {
       pendingManualTurn = 0;
       openOverlay(Overlay::Toolbar);
     } else {
@@ -1295,12 +1262,10 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
   switch (action) {
     case EpubReaderMenuActivity::MenuAction::SELECT_CHAPTER: {
       int tocIndex;
-      // Release the section while the chapter list is up (mirrors the
-      // TEXT_SETTINGS path): picking a chapter resets it anyway, and its
+      // Release the section while the chapter list is up: picking a chapter resets it anyway, and its
       // tens-of-KB footprint is the difference between the chapter list
       // holding its CJK glyph arena (RAM-only repaints) and re-reading
-      // glyphs from SD on every row step. Cancel restores via the same
-      // cached-position rebuild TEXT_SETTINGS uses.
+      // glyphs from SD on every row step. Cancel restores via the cached-position rebuild.
       {
         RenderLock lock;
         tocIndex = currentTocIndex();
@@ -1337,24 +1302,6 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
     }
     case EpubReaderMenuActivity::MenuAction::FOOTNOTES: {
       openFootnoteSelect(true);
-      break;
-    }
-    case EpubReaderMenuActivity::MenuAction::TEXT_SETTINGS: {
-      startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),
-                                                                    TextSettingsActivity::Tab::Family),
-                             [this](const ActivityResult&) {
-                               {
-                                 RenderLock lock;
-                                 if (section) {
-                                   rememberCurrentContentOffset();
-                                   cachedSpineIndex = currentSpineIndex;
-                                   cachedChapterTotalPageCount = section->pageCount;
-                                   nextPageNumber = section->currentPage;
-                                 }
-                                 section.reset();
-                               }
-                               openReaderMenu();
-                             });
       break;
     }
     case EpubReaderMenuActivity::MenuAction::BLUETOOTH:
@@ -1734,10 +1681,8 @@ bool EpubReaderActivity::remoteShortcut(const bool readerMenu) {
   automaticPageTurnActive = false;
   if (!readerMenu) {
     startClipSelection();
-  } else if (usesToolbarMenu()) {
-    openOverlay(Overlay::Toolbar);
   } else {
-    openReaderMenu();
+    openOverlay(Overlay::Toolbar);
   }
   return true;
 }
@@ -1772,7 +1717,7 @@ void EpubReaderActivity::renderBook() {
   if (!epub) return;
   // One snapshot per render: the loop task may change `overlay` mid-render, and
   // the page frame and the sheet push must agree on whether a sheet is open.
-  const bool sheetOpen = overlay != Overlay::None && usesToolbarMenu();
+  const bool sheetOpen = overlay != Overlay::None;
   // A radio start in flight takes ~50 KB while the stack comes up: the page waits for it rather than
   // take the heap beside it (X3: abort() in a page restore at free 22,676 B). About 20 ms, once a visit.
   bleturner::settleStart();
@@ -3147,11 +3092,6 @@ EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
   }
 }
 
-bool EpubReaderActivity::usesToolbarMenu() const {
-  // Where the build has one reader menu, the Kaft sheet is used whatever the saved style.
-  if (hasSingleReaderMenu()) return true;
-  return SETTINGS.readerMenuStyle == CrossPointSettings::READER_MENU_TOOLBAR;
-}
 std::string EpubReaderActivity::currentChapterTitle() const {
   if (!epub) return "";
   const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);

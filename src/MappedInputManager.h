@@ -146,11 +146,6 @@ class MappedInputManager {
     deferredHomeAction = HomeButtonAction::Ignore;
   }
   bool wasMenuGesture() const;
-  // Bottom-edge up-swipe as the reader-menu gesture (SHOW_READER_MENU's Swipe
-  // Up option). Only meaningful on home-key boards, where Home lives on the
-  // key and the bottom edge is free; elsewhere the same swipe is the Home
-  // gesture and this returns false.
-  bool wasReaderMenuSwipeUp() const;
   // Top-edge down-swipe opens the control center on touch boards.
   // ActivityManager consumes it before activity input.
   bool wasLightPanelGesture() const;

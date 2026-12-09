@@ -40,7 +40,7 @@ when changing a screen.
 ### Logical Button Mapping
 
 Activities use `MappedInputManager::Button`, not raw `HalGPIO::BTN_*` indices
-except in `ButtonRemapActivity`. Front buttons are user-remappable; page buttons
+except inside `MappedInputManager`. Page buttons
 follow `SETTINGS.sideButtonLayout`. Inspect
 [MappedInputManager](../../src/MappedInputManager.cpp) for the mapping.
 

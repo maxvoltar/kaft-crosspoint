@@ -99,24 +99,28 @@ void drawChevron(const GfxRenderer& r, const Band& band, const int x) {
 }  // namespace
 
 namespace {
-// Back arrow (touch boards), title and optional subtitle on the title row.
-// `reserveRight` keeps room for the actions.
-void drawTitleRow(const GfxRenderer& renderer, const Band& band, const char* title, const char* subtitle,
-                  const bool backButton, const int reserveRight) {
-  int textX = band.x0;
+// Figma "Back Button": a 40 px box at x=8 with the 24 px chevron-left; the
+// title text starts 4 px after the box. Returns where the text starts, and
+// records the tap rect. Without touch there is no box and the text keeps band.x0.
+int drawBackBox(const GfxRenderer& renderer, const Band& band, const bool backButton) {
   if (backButton && gpio.hasTouch()) {
-    // Figma "Back Button": a 40 px box at x=8 with the 24 px chevron-left; the
-    // title text starts 4 px after the box.
     const int box = D(renderer, CONTENT);
     const int boxX = band.x0 - D(renderer, 16) + D(renderer, 8);
     const int icon = D(renderer, 24);
     drawMaskArt(renderer, icon_k_chevronLeft, KAFT_ICON_SRC, boxX + (box - icon) / 2,
                 band.top + (band.height - icon) / 2, icon, true);
     HeaderBackTapTarget::set(boxX, band.top, box, box);
-    textX = boxX + box + D(renderer, 4);
-  } else {
-    HeaderBackTapTarget::clear();
+    return boxX + box + D(renderer, 4);
   }
+  HeaderBackTapTarget::clear();
+  return band.x0;
+}
+
+// Back arrow (touch boards), title and optional subtitle on the title row.
+// `reserveRight` keeps room for the actions.
+void drawTitleRow(const GfxRenderer& renderer, const Band& band, const char* title, const char* subtitle,
+                  const bool backButton, const int reserveRight) {
+  const int textX = drawBackBox(renderer, band, backButton);
 
   int textRight = band.x1 - reserveRight;
   if (subtitle && subtitle[0]) {
@@ -270,8 +274,10 @@ void KaftTheme::drawSegmentedFooter(const GfxRenderer& r, Rect rect, const Segme
 void KaftTheme::drawBreadcrumbHeader(const GfxRenderer& r, Rect rect, const char* root, const char* path,
                                      BreadcrumbLayout& layout) const {
   layout.count = 0;
-  HeaderBackTapTarget::clear();
-  const Band band = drawBand(*this, r, rect);
+  Band band = drawBand(*this, r, rect);
+  // Back first, then the path from x=52 like any titled header. A tap on the
+  // box is routed as Back by HeaderBackTapTarget.
+  band.x0 = drawBackBox(r, band, true);
   const int textY = band.textTop(r, TITLE_FONT);
   const int chevron = D(r, CHEVRON);
   const int step = D(r, SEGMENT_GAP) + chevron + D(r, CHEVRON_GAP);  // from a name's end to the next name

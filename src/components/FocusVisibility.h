@@ -5,9 +5,8 @@
 
 #include "CrossPointSettings.h"
 
-// Touch boards can hide the list cursor until a navigation button is pressed
-// (SETTINGS.hideFocusUntilButtons). The input loop writes the state, renders
-// read it.
+// Touch boards hide the list cursor until a navigation button is pressed. The
+// input loop writes the state, renders read it.
 namespace focusvis {
 
 inline std::atomic<bool>& shownCell() {
@@ -19,7 +18,7 @@ inline std::atomic<bool>& shownCell() {
 inline void setShown(const bool shown) { shownCell().store(shown, std::memory_order_relaxed); }
 
 inline bool hidden() {
-  return BoardConfig::hasTouch() && SETTINGS.hideFocusUntilButtons && !shownCell().load(std::memory_order_relaxed);
+  return BoardConfig::hasTouch() && !shownCell().load(std::memory_order_relaxed);
 }
 
 // What the published shared theme tokens were built with

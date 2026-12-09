@@ -8,7 +8,7 @@ class GfxRenderer;
 // Transfer, Settings). The theme decides whether there is a bar and how tall
 // it is (BaseTheme::navBarHeight). Activities that sit on a tab report it
 // through Activity::navTab(); the screen draws the bar (UiListActivity::render,
-// HomeActivity::render) and ActivityManager::loop hit-tests taps on it, so
+// the old Home screen) and ActivityManager::loop hit-tests taps on it, so
 // there is no per-screen touch routing. Physical buttons are not affected.
 namespace NavTabBar {
 enum class Tab : uint8_t { Home, Library, Files, Transfer, Settings, None };

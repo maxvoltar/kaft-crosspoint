@@ -16,11 +16,9 @@
 
 #include "AboutActivity.h"
 #include "BleSettingsActivity.h"
-#include "ButtonRemapActivity.h"
 #include "ClearCacheActivity.h"
 #include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
-#include "FontDownloadActivity.h"
 #include "HomeButtonSettingsActivity.h"
 #include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
@@ -32,8 +30,6 @@
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
-#include "StatusBarSettingsActivity.h"
-#include "TextSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
 #include "components/UITheme.h"
@@ -57,8 +53,11 @@ SettingsSection sectionFor(const SettingInfo& setting);
 bool showOnDevice(const SettingInfo& setting) {
   if (sectionFor(setting) == SettingsSection::End || home_button::isSetting(setting.valuePtr)) return false;
   if (setting.valuePtr == &CrossPointSettings::fadingFix && !CrossPointSettings::fadingFixSupported()) return false;
-  // Merged into the Text Settings screen.
+  // The reader menu owns the text settings, orientation and tap targets; the
+  // control panel owns invert colors. They stay in the shared list so they
+  // keep loading, saving and showing on the web settings page.
   if (setting.category == StrId::STR_CAT_READER && setting.inTextSettings) return false;
+  if (setting.deviceHidden) return false;
   if (setting.valuePtr == &CrossPointSettings::pwrBtnFootnoteBack &&
       SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::FOOTNOTES &&
       !(CrossPointSettings::hasPowerDoubleClick() && SETTINGS.doublePwrBtn == CrossPointSettings::FOOTNOTES)) {
@@ -89,24 +88,18 @@ bool belongsToControlsGroup(const SettingInfo& setting, ControlsGroup group) {
   const auto field = setting.valuePtr;
   const bool power =
       setting.key && (std::strcmp(setting.key, "shortPwrBtn") == 0 || std::strcmp(setting.key, "doublePwrBtn") == 0);
-  const bool menu = setting.key && std::strcmp(setting.key, "longPressMenuFunction") == 0;
   const bool shared = field == &CrossPointSettings::longPressButtonBehavior;
   switch (group) {
     case ControlsGroup::Power:
       return power || field == &CrossPointSettings::pwrBtnFootnoteBack;
-    case ControlsGroup::Front:
-      return shared || menu || field == &CrossPointSettings::frontButtonFollowOrientation ||
-             field == &CrossPointSettings::backShortToFileBrowser;
     case ControlsGroup::Side:
       return shared || field == &CrossPointSettings::sideButtonLayout ||
              field == &CrossPointSettings::sideButtonFollowOrientation || shortcut_button::isSetting(field);
     case ControlsGroup::Touch:
       return field == &CrossPointSettings::touchReaderControls || field == &CrossPointSettings::pageTurnGesture ||
-             field == &CrossPointSettings::previousPageGesture ||
-             field == &CrossPointSettings::tapTargets || field == &CrossPointSettings::showReaderMenu;
+             field == &CrossPointSettings::previousPageGesture;
     case ControlsGroup::Root:
       return !belongsToControlsGroup(setting, ControlsGroup::Power) &&
-             !belongsToControlsGroup(setting, ControlsGroup::Front) &&
              !belongsToControlsGroup(setting, ControlsGroup::Side) &&
              !belongsToControlsGroup(setting, ControlsGroup::Touch);
   }
@@ -144,8 +137,6 @@ void SettingsActivity::rebuildSettings() {
   // Language leads so a user stuck in an unfamiliar language finds it first.
   addAction(SettingsSection::General, StrId::STR_LANGUAGE, SettingAction::Language);
   addAction(SettingsSection::General, StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts);
-  addAction(SettingsSection::Reader, StrId::STR_TEXT_SETTINGS, SettingAction::TextSettings);
-  addAction(SettingsSection::Reader, StrId::STR_MANAGE_FONTS, SettingAction::DownloadFonts);
   if (section == SettingsSection::Controls) {
     if (controlsGroup == ControlsGroup::Root) {
       if (BoardConfig::hasHomeKey()) {
@@ -156,19 +147,13 @@ void SettingsActivity::rebuildSettings() {
                         [&](const SettingInfo& setting) {
                           return sectionFor(setting) == section && showOnDevice(setting) &&
                                  belongsToControlsGroup(setting, group);
-                        }) ||
-            (group == ControlsGroup::Front && !BoardConfig::hasTouch())) {
+                        })) {
           addAction(section, title, action);
         }
       };
       addGroup(ControlsGroup::Power, StrId::STR_POWER_BUTTON, SettingAction::ControlsPower);
-      if (!BoardConfig::hasTouch()) {
-        addGroup(ControlsGroup::Front, StrId::STR_FRONT_BUTTONS, SettingAction::ControlsFront);
-      }
       addGroup(ControlsGroup::Side, StrId::STR_SIDE_BUTTONS, SettingAction::ControlsSide);
       addGroup(ControlsGroup::Touch, StrId::STR_TAPS_AND_GESTURES, SettingAction::ControlsTouch);
-    } else if (controlsGroup == ControlsGroup::Front && !BoardConfig::hasTouch()) {
-      addAction(section, StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons);
     }
   }
 
@@ -186,20 +171,10 @@ void SettingsActivity::rebuildSettings() {
     }
   }
 
-  if (section == SettingsSection::Controls && controlsGroup == ControlsGroup::Front) {
-    for (const char* key : {"longPressButtonBehavior", "longPressMenuFunction"}) {
-      const auto row = std::find_if(settings.begin(), settings.end(), [key](const SettingInfo& setting) {
-        return setting.key && std::strcmp(setting.key, key) == 0;
-      });
-      if (row != settings.end()) std::rotate(row, row + 1, settings.end());
-    }
-  }
-
   // Clock configuration only exists where the RTC probe found hardware.
   if (halClock.isAvailable()) {
     addAction(SettingsSection::General, StrId::STR_CLOCK, SettingAction::ClockSettings);
   }
-  addAction(SettingsSection::Reader, StrId::STR_CUSTOMISE_STATUS_BAR, SettingAction::CustomiseStatusBar);
   addAction(SettingsSection::Reader, StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);
 
   addAction(SettingsSection::Library, StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);
@@ -259,8 +234,6 @@ const char* SettingsActivity::headerTitle() const {
   switch (controlsGroup) {
     case ControlsGroup::Power:
       return tr(STR_POWER_BUTTON);
-    case ControlsGroup::Front:
-      return tr(STR_FRONT_BUTTONS);
     case ControlsGroup::Side:
       return tr(STR_SIDE_BUTTONS);
     case ControlsGroup::Touch:
@@ -357,16 +330,12 @@ void SettingsActivity::toggleSelectedSetting() {
 
     switch (setting.action) {
       case SettingAction::ControlsPower:
-      case SettingAction::ControlsFront:
       case SettingAction::ControlsSide:
       case SettingAction::ControlsTouch: {
         ControlsGroup group = ControlsGroup::Root;
         switch (setting.action) {
           case SettingAction::ControlsPower:
             group = ControlsGroup::Power;
-            break;
-          case SettingAction::ControlsFront:
-            group = ControlsGroup::Front;
             break;
           case SettingAction::ControlsSide:
             group = ControlsGroup::Side;
@@ -396,12 +365,6 @@ void SettingsActivity::toggleSelectedSetting() {
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
         return;
       }
-      case SettingAction::RemapFrontButtons:
-        startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::CustomiseStatusBar:
-        startActivityForResult(std::make_unique<StatusBarSettingsActivity>(renderer, mappedInput), resultHandler);
-        break;
       case SettingAction::ClockSettings:
         if (auto activity = makeUniqueNoThrow<ClockSettingsActivity>(renderer, mappedInput)) {
           startActivityForResult(std::move(activity), resultHandler);
@@ -467,21 +430,6 @@ void SettingsActivity::toggleSelectedSetting() {
         break;
       case SettingAction::SdFirmwareUpdate:
         startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::DownloadFonts:
-        startActivityForResult(std::make_unique<FontDownloadActivity>(renderer, mappedInput),
-                               [this](const ActivityResult&) {
-                                 SETTINGS.saveToFile();
-                                 rebuildSettings();
-                               });
-        break;
-      case SettingAction::TextSettings:
-        startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),
-                                                                      TextSettingsActivity::Tab::Family),
-                               [this](const ActivityResult&) {
-                                 // TextSettingsActivity saves on each change; no save needed here.
-                                 rebuildSettings();
-                               });
         break;
       case SettingAction::Language:
         // Row labels are translated once in rebuildRowItems() and don't

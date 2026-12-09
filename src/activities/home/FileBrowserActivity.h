@@ -23,6 +23,8 @@ class FileBrowserActivity final : public UiListActivity {
   void deleteSelected();
 
   Mode mode = Mode::Books;
+  // Opened from Settings: Back at the root closes this screen instead of going home.
+  bool closeToCaller = false;
 
   // Files state
   std::string basepath = "/";
@@ -83,7 +85,7 @@ class FileBrowserActivity final : public UiListActivity {
 
  public:
   explicit FileBrowserActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string initialPath = "/",
-                               Mode mode = Mode::Books);
+                               Mode mode = Mode::Books, bool closeToCaller = false);
   void onEnter() override;
   NavTabBar::Tab navTab() const override {
     return mode == Mode::Books ? NavTabBar::Tab::Files : NavTabBar::Tab::None;

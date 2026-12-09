@@ -92,7 +92,7 @@ inline SettingInfo buildFontSizeSetting(const SdCardFontRegistry* registry) {
   const std::vector<uint8_t> sizes = readerFontPointSizes(registry, SETTINGS.sdFontFamilyName);
 
   // "pt" is deliberately not translated — see the matching note in
-  // TextSettingsActivity::rebuildSizeList().
+  // the reader menu's size sheet.
   std::vector<std::string> labels;
   labels.reserve(sizes.size());
   for (const uint8_t pt : sizes) {
@@ -146,6 +146,7 @@ inline SettingInfo buildDictionarySetting(const std::vector<DictionaryEntry>& di
   s.enumStringValues.push_back(I18N.get(StrId::STR_NONE_OPT));
   s.enumStringValues.insert(s.enumStringValues.end(), folderNames.begin(), folderNames.end());
   s.category = StrId::STR_CAT_READER;
+  s.deviceHidden = true;  // the reader menu owns the choice
 
   s.valueGetter = [folderNames]() -> uint8_t {
     for (size_t i = 0; i < folderNames.size(); i++) {

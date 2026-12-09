@@ -10,6 +10,7 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "SettingsActivity.h"
+#include "activities/home/FileBrowserActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 
@@ -51,13 +52,18 @@ void SettingsListActivity::rebuildRows() {
     item.icon = fui::bitmapFromIcon(*SECTION_ICONS[i]);
     item.actionValue = static_cast<int16_t>(i);
   }
+  auto& files = rowItems_[SETTINGS_SECTION_COUNT];
+  files = {};
+  files.label = tr(STR_BROWSE_FILES);
+  files.icon = fui::bitmapFromIcon(icon_folder_32);
+  files.actionValue = static_cast<int16_t>(SETTINGS_SECTION_COUNT);
   // Plugins live here, not on Home, while the tab bar is shown.
   hasPluginsRow_ = NavTabBar::extraEntries(renderer).settingsPlugins;
-  auto& plugins = rowItems_[SETTINGS_SECTION_COUNT];
+  auto& plugins = rowItems_[SETTINGS_SECTION_COUNT + 1];
   plugins = {};
   plugins.label = tr(STR_PLUGINS);
   plugins.icon = fui::bitmapFromIcon(icon_blocks_32);
-  plugins.actionValue = static_cast<int16_t>(SETTINGS_SECTION_COUNT);
+  plugins.actionValue = static_cast<int16_t>(SETTINGS_SECTION_COUNT + 1);
 }
 
 void SettingsListActivity::buildScreen(UiScreen& screen) {
@@ -86,7 +92,18 @@ void SettingsListActivity::activateIndex(const int index) {
   // The section screen replaces this one; a lingering flash would gray an
   // unrelated element on return.
   app.clearTapFlash();
-  if (index >= static_cast<int>(SETTINGS_SECTION_COUNT)) {
+  if (index == static_cast<int>(SETTINGS_SECTION_COUNT)) {
+    // A child of Settings: Back returns here.
+    nav.selected = index;
+    if (auto activity = makeUniqueNoThrow<FileBrowserActivity>(renderer, mappedInput, "/", FileBrowserActivity::Mode::Books,
+                                                               /*closeToCaller=*/true)) {
+      startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+    } else {
+      LOG_ERR("SETTINGS", "OOM: FileBrowserActivity");
+    }
+    return;
+  }
+  if (index > static_cast<int>(SETTINGS_SECTION_COUNT)) {
     nav.selected = index;
     activityManager.goToPlugins();
     return;

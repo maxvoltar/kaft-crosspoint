@@ -15,16 +15,6 @@
 #include "util/HomeButtonInput.h"
 #include "util/PowerButtonInput.h"
 
-// The Metalio E-Ink 4 Plus has one reader menu (the Kaft sheet): the
-// List/Toolbar choice is hidden there and the toolbar path is always used.
-constexpr bool hasSingleReaderMenu() {
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
-  return true;
-#else
-  return false;
-#endif
-}
-
 class CrossPointSettings : public PersistableStore<CrossPointSettings> {
  private:
   // Private constructor for singleton
@@ -235,11 +225,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     IMAGE_RENDERING_COUNT
   };
 
-  // How Select opens the reader menu: the classic full-screen list, or a toolbar
-  // overlay (top/bottom bars with Contents / Text / More bottom-sheet panels)
-  // painted over the page.
-  enum READER_MENU_STYLE { READER_MENU_LIST = 0, READER_MENU_TOOLBAR = 1, READER_MENU_STYLE_COUNT };
-
   enum TILT_PAGE_TURN { TILT_OFF = 0, TILT_NORMAL = 1, TILT_NVERTED = 2, TILT_PAGE_TURN_COUNT };
   enum VIBRATION { VIBRATION_TOUCH = 0, VIBRATION_TOUCH_PAGE = 1, VIBRATION_OFF = 2 };
   uint8_t vibration = VIBRATION_OFF;
@@ -259,10 +244,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     PAGE_TURN_GESTURE_DISABLED = 4,
     PAGE_TURN_GESTURE_COUNT
   };
-
-  // How the reader menu opens on touch boards. Persisted under the legacy
-  // "tapForReaderMenu" key: 0/1 keep their old Off/Tap meaning.
-  enum SHOW_READER_MENU { READER_MENU_OFF = 0, READER_MENU_TAP = 1, READER_MENU_SWIPE_UP = 2, SHOW_READER_MENU_COUNT };
 
   // Touch zone layout for page turns and the reader-menu tap (see ReaderUtils::tapZoneAt).
   enum TAP_TARGETS {
@@ -405,7 +386,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t publisherFonts = 1;
   // Focus Reading - emphasizes the first part of words with bold
   uint8_t focusReadingEnabled = 0;
-  uint8_t readerMenuStyle = READER_MENU_LIST;
   // SD card font family name (empty = use built-in fontFamily). Sized for any
   // name the registry accepts; settings store it as a JSON string.
   char sdFontFamilyName[SdCardFontRegistry::FAMILY_NAME_CAPACITY] = "";
@@ -418,8 +398,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Extra text weight, 0 (normal) to 3, for the UI and for book text.
   uint8_t uiTextWeight = 0;
   uint8_t readerTextWeight = 0;
-  // Touch boards: hide the list cursor until a navigation button is pressed.
-  uint8_t hideFocusUntilButtons = 1;
   // Dictionary folder name under /dictionaries (empty = no dictionary).
   // Sized to DictionaryRegistry::MAX_NAME_BYTES (checked in SettingsList.h):
   // a UTF-8 folder name can take 2 or 3 bytes per character.
@@ -456,10 +434,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Which gestures turn the page in each direction (PAGE_TURN_GESTURE).
   uint8_t pageTurnGesture = SWIPE_ONLY;
   uint8_t previousPageGesture = SWIPE_ONLY;
-  // Reader menu open gesture (SHOW_READER_MENU: off / center tap / bottom-edge
-  // up-swipe). Only surfaced on home-key boards, where Home is the capacitive
-  // key and the bottom edge is free; elsewhere it stays at the Tap default.
-  uint8_t showReaderMenu = READER_MENU_TAP;
   // Touch zone layout (TAP_TARGETS).
   uint8_t tapTargets = TAP_TARGETS_COLUMNS;
   // Frontlight quick-panel state. Category-less SettingsList entries persist

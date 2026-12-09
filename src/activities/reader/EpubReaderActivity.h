@@ -142,7 +142,6 @@ class EpubReaderActivity final : public ReaderActivity {
   // draft; the sheet changes once, on lift.
   bool sliderDirty = false;
   int sliderDraft = 0;  // track position 0..1000 of the drag in progress
-  EpubReaderMenuActivity::MenuAction selectedMenuAction = EpubReaderMenuActivity::MenuAction::SELECT_CHAPTER;
 
   // Footnote support
   std::vector<FootnoteEntry> currentPageFootnotes;
@@ -228,8 +227,6 @@ class EpubReaderActivity final : public ReaderActivity {
   ChapterPosition chapterPosition() const;
   int bookPercentFor(const ChapterPosition& position) const;
   void openReaderMenu();
-  // Reader menu: the toolbar sheet on Metalio, otherwise per settings (see Overlay above).
-  bool usesToolbarMenu() const;
   // The toolbar and its panels are UI drawn over the page: on a gray-UI panel
   // their frames go out as 16-level images like any other screen's. Begun when
   // the chrome is painted, ended once that paint has been pushed.

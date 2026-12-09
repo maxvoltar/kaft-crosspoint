@@ -28,7 +28,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `uiFontScale` in `src/CrossPointSettings.h`, applied in
   `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPointSize`).
 - Text weight, Normal to +3 (Settings > Display > UI text weight; for books,
-  Text settings > Style > Text weight): `uiTextWeight` and `readerTextWeight`
+  reader menu > Font > Weight): `uiTextWeight` and `readerTextWeight`
   in `src/CrossPointSettings.h`. Only .ttf/.otf fonts get it: FreeType grows
   each outline before it is rasterized (`applyRenderOptions` in
   `lib/EpdFont/TtfEpdFont.cpp`), so edges stay smooth and spacing is kept.
@@ -48,8 +48,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (a 50% checker read far too light). The reader's bar is measured from the
   glass edge, not the board's bottom inset, like the tab bar; the page text
   area is unchanged, so section caches stay valid.
-- Hide Selection Until Button Press (Settings > Display, touch boards, on by
-  default): lists and the home screen show no cursor until Up, Down, Left,
+- Hidden selection (touch boards, always on; the "Hide selection until button
+  press" setting was removed): lists show no cursor until Up, Down, Left,
   Right or Confirm is pressed; a touch hides it again. State in
   `src/components/FocusVisibility.h`, set in `src/MappedInputManager.cpp`,
   applied through the shared theme tokens (`src/components/UIThemeTokens.h`).
@@ -102,7 +102,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `drawBreadcrumbHeader`); tapping an ancestor opens it, and the old path band
   at the bottom is gone.
 - Library home (Figma "Library — reading now"): on Kaft the Library is the
-  home screen (`ActivityManager::goHome`; Home is not used). `BaseTheme`
+  home screen (`ActivityManager::goHome`; `HomeActivity` is removed). `BaseTheme`
   hooks `hasLibraryHeader` / `drawLibraryHeader` (logo, "Kaft", frontlight,
   add books, settings), `drawSegmentedFooter` (Reading / Unread / Finished,
   40 px, in a 72 px band where the tab bar was) and `drawReadingShelf`
@@ -167,7 +167,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   legend line.
 - Bottom tab bar (touch only): `src/components/NavTabBar.cpp`. The theme says
   whether there is a bar (`BaseTheme::navBarHeight`; Kaft returns 0, so Kaft
-  has no tab bar and the Files screen is not reachable from the home screen);
+  has no tab bar; Settings > Browse files opens the file browser);
   screens report their tab with `Activity::navTab()`; list screens leave room
   with `UiListActivity::listBottomInset()`. Taps are hit-tested in
   `ActivityManager::loop` only while the last frame drew the bar. Home has no
@@ -201,8 +201,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   Kaft in `kaft/KaftOptionPicker.cpp`). `OptionPopup` keeps input, scrolling
   and hit rects, so every picker and `ConfirmationActivity` gets the bottom
   sheet; other themes keep the FreeInkUI dialog. The dark pill is the current
-  value; the button cursor is a 2 px outline around a pill (hidden by "Hide
-  Selection Until Button Press", but a finger press shows it). Pills are 40
+  value; the button cursor is a 2 px outline around a pill (hidden until a button is
+  pressed, but a finger press shows it). Pills are 40
   design px tall (310x40, label centred). There is no Cancel row: tap outside
   the sheet, press Back, or swipe down to dismiss. A swipe down scrolls back
   a page when the list is scrolled down, and closes the sheet when it is at
@@ -219,13 +219,14 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   from the card still takes its place. Flash is about 79% full.
 - Dictionary definitions and book descriptions draw in the UI body font
   (`DICT_TEXT_FONT_ID` in `src/util/DictHtmlPages.h`), not the reading font.
-- Tap targets (reader menu, and Settings > Controls > Taps and gestures):
+- Tap targets (reader menu > More options):
   four touch layouts, Columns, Rows, Menu on top and Menu in the middle.
   `ReaderUtils::tapZoneAt` maps a tap to previous, menu or next;
   `TapTargetsActivity` is the picker.
 - Reader menu (Figma "Reader menu"): the only menu on the Metalio build.
-  `hasSingleReaderMenu()` (`CrossPointSettings.h`) hides the List/Toolbar
-  setting, and `usesToolbarMenu()` reads the same predicate. The main sheet
+  The old List/Toolbar menu style, its setting and the full-screen list menu
+  (`EpubReaderMenuActivity` was a list screen; only its action enum remains)
+  are removed. The main sheet
   tiles and sub-sheets are in `ReaderToolbarUi` and `kaft/KaftReaderMenu.cpp`.
   Font, Spacing & layout and Advanced settings (`Sheet::overPage`) have
   no header band and no dim: the book stays fully visible above the sheet, so
@@ -276,8 +277,35 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `KeyboardDrawSpec::flashValue` in the same frame as its letter, and cleared after
   `FLASH_IDLE_MS` without taps. `I2cBusLock` raises the holder's priority during
   I2C transfers so taps still register during an e-ink refresh.
-- Home covers: a book whose cover could not be made is not tried again until
-  the next boot, and Home draws once when no cover changed.
+- Settings cleanup: Settings no longer lists what the reader menu or control
+  panel owns. The text settings, Reading orientation, Tap targets and Invert
+  colors rows are hidden on the device (`showOnDevice` in
+  `src/activities/settings/SettingsActivity.cpp`); they stay in the shared list
+  (`src/SettingsList.cpp`) because that list also drives loading, saving and
+  the web settings page, so every saved value keeps working. Removed
+  completely: Manage fonts and font download, `TextSettingsActivity`, the
+  front-button remap, the reader menu style and "Show reader menu" settings,
+  `HomeActivity` (`ActivityManager::goHome` opens the Library) and
+  the list reader menu. Old settings files still load: unknown keys are
+  ignored. Browse files is a top-level row of Settings (folder icon, after the
+  sections; the only way in on touch). It opens the file browser as a child of
+  Settings (`closeToCaller`), so Back at the root returns to Settings. The
+  breadcrumb header draws the Figma back box at x=8 and the path from x=52
+  (`drawBackBox` in `kaft/KaftHeader.cpp`); a tap on the box is a Back press.
+  The Status bar settings screen (`StatusBarSettingsActivity`) is removed; those
+  settings stay in the shared list and on the web page, and move into the reader
+  menu's Advanced settings. Hidden on the device but still saved and on the web page
+  (`SettingInfo::withDeviceHidden`): text settings, orientation, tap targets,
+  invert colors, image display, dictionary choice, save vocabulary lookups,
+  vibration and intensity, and the page-turn controls (long-press page turn,
+  tilt, side button layout and shortcuts, next/previous page gestures, touch
+  reader controls, footnote back on the power button), which are moving into
+  the reader menu; on other boards front-button follow orientation, back to
+  file browser and the Picco slide switch. Kept: web font upload and delete
+  (`FontInstaller`). Not handled: other boards. Without PSRAM `goHome` still
+  opens the Library (no menu Home), and the reader menu is always the sheet
+  (it needs a screen-sized buffer); a saved "Show reader menu: Off" now behaves
+  as Tap. Kaft is only supported on the Metalio.
 
 ## Tools this needs
 
@@ -320,12 +348,18 @@ newest upstream commit under the Kaft commits.
 
 After that, update with `git pull --rebase upstream develop`. If a rebase
 stops on a conflict, the likely files are `src/components/UITheme.cpp`,
-`src/activities/home/HomeActivity.cpp`, `src/SettingsList.h`, and
+`src/SettingsList.h`, `src/SettingsList.cpp`, `src/activities/ActivityManager.cpp`, and
 `platformio.ini` (one line: `extra_configs`). Upstream changes to the deleted
 themes (`src/components/themes/lyra/`, `src/components/themes/roundedraff/`,
 `src/components/CoverGridHomeUi.*`) show up as "deleted by us" conflicts:
 keep them deleted (`git rm` the file) unless the change also touches shared
-code, which then needs carrying over by hand.
+code, which then needs carrying over by hand. The settings cleanup deleted
+more files, which conflict the same way: `src/activities/home/HomeActivity.*`,
+`src/activities/settings/TextSettingsActivity.*`,
+`src/activities/settings/TextSettingsPreview.*`,
+`src/activities/settings/FontDownloadActivity.*` and
+`src/activities/settings/ButtonRemapActivity.*`. Upstream edits to these
+need carrying over by hand only if they touch shared code.
 
 ## Back up to GitHub
 
