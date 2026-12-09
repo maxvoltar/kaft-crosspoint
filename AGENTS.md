@@ -117,5 +117,8 @@ These override the general guidance above where they conflict.
   worktree based on current `theme`. Two sessions never edit the same files
   at once. The main session merges finished branches into `theme` after the
   owner's OK, rebasing first when needed.
+- **Avoid scrolling.** Kaft prefers pages over scrolling; swipe gestures
+  are fine. Reader settings sheets that keep the book visible show at most
+  five options, then add the bottom pager.
 - **Archive when done.** Archive a side session as soon as its work is
   committed or merged and nothing is left for it.
