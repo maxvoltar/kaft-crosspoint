@@ -54,7 +54,8 @@ them where they conflict.
   at once. The main session merges finished branches into `theme` after the
   owner's OK, rebasing first when needed.
 - **Avoid scrolling.** Kaft prefers pages over scrolling; swipe gestures
-  are fine. Reader settings sheets that keep the book visible show at most
-  five options, then add the bottom pager.
+  are fine. A reader settings sheet that keeps the book visible is at most
+  60% of the screen height in portrait and 80% in landscape; rows that don't fit
+  go to the next page with the bottom pager.
 - **Archive when done.** Archive a side session as soon as its work is
   committed or merged and nothing is left for it.

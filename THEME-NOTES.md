@@ -229,12 +229,27 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   tiles and sub-sheets are in `ReaderToolbarUi` and `kaft/KaftReaderMenu.cpp`.
   Font, Spacing & layout and Advanced settings (`Sheet::overPage`) have
   no header band and no dim: the book stays fully visible above the sheet, so
-  each change is seen on the real page. Such sheets show at most 5 rows
-  (`kSheetRowsPerPage`); longer lists get the bottom pager, never a scroll.
+  each change is seen on the real page. Such a sheet is at most 60% of the
+  screen height in portrait, 80% in landscape (`ReaderToolbarUi::kMaxSheetPercent*`,
+  `rowBudget`/`rowHeight`); rows that don't fit, counted by their real height,
+  go to the next page with the bottom pager, never a scroll (`pagedRows` in
+  `EpubReaderActivity::buildMenuSheet`). Pickers open on their choice's page.
   Font > Font (the family picker) is one of them: a radio list of the built-in font (Kaft
   mark) and the SD families, "Variable" when the font file has an `fvar` table
   (`SdCardFontFamilyInfo::variable`, read at scan). A tap re-lays out the book.
   Auto page turn is a segmented control.
+  Advanced settings has Image display and Dictionary (a radio list of the
+  scanned folders, read once when the sheet opens) and Status bar (first row, value "Customize"). More options has Page
+  turning, with its option sheets, in place of Tap targets.
+  A child row (`Item::child`: Publisher fonts under Embedded style, Chapter
+  markers under the Book progress bar) has a 24 px arrow icon and its label and
+  description at x = 52. A segmented control block is 16 px left/right and 12 px
+  top/bottom (16 px gap above its caption). Status bar is a full-screen panel
+  (`Sheet::fullScreen`, `bottomReserve`): status row, back header and rows on an
+  opaque page, stopping above the reader's real status bar, which stays visible
+  as a live preview. Each change re-lays out the book and the panel's bottom
+  edge follows the new bar height; its option screens (page numbers, progress
+  bar with chapter markers and thickness, title, clock) are radio lists.
   Each text setting opens its own sheet over the book instead of a scrolling
   pop-up: segmented controls (Font weight, Reading orientation with icons,
   Line height, Word spacing, Letter spacing, Paragraph indentation), sliders

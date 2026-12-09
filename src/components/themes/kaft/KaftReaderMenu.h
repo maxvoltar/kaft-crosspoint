@@ -40,13 +40,16 @@ void kaftReaderSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel
 
 // Row: label left (SemiBold 15), value right (secondary). Divider below unless last.
 int kaftReaderRowHeight(const GfxRenderer& r);
-void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, bool divider);
+// `child`: a property of the row above: a 24 px arrow icon first, the label at x = 52.
+void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, bool divider,
+                   bool child = false);
 
 // Row with a description: label (and value or toggle) on the first line, the
 // description (Regular 15) wrapped to up to three lines under it.
-int kaftReaderDetailRowHeight(const GfxRenderer& r, const char* detail, int rowWidth, bool toggle);
+// `leading`: the text column starts at x = 52 (child and radio rows).
+int kaftReaderDetailRowHeight(const GfxRenderer& r, const char* detail, int rowWidth, bool toggle, bool leading = false);
 void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value,
-                         const char* detail, bool toggle, bool on, bool divider);
+                         const char* detail, bool toggle, bool on, bool divider, bool child = false);
 
 // 40x24 toggle pill at the right edge of `rc`, vertically centred.
 void kaftReaderToggle(const GfxRenderer& r, const Rect& rc, bool on);
@@ -54,9 +57,10 @@ void kaftReaderToggle(const GfxRenderer& r, const Rect& rc, bool on);
 Rect kaftReaderToggleRect(const GfxRenderer& r, const Rect& row);
 
 // Radio row for picker sheets: radio icon left, label, optional secondary value
-// and trailing secondary icon at the right. Divider below unless last.
+// and trailing secondary icon at the right. Divider below unless last. With a
+// `detail` the row is kaftReaderDetailRowHeight(..., leading = true) tall.
 void kaftReaderRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value,
-                        const MaskArt* trailing, bool checked, bool divider);
+                        const MaskArt* trailing, bool checked, bool divider, const char* detail = nullptr);
 
 // Pager: full-width row on the paper, chevron left, "Page x of y" centred, chevron right.
 void kaftReaderPager(const GfxRenderer& r, const Rect& rc, const char* text, bool prevEnabled, bool nextEnabled);

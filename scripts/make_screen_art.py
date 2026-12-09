@@ -112,6 +112,7 @@ KAFT_ICONS = [
     ("icon_k_bookmarks_mask", "bookmarks"),
     ("icon_k_more_mask", "more"),
     ("icon_k_chevronLeft_mask", "chevron-left"),
+    ("icon_k_child_mask", "child"),
     ("icon_k_screenshot_mask", "screenshot"),
     ("icon_k_plugins_mask", "plugins"),
     ("icon_k_clearCache_mask", "clear-cache"),

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "BookmarkEntry.h"
+#include "util/DictionaryRegistry.h"
 #include "ChapterPosition.h"
 #include "ClipSelectionActivity.h"
 #include "EpubReaderMenuActivity.h"
@@ -73,11 +74,16 @@ class EpubReaderActivity final : public ReaderActivity {
   // Reader menu sheet (ReaderToolbarUi). Toolbar is the main sheet; the others
   // are sub-sheets that replace it in place. Typography, Spacing and Advanced
   // are text settings sheets; their option sheets sit under them (FontSize and
-  // FontWeight under Typography, the Spacing rows under Spacing, Publisher under
-  // Advanced). AutoTurn sits under More.
+  // FontWeight under Typography, the Spacing rows under Spacing, Publisher and
+  // the image and dictionary sheets under Advanced). AutoTurn and PageTurning
+  // sit under More; PageTurnOption is one of the PageTurning option sheets
+  // (kPageTurnOptions, indexed by pageTurnOption). StatusBar sits under Advanced
+  // and StatusBarOption is one of its option sheets (kStatusBarOptions, indexed
+  // by statusBarOption).
   enum class Overlay {
     None, Toolbar, Navigation, GoToPercent, Typography, Spacing, Advanced, More, AutoTurn, Font,
-    FontSize, FontWeight, Orientation, LineHeight, WordSpacing, LetterSpacing, Indent, Alignment, Margin, Publisher
+    FontSize, FontWeight, Orientation, LineHeight, WordSpacing, LetterSpacing, Indent, Alignment, Margin, Publisher,
+    ImageDisplay, Dictionary, PageTurning, PageTurnOption, StatusBar, StatusBarOption
   };
   // Written by the loop task and read by the render task, which paints the
   // overlay as soon as it sees it open.
@@ -86,8 +92,25 @@ class EpubReaderActivity final : public ReaderActivity {
   static bool isTextSheet(Overlay o);
   // The sheet Back returns to; None for the main sheet, whose Back closes the menu.
   static Overlay parentOf(Overlay o);
-  int spacingPage = 0;  // Spacing & layout: 0 = page 1 of 2, 1 = page 2
-  int fontPage = 0;     // Font picker page (kSheetRowsPerPage fonts each)
+  // Pages of sheets over the page (each at most 60% of the screen height).
+  // pickerPage -1 = the page holding the current choice.
+  int spacingPage = 0;  // Spacing & layout; kept while its option sheets are open
+  int settingsPage = 0;   // Font and Advanced settings sheets
+  int pickerPage = -1;  // Font picker, Text alignment, Publisher fonts, and the other pickers
+  int pageTurningPage = 0;  // Page turning sheet; kept while its option sheets are open
+  int pageTurnOption = 0;   // which PageTurning option sheet PageTurnOption shows
+  int statusBarPage = 0;    // Status bar sheet; kept while its option sheets are open
+  int statusBarOption = 0;  // which Status bar option sheet StatusBarOption shows
+  // Dictionary sheet: the folders found when the sheet opened. Filled and freed
+  // by openOverlay()/closeOverlayToPage() under the RenderLock, never per render.
+  std::vector<DictionaryEntry> dictionaries;
+  void scanDictionaries();
+  void releaseDictionaries();
+  // Written by buildMenuSheet (render task): the page shown and the page count.
+  std::atomic<int> shownPage{0};
+  std::atomic<int> sheetPages{1};
+  std::atomic<Overlay> pagedOverlay{Overlay::None};  // the sheet those two belong to
+  int& pageOf(Overlay o);
   // Whether the sheet draws its button cursor. Button boards always do; touch
   // boards only once a button has moved it.
   bool panelCursorShown = false;

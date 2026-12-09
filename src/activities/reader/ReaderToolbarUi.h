@@ -52,6 +52,7 @@ class ReaderToolbarUi : public UiAppHost {
     bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
     bool enabled2 = true;
     bool divider = false;   // Row/Toggle/Radio: rule below (not on the last row of a run)
+    bool child = false;     // Row/Toggle: a property of the row above (arrow icon, label and description at x = 52)
     const MaskArt* icon = nullptr;
     std::string label;
     std::string sub;       // Tile: second line
@@ -67,6 +68,11 @@ class ReaderToolbarUi : public UiAppHost {
     std::string headerTitle;  // book title, centred in the header band
     bool sub = false;      // sub-sheet: back header with `title`
     bool overPage = false; // no header band or dim: the page stays visible above the sheet
+    // Opaque panel instead of a sheet: status row, back header and rows from the top of the
+    // screen down to `bottomReserve` px above the bottom edge, where the page's own status bar
+    // stays visible as a live preview. No dismiss area, no dim, no header band (needs `sub`).
+    bool fullScreen = false;
+    int bottomReserve = 0;
     int backId = 0;        // routed when the back chevron is tapped
     std::string title;
     std::string titleValue;  // sub-sheet header, right-aligned (Go to %: "17%")
@@ -78,6 +84,8 @@ class ReaderToolbarUi : public UiAppHost {
       headerTitle.clear();
       sub = false;
       overPage = false;
+      fullScreen = false;
+      bottomReserve = 0;
       backId = 0;
       title.clear();
       titleValue.clear();
@@ -119,6 +127,21 @@ class ReaderToolbarUi : public UiAppHost {
   bool moveCursor(int direction);
   // Id of the focused item, 0 if none.
   int cursorId() const;
+
+  // Paging for sheets over the page: such a sheet is at most kMaxSheetPercent
+  // of the screen height (kMaxSheetPercentLandscape when wider than tall). rowBudget() is the height left for its rows (below
+  // the back header, above the bezel inset and, with a pager, the pager row);
+  // rowHeight() is the height buildSheet() gives a row item.
+  static constexpr int kMaxSheetPercent = 60;
+  static constexpr int kMaxSheetPercentLandscape = 80;
+  static int rowBudget(const GfxRenderer& renderer, bool withPager);
+  // Top of a sub-sheet's first item: top padding (plus the top rule over the page) and the back header.
+  static int subSheetTop(const GfxRenderer& renderer, bool overPage);
+  static int rowHeight(const GfxRenderer& renderer, const Item& item);
+  // Same for a Sheet::fullScreen panel: from below its back header to bottomReserve.
+  static int fullScreenRowBudget(const GfxRenderer& renderer, int bottomReserve, bool withPager);
+  // Height of a segmented-control block (with its divider in a full-screen panel).
+  static int segmentBlockHeight(const GfxRenderer& renderer, bool fullScreen);
 
  private:
   static void screenFn(UiScreen& screen, void* user);

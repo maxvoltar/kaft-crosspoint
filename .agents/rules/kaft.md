@@ -26,8 +26,8 @@ control does not help someone read, it should not be there.**
   until a button is pressed.
 - **Pages, not scrolling.** E-ink redraws slowly, so long content turns pages
   instead of scrolling. Swipe gestures are fine. A reader settings sheet that
-  keeps the book visible shows at most five options, then adds the bottom
-  pager.
+  keeps the book visible is at most 60% of the screen height in portrait
+  and 80% in landscape; rows that don't fit go to the next page with the bottom pager.
 - **The book stays visible.** Reader settings sit over the book, and the book
   updates live as a setting changes, so the reader sees the result, not a
   preview.
