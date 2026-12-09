@@ -44,7 +44,11 @@ them where they conflict.
 - **One reader, one build at a time.** Side sessions ask the main session
   before flashing. The main session schedules the device and prefers one
   combined build over several. The USB port can change; check
-  `ls /dev/cu.usbmodem*` before flashing.
+  `ls /dev/cu.usbmodem*` before flashing. Never run two `pio run` at once
+  across sessions or subagents: they share `~/.platformio`, and two builds
+  installing a tool at the same time can break it. Build only
+  `-e metalio_eink4_plus`: the default env needs another version of the
+  same `toolchain-riscv32-esp` package, and switching envs breaks it.
 - **Keep work apart.** A side session that writes code works in its own
   worktree based on current `theme`. Two sessions never edit the same files
   at once. The main session merges finished branches into `theme` after the
