@@ -93,6 +93,29 @@ These override the general guidance above where they conflict.
   release steps. After pulling changes from upstream CrossPoint, update the
   table "How current it is with CrossPoint" (date, version, commit). Do not
   list every feature there; details belong in `THEME-NOTES.md`.
-- **Use the cheapest model.** Start every subagent on the cheapest model
-  (`haiku`), including the four firmware-handoff reviewers. Move up a tier
-  only when a cheap agent's result is wrong or unusable, and say so.
+- **Pick the model for the job.** Use the cheapest model that does the task
+  well: `haiku` for searches, reviews (including the four firmware-handoff
+  reviewers) and mechanical edits; `sonnet` for tracing hard bugs and
+  multi-file work; the main model only for design-heavy work or after a
+  cheaper result failed. Move up a tier when a result is wrong or unusable,
+  and say so.
+- **Start sessions without asking.** For each new piece of work the owner
+  gives, start a separate session right away (no offer card). The brief
+  names the files, what done looks like, these rules, the other work in
+  flight and which files to stay out of. Send each new session a first
+  message so it has the main session's address.
+- **Report in the main session.** The owner does not open side sessions.
+  Side sessions send questions, approval requests and status to the main
+  session with `SendMessage` and never ask the owner directly. The main
+  session sums them up in plain language and passes the owner's answers
+  back, quoting the owner's words.
+- **One reader, one build at a time.** Side sessions ask the main session
+  before flashing. The main session schedules the device and prefers one
+  combined build over several. The USB port can change; check
+  `ls /dev/cu.usbmodem*` before flashing.
+- **Keep work apart.** A side session that writes code works in its own
+  worktree based on current `theme`. Two sessions never edit the same files
+  at once. The main session merges finished branches into `theme` after the
+  owner's OK, rebasing first when needed.
+- **Archive when done.** Archive a side session as soon as its work is
+  committed or merged and nothing is left for it.
