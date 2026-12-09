@@ -25,6 +25,10 @@ choices:
 - **Made for touch.** Controls have a comfortable minimum size, sheets close
   with a tap outside or a swipe down, and the selection cursor stays hidden
   until you press a button.
+- **Pages, not scrolling.** E-ink is slow to redraw, so Kaft avoids scrolling
+  wherever it can. Long lists turn pages instead, and swipe gestures are
+  fine. Reader settings that keep your book in view show at most five
+  options per page.
 - **A progress bar that shows the book's shape.** The bar in the reader is cut
   into chapters, so you can see how far the next break is. Page numbers can
   count the chapter or the whole book.
