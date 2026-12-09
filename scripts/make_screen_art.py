@@ -104,6 +104,20 @@ KAFT_ICONS = [
     ("icon_k_backspace_mask", "backspace"),
     ("icon_k_shift_mask", "shift-active"),
     ("icon_k_info_mask", "info"),
+    ("icon_k_home_mask", "home"),
+    ("icon_k_list_mask", "list"),
+    ("icon_k_type_mask", "type"),
+    ("icon_k_device_mask", "device"),
+    ("icon_k_controls_mask", "controls"),
+    ("icon_k_bookmarks_mask", "bookmarks"),
+    ("icon_k_more_mask", "more"),
+    ("icon_k_chevronLeft_mask", "chevron-left"),
+    ("icon_k_screenshot_mask", "screenshot"),
+    ("icon_k_plugins_mask", "plugins"),
+    ("icon_k_clearCache_mask", "clear-cache"),
+    ("icon_k_radioChecked_mask", "radio-checked"),
+    ("icon_k_radioUnchecked_mask", "radio-unchecked"),
+    ("icon_k_x_mask", "x"),
 ]
 
 

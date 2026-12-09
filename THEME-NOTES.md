@@ -179,8 +179,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   rule for the other themes). Sites read it through `UITheme::touchHeight()` or
   `uiThemeTokens` (raises `minTouchSize` and `rowHeight`, which feed FreeInkUI
   buttons and hit rects): header back/action boxes, tab bars, OPDS page bar,
-  slider-dialog [-] [+] [Confirm], the reader toolbar's chapter buttons and
-  the option picker pills. List rows, home menu rows (48 design px) and
+  slider-dialog [-] [+] [Confirm] and the option picker pills. List rows, home menu rows (48 design px) and
   keyboard keys (42) are already taller.
 - Option picker (Figma "Settings - option picker"): a theme hook
   (`BaseTheme::hasOptionPicker`, `layoutOptionPicker`, `drawOptionPicker`;
@@ -208,6 +207,16 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   four touch layouts, Columns, Rows, Menu on top and Menu in the middle.
   `ReaderUtils::tapZoneAt` maps a tap to previous, menu or next;
   `TapTargetsActivity` is the picker.
+- Reader menu (Figma "Reader menu"): the only menu on the Metalio build.
+  `hasSingleReaderMenu()` (`CrossPointSettings.h`) hides the List/Toolbar
+  setting, and `usesToolbarMenu()` reads the same predicate. The main sheet
+  tiles and sub-sheets are in `ReaderToolbarUi` and `kaft/KaftReaderMenu.cpp`.
+  Go to % is a sheet with a slider; Chapters is a full screen whose X closes
+  the menu and returns to the book. Save clipping and Dictionary lookup left
+  the menu and return after text selection. The menu draws its own header band,
+  not the shared Kaft header, so shared header changes do not reach it (known
+  debt). Leaf actions still dispatch through `EpubReaderMenuActivity::MenuAction`
+  and `onReaderMenuConfirm`; keep that code.
 - Keyboard (Figma "Keyboard"): a theme hook (`BaseTheme::hasKeyboard`,
   `keyboardPanelHeight`, `drawKeyboard`; Kaft in `kaft/KaftKeyboard.cpp`).
   `KeyboardEntryActivity` keeps the layouts, selection and input. Key labels

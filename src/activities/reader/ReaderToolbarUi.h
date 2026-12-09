@@ -1,101 +1,123 @@
 #pragma once
 
-#include <functional>
+#include <array>
 #include <string>
 
+#include "components/MaskIcon.h"
 #include "components/UiAppHost.h"
-#include "components/lists/list.h"
 
 class GfxRenderer;
 class MappedInputManager;
 
-// FreeInkUI chrome for the toolbar reader menu (Settings -> Reader -> Reader
-// Menu Style -> Toolbar), painted over the page that is already on screen:
+// Kaft reader menu sheet, painted over the page that is already on screen:
 //
-//  - Toolbar: a bottom sheet holding a chapter scrub row (< capsule >) and a
-//    Contents / Text / More tile row; the page above it stays untouched.
-//  - Panel: a taller bottom sheet with a title, a paged row list (name left,
-//    value right) and the same tile row as a switcher.
+//  - a header band (status row, home button, book title, sun button);
+//  - the page between header and sheet, dimmed by the 30% overlay;
+//  - a bottom sheet: the main menu (2x3 tiles) or a sub-sheet (back header,
+//    tile row, list rows, toggles, radio rows, pager, full-width button).
 //
-// EpubReaderActivity owns the state (which overlay, selection, row contents)
-// and the physical-button handling; this class owns the layout, the tap
-// targets FreeInkUI registers for it, and the translation of dispatched
-// actions back into the small event set the reader acts on. Nothing here
-// clears the screen: the page stays visible around the chrome.
+// EpubReaderActivity owns the state: it fills the sheet model each render and
+// interprets the action ids routed back. This class owns the layout, the touch
+// targets FreeInkUI registers for it, and the button cursor.
 class ReaderToolbarUi : public UiAppHost {
  public:
-  enum class Event { None = 0, Dismiss = 1, Tool = 2, PrevChapter = 3, NextChapter = 4, Scrub = 5, Row = 6 };
+  // Id routed back when the page above the sheet is tapped.
+  static constexpr int kDismiss = -1;
 
-  struct Model {
-    bool panel = false;  // false = toolbar, true = a Contents/Text/More panel
-    // Toolbar
-    const char* chapterTitle = nullptr;
-    const char* pageInfo = nullptr;  // "12/40   51%"
-    int progressPermille = 0;        // 0..1000 book progress (scrub handle)
-    // Panel
-    const char* panelTitle = nullptr;
-    int itemCount = 0;
-    int selectedIndex = -1;  // row the buttons' cursor sits on; -1 = none shown
-    std::function<std::string(int)> rowText;
-    std::function<std::string(int)> rowValue;
-    void (*rowCheckbox)(void* ctx, int index, freeink::ui::ListItem& item) = nullptr;
-    void* rowCheckboxContext = nullptr;
-    // Tile row: the tool in focus (toolbar) / the open panel (panel). 0..2.
-    int activeTool = 0;
-    // Button boards keep the theme's denser list row height (as every other
-    // list does there); touch boards use FreeInkUI's finger-sized rows.
-    bool denseRows = false;
+  enum class Kind : uint8_t {
+    Header,  // header icon button (home, sun): fixed place in the band
+    Back,    // sub-sheet back chevron
+    Tile,    // 3-across square tile
+    Row,     // label left, value right
+    Toggle,  // row with a switch at the right
+    Radio,   // picker row with a radio circle
+    Pager,   // "Page x of y": two chevron targets (id previous, id2 next)
+    Slider,  // minus (id), plus (id2), drag track (id3) with the value in `level`
+    Button,  // full-width plate button
+  };
+
+  struct Item {
+    Kind kind = Kind::Row;
+    int id = 0;             // routed id (Pager: previous; Slider: minus)
+    int id2 = 0;            // Pager: next; Slider: plus
+    int id3 = 0;            // Slider: track, reports a drag position
+    int level = 0;          // Slider: value 0..100
+    bool on = false;        // Toggle state, Radio checked
+    bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
+    bool enabled2 = true;
+    bool divider = false;   // Row/Toggle/Radio: rule below (not on the last row of a run)
+    const MaskArt* icon = nullptr;
+    std::string label;
+    std::string sub;       // Tile: second line
+    std::string value;     // Row: right-hand value
+    freeink::ui::Rect rect{};  // logical px, set by render()
+    freeink::ui::Rect rect2{}; // Pager: next chevron target
+  };
+
+  static constexpr int kMaxItems = 16;
+
+  struct Sheet {
+    std::string headerTitle;  // book title, centred in the header band
+    bool sub = false;      // sub-sheet: back header with `title`
+    int backId = 0;        // routed when the back chevron is tapped
+    std::string title;
+    std::string titleValue;  // sub-sheet header, right-aligned (Go to %: "17%")
+    std::array<Item, kMaxItems> items{};
+    Item overflow{};       // scratch for add() past kMaxItems
+    int count = 0;
+    int cursor = -1;       // button cursor item index, -1 = none shown (kept across clear())
+    void clear() {
+      headerTitle.clear();
+      sub = false;
+      backId = 0;
+      title.clear();
+      titleValue.clear();
+      for (int i = 0; i < count; ++i) {
+        items[i].label.clear();
+        items[i].sub.clear();
+        items[i].value.clear();
+      }
+      count = 0;
+    }
+    // A full sheet drops the extra item: the returned scratch is never drawn.
+    Item& add(Kind kind, int id) {
+      Item& item = count < kMaxItems ? items[count++] : overflow;
+      item = Item{};
+      item.kind = kind;
+      item.id = id;
+      return item;
+    }
   };
 
   struct Routed {
-    Event event = Event::None;
-    int value = 0;        // Tool: tool index; Row: row index
-    int permille = -1;    // Scrub: 0..1000 along the track
-    bool routed = false;  // the gate was open and a touch frame was routed
-    int x = 0;            // touch position of the routed frame (logical px)
-    int y = 0;
+    int id = 0;            // 0 = nothing; kDismiss; or an Item id
+    bool routed = false;   // a touch frame the chrome consumed
+    int permille = -1;     // Slider track drag: 0..1000 across the track, -1 otherwise
+    bool released = false; // the finger lifted on this frame (ends a drag or tap)
   };
 
   explicit ReaderToolbarUi(GfxRenderer& renderer);
 
-  // Screen-entry reset + action wiring. Call once when the overlay opens.
+  // Screen-entry reset + action wiring. Call once when the menu opens.
   void begin();
-  // What the next render() draws. The strings must stay alive until render()
-  // returns; the row callbacks are invoked during render() for the visible rows.
-  void setModel(const Model& model) { model_ = model; }
+  // The model the next render() draws. Strings are copied into the items.
+  Sheet& sheet() { return sheet_; }
   // Paint into the framebuffer (no refresh, no clear). Run from the render task.
   void render();
-  // Route one loop-task input frame; returns the action it mapped to, if any.
+  // Route one loop-task input frame; returns the id it mapped to, if any.
   Routed route(const MappedInputManager& input);
-
-  // Panel list selection/viewport, shared with the reader's input handling.
-  // The same fui::ListNav the list-menu screens use: scrollBy() pages the
-  // viewport (measured page size, no-op detection), the top/selected fields
-  // are the live state, and buildPanel() syncs it into the list each build.
-  freeink::ui::ListNav& nav() { return nav_; }
-  // Rows one page holds, measured after the first render.
-  int visibleRows() const { return nav_.pageRows(); }
+  // Button cursor: moves to the next/previous focusable item. False at the ends.
+  bool moveCursor(int direction);
+  // Id of the focused item, 0 if none.
+  int cursorId() const;
 
  private:
   static void screenFn(UiScreen& screen, void* user);
   static void onAction(const freeink::ui::ActionEvent& event, void* user);
-  void buildToolbar(UiScreen& screen);
-  void buildPanel(UiScreen& screen);
-  void buildToolRow(UiScreen& screen, freeink::ui::LayoutAnchor anchor, int16_t sideInset);
+  void buildSheet(UiScreen& screen);
 
-  Model model_;
-  Routed pending_;
-  freeink::ui::ListNav nav_;
-
-  // Row window materialised for the visible page only (a contents list runs to
-  // hundreds of entries; labels are copied here so ListItem can point at them).
-  static constexpr int kMaxWindow = 16;
-  std::string windowLabels_[kMaxWindow];
-  std::string windowValues_[kMaxWindow];
-  freeink::ui::ListItem windowItems_[kMaxWindow];
-  // fui::ButtonProps / ListProps / HeaderProps embed a 324-byte StyleSet: keep
-  // them off the stack (AGENTS.md: locals stay under 256 bytes).
-  freeink::ui::ButtonProps stepProps_;
-  freeink::ui::ListProps listProps_;
-  freeink::ui::Rect pageIndicatorRect_{};
+  GfxRenderer& gfx_;
+  Sheet sheet_;
+  int pendingId_ = 0;
+  int pendingPermille_ = -1;
 };

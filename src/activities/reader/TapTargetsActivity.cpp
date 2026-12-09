@@ -11,6 +11,7 @@
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
 #include "components/icons/kaftIcons.h"
+#include "fontIds.h"
 
 namespace {
 using ReaderUtils::TapZone;
@@ -28,6 +29,9 @@ constexpr int DIVIDER = 2;
 constexpr int FOCUS_OFFSET = 4;
 constexpr int ICON = 24;
 constexpr int MENU_ROW_PADDING = 16;
+constexpr int CARD_CAPTION_GAP = 8;  // card to caption, Figma gap
+constexpr int CAPTION_LINES = 2;  // long names wrap onto a second line
+constexpr int CAPTION_MAX = 48;
 
 struct Box {
   int x, y, w, h;
@@ -124,7 +128,8 @@ const MaskArt& iconFor(const TapZone zone) {
   }
 }
 
-// Card rectangles, row-major, for the current screen size.
+// Card rectangles, row-major, for the current screen size. Each row leaves
+// room for its caption below the card.
 void cardBoxes(const GfxRenderer& renderer, Box out[CARD_COUNT]) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int pad = designToLogical(renderer, GRID_PADDING);
@@ -134,9 +139,12 @@ void cardBoxes(const GfxRenderer& renderer, Box out[CARD_COUNT]) {
   const int bottom = renderer.getScreenHeight() - metrics.buttonHintsHeight - pad;
   const int availH = bottom - top;
 
+  const int captionH = CAPTION_LINES * renderer.getLineHeight(UI_10_FONT_ID);
+  const int rowExtra = designToLogical(renderer, CARD_CAPTION_GAP) + captionH;
+
   const int cardW = (screenW - 2 * pad - gap) / CARD_COLUMNS;
   // Keep the 2:3 card shape unless the screen is too short for two of them.
-  const int cardH = std::min(cardW * 3 / 2, (availH - gap) / 2);
+  const int cardH = std::min(cardW * 3 / 2, (availH - gap) / 2 - rowExtra);
   const int gridW = 2 * cardW + gap;
   const int gridX = (screenW - gridW) / 2;
   const int gridY = top;
@@ -144,7 +152,7 @@ void cardBoxes(const GfxRenderer& renderer, Box out[CARD_COUNT]) {
   for (int i = 0; i < CARD_COUNT; ++i) {
     const int row = i / CARD_COLUMNS;
     const int col = i % CARD_COLUMNS;
-    out[i] = {gridX + col * (cardW + gap), gridY + row * (cardH + gap), cardW, cardH};
+    out[i] = {gridX + col * (cardW + gap), gridY + row * (cardH + rowExtra + gap), cardW, cardH};
   }
 }
 
@@ -170,6 +178,53 @@ void drawDivider(const GfxRenderer& renderer, const Box& l, const bool ink) {
   }
   const GfxRenderer::PhysicalScope physical(renderer);
   renderer.fillRect(x, y, w, h, ink);
+}
+
+const char* captionFor(const int layout) {
+  switch (layout) {
+    case CrossPointSettings::TAP_TARGETS_ROWS:
+      return tr(STR_TAP_TARGETS_ROWS);
+    case CrossPointSettings::TAP_TARGETS_MENU_TOP:
+      return tr(STR_TAP_TARGETS_MENU_TOP);
+    case CrossPointSettings::TAP_TARGETS_MENU_MIDDLE:
+      return tr(STR_TAP_TARGETS_MENU_MIDDLE);
+    case CrossPointSettings::TAP_TARGETS_COLUMNS:
+    default:
+      return tr(STR_TAP_TARGETS_COLUMNS);
+  }
+}
+
+// Caption centred under the card, SemiBold 15 like the Figma labels. A name
+// too wide for the card wraps at the last space that keeps line one inside it.
+void drawCaption(const GfxRenderer& renderer, const Box card, const char* label) {
+  const int font = UI_10_FONT_ID;
+  const auto style = EpdFontFamily::BOLD;
+  const int lh = renderer.getLineHeight(font);
+  const int top = card.y + card.h + designToLogical(renderer, CARD_CAPTION_GAP);
+  const int fullW = renderer.getTextWidth(font, label, style);
+  if (fullW <= card.w) {
+    renderer.drawText(font, card.x + (card.w - fullW) / 2, top, label, true, style);
+    return;
+  }
+
+  int split = -1;
+  char first[CAPTION_MAX];
+  for (int i = 0; label[i] != '\0' && i < CAPTION_MAX - 1; ++i) {
+    if (label[i] != ' ') continue;
+    for (int k = 0; k < i; ++k) first[k] = label[k];
+    first[i] = '\0';
+    if (renderer.getTextWidth(font, first, style) <= card.w) split = i;
+  }
+  if (split < 0) {
+    renderer.drawText(font, card.x, top, label, true, style);
+    return;
+  }
+  for (int k = 0; k < split; ++k) first[k] = label[k];
+  first[split] = '\0';
+  const char* second = label + split + 1;
+  renderer.drawText(font, card.x + (card.w - renderer.getTextWidth(font, first, style)) / 2, top, first, true, style);
+  renderer.drawText(font, card.x + (card.w - renderer.getTextWidth(font, second, style)) / 2, top + lh, second, true,
+                    style);
 }
 
 void drawCard(const GfxRenderer& renderer, const Box card, const int layout, const bool selected, const bool focused) {
@@ -276,6 +331,7 @@ void TapTargetsActivity::render(RenderLock&&) {
   for (int i = 0; i < CARD_COUNT; ++i) {
     // The focus ring only shows once the buttons move away from the selected card.
     drawCard(renderer, cards[i], i, i == SETTINGS.tapTargets, i == focus && focus != SETTINGS.tapTargets);
+    drawCaption(renderer, cards[i], captionFor(i));
   }
 
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));

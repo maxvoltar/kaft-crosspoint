@@ -1,5 +1,9 @@
 #include "EpubReaderActivity.h"
 
+#include "components/icons/kaftIcons.h"
+#include "activities/util/FrontlightPanelActivity.h"
+#include "util/PluginEvents.h"
+
 #include <BlePageTurner.h>
 #include <Epub/Page.h>
 #include <Epub/blocks/TextBlock.h>
@@ -375,11 +379,11 @@ void EpubReaderActivity::openReaderMenu() {
     // that screen, not the page: re-render the page and let renderBook() put
     // the toolbar on top. The in-reader fast path is openOverlay().
     overlay = Overlay::Toolbar;
-    focusedTool = 0;
-    panelHoldJumped = false;
+    spacingPage = 0;
     panelCursorShown = !mappedInput.hasTouch();
     if (!toolbarUi) toolbarUi = std::make_unique<ReaderToolbarUi>(renderer);
     toolbarUi->begin();
+    toolbarUi->sheet().cursor = -1;
     discardOverlayPage();
     requestUpdate();
     return;
@@ -1306,6 +1310,11 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
           [this](const ActivityResult& result) {
             if (result.isCancelled) {
               openReaderMenu();
+              return;
+            }
+            if (!std::holds_alternative<ChapterResult>(result.data)) {
+              // Close (X): back to the book, no jump.
+              requestUpdate();
               return;
             }
             const auto& chapterResult = std::get<ChapterResult>(result.data);
@@ -2842,20 +2851,100 @@ std::pair<int, int> EpubReaderActivity::estimatedBookPage(const int currentPage,
 // ---------------------------------------------------------------------------
 
 namespace {
-constexpr StrId kTextRowNames[] = {StrId::STR_FONT, StrId::STR_FONT_SIZE, StrId::STR_LINE_SPACING,
-                                   StrId::STR_PARA_ALIGNMENT, StrId::STR_FOCUS_READING};
+// Reader menu ids: a touch target or the button cursor routes one of these back.
+// Positive; ReaderToolbarUi::kDismiss is -1. ID_AUTO_OPTION + n is the auto page
+// turn radio for PAGE_TURN_RATES index n, so it must stay last.
+enum MenuId : int {
+  ID_HOME = 1,
+  ID_SUN,
+  ID_NAVIGATION,
+  ID_TYPOGRAPHY,
+  ID_SPACING,
+  ID_ADVANCED,
+  ID_ADD_BOOKMARK,
+  ID_MORE,
+  ID_BACK,
+  ID_CHAPTERS,
+  ID_GO_TO_PERCENT,
+  ID_PERCENT_MINUS,
+  ID_PERCENT_PLUS,
+  ID_PERCENT_TRACK,
+  ID_PERCENT_CONFIRM,
+  ID_BOOKMARKS,
+  ID_CLIPPINGS,
+  ID_FOOTNOTES,
+  ID_SYNC,
+  ID_FONT,
+  ID_SIZE,
+  ID_WEIGHT,
+  ID_FOCUS,
+  ID_ORIENTATION,
+  ID_LINE_SPACING,
+  ID_WORD_SPACING,
+  ID_CHAR_SPACING,
+  ID_PARA_SPACING,
+  ID_PAGE_PREV,
+  ID_PAGE_NEXT,
+  ID_INDENT,
+  ID_ALIGN,
+  ID_MARGIN,
+  ID_HYPHENATION,
+  ID_EMBEDDED,
+  ID_PUBLISHER,
+  ID_TEXT_AA,
+  ID_SCREENSHOT,
+  ID_PAGE_QR,
+  ID_DELETE_CACHE,
+  ID_AUTO_TURN,
+  ID_BLUETOOTH,
+  ID_TAP_TARGETS,
+  ID_AUTO_OPTION,
+};
+
+constexpr StrId kOrientIds[] = {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW, StrId::STR_ORIENTATION_INVERTED,
+                                StrId::STR_LANDSCAPE_CCW};
 constexpr StrId kAlignIds[] = {StrId::STR_JUSTIFY, StrId::STR_ALIGN_LEFT, StrId::STR_CENTER, StrId::STR_ALIGN_RIGHT,
                                StrId::STR_BOOK_S_STYLE};
-constexpr int kTextRowCount = static_cast<int>(std::size(kTextRowNames));
+constexpr StrId kCharIds[] = {StrId::STR_SPACING_MINUS_2, StrId::STR_SPACING_MINUS_1, StrId::STR_SPACING_ZERO,
+                              StrId::STR_SPACING_PLUS_1, StrId::STR_SPACING_PLUS_2};
+constexpr StrId kTapTargetIds[] = {StrId::STR_TAP_TARGETS_COLUMNS, StrId::STR_TAP_TARGETS_ROWS,
+                                   StrId::STR_TAP_TARGETS_MENU_TOP, StrId::STR_TAP_TARGETS_MENU_MIDDLE};
+#if CROSSPOINT_VECTOR_FONTS
+constexpr StrId kWeightIds[] = {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2,
+                                StrId::STR_WEIGHT_3};
+constexpr StrId kPublisherIds[] = {StrId::STR_STATE_OFF, StrId::STR_PUBLISHER_FONTS_ACCENTS,
+                                   StrId::STR_PUBLISHER_FONTS_ALL};
+#endif
 static_assert(std::size(kAlignIds) == CrossPointSettings::PARAGRAPH_ALIGNMENT_COUNT, "alignment labels");
+
+// Option labels for a picker, from an array of string ids.
+template <size_t N>
+std::vector<std::string> labelsOf(const StrId (&ids)[N]) {
+  std::vector<std::string> labels;
+  labels.reserve(N);
+  for (const StrId id : ids) labels.emplace_back(I18N.get(id));
+  return labels;
+}
+
+// The sync row shows when the KOReader account or a plugin subscriber exists
+// (the same test the List menu uses).
+bool syncAvailable() {
+  bool canSync = KOREADER_STORE.hasCredentials();
+  for (size_t event = 0; !canSync && event < static_cast<size_t>(pluginevents::Event::COUNT); ++event) {
+    canSync = pluginevents::anySubscriber(static_cast<pluginevents::Event>(event));
+  }
+  return canSync;
+}
+
+// The Bluetooth row shows once a page turner is paired and the radio is built in.
+bool bluetoothAvailable() { return bleturner::status().compiledIn && SETTINGS.ble.peerAddr[0] != '\0'; }
 }  // namespace
 
 bool EpubReaderActivity::usesToolbarMenu() const {
-  // Both board classes drive the same chrome: touch through the FreeInkUI tap
-  // targets, buttons through the focused-tool pill and the panel cursor.
+  // Where the build has one reader menu, the Kaft sheet is used whatever the saved style.
+  if (hasSingleReaderMenu()) return true;
   return SETTINGS.readerMenuStyle == CrossPointSettings::READER_MENU_TOOLBAR;
 }
-
 std::string EpubReaderActivity::currentChapterTitle() const {
   if (!epub) return "";
   const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
@@ -2865,27 +2954,11 @@ std::string EpubReaderActivity::currentChapterTitle() const {
   return tr(STR_UNNAMED);
 }
 
-std::string EpubReaderActivity::textRowName(int row) const {
-  return row >= 0 && row < kTextRowCount ? I18N.get(kTextRowNames[row]) : "";
-}
-
-std::string EpubReaderActivity::textRowValue(int row) const {
+std::string EpubReaderActivity::fontFamilyLabel() const {
   static constexpr StrId kFamily[] = {CrossPointSettings::BUILTIN_FONT_NAME};
-  switch (row) {
-    case 0:
-      if (SETTINGS.sdFontFamilyName[0] != '\0') return SETTINGS.sdFontFamilyName;
-      return I18N.get(kFamily[SETTINGS.fontFamily % CrossPointSettings::FONT_FAMILY_COUNT]);
-    case 1:
-      return std::to_string(SETTINGS.fontPointSize) + " pt";
-    case 2:
-      return I18N.get(LINE_SPACING_IDS[SETTINGS.lineSpacing % CrossPointSettings::LINE_COMPRESSION_COUNT]);
-    case 3:
-      return I18N.get(kAlignIds[SETTINGS.paragraphAlignment % CrossPointSettings::PARAGRAPH_ALIGNMENT_COUNT]);
-    default:
-      return "";
-  }
+  if (SETTINGS.sdFontFamilyName[0] != '\0') return SETTINGS.sdFontFamilyName;
+  return I18N.get(kFamily[SETTINGS.fontFamily % CrossPointSettings::FONT_FAMILY_COUNT]);
 }
-
 // Live apply: persist, re-paginate, and let renderBook() redraw the page with
 // the open panel back on top -- the book itself is the preview.
 void EpubReaderActivity::applyTextSettingLive() {
@@ -2907,11 +2980,10 @@ void EpubReaderActivity::stepFontSize(const int direction) {
   applyTextSettingLive();
 }
 
-// Settings-style option pickers for the Text panel's enum rows. Every
-// selection applies immediately to the page under the sheet.
-void EpubReaderActivity::showTextRowPopup(const int row) {
-  switch (row) {
-    case 1: {
+// Option pickers for the text settings rows. Every selection applies live.
+void EpubReaderActivity::showTextPicker(const int id) {
+  switch (id) {
+    case ID_SIZE: {
       // The point sizes the active family actually ships.
       const auto sizes = readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName);
       if (sizes.empty()) return;
@@ -2927,18 +2999,87 @@ void EpubReaderActivity::showTextRowPopup(const int row) {
       });
       break;
     }
-    case 2:
-      overlayPopup.show(StrId::STR_LINE_SPACING, LINE_SPACING_IDS, static_cast<int>(std::size(LINE_SPACING_IDS)),
+#if CROSSPOINT_VECTOR_FONTS
+    case ID_WEIGHT:
+      overlayPopup.show(StrId::STR_READER_TEXT_WEIGHT, labelsOf(kWeightIds), SETTINGS.readerTextWeight, [this](int idx) {
+        SETTINGS.readerTextWeight = static_cast<uint8_t>(idx);
+        applyTextSettingLive();
+      });
+      break;
+    case ID_PUBLISHER:
+      overlayPopup.show(StrId::STR_PUBLISHER_FONTS, labelsOf(kPublisherIds), SETTINGS.publisherFonts, [this](int idx) {
+        SETTINGS.publisherFonts = static_cast<uint8_t>(idx);
+        applyTextSettingLive();
+      });
+      break;
+#endif
+    case ID_LINE_SPACING:
+      overlayPopup.show(StrId::STR_LINE_SPACING, labelsOf(LINE_SPACING_IDS),
                         SETTINGS.lineSpacing % CrossPointSettings::LINE_COMPRESSION_COUNT, [this](int idx) {
                           SETTINGS.lineSpacing = static_cast<uint8_t>(idx);
                           applyTextSettingLive();
                         });
       break;
-    case 3:
-      overlayPopup.show(StrId::STR_PARA_ALIGNMENT, kAlignIds, static_cast<int>(std::size(kAlignIds)),
+    case ID_WORD_SPACING: {
+      constexpr int kMin = CrossPointSettings::WORD_SPACING_MIN;
+      constexpr int kMax = CrossPointSettings::WORD_SPACING_MAX;
+      constexpr int kStep = CrossPointSettings::WORD_SPACING_STEP;
+      std::vector<std::string> labels;
+      for (int v = kMin; v <= kMax; v += kStep) labels.push_back(std::to_string(v) + "%");
+      const int cur = (std::clamp(static_cast<int>(SETTINGS.wordSpacing), kMin, kMax) - kMin) / kStep;
+      overlayPopup.show(StrId::STR_WORD_SPACING, labels, cur, [this](int idx) {
+        SETTINGS.wordSpacing = static_cast<uint8_t>(CrossPointSettings::WORD_SPACING_MIN +
+                                                    idx * CrossPointSettings::WORD_SPACING_STEP);
+        applyTextSettingLive();
+      });
+      break;
+    }
+    case ID_CHAR_SPACING:
+      overlayPopup.show(StrId::STR_CHARACTER_SPACING, labelsOf(kCharIds), SETTINGS.characterSpacing, [this](int idx) {
+        SETTINGS.characterSpacing = static_cast<uint8_t>(idx);
+        applyTextSettingLive();
+      });
+      break;
+    case ID_INDENT: {
+      std::vector<std::string> labels;
+      labels.emplace_back(I18N.get(StrId::STR_STATE_OFF));
+      for (int spaces = 1; spaces <= 5; ++spaces) labels.push_back(std::to_string(spaces));
+      const int cur = std::clamp(static_cast<int>(SETTINGS.paragraphIndentSpaces), 0, 5);
+      overlayPopup.show(StrId::STR_PARAGRAPH_INDENTATION, labels, cur, [this](int idx) {
+        SETTINGS.paragraphIndentSpaces = static_cast<uint8_t>(idx);
+        applyTextSettingLive();
+      });
+      break;
+    }
+    case ID_ALIGN:
+      overlayPopup.show(StrId::STR_PARA_ALIGNMENT, labelsOf(kAlignIds),
                         SETTINGS.paragraphAlignment % CrossPointSettings::PARAGRAPH_ALIGNMENT_COUNT, [this](int idx) {
                           SETTINGS.paragraphAlignment = static_cast<uint8_t>(idx);
                           applyTextSettingLive();
+                        });
+      break;
+    case ID_MARGIN: {
+      constexpr int kMin = CrossPointSettings::SCREEN_MARGIN_MIN;
+      constexpr int kMax = CrossPointSettings::SCREEN_MARGIN_MAX;
+      constexpr int kStep = CrossPointSettings::SCREEN_MARGIN_STEP;
+      std::vector<std::string> labels;
+      for (int m = kMin; m <= kMax; m += kStep) labels.push_back(std::to_string(m));
+      const int cur = (std::clamp(static_cast<int>(SETTINGS.screenMargin), kMin, kMax) - kMin) / kStep;
+      overlayPopup.show(StrId::STR_SCREEN_MARGIN, labels, cur, [this](int idx) {
+        SETTINGS.screenMargin = static_cast<uint8_t>(CrossPointSettings::SCREEN_MARGIN_MIN +
+                                                     idx * CrossPointSettings::SCREEN_MARGIN_STEP);
+        applyTextSettingLive();
+      });
+      break;
+    }
+    case ID_ORIENTATION:
+      overlayPopup.show(StrId::STR_ORIENTATION, labelsOf(kOrientIds),
+                        SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT, [this](int idx) {
+                          if (idx == SETTINGS.orientation) return;
+                          applyOrientation(static_cast<uint8_t>(idx));
+                          // The stored page is laid out for the old orientation.
+                          discardOverlayPage();
+                          requestUpdate();
                         });
       break;
     default:
@@ -2946,7 +3087,6 @@ void EpubReaderActivity::showTextRowPopup(const int row) {
   }
   paintOverlayPopup();
 }
-
 void EpubReaderActivity::discardOverlayPage() {
   if (!overlayPageStored) return;
   renderer.discardStoredBwBuffer();
@@ -2996,33 +3136,11 @@ void EpubReaderActivity::openOverlay(Overlay target) {
   const uint32_t paintsBefore = overlayPaintsAfterRender.load();
   if (!toolbarUi) toolbarUi = std::make_unique<ReaderToolbarUi>(renderer);
   if (previous == Overlay::None) toolbarUi->begin();
-  // Buttons show a cursor from the start; touch boards only once a button moves it.
+  // Button boards show the cursor frame from the start; the item cursor (-1)
+  // stays unset until a button moves it. Touch boards show neither until then.
   panelCursorShown = !mappedInput.hasTouch();
-  switch (target) {
-    case Overlay::Toolbar:
-      focusedTool = 0;
-      break;
-    case Overlay::Contents: {
-      RenderLock lock;
-      panelIndex = currentTocIndex();
-      // Fresh viewport opening on the current chapter, cursor shown or not.
-      toolbarUi->nav().reset(panelIndex);
-      toolbarUi->nav().top = panelIndex;
-      break;
-    }
-    case Overlay::Text:
-      panelIndex = 0;
-      toolbarUi->nav().reset();
-      break;
-    case Overlay::More:
-      panelIndex = 0;
-      buildMoreActions();
-      toolbarUi->nav().reset();
-      break;
-    default:
-      break;
-  }
-  panelHoldJumped = false;
+  toolbarUi->sheet().cursor = -1;
+  if (target == Overlay::Spacing && previous != Overlay::Spacing) spacingPage = 0;
   // Publish the overlay only now that its state is set up: the render task
   // paints it as soon as it sees it open, and the early return below trusts
   // that paint.
@@ -3096,85 +3214,412 @@ void EpubReaderActivity::closeOverlayToPage() {
   requestUpdate();  // redraw the clean page
 }
 
+void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int bookPercent) {
+  using Kind = ReaderToolbarUi::Kind;
+  const auto tile = [&sheet](const int id, const StrId label, const MaskArt* icon, std::string sub = {}) {
+    auto& t = sheet.add(Kind::Tile, id);
+    t.label = I18N.get(label);
+    t.sub = std::move(sub);
+    t.icon = icon;
+  };
+  const auto row = [&sheet](const Kind kind, const int id, const StrId label, std::string value = {},
+                            const bool on = false) {
+    auto& r = sheet.add(kind, id);
+    r.label = I18N.get(label);
+    r.value = std::move(value);
+    r.on = on;
+  };
+  const auto back = [&sheet](const StrId title) {
+    sheet.sub = true;
+    sheet.backId = ID_BACK;
+    sheet.title = I18N.get(title);
+    sheet.add(Kind::Back, ID_BACK);
+  };
+  // Spacing & layout pages: two pages of rows, a pager at the foot.
+  const auto pager = [&sheet](const int page) {
+    auto& p = sheet.add(Kind::Pager, ID_PAGE_PREV);
+    p.id2 = ID_PAGE_NEXT;
+    char text[32];
+    snprintf(text, sizeof(text), I18N.get(StrId::STR_PAGE_OF), page + 1, 2);
+    p.label = text;
+    p.enabled = page > 0;
+    p.enabled2 = page < 1;
+  };
+
+  // Header band: home (left) and sun (right), both tap targets.
+  sheet.add(Kind::Header, ID_HOME).icon = &icon_k_home;
+  sheet.add(Kind::Header, ID_SUN).icon = &icon_k_sun;
+
+  const Overlay current = overlay;
+  switch (current) {
+    case Overlay::Toolbar:
+      tile(ID_NAVIGATION, StrId::STR_NAVIGATION, &icon_k_list, std::to_string(bookPercent) + "%");
+      tile(ID_TYPOGRAPHY, StrId::STR_TYPOGRAPHY, &icon_k_type, fontFamilyLabel());
+      tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_device);
+      tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_controls);
+      tile(ID_ADD_BOOKMARK, StrId::STR_ADD_BOOKMARK, &icon_k_bookmarks);
+      tile(ID_MORE, StrId::STR_MORE_OPTIONS, &icon_k_more);
+      break;
+
+    case Overlay::Navigation: {
+      back(StrId::STR_NAVIGATION);
+      const int toc = epub->getTocIndexForSpineIndex(currentSpineIndex);
+      row(Kind::Row, ID_CHAPTERS, StrId::STR_CHAPTERS,
+          toc >= 0 ? std::string(I18N.get(StrId::STR_CHAPTER)) + " " + std::to_string(toc + 1) : std::string());
+      row(Kind::Row, ID_GO_TO_PERCENT, StrId::STR_GO_TO_PERCENT, std::to_string(bookPercent) + "%");
+      if (!cachedBookmarks.empty())
+        row(Kind::Row, ID_BOOKMARKS, StrId::STR_BOOKMARKS, std::to_string(cachedBookmarks.size()));
+      if (CLIPPINGS.hasClippings())
+        row(Kind::Row, ID_CLIPPINGS, StrId::STR_CLIPPINGS, std::to_string(CLIPPINGS.clippingCount()));
+      if (!currentPageFootnotes.empty())
+        row(Kind::Row, ID_FOOTNOTES, StrId::STR_FOOTNOTES, std::to_string(currentPageFootnotes.size()));
+      if (syncAvailable()) {
+        auto& b = sheet.add(Kind::Button, ID_SYNC);
+        b.label = I18N.get(StrId::STR_SYNC_PROGRESS);
+        b.icon = &icon_k_refresh;
+      }
+      break;
+    }
+
+    case Overlay::GoToPercent: {
+      back(StrId::STR_GO_TO_PERCENT);
+      sheet.titleValue = std::to_string(goToPercentDraft) + "%";
+      auto& slider = sheet.add(Kind::Slider, ID_PERCENT_MINUS);
+      slider.id2 = ID_PERCENT_PLUS;
+      slider.id3 = ID_PERCENT_TRACK;
+      slider.level = goToPercentDraft;
+      auto& confirm = sheet.add(Kind::Button, ID_PERCENT_CONFIRM);
+      confirm.label = I18N.get(StrId::STR_CONFIRM);
+      break;
+    }
+
+    case Overlay::Typography:
+      back(StrId::STR_TYPOGRAPHY);
+      row(Kind::Row, ID_FONT, StrId::STR_FONT, fontFamilyLabel());
+      row(Kind::Row, ID_SIZE, StrId::STR_FONT_SIZE, std::to_string(SETTINGS.fontPointSize));
+#if CROSSPOINT_VECTOR_FONTS
+      row(Kind::Row, ID_WEIGHT, StrId::STR_READER_TEXT_WEIGHT,
+          I18N.get(kWeightIds[SETTINGS.readerTextWeight % std::size(kWeightIds)]));
+#endif
+      row(Kind::Toggle, ID_FOCUS, StrId::STR_FOCUS_READING, {}, SETTINGS.focusReadingEnabled);
+      break;
+
+    case Overlay::Spacing:
+      back(StrId::STR_SPACING_AND_LAYOUT);
+      if (spacingPage == 0) {
+        row(Kind::Row, ID_ORIENTATION, StrId::STR_ORIENTATION,
+            I18N.get(kOrientIds[SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT]));
+        row(Kind::Row, ID_LINE_SPACING, StrId::STR_LINE_SPACING,
+            I18N.get(LINE_SPACING_IDS[SETTINGS.lineSpacing % CrossPointSettings::LINE_COMPRESSION_COUNT]));
+        row(Kind::Row, ID_WORD_SPACING, StrId::STR_WORD_SPACING, std::to_string(SETTINGS.wordSpacing) + "%");
+        row(Kind::Row, ID_CHAR_SPACING, StrId::STR_CHARACTER_SPACING,
+            I18N.get(kCharIds[SETTINGS.characterSpacing % std::size(kCharIds)]));
+        row(Kind::Toggle, ID_PARA_SPACING, StrId::STR_EXTRA_SPACING, {}, SETTINGS.extraParagraphSpacing);
+      } else {
+        row(Kind::Row, ID_INDENT, StrId::STR_PARAGRAPH_INDENTATION,
+            SETTINGS.paragraphIndentSpaces == 0 ? std::string(I18N.get(StrId::STR_STATE_OFF))
+                                                : std::to_string(SETTINGS.paragraphIndentSpaces));
+        row(Kind::Row, ID_ALIGN, StrId::STR_ALIGNMENT,
+            I18N.get(kAlignIds[SETTINGS.paragraphAlignment % CrossPointSettings::PARAGRAPH_ALIGNMENT_COUNT]));
+        row(Kind::Row, ID_MARGIN, StrId::STR_SCREEN_MARGIN, std::to_string(SETTINGS.screenMargin));
+        row(Kind::Toggle, ID_HYPHENATION, StrId::STR_HYPHENATION, {}, SETTINGS.hyphenationEnabled);
+      }
+      pager(spacingPage);
+      break;
+
+    case Overlay::Advanced:
+      back(StrId::STR_ADVANCED_SETTINGS);
+      row(Kind::Toggle, ID_EMBEDDED, StrId::STR_EMBEDDED_STYLE, {}, SETTINGS.embeddedStyle);
+#if CROSSPOINT_VECTOR_FONTS
+      row(Kind::Row, ID_PUBLISHER, StrId::STR_PUBLISHER_FONTS,
+          I18N.get(kPublisherIds[SETTINGS.publisherFonts % std::size(kPublisherIds)]));
+#endif
+      row(Kind::Toggle, ID_TEXT_AA, StrId::STR_TEXT_AA, {}, SETTINGS.textAntiAliasing);
+      break;
+
+    case Overlay::More: {
+      back(StrId::STR_MORE_OPTIONS);
+      tile(ID_SCREENSHOT, StrId::STR_SCREENSHOT_BUTTON, &icon_k_screenshot);
+      tile(ID_PAGE_QR, StrId::STR_PAGE_AS_QR, &icon_k_plugins);
+      tile(ID_DELETE_CACHE, StrId::STR_DELETE_CACHE, &icon_k_clearCache);
+      const int autoRate = (autoTurnOption == 0 || autoTurnOption >= static_cast<int>(std::size(PAGE_TURN_RATES)))
+                               ? 0
+                               : PAGE_TURN_RATES[autoTurnOption];
+      row(Kind::Row, ID_AUTO_TURN, StrId::STR_AUTO_PAGE_TURN,
+          autoRate == 0 ? std::string(I18N.get(StrId::STR_STATE_OFF)) : std::to_string(autoRate));
+      if (bluetoothAvailable())
+        row(Kind::Row, ID_BLUETOOTH, StrId::STR_BT_PAGE_TURNER,
+            I18N.get(SETTINGS.ble.enabled ? StrId::STR_STATE_ON : StrId::STR_STATE_OFF));
+      if (BoardConfig::hasTouch())
+        row(Kind::Row, ID_TAP_TARGETS, StrId::STR_TAP_TARGETS,
+            I18N.get(kTapTargetIds[SETTINGS.tapTargets % std::size(kTapTargetIds)]));
+      break;
+    }
+
+    case Overlay::AutoTurn:
+      back(StrId::STR_AUTO_PAGE_TURN);
+      for (int i = 0; i < static_cast<int>(std::size(PAGE_TURN_RATES)); ++i) {
+        auto& r = sheet.add(Kind::Radio, ID_AUTO_OPTION + i);
+        r.label = i == 0 ? std::string(I18N.get(StrId::STR_STATE_OFF)) : std::to_string(PAGE_TURN_RATES[i]);
+        r.on = autoTurnOption == i;
+      }
+      break;
+
+    case Overlay::None:
+      break;
+  }
+}
+
 void EpubReaderActivity::renderOverlay() {
   if (!epub || !section || !toolbarUi) return;
 #if CROSSPOINT_GRAY_UI
-  // The page under the chrome stays as the framebuffer has it; only what is
+  // The page under the sheet stays as the framebuffer has it; only what is
   // drawn from here on has its levels recorded.
   if (!overlayGrayFrame) overlayGrayFrame = renderer.beginGrayFrame();
 #endif
+  ReaderToolbarUi::Sheet& sheet = toolbarUi->sheet();
+  sheet.clear();
+  sheet.headerTitle = epub->getTitle();
+  buildMenuSheet(sheet, bookPercentFor(chapterPosition()));
+  // A sheet that got shorter (Spacing page flip) must not leave the cursor past its last item.
+  if (sheet.cursor >= sheet.count) sheet.cursor = sheet.count - 1;
+  toolbarUi->render();
+}
 
-  ReaderToolbarUi::Model model;
-  // The toolbar's tool pill is the button-navigation cursor: tap-first (same
-  // convention as the panel lists), it only shows once a button has moved it.
-  // Panels override below: there the pill marks the open panel on every board.
-  model.activeTool = (overlay == Overlay::Toolbar && !panelCursorShown) ? -1 : focusedTool;
-  // Strings the model points at live here until render() returns.
-  std::string chapterTitle, pageInfo;
+// Paints the sheet over the clean page: the page is restored first, so the dim
+// and the sheet are never drawn twice over each other.
+void EpubReaderActivity::repaintOverlay() {
+  {
+    RenderLock lock;  // the render task shares the framebuffer
+    settleOverlayRefresh();
+    if (overlayPageStored) {
+      renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
+      overlayPageStored = renderer.storeBwBuffer();
+      if (!overlayPageStored) {
+        // No clean snapshot left: the next restore would be skipped, so a
+        // sheet painted now would stay under the next one. Re-render instead.
+        requestUpdate();
+        return;
+      }
+    }
+    renderOverlay();
+    pushOverlayRefresh();
+  }
+}
 
+// Back: a sub-sheet returns to the main sheet (the auto page turn picker to More);
+// the main sheet closes the menu.
+void EpubReaderActivity::menuBack() {
   if (overlay == Overlay::Toolbar) {
-    chapterTitle = currentChapterTitle();
-    const int pageCount = section->estimatedTotalPages();
-    const float chapterProgress =
-        pageCount > 0 ? static_cast<float>(section->currentPage + 1) / static_cast<float>(pageCount) : 0.0f;
-    const float bookProgress = epub->calculateProgress(currentSpineIndex, chapterProgress);
-    pageInfo = std::to_string(section->currentPage + 1) + "/" + std::to_string(pageCount) + "   " +
-               std::to_string(clampPercent(static_cast<int>(bookProgress * 100.0f + 0.5f))) + "%";
-    model.chapterTitle = chapterTitle.c_str();
-    model.pageInfo = pageInfo.c_str();
-    model.progressPermille = static_cast<int>(bookProgress * 1000.0f + 0.5f);
-    toolbarUi->setModel(model);
-    toolbarUi->render();
+    closeOverlayToPage();
     return;
   }
+  if (overlay == Overlay::GoToPercent) {
+    openOverlay(Overlay::Navigation);
+    return;
+  }
+  openOverlay(overlay == Overlay::AutoTurn ? Overlay::More : Overlay::Toolbar);
+}
 
-  // Panels (Contents / Text / More): a bottom sheet over the page.
-  model.panel = true;
-  if (!mappedInput.hasTouch()) {
-    model.denseRows = true;
+// A leaf action leaves the menu: it opens its own screen or runs once.
+void EpubReaderActivity::runMenuLeaf(EpubReaderMenuActivity::MenuAction action) {
+  using MA = EpubReaderMenuActivity::MenuAction;
+  {
+    RenderLock lock;  // several actions launch screens that paint the framebuffer
+    settleOverlayRefresh();
   }
-  // Tap-first: the cursor is only drawn once a button has moved it, so a
-  // tapped row does not stay inverted after its action.
-  model.selectedIndex = panelCursorShown ? panelIndex : -1;
-  if (overlay == Overlay::Contents) {
-    model.panelTitle = tr(STR_TOOL_CONTENTS);
-    model.itemCount = epub->getTocItemsCount();
-    model.rowText = [this](int i) {
-      const auto item = epub->getTocItem(i);
-      const int depth = item.level > 1 ? (item.level - 1) * 2 : 0;
-      return std::string(depth, ' ') + item.title;
-    };
-  } else if (overlay == Overlay::Text) {
-    model.panelTitle = tr(STR_TOOL_TEXT);
-    model.itemCount = kTextRowCount;
-    model.rowText = [this](int i) { return textRowName(i); };
-    model.rowValue = [this](int i) { return textRowValue(i); };
-    model.rowCheckbox = [](void*, int i, freeink::ui::ListItem& item) {
-      if (i == 4) GUI.setCheckboxRow(item, SETTINGS.focusReadingEnabled);
-    };
+  overlay = Overlay::None;
+  if (action == MA::GO_TO_PERCENT && overlayPageStored) {
+    // The percent dialog is a popup over the current frame: wipe the sheet back
+    // to the clean page first so the dialog draws over the page, not the sheet.
+    RenderLock lock;
+    settleOverlayRefresh();
+    renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
+    overlayPageStored = false;
   } else {
-    model.panelTitle = tr(STR_TOOL_MORE);
-    model.itemCount = static_cast<int>(moreItems.size());
-    model.rowText = [this](int i) { return moreRowName(i); };
-    model.rowValue = [this](int i) { return moreRowValue(i); };
-    model.rowCheckboxContext = this;
-    model.rowCheckbox = [](void* ctx, int i, freeink::ui::ListItem& item) {
-      const auto* self = static_cast<EpubReaderActivity*>(ctx);
-      using MA = EpubReaderMenuActivity::MenuAction;
-      const auto action = self->moreItems[i].action;
-      if (action == MA::NIGHT_MODE) GUI.setCheckboxRow(item, SETTINGS.screenInverted);
-      if (action == MA::BLUETOOTH) GUI.setCheckboxRow(item, SETTINGS.ble.enabled);
-      if (action == MA::FRONTLIGHT) GUI.setCheckboxRow(item, Frontlight.isOn());
-    };
+    discardOverlayPage();
   }
-  toolbarUi->setModel(model);
-  toolbarUi->render();
+  if (action == MA::TOGGLE_BOOKMARK) {
+    // No child activity here to trigger the re-render the list menu relies on:
+    // show the same confirmation popup the long-press path does.
+    addBookmark();
+    showBookmarkMessage = true;
+    bookmarkMessageTime = millis();
+    requestUpdate();
+    return;
+  }
+  onReaderMenuConfirm(action);
+  // Child screens re-render the reader on Pop; GO_HOME/DELETE_CACHE leave the
+  // reader entirely. In-place actions would otherwise leave the closed sheet on screen.
+  if (action != MA::GO_HOME && action != MA::DELETE_CACHE) requestUpdate();
+}
+
+// One routed id: a leaf action, a sub-sheet, a toggle (applied live) or a picker.
+void EpubReaderActivity::activateMenuId(const int id) {
+  using MA = EpubReaderMenuActivity::MenuAction;
+  switch (id) {
+    case ID_HOME:
+      runMenuLeaf(MA::GO_HOME);
+      return;
+    case ID_SUN: {
+      // Frontlight and night mode, the same panel the status-bar swipe opens.
+      overlay = Overlay::None;
+      overlayPopup.dismiss();
+      discardOverlayPage();
+      {
+        RenderLock lock;  // the panel paints the framebuffer next
+        settleOverlayRefresh();
+      }
+      startActivityForResult(std::make_unique<FrontlightPanelActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) { requestUpdate(); });
+      return;
+    }
+    case ID_BACK:
+      menuBack();
+      return;
+    case ID_NAVIGATION:
+      openOverlay(Overlay::Navigation);
+      return;
+    case ID_TYPOGRAPHY:
+      openOverlay(Overlay::Typography);
+      return;
+    case ID_SPACING:
+      openOverlay(Overlay::Spacing);
+      return;
+    case ID_ADVANCED:
+      openOverlay(Overlay::Advanced);
+      return;
+    case ID_MORE:
+      openOverlay(Overlay::More);
+      return;
+    case ID_ADD_BOOKMARK:
+      runMenuLeaf(MA::TOGGLE_BOOKMARK);
+      return;
+    case ID_CHAPTERS:
+      runMenuLeaf(MA::SELECT_CHAPTER);
+      return;
+    case ID_GO_TO_PERCENT:
+      goToPercentDraft = bookPercentFor(chapterPosition());
+      openOverlay(Overlay::GoToPercent);
+      return;
+    case ID_PERCENT_MINUS:
+      if (setGoToPercentDraft(goToPercentDraft - 1)) repaintOverlay();
+      return;
+    case ID_PERCENT_PLUS:
+      if (setGoToPercentDraft(goToPercentDraft + 1)) repaintOverlay();
+      return;
+    case ID_PERCENT_TRACK:
+      return;  // drags come through handleOverlayInput with their position
+    case ID_PERCENT_CONFIRM:
+      // Close the menu first: jumpToPercent() re-renders the book.
+      closeOverlayToPage();
+      jumpToPercent(goToPercentDraft);
+      return;
+    case ID_BOOKMARKS:
+      runMenuLeaf(MA::BOOKMARKS);
+      return;
+    case ID_CLIPPINGS:
+      runMenuLeaf(MA::VIEW_CLIPPINGS);
+      return;
+    case ID_FOOTNOTES:
+      runMenuLeaf(MA::FOOTNOTES);
+      return;
+    case ID_SYNC:
+      runMenuLeaf(MA::SYNC);
+      return;
+    case ID_SCREENSHOT:
+      runMenuLeaf(MA::SCREENSHOT);
+      return;
+    case ID_PAGE_QR:
+      runMenuLeaf(MA::DISPLAY_QR);
+      return;
+    case ID_DELETE_CACHE:
+      runMenuLeaf(MA::DELETE_CACHE);
+      return;
+    case ID_TAP_TARGETS:
+      runMenuLeaf(MA::TAP_TARGETS);
+      return;
+    case ID_FONT: {
+      // Full font picker (built-in + SD fonts, live preview): a popup cannot scroll a long list.
+      overlay = Overlay::None;
+      overlayPopup.dismiss();
+      discardOverlayPage();
+      {
+        RenderLock lock;  // the picker paints the framebuffer next
+        settleOverlayRefresh();
+      }
+      startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),
+                                                                    TextSettingsActivity::Tab::Family),
+                             [this](const ActivityResult&) {
+                               applyReaderTextSettings();
+                               overlay = Overlay::Typography;  // back to the Typography sheet
+                               if (toolbarUi) toolbarUi->begin();  // the picker drew its own FUI screen
+                               requestUpdate();                    // re-render page + sheet
+                             });
+      return;
+    }
+    case ID_FOCUS:
+      SETTINGS.focusReadingEnabled = SETTINGS.focusReadingEnabled ? 0 : 1;
+      applyTextSettingLive();
+      return;
+    case ID_PARA_SPACING:
+      SETTINGS.extraParagraphSpacing = SETTINGS.extraParagraphSpacing ? 0 : 1;
+      applyTextSettingLive();
+      return;
+    case ID_HYPHENATION:
+      SETTINGS.hyphenationEnabled = SETTINGS.hyphenationEnabled ? 0 : 1;
+      applyTextSettingLive();
+      return;
+    case ID_EMBEDDED:
+      SETTINGS.embeddedStyle = SETTINGS.embeddedStyle ? 0 : 1;
+      applyTextSettingLive();
+      return;
+    case ID_TEXT_AA:
+      SETTINGS.textAntiAliasing = SETTINGS.textAntiAliasing ? 0 : 1;
+      applyTextSettingLive();
+      return;
+    case ID_PAGE_PREV:
+      spacingPage = 0;
+      repaintOverlay();
+      return;
+    case ID_PAGE_NEXT:
+      spacingPage = 1;
+      repaintOverlay();
+      return;
+    case ID_BLUETOOTH:
+      EpubReaderMenuActivity::toggleBluetooth();
+      repaintOverlay();
+      return;
+    case ID_AUTO_TURN:
+      openOverlay(Overlay::AutoTurn);
+      return;
+    default:
+      break;
+  }
+  if (id >= ID_AUTO_OPTION) {
+    // Auto page turn radio: apply, then back to More.
+    const int option = id - ID_AUTO_OPTION;
+    autoTurnOption = option;
+    toggleAutoPageTurn(static_cast<uint8_t>(option));
+    openOverlay(Overlay::More);
+    return;
+  }
+  showTextPicker(id);
+}
+
+// Go to % value, clamped to the book. Only sets the draft: the caller repaints
+// the sheet (a drag repaints once, on lift). Returns true when the value changed.
+bool EpubReaderActivity::setGoToPercentDraft(const int percent) {
+  const int value = std::clamp(percent, 0, 100);
+  if (value == goToPercentDraft) return false;
+  goToPercentDraft = value;
+  return true;
 }
 
 void EpubReaderActivity::handleOverlayInput() {
   if (!toolbarUi) return;
 
-  // A modal option picker over the panel owns all input while open.
+  // A modal option picker over the sheet owns all input while open.
   if (overlayPopup.isActive()) {
     overlayPopup.handleInput(mappedInput, [this] {
       if (overlayPopup.isActive()) {
@@ -3182,7 +3627,7 @@ void EpubReaderActivity::handleOverlayInput() {
         return;
       }
       // Dismissed or selected: erase the dialog -- clean page back, then the
-      // panel over it (the dialog can overhang the sheet onto the page).
+      // sheet over it (the dialog can overhang the sheet onto the page).
       RenderLock lock;
       settleOverlayRefresh();
       if (overlayPageStored) {
@@ -3196,265 +3641,84 @@ void EpubReaderActivity::handleOverlayInput() {
     });
     return;
   }
-  const auto fastRedraw = [this] {
-    RenderLock lock;  // the render task shares the framebuffer
-    settleOverlayRefresh();
-    renderOverlay();
-    pushOverlayRefresh();
-  };
 
-  // Jump to another spine item (chapter scrub). The overlay stays up and is
-  // re-drawn over the new page by renderBook().
-  const auto gotoSpine = [this](int target) {
-    const int spineCount = epub->getSpineItemsCount();
-    target = std::clamp(target, 0, spineCount - 1);
-    if (target != currentSpineIndex) {
-      RenderLock lock;
-      clearDeferredReposition();
-      nextPageNumber = 0;
-      currentSpineIndex = target;
-      section.reset();
-    }
-    requestUpdate();
-  };
-  const auto toolOverlay = [](int tool) {
-    return tool == 0 ? Overlay::Contents : (tool == 1 ? Overlay::Text : Overlay::More);
-  };
-
-  // Touch first: FreeInkUI routes the frame against the tap targets the last
-  // render registered and hands back the action it mapped to.
+  // Touch first: FreeInkUI routes the frame against the targets the last render
+  // registered and hands back the id it mapped to.
   const auto routed = toolbarUi->route(mappedInput);
-
-  // --- Toolbar ---
-  if (overlay == Overlay::Toolbar) {
-    switch (routed.event) {
-      case ReaderToolbarUi::Event::Dismiss:
-        closeOverlayToPage();
-        return;
-      case ReaderToolbarUi::Event::Tool:
-        focusedTool = routed.value;
-        openOverlay(toolOverlay(focusedTool));
-        return;
-      case ReaderToolbarUi::Event::PrevChapter:
-        gotoSpine(currentSpineIndex - 1);
-        return;
-      case ReaderToolbarUi::Event::NextChapter:
-        gotoSpine(currentSpineIndex + 1);
-        return;
-      case ReaderToolbarUi::Event::Scrub:
-        gotoSpine(static_cast<int>((static_cast<float>(routed.permille) / 1000.0f) *
-                                       static_cast<float>(epub->getSpineItemsCount() - 1) +
-                                   0.5f));
-        return;
-      default:
-        break;
-    }
-    if (routed.routed) return;  // a touch frame the chrome consumed (or dead space)
-
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-      closeOverlayToPage();
-      return;
-    }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Left)) {
-      focusedTool = (focusedTool + 2) % 3;
-      panelCursorShown = true;
-      fastRedraw();
-      return;
-    }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Right)) {
-      focusedTool = (focusedTool + 1) % 3;
-      panelCursorShown = true;
-      fastRedraw();
-      return;
-    }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      openOverlay(toolOverlay(focusedTool));
-      return;
-    }
-    const bool prev = mappedInput.wasReleased(MappedInputManager::Button::Up);
-    const bool next = mappedInput.wasReleased(MappedInputManager::Button::Down);
-    if (prev || next) {
-      gotoSpine(currentSpineIndex + (next ? 1 : -1));
+  if (routed.id == ReaderToolbarUi::kDismiss) {
+    closeOverlayToPage();  // a tap on the page above the sheet closes the menu
+    return;
+  }
+  if (routed.id == ID_PERCENT_TRACK) {
+    // Held frames only move the draft; the sheet repaints once, on lift (a tap is a lift too).
+    if (routed.permille >= 0 && setGoToPercentDraft((routed.permille * 100 + 500) / 1000)) goToPercentDirty = true;
+    if (routed.released) {
+      goToPercentDirty = false;
+      repaintOverlay();
     }
     return;
   }
-
-  // --- Panels (Contents / Text / More) ---
-  const int count = overlay == Overlay::Contents ? epub->getTocItemsCount()
-                    : overlay == Overlay::Text   ? kTextRowCount
-                                                 : static_cast<int>(moreItems.size());
-  const int pageRows = std::max(1, toolbarUi->visibleRows());
-
-  // Activate the highlighted row: change a value / jump to a chapter / run an
-  // action. Shared by the Confirm button and a row tap.
-  const auto activateRow = [this, count, &fastRedraw] {
-    if (panelIndex < 0 || panelIndex >= count) return;
-    if (overlay == Overlay::Text) {
-      if (panelIndex == 0) {
-        // Full font picker (built-in + SD fonts, live preview) -- the same
-        // screen Settings uses; a popup cannot scroll a long font list.
-        overlay = Overlay::None;
-        overlayPopup.dismiss();
-        discardOverlayPage();
-        {
-          RenderLock lock;  // the picker paints the framebuffer next
-          settleOverlayRefresh();
-        }
-        startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),
-                                                                      TextSettingsActivity::Tab::Family),
-                               [this](const ActivityResult&) {
-                                 applyReaderTextSettings();
-                                 overlay = Overlay::Text;  // back to the Text panel
-                                 panelIndex = 0;
-                                 if (toolbarUi) toolbarUi->begin();  // the picker drew its own FUI screen
-                                 requestUpdate();                    // re-render page + Text panel
-                               });
-      } else if (panelIndex == 4) {
-        // Focus Reading is a genuine on/off: a tap toggles and applies live.
-        SETTINGS.focusReadingEnabled = SETTINGS.focusReadingEnabled ? 0 : 1;
-        applyTextSettingLive();
-      } else {
-        // Enum rows open the Settings-style option picker.
-        showTextRowPopup(panelIndex);
-      }
-    } else if (overlay == Overlay::Contents) {
-      const auto item = epub->getTocItem(panelIndex);
-      if (item.spineIndex != -1) {
-        RenderLock lock;
-        clearDeferredReposition();
-        currentSpineIndex = item.spineIndex;
-        pendingAnchor = item.anchor;
-        nextPageNumber = 0;
-        section.reset();
-      }
-      overlay = Overlay::None;
-      discardOverlayPage();
-      requestUpdate();
-    } else if (overlay == Overlay::More) {
-      activateMoreRow(panelIndex);
-    }
-  };
-
-  // Steps up to the toolbar -- the Back button and a tap on the page above
-  // the sheet.
-  const auto dismissPanel = [this, &fastRedraw] {
-    overlay = Overlay::Toolbar;
-    // Restore the snapshotted page under the toolbar instead of re-rendering
-    // it (2+ refreshes -> one FAST). Re-store right away so another panel
-    // round-trip can restore again.
-    if (overlayPageStored) {
-      {
-        RenderLock lock;  // the render task shares the framebuffer
-        settleOverlayRefresh();
-        // No baseline resync: the glass shows the panel, and erasing it needs
-        // the differential to keep diffing against the last pushed frame.
-        renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
-        overlayPageStored = renderer.storeBwBuffer();
-      }
-      fastRedraw();  // takes its own RenderLock
-      return;
-    }
-    requestUpdate();
-  };
-
-  // Pages the list by one screen of rows through the nav (measured page size,
-  // no-op at the ends). A shown cursor rides along so the buttons continue
-  // from what is visible; on touch boards only the viewport moves.
-  const auto pageList = [this, count, pageRows, &fastRedraw](int direction) {
-    if (count <= 0) return;
-    const bool moved = toolbarUi->nav().scrollBy(direction * pageRows, count);
-    if (panelCursorShown) {
-      panelIndex = std::clamp(panelIndex + direction * pageRows, 0, count - 1);
-      fastRedraw();
-      return;
-    }
-    if (moved) fastRedraw();
-  };
-
-  switch (routed.event) {
-    case ReaderToolbarUi::Event::Dismiss:
-      dismissPanel();
-      return;
-    case ReaderToolbarUi::Event::Tool: {
-      // Sheet-bottom tool switcher: hop straight to another panel.
-      const Overlay target = toolOverlay(routed.value);
-      if (target != overlay) {
-        focusedTool = routed.value;
-        openOverlay(target);
-      }
-      return;
-    }
-    case ReaderToolbarUi::Event::Row:
-      // A tap on the right-edge strip pages the sheet instead (upper half =
-      // previous page, lower half = next): swipes are unreliable on etched
-      // glass, and a long contents list needs a fast way through.
-      if (routed.x >= renderer.getScreenWidth() - 44) {
-        pageList(routed.y >= renderer.getScreenHeight() - (renderer.getScreenHeight() * 62) / 200 ? 1 : -1);
-        return;
-      }
-      panelIndex = routed.value;
-      panelCursorShown = false;
-      activateRow();
-      return;
-    default:
-      break;
-  }
-  // Swipe up/down pages the list. Checked before the routed-frame return:
-  // FUI routes every touch frame over the sheet, so a swipe's frames count as
-  // routed (without dispatching -- too much travel for a tap) and the gesture
-  // would otherwise never be seen.
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    pageList(swipe == MappedInputManager::SwipeDir::Up ? 1 : -1);
+  if (routed.released && goToPercentDirty) {
+    // The drag ended off the track: show the value it left behind.
+    goToPercentDirty = false;
+    repaintOverlay();
     return;
   }
-  if (routed.routed) return;  // consumed by the chrome (title band, dead space)
+  if (routed.id != 0) {
+    activateMenuId(routed.id);
+    return;
+  }
+  // A swipe down closes the whole menu, like a sheet dragged away. It is checked
+  // before the routed return: the swipe's release frame counts as routed.
+  if (mappedInput.wasSwipe() == MappedInputManager::SwipeDir::Down) {
+    closeOverlayToPage();
+    return;
+  }
+  if (routed.routed) return;  // a touch frame the chrome consumed
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    dismissPanel();
+    menuBack();
     return;
   }
 
+  // Buttons: Up/Down move the cursor; Confirm activates it. The first press
+  // only shows the cursor. Left/Right step a pager, else move the cursor.
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-    activateRow();
-    return;
-  }
-
-  // Up/Down (side) and Left/Right (front) move the cursor: a tap steps one
-  // row, holding past PANEL_HOLD_MS jumps PANEL_HOLD_STEP rows in one go, which
-  // is how you cross a hundreds-of-chapters contents list without a press per
-  // row. The jump fires once on the hold and swallows the release that ends it,
-  // so it never doubles up with the tap step.
-  if (count > 0) {
-    const bool up = mappedInput.isPressed(MappedInputManager::Button::Up) ||
-                    mappedInput.isPressed(MappedInputManager::Button::Left);
-    const bool down = mappedInput.isPressed(MappedInputManager::Button::Down) ||
-                      mappedInput.isPressed(MappedInputManager::Button::Right);
-    if (!panelHoldJumped && (up || down) && mappedInput.getHeldTime() >= PANEL_HOLD_MS) {
-      const int step = down ? PANEL_HOLD_STEP : -PANEL_HOLD_STEP;
-      panelIndex = std::clamp(panelIndex + step, 0, count - 1);
-      panelHoldJumped = true;
+    if (!panelCursorShown) {
       panelCursorShown = true;
-      fastRedraw();
+      toolbarUi->moveCursor(1);
+      repaintOverlay();
       return;
     }
-
-    const bool releasedUp = mappedInput.wasReleased(MappedInputManager::Button::Up) ||
-                            mappedInput.wasReleased(MappedInputManager::Button::Left);
-    const bool releasedDown = mappedInput.wasReleased(MappedInputManager::Button::Down) ||
-                              mappedInput.wasReleased(MappedInputManager::Button::Right);
-    if (releasedUp || releasedDown) {
-      if (!panelHoldJumped) {
-        panelIndex = releasedUp ? ButtonNavigator::previousIndex(panelIndex, count)
-                                : ButtonNavigator::nextIndex(panelIndex, count);
-        panelCursorShown = true;
-        fastRedraw();
-      }
-      panelHoldJumped = false;
+    // A slider or pager has no action of its own on Confirm; Left/Right step it.
+    const auto& confirmSheet = toolbarUi->sheet();
+    if (confirmSheet.cursor >= 0 && confirmSheet.cursor < confirmSheet.count &&
+        (confirmSheet.items[confirmSheet.cursor].kind == ReaderToolbarUi::Kind::Slider ||
+         confirmSheet.items[confirmSheet.cursor].kind == ReaderToolbarUi::Kind::Pager)) {
+      return;
     }
+    const int id = toolbarUi->cursorId();
+    if (id != 0) activateMenuId(id);
+    return;
   }
-}
 
+  const bool left = mappedInput.wasReleased(MappedInputManager::Button::Left);
+  const bool right = mappedInput.wasReleased(MappedInputManager::Button::Right);
+  const bool up = mappedInput.wasReleased(MappedInputManager::Button::Up);
+  const bool down = mappedInput.wasReleased(MappedInputManager::Button::Down);
+  if (!left && !right && !up && !down) return;
+
+  const auto& sheet = toolbarUi->sheet();
+  if ((left || right) && panelCursorShown && sheet.cursor >= 0 && sheet.cursor < sheet.count &&
+      (sheet.items[sheet.cursor].kind == ReaderToolbarUi::Kind::Pager ||
+       sheet.items[sheet.cursor].kind == ReaderToolbarUi::Kind::Slider)) {
+    const auto& stepper = sheet.items[sheet.cursor];
+    activateMenuId(left ? stepper.id : stepper.id2);
+    return;
+  }
+  panelCursorShown = true;
+  if (toolbarUi->moveCursor((down || right) ? 1 : -1)) repaintOverlay();
+}
 // First paint of the option picker over the panel (and highlight repaints).
 // The dialog draws over the current framebuffer without clearing; erasing it
 // on dismissal is the popup gate's restore in handleOverlayInput().
@@ -3488,137 +3752,6 @@ void EpubReaderActivity::applyReaderTextSettings() {
   // Locked because the render task can load or unload SD font variants too.
   RenderLock lock;
   sdFontSystem.ensureLoaded(renderer);
-}
-
-// The More panel carries everything the classic list menu offers except the
-// two entries that have their own tool (chapters -> Contents, text -> Text).
-void EpubReaderActivity::buildMoreActions() {
-  using MA = EpubReaderMenuActivity::MenuAction;
-  EpubReaderMenuActivity::buildMenuItems(moreItems, !currentPageFootnotes.empty(), !cachedBookmarks.empty(),
-                                         CLIPPINGS.hasClippings());
-  moreItems.erase(std::remove_if(moreItems.begin(), moreItems.end(),
-                                 [](const auto& item) {
-                                   return item.action == MA::SELECT_CHAPTER || item.action == MA::TEXT_SETTINGS;
-                                 }),
-                  moreItems.end());
-}
-
-std::string EpubReaderActivity::moreRowName(int row) const {
-  return row >= 0 && row < static_cast<int>(moreItems.size()) ? I18N.get(moreItems[row].labelId) : "";
-}
-
-std::string EpubReaderActivity::moreRowValue(int row) const {
-  using MA = EpubReaderMenuActivity::MenuAction;
-  static constexpr StrId kOrient[] = {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW, StrId::STR_ORIENTATION_INVERTED,
-                                      StrId::STR_LANDSCAPE_CCW};
-  static_assert(std::size(kOrient) == CrossPointSettings::ORIENTATION_COUNT, "orientation labels");
-  if (row < 0 || row >= static_cast<int>(moreItems.size())) return "";
-  switch (moreItems[row].action) {
-    case MA::ROTATE_SCREEN:
-      return I18N.get(kOrient[SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT]);
-    case MA::AUTO_PAGE_TURN:
-      return (autoTurnOption == 0 || autoTurnOption >= static_cast<int>(std::size(PAGE_TURN_RATES)))
-                 ? std::string(tr(STR_STATE_OFF))
-                 : std::to_string(PAGE_TURN_RATES[autoTurnOption]);
-    default:
-      return "";
-  }
-}
-
-void EpubReaderActivity::activateMoreRow(int row) {
-  using MA = EpubReaderMenuActivity::MenuAction;
-  if (row < 0 || row >= static_cast<int>(moreItems.size())) return;
-  {
-    RenderLock lock;  // several actions launch screens that paint the framebuffer
-    settleOverlayRefresh();
-  }
-  const auto action = moreItems[row].action;
-  // In-place toggles keep the panel open and re-render the page beneath it.
-  switch (action) {
-    case MA::ROTATE_SCREEN: {
-      static constexpr StrId kOrientIds[] = {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW,
-                                             StrId::STR_ORIENTATION_INVERTED, StrId::STR_LANDSCAPE_CCW};
-      static_assert(std::size(kOrientIds) == CrossPointSettings::ORIENTATION_COUNT, "orientation options");
-      overlayPopup.show(StrId::STR_ORIENTATION, kOrientIds, static_cast<int>(std::size(kOrientIds)),
-                        SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT, [this](int idx) {
-                          if (idx == SETTINGS.orientation) return;
-                          applyOrientation(static_cast<uint8_t>(idx));
-                          // The stored page is laid out for the old orientation.
-                          discardOverlayPage();
-                          requestUpdate();
-                        });
-      paintOverlayPopup();
-      return;
-    }
-    case MA::AUTO_PAGE_TURN: {
-      std::vector<std::string> labels;
-      labels.reserve(std::size(PAGE_TURN_RATES));
-      labels.emplace_back(tr(STR_STATE_OFF));
-      for (size_t i = 1; i < std::size(PAGE_TURN_RATES); ++i) labels.push_back(std::to_string(PAGE_TURN_RATES[i]));
-      overlayPopup.show(StrId::STR_AUTO_TURN_PAGES_PER_MIN, labels, autoTurnOption, [this](int idx) {
-        autoTurnOption = idx;
-        toggleAutoPageTurn(static_cast<uint8_t>(idx));
-      });
-      paintOverlayPopup();
-      return;
-    }
-    case MA::BLUETOOTH:
-      EpubReaderMenuActivity::toggleBluetooth();
-      {
-        RenderLock lock;
-        renderOverlay();
-        pushOverlayRefresh();
-      }
-      return;
-    case MA::NIGHT_MODE:
-      SETTINGS.screenInverted = SETTINGS.screenInverted == 0 ? 1 : 0;
-      SETTINGS.saveToFile();
-      discardOverlayPage();
-      requestUpdate();
-      return;
-    case MA::FRONTLIGHT: {
-      const bool lightOn = !Frontlight.isOn();
-      Frontlight.setOn(lightOn);
-      SETTINGS.frontlightOn = lightOn ? 1 : 0;
-      SETTINGS.saveToFile();
-      {
-        RenderLock lock;  // the render task shares the framebuffer
-        renderOverlay();
-        renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-        endOverlayGrayFrame();
-      }
-      return;
-    }
-    default:
-      break;
-  }
-  // Leaf actions open their own screen / perform the action; close the overlay first.
-  overlay = Overlay::None;
-  if (action == MA::GO_TO_PERCENT && overlayPageStored) {
-    // The percent dialog is a popup over the current frame: wipe the toolbar
-    // chrome back to the clean page first so the dialog draws over the page,
-    // not the sheet. No refresh push — the dialog's first frame carries it.
-    RenderLock lock;
-    settleOverlayRefresh();
-    renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
-    overlayPageStored = false;
-  } else {
-    discardOverlayPage();
-  }
-  if (action == MA::TOGGLE_BOOKMARK) {
-    // No child activity here to trigger the re-render the list menu relies on:
-    // show the same confirmation popup the long-press path does.
-    addBookmark();
-    showBookmarkMessage = true;
-    bookmarkMessageTime = millis();
-    requestUpdate();
-    return;
-  }
-  onReaderMenuConfirm(action);
-  // Child screens re-render the reader on Pop; GO_HOME/DELETE_CACHE leave the
-  // reader entirely. In-place actions would otherwise leave the closed panel
-  // on screen.
-  if (action != MA::GO_HOME && action != MA::DELETE_CACHE) requestUpdate();
 }
 
 void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool savePosition) {

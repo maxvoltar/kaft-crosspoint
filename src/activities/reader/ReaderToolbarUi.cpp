@@ -1,331 +1,322 @@
 #include "ReaderToolbarUi.h"
 
-#include <FreeInkUIIcon.h>
+#include <BoardConfig.h>
 #include <GfxRenderer.h>
-#include <I18n.h>
 
 #include <algorithm>
-#include <cstdio>
 
-#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "components/MaskIcon.h"
 #include "components/UITheme.h"
-#include "components/icons/readerToolbarIcons.h"
+#include "components/icons/kaftIcons.h"
+#include "components/themes/kaft/KaftReaderMenu.h"
+#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
 namespace {
-constexpr fui::ActionId ACTION_DISMISS = 1;  // tap anywhere on the page above the sheet
-constexpr fui::ActionId ACTION_TOOL = 2;     // value = 0 Contents, 1 Text, 2 More
-constexpr fui::ActionId ACTION_PREV = 3;     // scrub row: previous chapter
-constexpr fui::ActionId ACTION_NEXT = 4;     // scrub row: next chapter
-constexpr fui::ActionId ACTION_SCRUB = 5;    // progress track: dragPermille along the book
-constexpr fui::ActionId ACTION_ROW = 6;      // panel list row, value = row index
+constexpr fui::ActionId ACTION_DISMISS = 1;  // tap the page above the sheet
+constexpr fui::ActionId ACTION_ITEM = 2;     // value = item index * 4 + part (see onAction)
 
-// Scrub row: two small round-cornered chapter buttons flanking a thin progress
-// track with a round knob -- the reading page's chrome is light, so the
-// controls stay slim rather than control-center sized.
-constexpr int16_t kScrubButtonMin = 36;  // chapter step buttons (square), before the theme's touch minimum
-constexpr int16_t kScrubKnob = 16;    // round knob on the 2px progress track
-constexpr int16_t kScrubGap = 12;     // air between the buttons and the track
-// Tool row: a 24px glyph centred in each slot, the active slot in an outline
-// pill. The whole slot is the tap target; the row height sets its size.
-constexpr int16_t kToolRowH = 80;
-constexpr int16_t kToolPillInset = 10;
-constexpr int kToolCount = 3;
-// Bottom sheet height for the panels. ListNav fits whole rows in the remaining
-// list area; any spare pixels stay between the list and the switcher.
-constexpr int kPanelHeightPercent = 62;
-// Cap the sheet may grow to when rounding the list area up to a whole row.
-constexpr int kPanelHeightMaxPercent = 72;
-// Landscape has less vertical room; leave a narrow page strip for tap-to-dismiss.
-constexpr int kLandscapePanelHeightPercent = 88;
+// Header band: status row (42 design px) then the title row (49).
+constexpr int HEADER_H = 91;
+constexpr int HEADER_ROW_H = 49;
+constexpr int HEADER_BUTTON = 40;
+constexpr int HEADER_ICON = 24;
+constexpr int PAD = 16;
+constexpr int GAP = 8;
+constexpr int PAGER_H = 40;
+constexpr int BUTTON_H = 48;
+constexpr int TITLE_FONT = UI_12_FONT_ID;
+
+int px(const GfxRenderer& r, const int design) { return kaftReaderPx(r, design); }
+
+::Rect asRect(const fui::Rect& r) { return ::Rect(r.x, r.y, r.width, r.height); }
+
+fui::Rect box(const int x, const int y, const int w, const int h) {
+  return fui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(w), static_cast<int16_t>(h)};
+}
+
+bool isRowKind(const ReaderToolbarUi::Kind kind) {
+  return kind == ReaderToolbarUi::Kind::Row || kind == ReaderToolbarUi::Kind::Toggle ||
+         kind == ReaderToolbarUi::Kind::Radio;
+}
 }  // namespace
 
-ReaderToolbarUi::ReaderToolbarUi(GfxRenderer& renderer) : UiAppHost(renderer) {}
+ReaderToolbarUi::ReaderToolbarUi(GfxRenderer& renderer) : UiAppHost(renderer), gfx_(renderer) {}
 
 void ReaderToolbarUi::begin() {
   resetUi();
-  pending_ = Routed{};
-  nav_.reset();
-  for (fui::ActionId id = ACTION_DISMISS; id <= ACTION_ROW; ++id) {
-    app.on(id, &ReaderToolbarUi::onAction, this);
-  }
+  pendingId_ = 0;
+  sheet_.clear();
+  app.on(ACTION_DISMISS, &ReaderToolbarUi::onAction, this);
+  app.on(ACTION_ITEM, &ReaderToolbarUi::onAction, this);
   app.setScreen(&ReaderToolbarUi::screenFn, this);
 }
 
-void ReaderToolbarUi::render() {
-  renderUi();
-  // Wrapped rows can fit fewer than the fixed-height estimate; the nav then
-  // advances the viewport after layout and asks for a rebuild. Converges (top
-  // only moves forward toward the selection); the bound is a backstop.
-  for (int pass = 0; pass < 3 && nav_.consumeRebuildNeeded(); ++pass) renderUi();
+void ReaderToolbarUi::render() { renderUi(); }
+
+// Held frames are routed so a drag on a Slider track keeps reporting its position.
+ReaderToolbarUi::Routed ReaderToolbarUi::route(const MappedInputManager& input) {
+  pendingId_ = 0;
+  pendingPermille_ = -1;
+  const auto touch = routeTouch(input, false, true);
+  Routed out;
+  out.routed = touch.routed;
+  out.id = pendingId_;
+  out.permille = pendingPermille_;
+  out.released = touch.snap.touchReleased;
+  pendingId_ = 0;
+  pendingPermille_ = -1;
+  return out;
 }
 
-ReaderToolbarUi::Routed ReaderToolbarUi::route(const MappedInputManager& input) {
-  pending_ = Routed{};
-  // routeHeld: the scrub track is a drag target, so held frames must reach it.
-  const auto touch = routeTouch(input, false, /*routeHeld=*/true);
-  pending_.routed = touch.routed;
-  pending_.x = touch.snap.touchX;
-  pending_.y = touch.snap.touchY;
-  // Only the release commits a scrub: every held frame dispatches too
-  // (dragPermille set), and re-paginating a chapter per frame would be seconds
-  // of work per swipe.
-  if (pending_.event == Event::Scrub && !touch.snap.touchReleased) pending_.event = Event::None;
-  return pending_;
+bool ReaderToolbarUi::moveCursor(const int direction) {
+  if (sheet_.count <= 0) return false;
+  // Header buttons sit outside the cursor's path: it starts on the first body item.
+  if (sheet_.cursor < 0) {
+    int first = 0;
+    while (first < sheet_.count && sheet_.items[first].kind == Kind::Header) ++first;
+    if (first >= sheet_.count) return false;
+    int last = sheet_.count - 1;
+    while (last > first && sheet_.items[last].kind == Kind::Header) --last;
+    sheet_.cursor = direction > 0 ? first : last;
+    return true;
+  }
+  const int next = sheet_.cursor + (direction > 0 ? 1 : -1);
+  if (next < 0 || next >= sheet_.count) return false;
+  sheet_.cursor = next;
+  return true;
+}
+
+int ReaderToolbarUi::cursorId() const {
+  if (sheet_.cursor < 0 || sheet_.cursor >= sheet_.count) return 0;
+  return sheet_.items[sheet_.cursor].id;
 }
 
 void ReaderToolbarUi::onAction(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<ReaderToolbarUi*>(user);
-  Routed& out = self->pending_;
-  out.value = event.value;
-  out.permille = event.dragPermille;
-  if (event.action >= ACTION_DISMISS && event.action <= ACTION_ROW) out.event = static_cast<Event>(event.action);
-  if (out.event == Event::Scrub && event.dragPermille < 0) out.event = Event::None;
-  // A handled action repaints through the reader's own fast path, not through
-  // app.invalidate(): the page underneath is the reader's to draw.
+  if (event.action == ACTION_DISMISS) {
+    self->pendingId_ = kDismiss;
+  } else if (event.action == ACTION_ITEM) {
+    // value = item index * 4 + part: 0 first target, 1 second (Pager next, Slider plus), 2 Slider track.
+    const int index = event.value / 4;
+    const int part = event.value % 4;
+    if (index >= 0 && index < self->sheet_.count) {
+      const Item& item = self->sheet_.items[index];
+      if (part == 2) {
+        self->pendingId_ = item.id3;
+        self->pendingPermille_ = event.dragPermille;
+      } else {
+        self->pendingId_ = part == 1 ? item.id2 : item.id;
+      }
+    }
+  }
+  // A handled action repaints through the reader's own fast path.
   self->app.clearTapFlash();
 }
 
 void ReaderToolbarUi::screenFn(UiScreen& screen, void* user) {
-  auto* self = static_cast<ReaderToolbarUi*>(user);
-  if (self->model_.panel) {
-    self->buildPanel(screen);
-  } else {
-    self->buildToolbar(screen);
-  }
+  static_cast<ReaderToolbarUi*>(user)->buildSheet(screen);
 }
 
-// The Contents / Text / More row: three equal slots, an icon centred in each,
-// the active one inside an outline pill (the theme's control radius). Each
-// slot is registered as one tap target, so the row stays light (no filled
-// tiles, no labels -- the glyphs carry the meaning).
-void ReaderToolbarUi::buildToolRow(UiScreen& screen, const fui::LayoutAnchor anchor, const int16_t sideInset) {
-  const auto& tokens = screen.theme();
-  const fui::BitmapRef icons[kToolCount] = {fui::bitmapFromIcon(icon_reader_contents_24),
-                                            fui::bitmapFromIcon(icon_reader_text_24),
-                                            fui::bitmapFromIcon(icon_reader_more_24)};
-  // sideInset absorbs the difference between the two hosts' content bands
-  // (the toolbar's is spaceLg-inset, the panel's is full width): the slots
-  // must land on the same x either way, or the icons jump when a tap swaps
-  // the toolbar for a panel.
-  const fui::Rect row = screen.take(anchor, kToolRowH).inset(fui::Insets{0, sideInset, 0, sideInset});
-  const int16_t slotW = static_cast<int16_t>(row.width / kToolCount);
-  // Theme radius as-is (the frontlight panel pattern); the fill clamps to
-  // the shape's own height so round themes cannot overshoot.
-  const uint8_t pillRadius = tokens.controlRadius;
-  for (int i = 0; i < kToolCount; ++i) {
-    const fui::Rect slot{static_cast<int16_t>(row.x + slotW * i), row.y, slotW, row.height};
-    if (i == model_.activeTool) {
-      screen.target().stroke(slot.inset(fui::Insets{4, kToolPillInset, 4, kToolPillInset}),
-                             fui::Paint::solid(fui::Color::Black), 2, pillRadius);
+// One pass sets every rect relative to the sheet top, the dock then fixes the
+// sheet's place, and a second pass paints and registers the touch targets.
+void ReaderToolbarUi::buildSheet(UiScreen& screen) {
+  GfxRenderer& r = gfx_;
+  const int W = r.getScreenWidth();
+  int t = 0, rt = 0, b = 0, l = 0;
+  r.getOrientedViewableTRBL(&t, &rt, &b, &l);
+  const int pad = px(r, PAD);
+  const int gap = px(r, GAP);
+  const int contentLeft = l + pad;
+  const int contentW = W - l - rt - 2 * pad;
+  const int tileSide = (contentW - 2 * gap) / 3;
+  const int rowW = W - l - rt;
+  const int rowH = kaftReaderRowHeight(r);
+  const bool sub = sheet_.sub;
+  const int subH = sub ? kaftReaderSubHeaderHeight(r) : 0;
+
+  // Pass 1: heights relative to the sheet top.
+  int y = px(r, sub ? 8 : 16);
+  const int subY = y;
+  y += subH;
+  int trailing = 0;
+  for (int i = 0; i < sheet_.count; ++i) {
+    Item& it = sheet_.items[i];
+    switch (it.kind) {
+      case Kind::Header:
+        break;  // placed in the header band below
+      case Kind::Back:
+        it.rect = box(0, 0, 0, 0);
+        break;
+      case Kind::Tile: {
+        // Position within the run of consecutive tiles.
+        int start = i;
+        while (start > 0 && sheet_.items[start - 1].kind == Kind::Tile) --start;
+        const int run = i - start;
+        const int c = run % 3;
+        const int rowIdx = run / 3;
+        it.rect = box(contentLeft + c * (tileSide + gap), y + rowIdx * (tileSide + gap), tileSide, tileSide);
+        // The run's last tile closes the group: advance once, after the last tile.
+        const bool lastInRun = (i + 1 >= sheet_.count) || sheet_.items[i + 1].kind != Kind::Tile;
+        if (lastInRun) {
+          const int rows = run / 3 + 1;
+          y += rows * tileSide + (rows - 1) * gap;
+          trailing = gap * 2;
+          y += trailing;
+        }
+        break;
+      }
+      case Kind::Row:
+      case Kind::Toggle:
+      case Kind::Radio: {
+        it.rect = box(l, y, rowW, rowH);
+        const bool more = (i + 1 < sheet_.count) && isRowKind(sheet_.items[i + 1].kind);
+        it.divider = more;
+        // Advance once per run: the row's own height, then a gap after the run.
+        const bool lastInRun = !more;
+        y += rowH;
+        if (lastInRun) {
+          y += gap * 2;
+          trailing = gap * 2;
+        }
+        break;
+      }
+      case Kind::Pager:
+        it.rect = box(contentLeft, y, contentW, px(r, PAGER_H));
+        y += px(r, PAGER_H);
+        trailing = gap * 2;
+        y += trailing;
+        break;
+      case Kind::Slider:
+        it.rect = box(l, y, rowW, kaftReaderSliderHeight(r));
+        it.divider = true;
+        y += kaftReaderSliderHeight(r);
+        trailing = gap * 2;
+        y += trailing;
+        break;
+      case Kind::Button:
+        it.rect = box(contentLeft, y, contentW, px(r, BUTTON_H));
+        y += px(r, BUTTON_H);
+        trailing = gap * 2;
+        y += trailing;
+        break;
     }
-    const fui::Rect iconRect{static_cast<int16_t>(slot.x + (slot.width - 24) / 2),
-                             static_cast<int16_t>(slot.y + (slot.height - 24) / 2), 24, 24};
-    screen.target().bitmap(iconRect, icons[i], fui::BitmapMode::Center);
-    screen.frame().hit(slot, ACTION_TOOL, static_cast<int16_t>(i), fui::InputTouch);
   }
-}
+  const int total = y - trailing + pad;
+  const ::Rect dock = UITheme::getBottomDock(r, total);
+  const int sheetTop = dock.y;
 
-void ReaderToolbarUi::buildToolbar(UiScreen& screen) {
-  const auto& tokens = screen.theme();
-  const auto scrubButton = static_cast<int16_t>(UITheme::touchHeight(kScrubButtonMin));
+  // Header band.
+  const int bandY = BoardConfig::ACTIVE.headerOffsetY + (BaseTheme::HEADER_STATUS_TOP - UITheme::getInstance().getMetrics().topPadding);
+  const int headerTop = px(r, HEADER_H - HEADER_ROW_H);  // title row starts under the status strip
+  const int headerRowH = px(r, HEADER_ROW_H);
+  const int button = px(r, HEADER_BUTTON);
+  const int headerIcon = px(r, HEADER_ICON);
 
-  // Sheet height from its content: scrub row, meta line, tool row, and the
-  // air between them (a full spaceLg under the scrub row, so the progress
-  // track and its chapter buttons don't crowd the meta line).
-  const int16_t metaH = screen.target().lineHeight(tokens.smallText.font);
-  const int16_t contentH = static_cast<int16_t>(tokens.spaceMd + scrubButton + tokens.spaceLg + metaH +
-                                                tokens.spaceSm + kToolRowH + tokens.spaceSm);
-  fui::SheetProps sheetProps;
-  sheetProps.anchor = fui::SheetEdge::Bottom;
-  sheetProps.dismissAction = ACTION_DISMISS;
-  // Grabber air matches the frontlight panel's card language (spaceLg around
-  // the grabber, spaceMd more toward the free edge) so the two sheets read as
-  // the same family.
-  sheetProps.grabberMargin = tokens.spaceLg;
-  sheetProps.grabberInset = static_cast<int16_t>(tokens.spaceLg + tokens.spaceMd);
-  const int16_t grabberBand =
-      static_cast<int16_t>(sheetProps.grabberMargin + sheetProps.grabberHeight + sheetProps.grabberInset);
-  screen.sheet(sheetProps, static_cast<int16_t>(contentH + grabberBand));
-  screen.insetContent(fui::Insets{0, tokens.spaceLg, 0, tokens.spaceLg});
-  screen.spacer(tokens.spaceMd);
+  kaftReaderVeil(r, sheetTop);
+  kaftReaderPaper(r, ::Rect(0, 0, W, px(r, HEADER_H)));
+  GUI.drawHeaderStatusRow(r, box(l, bandY, rowW, GUI.headerStatusRowStrip()));
 
-  // Scrub row: < [progress track + knob: tap/drag to jump] >
-  {
-    const fui::Rect band = screen.takeTop(scrubButton, tokens.spaceLg);
-    stepProps_.label = nullptr;
-    stepProps_.icon = fui::bitmapFromIcon(icon_reader_back_24);
-    stepProps_.action = ACTION_PREV;
-    stepProps_.inputMask = fui::InputTouch;
-    stepProps_.styles.explicitlySet = true;
-    stepProps_.styles.normal.background = fui::Paint::solid(fui::Color::White);
-    stepProps_.styles.normal.foreground = fui::Paint::solid(fui::Color::Black);
-    stepProps_.styles.normal.border = fui::Paint::solid(fui::Color::Black);
-    stepProps_.styles.normal.borderWidth = 1;
-    stepProps_.styles.normal.radius = tokens.controlRadius;
-    stepProps_.styles.selected = stepProps_.styles.normal;
-    stepProps_.styles.focused = stepProps_.styles.normal;
-    stepProps_.styles.disabled = stepProps_.styles.normal;
-    stepProps_.styles.active = stepProps_.styles.normal;
-    stepProps_.styles.active.background = fui::Paint::solid(fui::Color::Black);
-    stepProps_.styles.active.foreground = fui::Paint::solid(fui::Color::White);
-    screen.button(stepProps_, fui::Rect{band.x, band.y, scrubButton, scrubButton});
-    stepProps_.icon = fui::bitmapFromIcon(icon_reader_next_24);
-    stepProps_.action = ACTION_NEXT;
-    screen.button(stepProps_,
-                  fui::Rect{static_cast<int16_t>(band.right() - scrubButton), band.y, scrubButton, scrubButton});
-
-    // Progress: a 2px track with a solid round knob at the book position (the
-    // fill edge IS the handle, so nothing else is drawn), the scrub hit rect
-    // spanning the whole band height so a finger a little off the line still
-    // scrubs. Tap-to-jump / drag arrive as dragPermille along this rect.
-    const int16_t trackX = static_cast<int16_t>(band.x + scrubButton + kScrubGap);
-    const int16_t trackW = static_cast<int16_t>(band.width - 2 * (scrubButton + kScrubGap));
-    const int16_t trackY = static_cast<int16_t>(band.y + band.height / 2);
-    const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
-    screen.target().fill(fui::Rect{trackX, static_cast<int16_t>(trackY - 1), trackW, 2}, ink);
-    const int permille = std::clamp(model_.progressPermille, 0, 1000);
-    const int16_t knobX = static_cast<int16_t>(trackX + (static_cast<int32_t>(trackW - 1) * permille) / 1000);
-    screen.target().fill(fui::Rect{static_cast<int16_t>(knobX - kScrubKnob / 2),
-                                   static_cast<int16_t>(trackY - kScrubKnob / 2), kScrubKnob, kScrubKnob},
-                         ink, static_cast<uint8_t>(kScrubKnob / 2));
-    screen.frame().hit(fui::Rect{trackX, band.y, trackW, band.height}, ACTION_SCRUB, 0,
-                       fui::InputTouch | fui::InputDrag);
+  // Title row: home (left), book title (centre), sun (right).
+  const int titleY = headerTop + (headerRowH - button) / 2;
+  int headerHits = 0;
+  for (int i = 0; i < sheet_.count; ++i) {
+    Item& it = sheet_.items[i];
+    if (it.kind != Kind::Header) continue;
+    const bool leftSide = headerHits == 0;
+    ++headerHits;
+    const int x = leftSide ? l + px(r, GAP) : W - rt - px(r, GAP) - button;
+    it.rect = box(x, titleY, button, button);
+    if (it.icon) {
+      drawMaskArt(r, *it.icon, KAFT_ICON_SRC, x + (button - headerIcon) / 2, titleY + (button - headerIcon) / 2,
+                  headerIcon, true);
+    }
+  }
+  if (!sheet_.headerTitle.empty()) {
+    const int textW = r.getTextWidth(TITLE_FONT, sheet_.headerTitle.c_str(), EpdFontFamily::BOLD);
+    const int lh = r.getLineHeight(TITLE_FONT);
+    const int x = std::max(l + button + 2 * px(r, GAP), l + (rowW - textW) / 2);
+    r.drawText(TITLE_FONT, x, headerTop + (headerRowH - lh) / 2, sheet_.headerTitle.c_str(), true,
+               EpdFontFamily::BOLD);
   }
 
-  // Meta line: chapter title (left), chapter page / book percent (right).
-  {
-    const fui::Rect line = screen.takeTop(metaH, tokens.spaceSm);
-    fui::TextStyle titleStyle = tokens.smallText;
-    titleStyle.bold = true;
-    fui::TextStyle infoStyle = tokens.smallText;
-    infoStyle.align = fui::TextAlign::Right;
-    const int16_t infoW =
-        model_.pageInfo ? screen.target().measureText(infoStyle.font, model_.pageInfo, infoStyle).width : 0;
-    const fui::Rect titleRect{line.x, line.y, static_cast<int16_t>(line.width - infoW - tokens.spaceMd), line.height};
-    if (model_.chapterTitle) screen.target().text(titleRect, model_.chapterTitle, titleStyle);
-    if (model_.pageInfo) screen.target().text(line, model_.pageInfo, infoStyle);
+  // Sheet.
+  kaftReaderPaper(r, ::Rect(0, sheetTop, W, dock.height));
+  if (sub) {
+    const ::Rect header(l, sheetTop + subY, rowW, subH);
+    kaftReaderSubHeader(r, header, sheet_.title.c_str(), sheet_.titleValue.empty() ? nullptr : sheet_.titleValue.c_str());
+    const ::Rect back = kaftReaderBackRect(r, header);
+    // Back chevron target: the first Back item (there is one per sub-sheet).
+    for (int i = 0; i < sheet_.count; ++i) {
+      if (sheet_.items[i].kind == Kind::Back) {
+        sheet_.items[i].rect = box(back.x, back.y, back.width, back.height);
+        break;
+      }
+    }
   }
 
-  buildToolRow(screen, fui::LayoutAnchor::Top, 0);  // content band already spaceLg-inset
-}
+  for (int i = 0; i < sheet_.count; ++i) {
+    Item& it = sheet_.items[i];
+    if (it.kind == Kind::Header || it.kind == Kind::Back) continue;
+    it.rect.y = static_cast<int16_t>(it.rect.y + sheetTop);
+    const ::Rect rc = asRect(it.rect);
+    switch (it.kind) {
+      case Kind::Tile:
+        kaftReaderTile(r, rc, it.icon, it.label.c_str(), it.sub.c_str());
+        break;
+      case Kind::Row:
+        kaftReaderRow(r, rc, it.label.c_str(), it.value.c_str(), it.divider);
+        break;
+      case Kind::Toggle:
+        kaftReaderRow(r, rc, it.label.c_str(), nullptr, it.divider);
+        kaftReaderToggle(r, kaftReaderToggleRect(r, rc), it.on);
+        break;
+      case Kind::Radio:
+        kaftReaderRadioRow(r, rc, it.label.c_str(), it.on, it.divider);
+        break;
+      case Kind::Pager:
+        kaftReaderPager(r, rc, it.label.c_str(), it.enabled, it.enabled2);
+        break;
+      case Kind::Slider:
+        kaftReaderSlider(r, rc, it.level, it.divider);
+        break;
+      case Kind::Button:
+        kaftReaderButton(r, rc, it.icon, it.label.c_str());
+        break;
+      default:
+        break;
+    }
+  }
+  // Back chevron is painted with the sub-header; Header items with the band.
 
-void ReaderToolbarUi::buildPanel(UiScreen& screen) {
-  const auto& tokens = screen.theme();
-  const fui::Rect safe = screen.frame().safeRect();
-
-  fui::SheetProps sheetProps;
-  sheetProps.anchor = fui::SheetEdge::Bottom;
-  sheetProps.dismissAction = ACTION_DISMISS;  // tap the page above the sheet = back to the toolbar
-  // Same grabber air as the toolbar sheet / frontlight panel.
-  sheetProps.grabberMargin = tokens.spaceLg;
-  sheetProps.grabberInset = static_cast<int16_t>(tokens.spaceLg + tokens.spaceMd);
-
-  // Size the sheet to an exact number of list rows instead of a fixed screen
-  // share: a percentage leaves up to a row's height of dead space above the
-  // switcher, and a short list (Text, More) leaves empty row slots. Chrome =
-  // everything in the sheet that is not the list; the row count starts from
-  // the target share, grows one row when that still fits the cap, and shrinks
-  // to the item count when the list is shorter than the space.
-  const int16_t titleH = screen.target().lineHeight(tokens.titleText.font);
-  const int16_t rowH =
-      model_.denseRows ? static_cast<int16_t>(UITheme::getInstance().getMetrics().listRowHeight) : tokens.rowHeight;
-  const int16_t rowGap = model_.denseRows ? tokens.listRowGap : std::max(tokens.listRowGap, tokens.listTouchRowGap);
-  const int16_t rowStride = static_cast<int16_t>(rowH + rowGap);
-  const int16_t grabberBand =
-      static_cast<int16_t>(sheetProps.grabberMargin + sheetProps.grabberHeight + sheetProps.grabberInset);
-  const int16_t chrome =
-      static_cast<int16_t>(grabberBand + titleH + tokens.spaceMd + tokens.spaceSm + kToolRowH + tokens.spaceSm);
-  const bool landscape = safe.width > safe.height;
-  const int16_t target =
-      static_cast<int16_t>((safe.height * (landscape ? kLandscapePanelHeightPercent : kPanelHeightPercent)) / 100);
-  const int16_t cap =
-      static_cast<int16_t>((safe.height * (landscape ? kLandscapePanelHeightPercent : kPanelHeightMaxPercent)) / 100);
-  int sheetRows = (target - chrome + rowGap) / rowStride;
-  if (static_cast<int16_t>(chrome + (sheetRows + 1) * rowStride - rowGap) <= cap) ++sheetRows;
-  if (model_.itemCount > 0 && sheetRows > model_.itemCount) sheetRows = model_.itemCount;
-  if (sheetRows < 1) sheetRows = 1;
-  screen.sheet(sheetProps, static_cast<int16_t>(chrome + sheetRows * rowStride - rowGap));
-  // No blanket side inset: Screen::list() draws in the content band, and the
-  // scroll track must reach the sheet's edge like a full-screen list's does.
-  // The title insets itself; the rows inset via rowInset below.
-
-  // Title line: panel name left, page position right when the list spans pages.
-  {
-    fui::TextStyle titleStyle = tokens.titleText;
-    titleStyle.bold = true;
-    const fui::Rect line =
-        screen.takeTop(titleH, tokens.spaceMd).inset(fui::Insets{0, tokens.spaceLg, 0, tokens.spaceLg});
-    screen.target().text(line, model_.panelTitle, titleStyle);
-    // Filled in below once the viewport is known; reserve the rect now.
-    pageIndicatorRect_ = line;
+  // Touch targets. The page above the sheet (below the header) dismisses.
+  const int dimTop = px(r, HEADER_H);
+  if (sheetTop > dimTop) {
+    screen.frame().hit(box(0, dimTop, W, sheetTop - dimTop), ACTION_DISMISS, 0, fui::InputTouch);
+  }
+  for (int i = 0; i < sheet_.count; ++i) {
+    const Item& it = sheet_.items[i];
+    if (it.kind == Kind::Pager) {
+      const ::Rect prev = kaftReaderPagerPrevRect(r, asRect(it.rect));
+      const ::Rect next = kaftReaderPagerNextRect(r, asRect(it.rect));
+      screen.frame().hit(box(prev.x, prev.y, prev.width, prev.height), ACTION_ITEM, i * 4, fui::InputTouch);
+      screen.frame().hit(box(next.x, next.y, next.width, next.height), ACTION_ITEM, i * 4 + 1, fui::InputTouch);
+    } else if (it.kind == Kind::Slider) {
+      ::Rect minus, track, plus;
+      kaftReaderSliderRects(r, asRect(it.rect), minus, track, plus);
+      screen.frame().hit(box(minus.x, minus.y, minus.width, minus.height), ACTION_ITEM, i * 4, fui::InputTouch);
+      screen.frame().hit(box(plus.x, plus.y, plus.width, plus.height), ACTION_ITEM, i * 4 + 1, fui::InputTouch);
+      screen.frame().hit(box(track.x, track.y, track.width, track.height), ACTION_ITEM, i * 4 + 2,
+                         fui::InputTouch | fui::InputDrag);
+    } else {
+      screen.frame().hit(it.rect, ACTION_ITEM, i * 4, fui::InputTouch);
+    }
   }
 
-  // Switcher row along the sheet's bottom edge; the list takes what is left.
-  screen.spacer(tokens.spaceSm, fui::LayoutAnchor::Bottom);
-  buildToolRow(screen, fui::LayoutAnchor::Bottom, tokens.spaceLg);  // full-width band
-  screen.spacer(tokens.spaceSm, fui::LayoutAnchor::Bottom);
-
-  listProps_.count = static_cast<uint16_t>(std::max(0, model_.itemCount));
-  listProps_.action = ACTION_ROW;
-  listProps_.inputMask = fui::InputTouch;  // physical buttons stay with the reader
-  listProps_.rowHeight = rowH;
-  listProps_.rowGap = rowGap;
-  listProps_.toggleCheckbox = true;
-  listProps_.toggleWidth = 28;
-  listProps_.toggleHeight = 28;
-  // Keep labels and values inside the theme's selection shape.
-  listProps_.labelText = tokens.bodyText;
-  listProps_.sidePadding = tokens.listSidePadding;
-  // The list band spans the sheet's full width -- the scroll track hugs the
-  // panel edge (theme bezel inset included) exactly like a full-screen list.
-  // rowInset pulls the rows back to the title's spaceLg alignment.
-  listProps_.rowInset = tokens.spaceLg;
-  const fui::Rect listRect = screen.body();
-  const int count = std::max(0, model_.itemCount);
-  // The nav owns selection + viewport (same fui::ListNav idiom as the list
-  // menu screens). A shown cursor re-follows into view on every build; a
-  // hidden one (-1, touch) leaves the viewport where scrolling put it.
-  nav_.selected = std::clamp(model_.selectedIndex, -1, count - 1);
-  nav_.followOnBuild = nav_.selected >= 0;
-  nav_.followPending = false;
-  nav_.syncToProps(listRect, listProps_.rowHeight, rowGap, count, listProps_);
-
-  // Materialise only the visible window of rows.
-  const int windowCount = std::min({nav_.visibleRows, count - nav_.top, kMaxWindow});
-  for (int i = 0; i < windowCount; ++i) {
-    const int index = nav_.top + i;
-    windowLabels_[i] = model_.rowText ? model_.rowText(index) : std::string();
-    windowValues_[i] = model_.rowValue ? model_.rowValue(index) : std::string();
-    fui::ListItem item;
-    item.label = windowLabels_[i].c_str();
-    item.value = windowValues_[i].empty() ? nullptr : windowValues_[i].c_str();
-    if (model_.rowCheckbox) model_.rowCheckbox(model_.rowCheckboxContext, index, item);
-    item.actionValue = static_cast<int16_t>(index);
-    windowItems_[i] = item;
-  }
-  listProps_.items = windowItems_;
-  listProps_.itemsWindowFirst = static_cast<uint16_t>(nav_.top);
-  listProps_.itemsWindowCount = static_cast<uint16_t>(std::max(0, windowCount));
-  listProps_.valueText = tokens.bodyText;
-  listProps_.valueText.bold = true;
-  if (count > 0) {
-    screen.list(listProps_);
-  }
-
-  const int pageRows = nav_.pageRows();
-  const int totalPages = pageRows > 0 ? (count + pageRows - 1) / pageRows : 0;
-  if (totalPages > 1) {
-    char buf[16];
-    // The viewport stops at count - pageRows so the last page stays full; a
-    // partly-advanced top is already the next page (7 rows, 5 per page: top 2
-    // is page 2/2, not 1/2).
-    const int page = std::min(totalPages, (nav_.top + pageRows - 1) / pageRows + 1);
-    snprintf(buf, sizeof(buf), "%d/%d", page, totalPages);
-    fui::TextStyle pageStyle = tokens.smallText;
-    pageStyle.align = fui::TextAlign::Right;
-    screen.target().text(pageIndicatorRect_, buf, pageStyle);
+  if (sheet_.cursor >= 0 && sheet_.cursor < sheet_.count) {
+    const Item& it = sheet_.items[sheet_.cursor];
+    kaftReaderFocus(r, asRect(it.rect));
   }
 }

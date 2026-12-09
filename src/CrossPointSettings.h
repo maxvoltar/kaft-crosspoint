@@ -15,6 +15,16 @@
 #include "util/HomeButtonInput.h"
 #include "util/PowerButtonInput.h"
 
+// The Metalio E-Ink 4 Plus has one reader menu (the Kaft sheet): the
+// List/Toolbar choice is hidden there and the toolbar path is always used.
+constexpr bool hasSingleReaderMenu() {
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  return true;
+#else
+  return false;
+#endif
+}
+
 class CrossPointSettings : public PersistableStore<CrossPointSettings> {
  private:
   // Private constructor for singleton
@@ -381,7 +391,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Defaults to Disabled so shortcut-based bookmark toggling remains opt-in.
   uint8_t longPressMenuFunction = LP_MENU_DISABLED;
   // UI Theme
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  uint8_t uiTheme = KAFT;  // Kaft is this fork's own theme; a saved choice still wins on load
+#else
   uint8_t uiTheme = LYRA;
+#endif
   // Sunlight fading compensation
   uint8_t fadingFix = 0;
   // The fading fix compensates the X4/X3 grayscale waveforms; other boards never get it.

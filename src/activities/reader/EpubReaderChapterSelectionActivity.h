@@ -25,6 +25,11 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   int windowCount = 0;
   void refreshTocWindow(int start);
 
+  // Header X. It returns with no result, so the reader closes the menu and
+  // goes back to the book (Back cancels and reopens the menu instead).
+  static constexpr freeink::ui::ActionId ACTION_CLOSE = ACTION_USER;
+  static void closeTrampoline(const freeink::ui::ActionEvent& event, void* user);
+
   // Total TOC items count
   int listCount() const override { return epub ? epub->getTocItemsCount() : 0; }
   void buildScreen(UiScreen& screen) override;

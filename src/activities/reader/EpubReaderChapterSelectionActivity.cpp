@@ -7,10 +7,34 @@
 #include <string>
 
 #include "MappedInputManager.h"
+#include "components/MaskIcon.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "components/icons/kaftIcons.h"
 
 namespace fui = freeink::ui;
+
+namespace {
+// Header X slot, from the Figma header: 48x40 design px, 4 px from the right
+// edge, with the 24 px icon centred in it. The title row sits 12 px above the
+// header divider.
+struct CloseGeom {
+  int x, y, w, h;
+  int iconX, iconY, iconSize;
+};
+
+CloseGeom closeGeom(GfxRenderer& r) {
+  const Rect header = UITheme::getInstance().getHeaderRect(r, true, false);
+  int t = 0, right = 0, b = 0, left = 0;
+  r.getOrientedViewableTRBL(&t, &right, &b, &left);
+  const int rowH = designToLogical(r, 40);
+  const int top = header.y + header.height - designToLogical(r, 1) - designToLogical(r, 12) - rowH;
+  const int slotW = designToLogical(r, 48);
+  const int slotX = header.x + header.width - right - designToLogical(r, 4) - slotW;
+  const int size = designToLogical(r, 24);
+  return CloseGeom{slotX, top, slotW, rowH, slotX + (slotW - size) / 2, top + (rowH - size) / 2, size};
+}
+}  // namespace
 
 EpubReaderChapterSelectionActivity::EpubReaderChapterSelectionActivity(GfxRenderer& renderer,
                                                                        MappedInputManager& mappedInput,
@@ -22,6 +46,7 @@ EpubReaderChapterSelectionActivity::EpubReaderChapterSelectionActivity(GfxRender
 
 void EpubReaderChapterSelectionActivity::onEnter() {
   UiListActivity::onEnter();
+  app.on(ACTION_CLOSE, &EpubReaderChapterSelectionActivity::closeTrampoline, this);
 
   // The reader underneath pins its page-render glyph arenas while this
   // overlay is up. clearCache() is heap-adaptive: below the retention floor
@@ -131,6 +156,12 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
       static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
+  // Header X, in the band drawChrome paints (outside the content margin).
+  const CloseGeom close = closeGeom(renderer);
+  screen.frame().hit(fui::Rect{static_cast<int16_t>(close.x), static_cast<int16_t>(close.y),
+                               static_cast<int16_t>(close.w), static_cast<int16_t>(close.h)},
+                     ACTION_CLOSE, 0, fui::InputTouch);
+
   if (!epub) {
     return;
   }
@@ -143,16 +174,28 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(listCount());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
+  // Kaft draws designed rows (the reader menu's row style); other themes keep the SDK list.
+  const bool themed = prepareThemedRows(props);
   syncListViewport(screen, props);
   // Materialize the row window for the final viewport (syncListViewport just
-  // applied follow/clamping to nav.top) and hand list() the window with its
+  // applied follow/clamping to nav.top) and hand the rows the window with its
   // absolute base index.
   refreshTocWindow(nav.top);
   props.items = windowItems;
   props.itemsWindowFirst = static_cast<uint16_t>(windowStart);
-  screen.list(props);
+  drawRows(screen, props, themed);
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_SELECT_CHAPTER));
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_CHAPTERS));
+  const CloseGeom close = closeGeom(renderer);
+  drawMaskArt(renderer, icon_k_x, KAFT_ICON_SRC, close.iconX, close.iconY, close.iconSize);
+}
+
+void EpubReaderChapterSelectionActivity::closeTrampoline(const fui::ActionEvent&, void* user) {
+  auto* self = static_cast<EpubReaderChapterSelectionActivity*>(user);
+  self->app.clearTapFlash();
+  // Not cancelled and no ChapterResult: the reader closes the menu.
+  self->setResult(ActivityResult{});
+  self->finish();
 }
