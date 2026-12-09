@@ -157,17 +157,20 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                            "vocabularyHistoryEnabled", StrId::STR_CAT_READER));
   // --- Controls ---
 #if FREEINK_CAP_HAPTIC
-  emitHidden(SettingInfo::Enum(StrId::STR_VIBRATION, &CrossPointSettings::vibration,
+  // Haptic feedback applies everywhere: its own group under Settings > Controls.
+  emit(SettingInfo::Enum(StrId::STR_VIBRATION, &CrossPointSettings::vibration,
                          {StrId::STR_VIBRATION_TOUCH, StrId::STR_VIBRATION_TOUCH_PAGE, StrId::STR_STATE_OFF},
                          "vibration", StrId::STR_CAT_CONTROLS));
-  emitHidden(SettingInfo::Enum(StrId::STR_HAPTIC_INTENSITY, &CrossPointSettings::hapticIntensity,
+  emit(SettingInfo::Enum(StrId::STR_HAPTIC_INTENSITY, &CrossPointSettings::hapticIntensity,
                          {StrId::STR_HAPTIC_LOW, StrId::STR_HAPTIC_MEDIUM, StrId::STR_HAPTIC_HIGH}, "hapticIntensity",
                          StrId::STR_CAT_CONTROLS));
 #endif
-  emitHidden(SettingInfo::Enum(
-      StrId::STR_SIDE_BTN_LAYOUT, &CrossPointSettings::sideButtonLayout,
-      {StrId::STR_PREV_NEXT, StrId::STR_NEXT_PREV, StrId::STR_DISABLED, StrId::STR_NEXT_NEXT, StrId::STR_PREV_PREV},
-      "sideButtonLayout", StrId::STR_CAT_CONTROLS));
+  // Button mapping (Settings > Controls): the buttons act everywhere. Options written out in full,
+  // upper button first.
+  emit(SettingInfo::Enum(StrId::STR_SIDE_BUTTONS, &CrossPointSettings::sideButtonLayout,
+                         {StrId::STR_SIDE_PREV_NEXT, StrId::STR_SIDE_NEXT_PREV, StrId::STR_DISABLED,
+                          StrId::STR_SIDE_NEXT_NEXT, StrId::STR_SIDE_PREV_PREV},
+                         "sideButtonLayout", StrId::STR_CAT_CONTROLS));
   if (BoardConfig::hasTouch()) {
     emitHidden(SettingInfo::Toggle(StrId::STR_TOUCH_READER_CONTROLS, &CrossPointSettings::touchReaderControls,
                              "touchReaderControls", StrId::STR_CAT_CONTROLS));
@@ -201,7 +204,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          "slideSwitchAction", StrId::STR_CAT_CONTROLS)
            .withDeviceHidden());
 #endif
-  emitHidden(SettingInfo::Toggle(StrId::STR_SIDE_BTN_FOLLOW_ORIENTATION, &CrossPointSettings::sideButtonFollowOrientation,
+  emit(SettingInfo::Toggle(StrId::STR_SIDE_BTN_FOLLOW_ORIENTATION, &CrossPointSettings::sideButtonFollowOrientation,
                            "sideButtonFollowOrientation", StrId::STR_CAT_CONTROLS));
   emitHidden(SettingInfo::Enum(StrId::STR_LONG_PRESS_BEHAVIOR, &CrossPointSettings::longPressButtonBehavior,
                          {StrId::STR_LONG_PRESS_BEHAVIOR_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_SKIP,
@@ -418,7 +421,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   }
   if (BoardConfig::isMetalioEInk4Plus()) {
     for (unsigned i = 0; i < 3; ++i) {
-      emitHidden(SettingInfo::StaticEnum(shortcut_button::GESTURE_LABELS[i], shortcut_button::FIELDS[i],
+      emit(SettingInfo::StaticEnum(shortcut_button::GESTURE_LABELS[i], shortcut_button::FIELDS[i],
                                    home_button::ACTION_LABELS, shortcut_button::KEYS[i], StrId::STR_CAT_CONTROLS));
     }
   }

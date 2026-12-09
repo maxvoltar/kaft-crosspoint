@@ -14,6 +14,7 @@
 
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
+#include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityResult.h"
 #include "clippings/ClippingText.h"
@@ -498,6 +499,7 @@ void ClipSelectionActivity::loop() {
     if (rangeStart >= 0) {
       const int action = actionAt(touchX, touchY);
       if (action >= 0) {
+        haptic_feedback::touchAction();
         confirmSelection(SELECTION_ACTIONS[firstAction() + action]);
         return;
       }

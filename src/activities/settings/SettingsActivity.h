@@ -34,6 +34,7 @@ enum class SettingAction {
   ControlsPower,
   ControlsSide,
   ControlsTouch,
+  ControlsHaptic,
   About,
 };
 
@@ -190,7 +191,7 @@ struct SettingInfo {
   }
 };
 
-enum class ControlsGroup : uint8_t { Root, Power, Side, Touch };
+enum class ControlsGroup : uint8_t { Root, Power, Side, Touch, Haptic };
 
 // The rows of one SettingsSection; activating a row toggles/cycles it, opens
 // its option popup, or launches its sub-screen.

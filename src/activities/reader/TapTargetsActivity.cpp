@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "CrossPointSettings.h"
+#include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "ReaderUtils.h"
 #include "components/MaskIcon.h"
@@ -289,6 +290,7 @@ void TapTargetsActivity::loop() {
     cardBoxes(renderer, cards);
     for (int i = 0; i < CARD_COUNT; ++i) {
       if (contains(cards[i], x, y)) {
+        haptic_feedback::touchAction();
         select(static_cast<uint8_t>(i));
         return;
       }

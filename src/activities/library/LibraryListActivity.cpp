@@ -19,6 +19,7 @@
 #include <cstdio>
 
 #include "CrossPointSettings.h"
+#include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "ReadStateStore.h"
@@ -1187,6 +1188,7 @@ bool LibraryListActivity::handleHeaderTap() {
     }
   }
   if (action < 0) return false;
+  haptic_feedback::touchAction();
   app.clearTapFlash();
 #if FREEINK_CAP_TOUCH
   closeSwipeDelete();  // a revealed delete cell would outlive search or a rebuild
@@ -1526,33 +1528,39 @@ bool LibraryListActivity::handleKaftInput() {
   if (longPress) {
     if (!hit(shelf.open)) return false;
     app.clearTapFlash();
+    haptic_feedback::touchAction(true);
     openFrontBookSheet();
     return true;
   }
   if (hit(header.frontlight)) {
     openFrontlight();
+    haptic_feedback::touchAction();
     return true;
   }
   if (hit(header.add)) {
     app.clearTapFlash();
     activityManager.goToFileTransfer();
+    haptic_feedback::touchAction();
     return true;
   }
   if (hit(header.settings)) {
     app.clearTapFlash();
     activityManager.goToSettings();
+    haptic_feedback::touchAction();
     return true;
   }
   for (int i = 0; i < footer.count; i++) {
     if (!hit(footer.segment[i])) continue;
     app.clearTapFlash();
     if (i != activeTab()) selectTab(i, false);
+    haptic_feedback::touchAction();
     return true;
   }
   if (readingTab()) {
     if (hit(shelf.addLine)) {
       app.clearTapFlash();
       activityManager.goToFileTransfer();
+      haptic_feedback::touchAction();
       return true;
     }
     if (hit(shelf.open)) {
@@ -1566,6 +1574,7 @@ bool LibraryListActivity::handleKaftInput() {
       } else {
         openFrontBook();
       }
+      haptic_feedback::touchAction();
       return true;
     }
   }

@@ -4,6 +4,7 @@
 #include <HalSystem.h>
 #include <I18n.h>
 
+#include "HapticFeedback.h"
 #include "activities/boot_sleep/StatusScreen.h"
 #include "fontIds.h"
 #include "images/ScreenArt.h"
@@ -22,7 +23,10 @@ void CrashActivity::onEnter() {
 void CrashActivity::loop() {
   int x = 0;
   int y = 0;
-  if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    finish();
+  } else if (mappedInput.wasScreenTapped(x, y)) {
+    haptic_feedback::touchAction();
     finish();
   }
 }

@@ -7,6 +7,7 @@
 #include <Logging.h>
 #include <esp_ota_ops.h>
 
+#include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/home/FileBrowserActivity.h"
 #include "activities/util/ConfirmationActivity.h"
@@ -195,8 +196,11 @@ void SdFirmwareUpdateActivity::loop() {
   if (state == State::FAILED) {
     int x = 0;
     int y = 0;
-    if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+    const bool buttonPressed = mappedInput.wasPressed(MappedInputManager::Button::Back) ||
+                               mappedInput.wasPressed(MappedInputManager::Button::Confirm);
+    const bool tapped = !buttonPressed && mappedInput.wasScreenTapped(x, y);
+    if (buttonPressed || tapped) {
+      if (tapped) haptic_feedback::touchAction();
       if (recoveryMode) {
         // Go back to picker so user can try a different .bin
         state = State::PICKING;

@@ -13,6 +13,7 @@
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
+#include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "activities/util/ConfirmationActivity.h"
@@ -592,6 +593,7 @@ bool FileBrowserActivity::handleBreadcrumbTap() {
     }
   }
   if (target.empty()) return false;
+  haptic_feedback::touchAction();
   app.clearTapFlash();
   showFolder(target);
   return true;

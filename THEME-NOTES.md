@@ -219,7 +219,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   from the card still takes its place. Flash is about 79% full.
 - Dictionary definitions and book descriptions draw in the UI body font
   (`DICT_TEXT_FONT_ID` in `src/util/DictHtmlPages.h`), not the reading font.
-- Tap targets (reader menu > More options):
+- Tap targets (reader menu > Advanced settings > Page turning):
   four touch layouts, Columns, Rows, Menu on top and Menu in the middle.
   `ReaderUtils::tapZoneAt` maps a tap to previous, menu or next;
   `TapTargetsActivity` is the picker.
@@ -238,11 +238,19 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   Font > Font (the family picker) is one of them: a radio list of the built-in font (Kaft
   mark) and the SD families, "Variable" when the font file has an `fvar` table
   (`SdCardFontFamilyInfo::variable`, read at scan). A tap re-lays out the book.
-  Auto page turn is a segmented control.
+  Auto page turn (in Advanced settings > Page turning) is a segmented control.
   Advanced settings has Image display and Dictionary (a radio list of the
-  scanned folders, read once when the sheet opens) and Status bar (first row, value "Customize"). More options has Page
-  turning, with its option sheets, in place of Tap targets. Page turning and its
-  sheets use the main menu's look (header band, dimmed book) and its sizing: they
+  scanned folders, read once when the sheet opens) and Status bar (first row, value "Customize"), then Page
+  turning (Tap targets, Next/Previous page gestures, Page turn long press, which
+  acts on held buttons and held taps alike, and Auto page turn), with its option
+  sheets. The buttons act everywhere, so their mapping lives in Settings >
+  Controls > Button mapping (Side buttons written out in full, Orient side
+  buttons, and on the 4 Plus the Shortcut button's tap / double tap / long press
+  actions). Haptic feedback lives
+  in Settings > Controls > Haptic feedback (it applies everywhere), not in the
+  reader menu. More actions holds only the three
+  action tiles. Page turning and its
+  sheets use the main menu's look (even though Advanced settings shows the live book) (header band, dimmed book) and its sizing: they
   page only when rows don't fit below the band (`bandRowBudget`).
   A child row (`Item::child`: Publisher fonts under Embedded style, Chapter
   markers under the Book progress bar) has a 24 px arrow icon and its label and

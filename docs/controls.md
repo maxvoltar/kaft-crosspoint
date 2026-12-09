@@ -5,8 +5,9 @@ options depend on the device.
 
 - **Home button gestures** opens the existing gesture assignments.
 - **Power button** contains **Short click** and **Double click**.
-- **Side buttons** contains the reader layout, orientation, and page-turn long press.
+- **Button mapping** contains **Side buttons** (what the upper and lower page buttons do, written out in full), **Orient side buttons**, and on the Metalio E-Ink 4 Plus the shortcut button's tap, double tap and long press actions.
 - **Taps and gestures** contains **Touch controls while reading** and the page/menu gestures.
+- **Haptic feedback** (devices with a vibration motor) contains the haptic mode (On touch, On touch + page turn, Off) and, while it is on, **Haptic intensity**. It applies to taps everywhere; swipes never vibrate.
 
 **Double click** offers the same actions as **Short click**, plus **Frontlight**
 to toggle the light on devices that have one. It is not offered where the power

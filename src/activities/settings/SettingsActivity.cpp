@@ -58,6 +58,11 @@ bool showOnDevice(const SettingInfo& setting) {
   // keep loading, saving and showing on the web settings page.
   if (setting.category == StrId::STR_CAT_READER && setting.inTextSettings) return false;
   if (setting.deviceHidden) return false;
+  // Haptic intensity only matters while haptic feedback is on (the value is kept).
+  if (setting.valuePtr == &CrossPointSettings::hapticIntensity &&
+      SETTINGS.vibration == CrossPointSettings::VIBRATION_OFF) {
+    return false;
+  }
   if (setting.valuePtr == &CrossPointSettings::pwrBtnFootnoteBack &&
       SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::FOOTNOTES &&
       !(CrossPointSettings::hasPowerDoubleClick() && SETTINGS.doublePwrBtn == CrossPointSettings::FOOTNOTES)) {
@@ -98,10 +103,13 @@ bool belongsToControlsGroup(const SettingInfo& setting, ControlsGroup group) {
     case ControlsGroup::Touch:
       return field == &CrossPointSettings::touchReaderControls || field == &CrossPointSettings::pageTurnGesture ||
              field == &CrossPointSettings::previousPageGesture;
+    case ControlsGroup::Haptic:
+      return field == &CrossPointSettings::vibration || field == &CrossPointSettings::hapticIntensity;
     case ControlsGroup::Root:
       return !belongsToControlsGroup(setting, ControlsGroup::Power) &&
              !belongsToControlsGroup(setting, ControlsGroup::Side) &&
-             !belongsToControlsGroup(setting, ControlsGroup::Touch);
+             !belongsToControlsGroup(setting, ControlsGroup::Touch) &&
+             !belongsToControlsGroup(setting, ControlsGroup::Haptic);
   }
   return false;
 }
@@ -152,8 +160,9 @@ void SettingsActivity::rebuildSettings() {
         }
       };
       addGroup(ControlsGroup::Power, StrId::STR_POWER_BUTTON, SettingAction::ControlsPower);
-      addGroup(ControlsGroup::Side, StrId::STR_SIDE_BUTTONS, SettingAction::ControlsSide);
+      addGroup(ControlsGroup::Side, StrId::STR_BUTTON_MAPPING, SettingAction::ControlsSide);
       addGroup(ControlsGroup::Touch, StrId::STR_TAPS_AND_GESTURES, SettingAction::ControlsTouch);
+      addGroup(ControlsGroup::Haptic, StrId::STR_VIBRATION, SettingAction::ControlsHaptic);
     }
   }
 
@@ -235,9 +244,11 @@ const char* SettingsActivity::headerTitle() const {
     case ControlsGroup::Power:
       return tr(STR_POWER_BUTTON);
     case ControlsGroup::Side:
-      return tr(STR_SIDE_BUTTONS);
+      return tr(STR_BUTTON_MAPPING);
     case ControlsGroup::Touch:
       return tr(STR_TAPS_AND_GESTURES);
+    case ControlsGroup::Haptic:
+      return tr(STR_VIBRATION);
     case ControlsGroup::Root:
       break;
   }
@@ -331,7 +342,8 @@ void SettingsActivity::toggleSelectedSetting() {
     switch (setting.action) {
       case SettingAction::ControlsPower:
       case SettingAction::ControlsSide:
-      case SettingAction::ControlsTouch: {
+      case SettingAction::ControlsTouch:
+      case SettingAction::ControlsHaptic: {
         ControlsGroup group = ControlsGroup::Root;
         switch (setting.action) {
           case SettingAction::ControlsPower:
@@ -342,6 +354,9 @@ void SettingsActivity::toggleSelectedSetting() {
             break;
           case SettingAction::ControlsTouch:
             group = ControlsGroup::Touch;
+            break;
+          case SettingAction::ControlsHaptic:
+            group = ControlsGroup::Haptic;
             break;
           default:
             break;  // Only the four group actions reach this branch.

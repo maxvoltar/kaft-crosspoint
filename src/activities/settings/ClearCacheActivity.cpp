@@ -5,6 +5,7 @@
 #include <I18n.h>
 #include <Logging.h>
 
+#include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -142,7 +143,10 @@ void ClearCacheActivity::loop() {
   if (state == SUCCESS || state == FAILED) {
     int x = 0;
     int y = 0;
-    if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+      goBack();
+    } else if (mappedInput.wasScreenTapped(x, y)) {
+      haptic_feedback::touchAction();
       goBack();
     }
     return;

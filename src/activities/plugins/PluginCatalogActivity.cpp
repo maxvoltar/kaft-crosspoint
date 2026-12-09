@@ -25,6 +25,7 @@
 #include <type_traits>
 
 #include "CrossPointSettings.h"
+#include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"  // plain-text README viewer
 #include "activities/settings/PluginHubInstallActivity.h"
@@ -1551,11 +1552,16 @@ bool PluginCatalogActivity::handleCustomInput() {
     int ty = 0;
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       exitCatalog();
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(tx, ty)) {
-      if (!wifiConnected())
-        launchWifiSelection();
-      else
-        retryBrowse();
+    } else {
+      const bool confirmed = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
+      const bool tapped = !confirmed && mappedInput.wasScreenTapped(tx, ty);
+      if (confirmed || tapped) {
+        if (tapped) haptic_feedback::touchAction();
+        if (!wifiConnected())
+          launchWifiSelection();
+        else
+          retryBrowse();
+      }
     }
     return true;
   }
@@ -1563,8 +1569,11 @@ bool PluginCatalogActivity::handleCustomInput() {
   if (state == State::DONE) {
     int tx = 0;
     int ty = 0;
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
-        mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(tx, ty)) {
+    const bool released = mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+                          mappedInput.wasReleased(MappedInputManager::Button::Back);
+    const bool tapped = !released && mappedInput.wasScreenTapped(tx, ty);
+    if (released || tapped) {
+      if (tapped) haptic_feedback::touchAction();
       // The just-finished download may have installed/updated a plugin; refresh
       // the install badges so the row no longer reads "Update".
       computeInstallStatus();

@@ -148,7 +148,7 @@ void KaftTheme::layoutControlCenter(const GfxRenderer& renderer, const ControlCe
   const int width = right - left;
   const int h = D(renderer, 40);
   const int gap = D(renderer, 8);
-  const int rowGap = D(renderer, 16);
+  const int rowGap = D(renderer, 8);  // Figma 269:61240: rows at 8, 56, 104
   const int seam = D(renderer, 2);
 
   int y = D(renderer, 50) + BoardConfig::ACTIVE.headerOffsetY;  // directly under the status bar

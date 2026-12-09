@@ -5,6 +5,7 @@
 #include <Logging.h>
 #include <WiFi.h>
 
+#include "HapticFeedback.h"
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncClient.h"
 #include "MappedInputManager.h"
@@ -111,8 +112,11 @@ void KOReaderAuthActivity::loop() {
   if (state == SUCCESS || state == FAILED) {
     int x = 0;
     int y = 0;
-    if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+    const bool buttonPressed = mappedInput.wasPressed(MappedInputManager::Button::Back) ||
+                               mappedInput.wasPressed(MappedInputManager::Button::Confirm);
+    const bool tapped = !buttonPressed && mappedInput.wasScreenTapped(x, y);
+    if (buttonPressed || tapped) {
+      if (tapped) haptic_feedback::touchAction();
       finish();
     }
   }

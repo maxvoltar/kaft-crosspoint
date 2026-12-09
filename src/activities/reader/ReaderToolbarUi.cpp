@@ -221,8 +221,8 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         if (lastInRun) {
           const int rows = run / 3 + 1;
           y += rows * tileSide + (rows - 1) * gap;
-          if (sub) {
-            y += pad + line;  // 16 below the tiles, then the 1 px divider
+          if (sub && i + 1 < sheet_.count) {
+            y += pad + line;  // 16 below the tiles, then the 1 px divider before what follows
             trailing = 0;
             endPad = 0;
           } else {
@@ -239,10 +239,10 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         const int h = rowHeight(r, it);
         it.rect = box(l, y, rowW, h);
         const bool more = (i + 1 < sheet_.count) && isRowKind(sheet_.items[i + 1].kind);
-        // A run followed by a full-width button or the pager keeps its last divider.
+        // A run followed by a full-width button, the pager or a segment block keeps its last divider.
         const bool beforeButton = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Button;
         const bool beforePager = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Pager;
-        const bool beforeSegment = full && (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Segment;
+        const bool beforeSegment = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Segment;
         it.divider = more || beforeButton || beforePager || beforeSegment;
         // Rows run flush to whatever follows and to the sheet foot (the last row
         // carries its own 16 px padding); only a full-width button gets 16 above it.
@@ -383,7 +383,8 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
     switch (it.kind) {
       case Kind::Tile:
         kaftReaderTile(r, rc, it.icon, it.label.c_str(), it.sub.c_str());
-        if (sub && (i + 1 >= sheet_.count || sheet_.items[i + 1].kind != Kind::Tile)) {
+        // A divider only separates the tiles from rows below them.
+        if (sub && i + 1 < sheet_.count && sheet_.items[i + 1].kind != Kind::Tile) {
           kaftReaderRule(r, ::Rect(l, rc.y + rc.height + pad, rowW, line));
         }
         break;

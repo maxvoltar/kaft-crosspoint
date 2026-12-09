@@ -7,6 +7,7 @@
 
 #include <utility>
 
+#include "HapticFeedback.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/CatalogScreens.h"
 #include "util/PluginLocations.h"
@@ -147,7 +148,10 @@ bool PluginHubInstallActivity::handleCustomInput() {
 
   int x = 0, y = 0;
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+      mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    finish();
+  } else if (mappedInput.wasScreenTapped(x, y)) {
+    haptic_feedback::touchAction();
     finish();
   }
   return true;

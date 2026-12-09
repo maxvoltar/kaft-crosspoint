@@ -277,15 +277,19 @@ Text settings (font, size, weight, spacing, margins, alignment, hyphenation, Foc
 #### 3.6.3 Controls
 
 Controls are grouped into Home button gestures, Power button,
-Side buttons, and Taps and gestures where supported by the device. See the
+Button mapping, Taps and gestures, and Haptic feedback where supported by the device.
+
+- **Button mapping**: **Side buttons** sets what the upper and lower page buttons do ("Previous page / Next page" (default), "Next page / Previous page", "Next page / Next page", "Previous page / Previous page", or "Disabled"); **Orient side buttons** (see below); and on the Metalio E-Ink 4 Plus the **Shortcut button tap**, **double tap** and **long press** actions.
+
+- **Haptic feedback** (devices with a vibration motor, such as the Metalio E-Ink 4 Plus): choose "On touch" (a short buzz when a tap is accepted, anywhere in the device), "On touch + page turn" (also when a page key is pressed), or "Off". **Haptic intensity** (Low, Medium, High) appears while haptic feedback is on. Swipes never vibrate. See the
 [Controls guide](docs/controls.md) for the menu hierarchy and X4 Pro double-click actions.
 
-- **Layout (reader only)**: Swap the order of the up and down side buttons from "Prev/Next" (default) to "Next/Prev". You can also disable them entirely. This change is only in effect when reading.
+- **Side buttons** (called **Layout (reader only)** on non-Kaft builds): Swap the order of the up and down side buttons from "Previous page / Next page" (default) to "Next page / Previous page", give both the same action, or disable them. This change is only in effect when reading.
 
 - **Orient Side Buttons**: Available on all supported devices with side page buttons, including touch and button-only devices. Reverse the reader's selected **Layout (reader only)** in both landscape modes when enabled. Normal portrait always keeps the selected layout, and upside-down portrait always reverses it, whether this option is on or off. Layouts that give both buttons the same action, or disable them, are unchanged. This option is off by default, including when upgrading from a version without it. Existing saved choices are preserved.
 
 - **Page turn long press**: Set the action for a long press of a page-turn button.
-  Open **Settings → Controls → Side buttons** on supported devices:
+  Open **Settings → Controls → Side buttons** on supported devices (on Kaft: the reader menu, **Advanced settings → Page turning → Page turn long press**):
 
   - "Off" (default) - No special long-press action.
   - "Chapter Skip" - In EPUBs, hold Next to open the next chapter or Previous to return to the chapter start. At the chapter start, hold Previous to open the previous chapter.
@@ -632,7 +636,7 @@ This feature can be disabled in the **[Controls Settings](#363-controls)** to he
 
 ### Auto Page Turn
 
-Auto Page Turn automatically advances pages at a set interval, useful for hands-free reading. This feature can be enabled and configured from the **[Reader Menu](#5-reader-menu)** while reading an EPUB.
+Auto Page Turn automatically advances pages at a set interval, useful for hands-free reading. This feature can be enabled and configured from the **[Reader Menu](#5-reader-menu)** while reading an EPUB (on Kaft: **Advanced settings → Page turning → Auto page turn**).
 
 ### Pinch to Change Font Size (Metalio E-Ink4-Plus only)
 
@@ -676,6 +680,8 @@ The UI includes Arabic and Hebrew (menus use built-in fonts with presentation-fo
 ## 5. Reader Menu
 
 Press **Confirm** while reading to open the Reader Menu. From here you can access reading utilities and navigation options without leaving the book.
+
+On Kaft (Metalio E-Ink 4 Plus), **Advanced settings → Page turning** holds tap targets, next and previous page gestures, page turn long press (for held buttons and held taps) and auto page turn. Button settings act everywhere, so they live in **Settings → Controls → Button mapping**.
 
 Available options include:
 
