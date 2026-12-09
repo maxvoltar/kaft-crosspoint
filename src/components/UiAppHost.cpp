@@ -41,7 +41,8 @@ fui::ActionEvent UiAppHost::route(const fui::InputSnapshot& snap) {
   const auto event = app.route(snap);
   // Releases activate controls; held/pressed frames only highlight or drag.
   // Empty/disabled hit regions produce no event and therefore no feedback.
-  if (event && (snap.touchReleased || snap.swipeLeft || snap.swipeRight)) {
+  // Swipes (list paging, sheet gestures) stay silent: only taps vibrate.
+  if (event && snap.touchReleased && !snap.swipeLeft && !snap.swipeRight) {
     haptic_feedback::touchAction(event.longPress);
   }
   return event;

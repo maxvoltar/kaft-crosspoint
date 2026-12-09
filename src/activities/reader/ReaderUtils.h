@@ -97,6 +97,9 @@ struct TouchPageTurn {
   bool prev;
   bool next;
   unsigned long heldMs;
+  bool swipe = false;  // turned by a swipe, not a tap: no haptic feedback
+  // A tap that turns the page (taps vibrate, swipes don't).
+  bool tapped() const { return (prev || next) && !swipe; }
 };
 
 enum class TapZone : uint8_t { Prev, Menu, Next };
@@ -144,6 +147,7 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
                   gestureAllowsSwipe(SETTINGS.pageTurnGesture);
     result.prev = dir == (rtlBook ? MappedInputManager::SwipeDir::Left : MappedInputManager::SwipeDir::Right) &&
                   gestureAllowsSwipe(SETTINGS.previousPageGesture);
+    result.swipe = true;
     return result;
   }
 

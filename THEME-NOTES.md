@@ -241,7 +241,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   Auto page turn is a segmented control.
   Advanced settings has Image display and Dictionary (a radio list of the
   scanned folders, read once when the sheet opens) and Status bar (first row, value "Customize"). More options has Page
-  turning, with its option sheets, in place of Tap targets.
+  turning, with its option sheets, in place of Tap targets. Page turning and its
+  sheets use the main menu's look (header band, dimmed book) and its sizing: they
+  page only when rows don't fit below the band (`bandRowBudget`).
   A child row (`Item::child`: Publisher fonts under Embedded style, Chapter
   markers under the Book progress bar) has a 24 px arrow icon and its label and
   description at x = 52. A segmented control block is 16 px left/right and 12 px

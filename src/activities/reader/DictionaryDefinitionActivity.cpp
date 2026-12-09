@@ -638,7 +638,7 @@ void DictionaryDefinitionActivity::loop() {
   if (touch.prev || touch.next) {
     const bool canTurn = touch.prev ? currentPage > 0 : currentPage + 1 < totalPages;
     if (canTurn) {
-      haptic_feedback::touchAction();
+      if (touch.tapped()) haptic_feedback::touchAction();
       if (touch.prev)
         currentPage--;
       else

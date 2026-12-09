@@ -137,6 +137,13 @@ int ReaderToolbarUi::rowBudget(const GfxRenderer& r, const bool withPager) {
   return r.getScreenHeight() * (landscape ? kMaxSheetPercentLandscape : kMaxSheetPercent) / 100 - chrome;
 }
 
+int ReaderToolbarUi::bandRowBudget(const GfxRenderer& r, const bool withPager) {
+  int t = 0, rt = 0, b = 0, l = 0;
+  r.getOrientedViewableTRBL(&t, &rt, &b, &l);
+  return r.getScreenHeight() - px(r, HEADER_H) - subSheetTop(r, false) - std::max(0, b) -
+         (withPager ? kaftReaderRowHeight(r) : 0);
+}
+
 int ReaderToolbarUi::subSheetTop(const GfxRenderer& r, const bool overPage) {
   return px(r, 8) + (overPage ? std::max(1, px(r, 1)) : 0) + kaftReaderSubHeaderHeight(r);
 }

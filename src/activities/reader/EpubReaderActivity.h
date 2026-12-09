@@ -83,7 +83,7 @@ class EpubReaderActivity final : public ReaderActivity {
   enum class Overlay {
     None, Toolbar, Navigation, GoToPercent, Typography, Spacing, Advanced, More, AutoTurn, Font,
     FontSize, FontWeight, Orientation, LineHeight, WordSpacing, LetterSpacing, Indent, Alignment, Margin, Publisher,
-    ImageDisplay, Dictionary, PageTurning, PageTurnOption, StatusBar, StatusBarOption
+    ImageDisplay, Dictionary, PageTurning, PageTurnOption, ShortcutButton, ShortcutOption, StatusBar, StatusBarOption
   };
   // Written by the loop task and read by the render task, which paints the
   // overlay as soon as it sees it open.

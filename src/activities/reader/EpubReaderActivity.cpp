@@ -1117,7 +1117,7 @@ void EpubReaderActivity::loop() {
   if (longPress && SETTINGS.longPressButtonBehavior == SETTINGS.CHAPTER_SKIP) {
     const bool succeeded = skipPages(nextTriggered ? 1 : -1);
     notePageTurn(false, succeeded);
-    if (succeeded && (touch.prev || touch.next)) haptic_feedback::touchAction(true);
+    if (succeeded && touch.tapped()) haptic_feedback::touchAction(true);
     requestUpdate();
     return;
   }
@@ -1127,7 +1127,7 @@ void EpubReaderActivity::loop() {
         nextTriggered ? (SETTINGS.orientation - 1 + SETTINGS.ORIENTATION_COUNT) % SETTINGS.ORIENTATION_COUNT
                       : (SETTINGS.orientation + 1) % SETTINGS.ORIENTATION_COUNT;
     applyOrientation(newOrientation);
-    if (touch.prev || touch.next) haptic_feedback::touchAction(true);
+    if (touch.tapped()) haptic_feedback::touchAction(true);
     requestUpdate();
     return;
   }
@@ -1139,13 +1139,13 @@ void EpubReaderActivity::loop() {
 
   if (turnGuardActive) {
     pendingManualTurn = prevTriggered ? -1 : 1;
-    pendingManualTurnTouch = touch.prev || touch.next;
+    pendingManualTurnTouch = touch.tapped();
     return;
   }
 
   const bool succeeded = pageTurn(!prevTriggered);
   notePageTurn(!prevTriggered, succeeded);
-  if (succeeded && (touch.prev || touch.next)) haptic_feedback::touchAction();
+  if (succeeded && touch.tapped()) haptic_feedback::touchAction();
   requestUpdate();
 }
 
@@ -2884,6 +2884,10 @@ enum MenuId : int {
   ID_STATUS_THICKNESS,  // + 0..2: the thickness segments of the Progress bar screen
   ID_STATUS_THICKNESS_1,
   ID_STATUS_THICKNESS_2,
+  ID_SHORTCUT_BUTTON,
+  ID_HAPTIC_LEVEL,  // + 0..2: the intensity segments of the Haptic feedback screen
+  ID_HAPTIC_LEVEL_1,
+  ID_HAPTIC_LEVEL_2,
   ID_PAGE_TURN_OPTION,
   ID_STATUS_BAR_OPTION = ID_PAGE_TURN_OPTION + 16,
   ID_AUTO_OPTION = ID_STATUS_BAR_OPTION + 16,
@@ -2910,8 +2914,9 @@ static_assert(std::size(kImageIds) == CrossPointSettings::IMAGE_RENDERING_COUNT,
 constexpr StrId kGestureIds[] = {StrId::STR_TAP_AND_SWIPE, StrId::STR_TAP_ONLY, StrId::STR_SWIPE_ONLY,
                                  StrId::STR_INVERTED_TAP, StrId::STR_DISABLED};
 static_assert(std::size(kGestureIds) == CrossPointSettings::PAGE_TURN_GESTURE_COUNT, "page turn gesture labels");
-constexpr StrId kSideIds[] = {StrId::STR_PREV_NEXT, StrId::STR_NEXT_PREV, StrId::STR_DISABLED, StrId::STR_NEXT_NEXT,
-                              StrId::STR_PREV_PREV};
+// Written out: the up/upper button first, then the down/lower one.
+constexpr StrId kSideIds[] = {StrId::STR_SIDE_PREV_NEXT, StrId::STR_SIDE_NEXT_PREV, StrId::STR_DISABLED,
+                              StrId::STR_SIDE_NEXT_NEXT, StrId::STR_SIDE_PREV_PREV};
 constexpr StrId kLongPressIds[] = {StrId::STR_LONG_PRESS_BEHAVIOR_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_SKIP,
                                    StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION};
 constexpr StrId kVibrationIds[] = {StrId::STR_VIBRATION_TOUCH, StrId::STR_VIBRATION_TOUCH_PAGE, StrId::STR_STATE_OFF};
@@ -2948,19 +2953,21 @@ constexpr OptionSheet kPageTurnOptions[] = {
      static_cast<uint8_t>(std::size(kGestureIds)), false},
     {StrId::STR_SIDE_BUTTONS, &CrossPointSettings::sideButtonLayout, kSideIds,
      static_cast<uint8_t>(std::size(kSideIds)), false},
-    {shortcut_button::GESTURE_LABELS[0], shortcut_button::FIELDS[0], home_button::ACTION_LABELS,
+    // 3..5: the Shortcut button screen's Tap, Double tap and Long press.
+    {StrId::STR_SHORTCUT_TAP, shortcut_button::FIELDS[0], home_button::ACTION_LABELS,
      static_cast<uint8_t>(std::size(home_button::ACTION_LABELS)), false},
-    {shortcut_button::GESTURE_LABELS[1], shortcut_button::FIELDS[1], home_button::ACTION_LABELS,
+    {StrId::STR_SHORTCUT_DOUBLE_TAP, shortcut_button::FIELDS[1], home_button::ACTION_LABELS,
      static_cast<uint8_t>(std::size(home_button::ACTION_LABELS)), false},
-    {shortcut_button::GESTURE_LABELS[2], shortcut_button::FIELDS[2], home_button::ACTION_LABELS,
+    {StrId::STR_SHORTCUT_LONG_PRESS, shortcut_button::FIELDS[2], home_button::ACTION_LABELS,
      static_cast<uint8_t>(std::size(home_button::ACTION_LABELS)), false},
     {StrId::STR_PAGE_TURN_LONG_PRESS, &CrossPointSettings::longPressButtonBehavior, kLongPressIds,
      static_cast<uint8_t>(std::size(kLongPressIds)), false},
+    // 7: Haptic feedback; its screen also holds the intensity segments.
     {StrId::STR_VIBRATION, &CrossPointSettings::vibration, kVibrationIds, static_cast<uint8_t>(std::size(kVibrationIds)),
      false},
-    {StrId::STR_HAPTIC_INTENSITY, &CrossPointSettings::hapticIntensity, kHapticLevelIds,
-     static_cast<uint8_t>(std::size(kHapticLevelIds)), true},
 };
+constexpr int kShortcutFirst = 3;  // kPageTurnOptions[3..5]
+constexpr int kHapticOption = 7;
 static_assert(std::size(kPageTurnOptions) < ID_STATUS_BAR_OPTION - ID_PAGE_TURN_OPTION, "page turn option ids run over");
 
 constexpr StrId kPageNumberIds[] = {StrId::STR_HIDE, StrId::STR_CHAPTERS, StrId::STR_BOOK};
@@ -3046,8 +3053,6 @@ bool EpubReaderActivity::isTextSheet(const Overlay o) {
     case Overlay::Publisher:
     case Overlay::ImageDisplay:
     case Overlay::Dictionary:
-    case Overlay::PageTurning:
-    case Overlay::PageTurnOption:
     case Overlay::StatusBar:
     case Overlay::StatusBarOption:
       return true;
@@ -3071,7 +3076,10 @@ EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
     case Overlay::Dictionary:
       return Overlay::Advanced;
     case Overlay::PageTurnOption:
+    case Overlay::ShortcutButton:
       return Overlay::PageTurning;
+    case Overlay::ShortcutOption:
+      return Overlay::ShortcutButton;
     case Overlay::StatusBar:
       return Overlay::Advanced;
     case Overlay::StatusBarOption:
@@ -3173,7 +3181,8 @@ void EpubReaderActivity::selectSheetOption(const int option) {
       repaintOverlay();  // no re-layout: the dictionary is looked up on tap
       return;
     }
-    case Overlay::PageTurnOption: {
+    case Overlay::PageTurnOption:
+    case Overlay::ShortcutOption: {
       const OptionSheet& opt = kPageTurnOptions[pageTurnOption];
       if (option < 0 || option >= opt.count || (SETTINGS.*opt.field) == option) return;
       SETTINGS.*opt.field = static_cast<uint8_t>(option);
@@ -3310,7 +3319,7 @@ void EpubReaderActivity::openOverlay(Overlay target) {
   // Pickers open on the page that holds the current choice.
   if ((target == Overlay::Font || target == Overlay::Alignment || target == Overlay::Publisher ||
        target == Overlay::ImageDisplay || target == Overlay::Dictionary || target == Overlay::PageTurnOption ||
-       target == Overlay::StatusBarOption) &&
+       target == Overlay::ShortcutOption || target == Overlay::ShortcutButton || target == Overlay::StatusBarOption) &&
       previous != target) {
     pickerPage = -1;
   }
@@ -3433,9 +3442,12 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   // a sheet holds only the rows it shows. focus = row whose page opens when page < 0.
   // Radio rows (pickers) all have the row height, so they skip the measuring.
   int fullReserve = -1;  // >= 0: a full-screen panel with this much of the bottom left to the status bar
+  // Sheets over the live page are capped by height; sheets under the menu's header band
+  // (main menu style, e.g. Page turning) may use all the space below the band.
   const auto budgetOf = [&](const bool withPager) {
-    return fullReserve >= 0 ? ReaderToolbarUi::fullScreenRowBudget(renderer, fullReserve, withPager)
-                            : ReaderToolbarUi::rowBudget(renderer, withPager);
+    if (fullReserve >= 0) return ReaderToolbarUi::fullScreenRowBudget(renderer, fullReserve, withPager);
+    return sheet.overPage ? ReaderToolbarUi::rowBudget(renderer, withPager)
+                          : ReaderToolbarUi::bandRowBudget(renderer, withPager);
   };
   const auto pagedRows = [&](const int count, const int page, const int focus, const auto& fill,
                              const bool uniform = false) {
@@ -3730,20 +3742,19 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
         rows[n++] = ID_PAGE_TURN_OPTION + 1;
       }
       rows[n++] = ID_PAGE_TURN_OPTION + 2;
-      if (BoardConfig::isMetalioEInk4Plus()) {
-        rows[n++] = ID_PAGE_TURN_OPTION + 3;
-        rows[n++] = ID_PAGE_TURN_OPTION + 4;
-        rows[n++] = ID_PAGE_TURN_OPTION + 5;
-      }
+      if (BoardConfig::isMetalioEInk4Plus()) rows[n++] = ID_SHORTCUT_BUTTON;
       rows[n++] = ID_PAGE_TURN_OPTION + 6;
 #if FREEINK_CAP_HAPTIC
-      rows[n++] = ID_PAGE_TURN_OPTION + 7;
-      if (SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF) rows[n++] = ID_PAGE_TURN_OPTION + 8;
+      rows[n++] = ID_PAGE_TURN_OPTION + kHapticOption;
 #endif
       pagedRows(n, pageTurningPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         if (rows[i] == ID_TAP_TARGETS) {
           setRow(it, Kind::Row, ID_TAP_TARGETS, StrId::STR_TAP_TARGETS,
                  I18N.get(kTapTargetIds[SETTINGS.tapTargets % std::size(kTapTargetIds)]));
+          return;
+        }
+        if (rows[i] == ID_SHORTCUT_BUTTON) {
+          setRow(it, Kind::Row, ID_SHORTCUT_BUTTON, StrId::STR_SHORTCUT_BUTTON);
           return;
         }
         const OptionSheet& opt = kPageTurnOptions[rows[i] - ID_PAGE_TURN_OPTION];
@@ -3891,7 +3902,17 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       break;
     }
 
-    case Overlay::PageTurnOption: {
+    case Overlay::ShortcutButton: {
+      back(StrId::STR_SHORTCUT_BUTTON);
+      pagedRows(3, pickerPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
+        const OptionSheet& opt = kPageTurnOptions[kShortcutFirst + i];
+        setRow(it, Kind::Row, ID_PAGE_TURN_OPTION + kShortcutFirst + i, opt.title, optionValue(opt));
+      }, true);
+      break;
+    }
+
+    case Overlay::PageTurnOption:
+    case Overlay::ShortcutOption: {
       const OptionSheet& opt = kPageTurnOptions[pageTurnOption];
       back(opt.title);
       const int count = opt.count;
@@ -3907,6 +3928,14 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       pagedRows(count, pickerPage, cur, [&](ReaderToolbarUi::Item& it, const int i) {
         setRow(it, Kind::Radio, ID_VALUE_OPTION + i, opt.labels[i], {}, i == cur);
       }, true);
+      // Haptic feedback: the intensity segments sit under the choices while it is on.
+      if (pageTurnOption == kHapticOption && SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF) {
+        for (int i = 0; i < static_cast<int>(std::size(kHapticLevelIds)); ++i) {
+          auto& seg = sheet.add(Kind::Segment, ID_HAPTIC_LEVEL + i);
+          seg.label = I18N.get(kHapticLevelIds[i]);
+          seg.on = i == SETTINGS.hapticIntensity;
+        }
+      }
       break;
     }
 
@@ -4434,6 +4463,18 @@ void EpubReaderActivity::activateMenuId(const int id) {
       SETTINGS.statusBarBattery = SETTINGS.statusBarBattery ? 0 : 1;
       applyTextSettingLive();
       return;
+    case ID_SHORTCUT_BUTTON:
+      openOverlay(Overlay::ShortcutButton);
+      return;
+    case ID_HAPTIC_LEVEL:
+    case ID_HAPTIC_LEVEL_1:
+    case ID_HAPTIC_LEVEL_2:
+      if (SETTINGS.hapticIntensity != id - ID_HAPTIC_LEVEL) {
+        SETTINGS.hapticIntensity = static_cast<uint8_t>(id - ID_HAPTIC_LEVEL);
+        SETTINGS.saveToFile();
+        repaintOverlay();
+      }
+      return;
     case ID_STATUS_THICKNESS:
     case ID_STATUS_THICKNESS_1:
     case ID_STATUS_THICKNESS_2:
@@ -4466,7 +4507,8 @@ void EpubReaderActivity::activateMenuId(const int id) {
   }
   if (id >= ID_PAGE_TURN_OPTION && id < ID_STATUS_BAR_OPTION) {
     pageTurnOption = id - ID_PAGE_TURN_OPTION;
-    openOverlay(Overlay::PageTurnOption);
+    const bool shortcut = pageTurnOption >= kShortcutFirst && pageTurnOption < kShortcutFirst + 3;
+    openOverlay(shortcut ? Overlay::ShortcutOption : Overlay::PageTurnOption);
     return;
   }
   if (id >= ID_STATUS_BAR_OPTION && id < ID_AUTO_OPTION) {

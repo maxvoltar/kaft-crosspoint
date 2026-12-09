@@ -135,6 +135,9 @@ class ReaderToolbarUi : public UiAppHost {
   static constexpr int kMaxSheetPercent = 60;
   static constexpr int kMaxSheetPercentLandscape = 80;
   static int rowBudget(const GfxRenderer& renderer, bool withPager);
+  // Row space of a sub-sheet under the header band (main menu style): the screen below
+  // the band, less the sheet's top chrome, the bezel inset and, with a pager, the pager row.
+  static int bandRowBudget(const GfxRenderer& renderer, bool withPager);
   // Top of a sub-sheet's first item: top padding (plus the top rule over the page) and the back header.
   static int subSheetTop(const GfxRenderer& renderer, bool overPage);
   static int rowHeight(const GfxRenderer& renderer, const Item& item);

@@ -166,7 +166,7 @@ void ActivityManager::loop() {
     }
     if (mappedInput.hasTouch() && currentActivity->name != "FrontlightPanel" &&
         (statusBarTap || mappedInput.wasLightPanelGesture())) {
-      haptic_feedback::touchAction();
+      if (statusBarTap) haptic_feedback::touchAction();  // the swipe-down gesture stays silent
       pushActivity(std::make_unique<FrontlightPanelActivity>(renderer, mappedInput));
       return;
     }
