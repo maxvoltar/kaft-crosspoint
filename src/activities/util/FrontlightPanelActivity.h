@@ -18,6 +18,9 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
 
   uint8_t brightness = 60;
   uint8_t warmth = 50;
+  // Warmth when the panel opened: auto warmth may have moved it away from the saved value, so only a
+  // change made here is saved.
+  uint8_t enterWarmth = 50;
   bool lightOn = false;
   // lightOn is seeded from the live hardware state (Frontlight.isOn()), which
   // legitimately diverges from the saved SETTINGS.frontlightOn preference —

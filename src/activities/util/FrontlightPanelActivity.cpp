@@ -76,6 +76,7 @@ void FrontlightPanelActivity::onEnter() {
   // persists that, which is the intent — 0 is not a brightness any more.
   brightness = std::max(MIN_BRIGHTNESS, Frontlight.brightness());
   warmth = Frontlight.warmth();
+  enterWarmth = warmth;
   if (warmth > 0) warmRestore = warmth;
   veiled = false;
   lightOn = Frontlight.isOn();
@@ -102,16 +103,17 @@ void FrontlightPanelActivity::onEnter() {
 
 void FrontlightPanelActivity::persistLightSettings() {
   if (!Frontlight.present()) return;
-  // brightness/warmth are always restored unconditionally on boot (see
-  // main.cpp), so they never diverge from SETTINGS at onEnter() — comparing
-  // against SETTINGS here only fires on a genuine user change. lightOn has
-  // no such guarantee (see lightOnChanged's declaration), so it's gated on
-  // the user actually having touched it this session instead.
-  const bool changed = SETTINGS.frontlightBrightness != brightness || SETTINGS.frontlightWarmth != warmth ||
+  // Brightness is always restored unconditionally on boot (see main.cpp), so
+  // it never diverges from SETTINGS at onEnter() — comparing against SETTINGS
+  // here only fires on a genuine user change. Warmth can (auto warmth), and
+  // lightOn has no such guarantee (see lightOnChanged's declaration), so both
+  // are gated on the user actually having changed them this session instead.
+  const bool warmthChanged = warmth != enterWarmth && SETTINGS.frontlightWarmth != warmth;
+  const bool changed = SETTINGS.frontlightBrightness != brightness || warmthChanged ||
                        (lightOnChanged && SETTINGS.frontlightOn != (lightOn ? 1 : 0));
   if (changed) {
     SETTINGS.frontlightBrightness = brightness;
-    SETTINGS.frontlightWarmth = warmth;
+    if (warmthChanged) SETTINGS.frontlightWarmth = warmth;
     if (lightOnChanged) SETTINGS.frontlightOn = lightOn ? 1 : 0;
     SETTINGS.saveToFile();
   }

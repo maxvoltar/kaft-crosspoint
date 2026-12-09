@@ -445,6 +445,14 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontlightWarmth = 50;  // 0 = cool .. 100 = warm
 #endif
   uint8_t frontlightOn = 0;
+  // Auto warmth (Settings > Display > Auto warmth, src/util/AutoWarmth.h): the warmth follows the
+  // clock. Hours are 0-23 local time; levels 0-100 like frontlightWarmth.
+  uint8_t autoWarmthEnabled = 0;
+  uint8_t autoWarmthDayLevel = 25;    // from the reset time until the transition starts
+  uint8_t autoWarmthStartHour = 18;   // the warmth starts rising
+  uint8_t autoWarmthPeakHour = 22;    // the peak level is reached
+  uint8_t autoWarmthPeakLevel = 100;  // held until the reset time
+  uint8_t autoWarmthResetHour = 6;    // back to the day level
   // Restore the saved on/off state after a normal boot or wake. Brightness and
   // warmth are always remembered even when this is disabled.
   uint8_t frontlightRestoreOnWake = 1;

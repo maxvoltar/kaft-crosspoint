@@ -51,6 +51,8 @@ void drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer,
     spec.valueMedium = options.valueMedium && options.valueMedium(i);
     spec.muted = options.muted && options.muted(i);
     spec.divider = options.lastDivider || i + 1 < props.count;
+    spec.toggle = item.toggle;
+    spec.toggleOn = item.toggleChecked;
     const int height = GUI.rowListHeight(renderer, spec, area.width);
     const bool partial = y + height > area.bottom();
     if (partial && (!options.partialRow || area.bottom() - y < props.partialTrailingMinHeight)) break;

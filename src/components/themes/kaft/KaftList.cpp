@@ -30,6 +30,7 @@ constexpr int TITLE_BOX = 24;  // title line of a row with a description
 constexpr int DESC_LINE = 20;
 constexpr int DESC_MIN_ROW = 80;
 constexpr int HEADING_BAND = 32;  // section label above a row, then its divider
+constexpr int TOGGLE_W = 40;      // Figma "Toggle", as in the reader menu
 
 const MaskArt* iconArt(const UIIcon icon) {
   switch (icon) {
@@ -67,6 +68,30 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_radioChecked;
     case UIIcon::RadioUnchecked:
       return &icon_k_radioUnchecked;
+    case UIIcon::SettingsFiles:
+      return &icon_k_settingsFiles;
+    case UIIcon::SettingsPlugins:
+      return &icon_k_plugins;
+    case UIIcon::SettingsSystem:
+      return &icon_k_advanced;
+    case UIIcon::SettingsDisplay:
+      return &icon_k_settingsDisplay;
+    case UIIcon::SettingsControls:
+      return &icon_k_settingsControls;
+    case UIIcon::SettingsLibrary:
+      return &icon_k_settingsLibrary;
+    case UIIcon::SettingsWifi:
+      return &icon_k_settingsWifi;
+    case UIIcon::FileFolder:
+      return &icon_k_fileFolder;
+    case UIIcon::FileBook:
+      return &icon_k_fileBook;
+    case UIIcon::FileImage:
+      return &icon_k_fileImage;
+    case UIIcon::FileFont:
+      return &icon_k_fileFont;
+    case UIIcon::FileOther:
+      return &icon_k_fileOther;
     default:  // files of any kind
       return &icon_k_book;
   }
@@ -93,6 +118,9 @@ void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, co
 
 // The icon text starts at: the row's content left plus icon and gap.
 int textInset(const GfxRenderer& r, const bool hasIcon) { return D(r, PAD) + (hasIcon ? D(r, ICON + ICON_GAP) : 0); }
+
+// A toggle keeps its column free for the whole row, description included.
+int toggleColumn(const GfxRenderer& r, const bool toggle) { return toggle ? D(r, TOGGLE_W + ICON_GAP) : 0; }
 
 void drawFit(const GfxRenderer& r, const int x, const int y, const char* text, const int maxW,
              const EpdFontFamily::Style style) {
@@ -143,7 +171,7 @@ int KaftTheme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, cons
   const int heading = spec.heading ? rowListHeadingHeight(r) : 0;
   const int noDivider = spec.divider ? 0 : D(r, 1);
   if (!spec.description) return heading + rowListMinHeight(r) - noDivider;
-  const int textW = width - textInset(r, spec.icon != UIIcon::None) - D(r, PAD);
+  const int textW = width - textInset(r, spec.icon != UIIcon::None) - D(r, PAD) - toggleColumn(r, spec.toggle);
   const int lines = descriptionLines(r, spec.description, textW, spec.descriptionLines);
   return heading + std::max(D(r, DESC_MIN_ROW), D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines)) + D(r, 1) - noDivider;
 }
@@ -183,6 +211,13 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 
   const int textX = row.x + textInset(r, art != nullptr);
   int textRight = row.x + row.width - revealWidth - pad;
+  if (spec.toggle) {
+    // Centred on the title line: the whole row, or the first line of a row with a description.
+    const Rect line = twoLine ? Rect(row.x, row.y + pad, row.width - revealWidth, D(r, TITLE_BOX))
+                              : Rect(row.x, row.y, row.width - revealWidth, body);
+    kaftReaderToggle(r, kaftReaderToggleRect(r, line), spec.toggleOn);
+    textRight -= toggleColumn(r, true);
+  }
   // Trailing icon at the right edge, the value (if any) to its left.
   if (const MaskArt* trailing = iconArt(spec.trailingIcon)) {
     const int size = D(r, ICON);
@@ -234,6 +269,14 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   }
 
   if (spec.divider) kaftGrayFill(r, row.x, row.y + body, row.width, divider, DIVIDER_LEVEL);
+}
+
+// Figma "Check for updates" button: the #d0cec9 plate, 8 px corners, label/status (14 px Medium) centred.
+void KaftTheme::drawWideButton(const GfxRenderer& r, const Rect& rect, const char* label, const bool pressed) const {
+  kaftPlate(r, rect, D(r, 8), true, true, pressed);
+  const int w = r.getTextWidth(UI_SMALL_FONT_ID, label, BOLD);
+  const int h = r.getLineHeight(UI_SMALL_FONT_ID);
+  r.drawText(UI_SMALL_FONT_ID, rect.x + (rect.width - w) / 2, rect.y + (rect.height - h) / 2, label, !pressed, BOLD);
 }
 
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS

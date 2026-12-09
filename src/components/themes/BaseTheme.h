@@ -164,7 +164,19 @@ enum UIIcon {
   Badge3,
   Badge4,
   RadioChecked,  // option rows of a full-screen choice list
-  RadioUnchecked
+  RadioUnchecked,
+  SettingsFiles,  // Settings root rows (Kaft: secondary-gray icons)
+  SettingsPlugins,
+  SettingsSystem,
+  SettingsDisplay,
+  SettingsControls,
+  SettingsLibrary,
+  SettingsWifi,
+  FileFolder,  // file browser rows (Kaft: secondary-gray icons per file kind)
+  FileBook,
+  FileImage,
+  FileFont,
+  FileOther
 };
 
 // Default theme implementation (Classic Theme)
@@ -541,6 +553,8 @@ class BaseTheme {
     bool valueMedium = false;            // value in Figma label/medium (UI_VALUE_FONT_ID)
     bool divider = true;                 // the line under the row (the last row of a list may drop it)
     bool muted = false;                  // title and value in the secondary gray (a fixed, locked row)
+    bool toggle = false;                 // an on/off switch at the right edge
+    bool toggleOn = false;
   };
   virtual bool hasRowList() const { return false; }
   virtual int rowListMinHeight(const GfxRenderer&) const { return 0; }
@@ -558,6 +572,8 @@ class BaseTheme {
   virtual void drawRowPager(const GfxRenderer&, const Rect& /*rect*/, const char* /*text*/, bool /*prevEnabled*/,
                             bool /*nextEnabled*/) const {}
   virtual void drawButtonDevice(const GfxRenderer&, const Rect& /*area*/) const {}
+  // A full-width action button under a list (e.g. System > Check for updates).
+  virtual void drawWideButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool pressed) const;
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;

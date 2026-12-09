@@ -327,10 +327,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   front-button remap, the reader menu style and "Show reader menu" settings,
   `HomeActivity` (`ActivityManager::goHome` opens the Library) and
   the list reader menu. Old settings files still load: unknown keys are
-  ignored. The Reader section is gone from Settings: all its rows were hidden on the device, and the
-  last visible one, Clear reading cache, moved to System (`SettingsSection::General`). Settings
-  now has System, Display, Controls, Library and Connectivity. Browse files is a top-level row of Settings (folder icon, after the
-  sections; the only way in on touch). It opens the file browser as a child of
+  ignored. The Reader section is gone from Settings: all its rows were
+  hidden on the device, and the last visible one, Clear reading cache, moved to
+  System (`SettingsSection::General`). Settings now has System, Display,
+  Controls, Library and Connectivity. Browse files is the first row of Settings
+  (see "Settings screens" below) and the only way into the file browser on touch. It opens the file browser as a child of
   Settings (`closeToCaller`), so Back at the root returns to Settings. The
   breadcrumb header draws the Figma back box at x=8 and the path from x=52
   (`drawBackBox` in `kaft/KaftHeader.cpp`); a tap on the box is a Back press.
@@ -380,6 +381,58 @@ Theme hook `BaseTheme::drawButtonDevice` (Kaft: `KaftList.cpp`) draws the art at
 the design offsets; `ListRowSpec::muted` and `UiListActivity::rowTrailingIcon/rowMuted`
 carry the locked "Hold" note row of the Power screen. The art sits above the rows, which end flush at the
 bottom (above the bezel inset only) with no line under the last row (`ListRowSpec::divider`).
+
+### Settings screens (Figma section 328:73153)
+
+Root (`SettingsListActivity`, Figma "Settings"): Browse files, Plugins (the number of installed
+plugins, one `PluginLocations::scanPlugins()` per visit; only while the plugin system is on), System,
+Display, Controls, Library, Connectivity, each with a 24 px icon in the secondary gray
+(`assets/kaft/icons/settings-*.svg`, `plugins.svg`, `advanced.svg`), then the version centred at the
+bottom ("Version " + `CROSSPOINT_VERSION`). Rows start right under the header.
+
+Sections (`SettingsActivity`): Kaft list rows (`drawThemedRowList`), values in label/medium
+(`UiListActivity::rowValueMedium`), on/off settings as the Figma toggle (`ListRowSpec::toggle`,
+drawn with the reader menu's `kaftReaderToggle`; a description keeps the toggle's column free). A
+setting with choices opens `ButtonChoiceActivity` (radio rows, paged), which now also takes runtime
+labels. Rows that don't fit go to the next page with the bottom pager (`paginate`; touch only).
+Kaft shows only the designed rows: a shared setting with no row here is logged, not shown (other
+themes still list it at the end). Order:
+- System: Language, Keyboard layouts, Show hidden files, Show file extensions, Clock ("5 options"),
+  SD card firmware update, About, Clear reading cache; Check for updates is the button under the list
+  (`BaseTheme::drawWideButton`; a list row on boards without touch).
+- Display: Auto warmth, UI font, Show battery % (Always / Hidden in reader / Never: the stored
+  `hideBatteryPercentage` values in the same order), Sleep screen, Time to sleep, Restore light on
+  wake, Quick resume on timeout (with a description), Refresh frequency. UI font opens a screen with
+  Font, Size and Text weight; Sleep screen opens Show, Cover fit and Cover filter (the two cover rows
+  only for a cover sleep screen). These sub-screens are `SettingsGroup` pages of `SettingsActivity`.
+- Controls: Button mapping ("N options", one per button), Haptic feedback ("On touch, low"), which
+  opens Vibrate and Intensity.
+- Library: Use book metadata, Refresh library ("Tap to refresh"). Not on the device any more (still
+  saved and on the web page): Hide new files in recent and Clear read books from recent list (the
+  Kaft shelves ignore them) and Move finished books to read folder (it still moves finished books to
+  `/read` when on; hidden until the owner decides).
+- Connectivity: Wi-Fi networks, Bluetooth page turner (Off / On / the remote's name while
+  connected), CrossPoint sync (the user name), OPDS servers ("N servers"), Plugins (Enabled /
+  Disabled, a radio screen).
+
+Auto warmth (`src/util/AutoWarmth.*`, Display > Auto warmth): the frontlight warmth follows the local
+clock. Day level from the reset hour to the start hour, a straight rise to the peak level at the peak
+hour, the peak level until the reset hour (hours may wrap past midnight; whole hours, levels in 10%
+steps). `autowarmth::tick()` runs from the main loop about once a minute; `bootWarmth()` gives
+`Frontlight.begin` the scheduled warmth, so a wake shows no jump. It needs a clock set by a network
+sync (`clockHasBeenSynced`) and the warm light (`FREEINK_CAP_WARMLIGHT`). A manual change in the
+frontlight panel wins: when the live warmth differs from what the schedule last set, the schedule
+pauses until the next of its three points (start, peak, reset), then takes over again. The panel
+saves the warmth only when it was changed there, so the scheduled warmth never replaces the saved
+one. Turning auto warmth off restores the saved warmth (`frontlightWarmth`,
+`autowarmth::onSettingsChanged`). The schedule never writes the settings
+file. Six new keys: `autoWarmthEnabled`, `autoWarmthDayLevel`, `autoWarmthStartHour`,
+`autoWarmthPeakHour`, `autoWarmthPeakLevel`, `autoWarmthResetHour` (missing keys load their
+defaults, so no settings version change).
+
+File browser rows (Figma "SD card", "Examples"): icons per kind in the secondary gray (folder, book
+for epub/xtc/txt/md, image, font for .ttf/.otf, any other file; `assets/kaft/icons/file-*.svg`) and
+the extension in label/medium. Other themes keep `UITheme::getFileIcon`.
 
 ## Tools this needs
 

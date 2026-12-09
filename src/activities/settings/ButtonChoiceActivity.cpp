@@ -8,8 +8,22 @@
 
 namespace fui = freeink::ui;
 
+namespace {
+std::vector<std::string> translated(const std::vector<StrId>& ids) {
+  std::vector<std::string> out;
+  out.reserve(ids.size());
+  for (const StrId id : ids) out.emplace_back(I18N.get(id));
+  return out;
+}
+}  // namespace
+
 ButtonChoiceActivity::ButtonChoiceActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const StrId title,
                                            std::vector<StrId> labels, const int current,
+                                           std::function<void(int)> onSelect)
+    : ButtonChoiceActivity(renderer, mappedInput, title, translated(labels), current, std::move(onSelect)) {}
+
+ButtonChoiceActivity::ButtonChoiceActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const StrId title,
+                                           std::vector<std::string> labels, const int current,
                                            std::function<void(int)> onSelect)
     : UiListActivity("ButtonChoice", renderer, mappedInput),
       title(title),
@@ -96,7 +110,7 @@ void ButtonChoiceActivity::buildScreen(UiScreen& screen) {
 
   items_.assign(pageRows_, fui::ListItem{});
   for (int i = 0; i < pageRows_; ++i) {
-    items_[i].label = I18N.get(labels[first + i]);
+    items_[i].label = labels[first + i].c_str();
     items_[i].actionValue = static_cast<int16_t>(i);
   }
   props.items = items_.data();

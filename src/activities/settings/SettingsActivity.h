@@ -31,8 +31,10 @@ enum class SettingAction {
   UiFont,
   UiFontScale,
   ControlsSide,
-  ControlsTouch,
   ControlsHaptic,
+  OpenUiFont,
+  OpenSleepScreen,
+  OpenAutoWarmth,
   About,
 };
 
@@ -189,18 +191,23 @@ struct SettingInfo {
   }
 };
 
-enum class ControlsGroup : uint8_t { Root, Power, Side, Touch, Haptic };
+// The page a SettingsActivity shows: a section's own rows (Root), or one of
+// the small screens a row of it opens.
+enum class SettingsGroup : uint8_t { Root, Haptic, UiFont, SleepScreen, AutoWarmth };
 
-// The rows of one SettingsSection; activating a row toggles/cycles it, opens
-// its option popup, or launches its sub-screen.
+// The rows of one SettingsSection (Figma "Settings / <section>"): Kaft list rows
+// with the value or a toggle at the right. A toggle flips on tap; a row with
+// choices opens a full-screen radio list (ButtonChoiceActivity); other rows open
+// their screen. Rows that don't fit go to the next page with the bottom pager.
 class SettingsActivity final : public UiListActivity {
+  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
+  static constexpr freeink::ui::ActionId ACTION_FOOTER = ACTION_USER + 1;
+
   const SettingsSection section;
-  const ControlsGroup controlsGroup;
+  const SettingsGroup group;
   std::vector<SettingInfo> settings;
 
-  bool preserveQuickResumeTimeoutOn = false;
-  bool quickResumeTimeoutAutoEnabled = false;
-
+  // Only for the UI font error message.
   OptionPopup optionPopup;
   bool redrawFontPopupBackground = false;
 
@@ -210,14 +217,34 @@ class SettingsActivity final : public UiListActivity {
   std::vector<std::string> rowValues_;
   std::vector<freeink::ui::ListItem> rowItems_;
 
+  // Paging: rows [pageStarts_[page_], pageStarts_[page_ + 1]) are on screen.
+  std::vector<uint16_t> pageStarts_;
+  int page_ = 0;
+
+  // Choice made on a radio list, applied when it returns (-1 = none).
+  int pendingChoice_ = -1;
+  std::vector<std::string> fontChoices_;
+  // Sleep screen labels, for the Display row's "Cover, crop" value.
+  std::span<const StrId> sleepScreenLabels_;
+
   void rebuildSettings();
   void rebuildRowItems();
-  void toggleSelectedSetting();
+  void activateSetting(int index);
+  void openChoice(StrId title, std::vector<StrId> labels, int current, std::function<void(int)> apply);
+  void openGroup(SettingsGroup target);
+  void applyUiFont(int choice);
+  void applyUiFontScale(int choice);
+  void openValueChoice(const SettingInfo& setting);
   void openSleepTimeoutPicker();
   void syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChanged, bool quickResumeTimeoutChanged);
-  static std::string settingValueText(const SettingInfo& setting);
+  bool hasFooterButton() const;
+  int pageFirst() const { return pageStarts_.empty() ? 0 : pageStarts_[page_]; }
+  int pageCount() const { return pageStarts_.size() > 1 ? static_cast<int>(pageStarts_.size()) - 1 : 1; }
+  void paginate(int available);
+  std::string settingValueText(const SettingInfo& setting) const;
 
-  int listCount() const override { return static_cast<int>(settings.size()); }
+  int listCount() const override;
+  bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   bool handleCustomInput() override;
@@ -226,7 +253,7 @@ class SettingsActivity final : public UiListActivity {
 
  public:
   SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsSection section,
-                   ControlsGroup controlsGroup = ControlsGroup::Root);
+                   SettingsGroup group = SettingsGroup::Root);
   void onEnter() override;
   void render(RenderLock&& lock) override;
 };

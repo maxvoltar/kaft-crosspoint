@@ -11,17 +11,26 @@
 #include "MappedInputManager.h"
 #include "SettingsActivity.h"
 #include "activities/home/FileBrowserActivity.h"
+#include "components/MaskIcon.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "fontIds.h"
+#include "util/PluginLocations.h"
 
 namespace fui = freeink::ui;
 
 namespace {
 constexpr int16_t ICON_SIZE = 32;
-// Row icons, indexed by SettingsSection.
+// Fallback list icons (themes without designed rows), indexed by SettingsSection.
 constexpr const freeink::Icon* SECTION_ICONS[SETTINGS_SECTION_COUNT] = {
     &icon_settings_32, &icon_smartphone_32, &icon_pointer_32, &icon_library_32, &icon_wifi_32,
 };
+// Designed row icons, indexed by SettingsSection.
+constexpr UIIcon SECTION_UI_ICONS[SETTINGS_SECTION_COUNT] = {
+    UIIcon::SettingsSystem, UIIcon::SettingsDisplay, UIIcon::SettingsControls, UIIcon::SettingsLibrary,
+    UIIcon::SettingsWifi,
+};
+constexpr int VERSION_BAND = 52;  // design px: the version row under the list
 }  // namespace
 
 SettingsListActivity::SettingsListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -30,7 +39,13 @@ SettingsListActivity::SettingsListActivity(GfxRenderer& renderer, MappedInputMan
 
 void SettingsListActivity::onEnter() {
   UiListActivity::onEnter();
+  countPlugins();
   rebuildRows();
+}
+
+// One plugin directory scan; on entering and after Connectivity (where plugins are switched on or off).
+void SettingsListActivity::countPlugins() {
+  pluginCount_ = std::to_string(PluginLocations::scanPlugins().size());
 }
 
 void SettingsListActivity::loop() {
@@ -43,82 +58,126 @@ void SettingsListActivity::loop() {
   UiListActivity::loop();
 }
 
-// Rebuilds row labels; call when entering and after a section returns (the
-// UI language may have changed).
-void SettingsListActivity::rebuildRows() {
-  for (size_t i = 0; i < SETTINGS_SECTION_COUNT; ++i) {
-    auto& item = rowItems_[i];
-    item.label = I18N.get(SETTINGS_SECTION_TITLES[i]);
-    item.icon = fui::bitmapFromIcon(*SECTION_ICONS[i]);
-    item.actionValue = static_cast<int16_t>(i);
+UIIcon SettingsListActivity::rowIcon(const int index) const {
+  if (index < 0 || index >= rowCount_) return UIIcon::None;
+  switch (rowKinds_[index]) {
+    case Row::Files:
+      return UIIcon::SettingsFiles;
+    case Row::Plugins:
+      return UIIcon::SettingsPlugins;
+    case Row::Section:
+      return SECTION_UI_ICONS[static_cast<size_t>(rowSections_[index])];
   }
-  auto& files = rowItems_[SETTINGS_SECTION_COUNT];
-  files = {};
-  files.label = tr(STR_BROWSE_FILES);
-  files.icon = fui::bitmapFromIcon(icon_folder_32);
-  files.actionValue = static_cast<int16_t>(SETTINGS_SECTION_COUNT);
+  return UIIcon::None;
+}
+
+int SettingsListActivity::rowOf(const SettingsSection section) const {
+  for (int i = 0; i < rowCount_; ++i) {
+    if (rowKinds_[i] == Row::Section && rowSections_[i] == section) return i;
+  }
+  return 0;
+}
+
+// Rebuilds rows; call when entering and after a child returns (the UI
+// language or the plugin switch may have changed).
+void SettingsListActivity::rebuildRows() {
+  static_assert(MAX_ROWS == SETTINGS_SECTION_COUNT + 2, "Files, Plugins and one row per section");
+  rowCount_ = 0;
+  const auto add = [this](const Row kind, const char* label, const freeink::Icon& icon) -> fui::ListItem& {
+    const int i = rowCount_++;
+    auto& item = rowItems_[i];
+    item = {};
+    item.label = label;
+    item.icon = fui::bitmapFromIcon(icon);
+    item.actionValue = static_cast<int16_t>(i);
+    rowKinds_[i] = kind;
+    rowSections_[i] = SettingsSection::End;
+    return item;
+  };
+  // Browse files is the only way into the file browser on touch.
+  add(Row::Files, tr(STR_BROWSE_FILES), icon_folder_32);
   // Plugins live here, not on Home, while the tab bar is shown.
-  hasPluginsRow_ = NavTabBar::extraEntries(renderer).settingsPlugins;
-  auto& plugins = rowItems_[SETTINGS_SECTION_COUNT + 1];
-  plugins = {};
-  plugins.label = tr(STR_PLUGINS);
-  plugins.icon = fui::bitmapFromIcon(icon_blocks_32);
-  plugins.actionValue = static_cast<int16_t>(SETTINGS_SECTION_COUNT + 1);
+  if (NavTabBar::extraEntries(renderer).settingsPlugins) {
+    auto& plugins = add(Row::Plugins, tr(STR_PLUGINS), icon_blocks_32);
+    plugins.value = pluginCount_.c_str();
+  }
+  for (size_t s = 0; s < SETTINGS_SECTION_COUNT; ++s) {
+    add(Row::Section, I18N.get(SETTINGS_SECTION_TITLES[s]), *SECTION_ICONS[s]);
+    rowSections_[rowCount_ - 1] = static_cast<SettingsSection>(s);
+  }
 }
 
 void SettingsListActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  // Content below the GUI.drawHeader band, above the button hints.
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(listBottomInset()), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-
   fui::ListProps props;
+  const bool themed = prepareThemedRows(props);
+  if (themed) {
+    // Rows start right under the header; the version row sits at the bottom, above the bezel inset only.
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+    screen.setContentMarginFromScreen(
+        fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
+                    static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
+    const fui::Rect band = screen.takeBottom(static_cast<int16_t>(designToLogical(renderer, VERSION_BAND)));
+    char version[64];
+    snprintf(version, sizeof(version), "%s %s", tr(STR_VERSION), CROSSPOINT_VERSION);
+    const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
+    renderer.drawCenteredText(UI_10_FONT_ID, band.y + (band.height - lineH) / 2, version);
+  } else {
+    // Content below the GUI.drawHeader band, above the button hints.
+    screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
+                                                  static_cast<int16_t>(listBottomInset()), 0});
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+    // Rows are as tall as a label plus a small second line, giving the icons air.
+    const auto& theme = screen.theme();
+    const int16_t textHeight = static_cast<int16_t>(screen.target().lineHeight(theme.bodyText.font) +
+                                                    screen.target().lineHeight(theme.smallText.font));
+    const int16_t paddingY = mappedInput.hasTouch() ? theme.listTouchRowPaddingY : theme.listRowPaddingY;
+    props.rowHeight = static_cast<int16_t>(std::max<int16_t>(textHeight, ICON_SIZE) + 2 * paddingY);
+  }
+
   props.items = rowItems_.data();
-  props.count = static_cast<uint16_t>(listCount());
+  props.count = static_cast<uint16_t>(rowCount_);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  // Rows are as tall as a label plus a small second line, giving the icons air.
-  const auto& theme = screen.theme();
-  const int16_t textHeight = static_cast<int16_t>(screen.target().lineHeight(theme.bodyText.font) +
-                                                  screen.target().lineHeight(theme.smallText.font));
-  const int16_t paddingY = mappedInput.hasTouch() ? theme.listTouchRowPaddingY : theme.listRowPaddingY;
-  props.rowHeight = static_cast<int16_t>(std::max<int16_t>(textHeight, ICON_SIZE) + 2 * paddingY);
   syncListViewport(screen, props);
-  screen.list(props);
+  drawRows(screen, props, themed);
 }
 
 void SettingsListActivity::activateIndex(const int index) {
-  // The section screen replaces this one; a lingering flash would gray an
+  if (index < 0 || index >= rowCount_) return;
+  // The next screen replaces this one; a lingering flash would gray an
   // unrelated element on return.
   app.clearTapFlash();
-  if (index == static_cast<int>(SETTINGS_SECTION_COUNT)) {
-    // A child of Settings: Back returns here.
-    nav.selected = index;
-    if (auto activity = makeUniqueNoThrow<FileBrowserActivity>(renderer, mappedInput, "/", FileBrowserActivity::Mode::Books,
-                                                               /*closeToCaller=*/true)) {
-      startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
-    } else {
-      LOG_ERR("SETTINGS", "OOM: FileBrowserActivity");
-    }
-    return;
+  nav.selected = index;
+  switch (rowKinds_[index]) {
+    case Row::Files:
+      // A child of Settings: Back returns here.
+      if (auto activity = makeUniqueNoThrow<FileBrowserActivity>(renderer, mappedInput, "/",
+                                                                 FileBrowserActivity::Mode::Books,
+                                                                 /*closeToCaller=*/true)) {
+        startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+      } else {
+        LOG_ERR("SETTINGS", "OOM: FileBrowserActivity");
+      }
+      return;
+    case Row::Plugins:
+      activityManager.goToPlugins();
+      return;
+    case Row::Section:
+      openSection(rowSections_[index]);
+      return;
   }
-  if (index > static_cast<int>(SETTINGS_SECTION_COUNT)) {
-    nav.selected = index;
-    activityManager.goToPlugins();
-    return;
-  }
-  openSection(static_cast<SettingsSection>(index));
 }
 
 void SettingsListActivity::openSection(const SettingsSection section) {
-  nav.selected = static_cast<int>(section);
+  nav.selected = rowOf(section);
   auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, section);
   if (!activity) {
     LOG_ERR("SETTINGS", "OOM: SettingsActivity");
     return;
   }
-  startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+  startActivityForResult(std::move(activity), [this, section](const ActivityResult&) {
+    if (section == SettingsSection::Network) countPlugins();
     rebuildRows();
     // A theme change inside the section must restyle this screen too.
     resetUi();
@@ -130,8 +189,7 @@ void SettingsListActivity::onBackButton() { onGoHome(); }
 
 void SettingsListActivity::drawChrome() {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  // Version rides in the header's trailing label slot: the footer position
-  // conflicts with button hints on non-touch devices.
+  // Without the designed rows the version rides in the header's trailing label, as before.
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                 tr(STR_SETTINGS_TITLE), CROSSPOINT_VERSION, headerBackButton());
+                 tr(STR_SETTINGS_TITLE), GUI.hasRowList() ? nullptr : CROSSPOINT_VERSION, headerBackButton());
 }

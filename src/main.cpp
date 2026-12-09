@@ -59,6 +59,7 @@
 #include "fontIds.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
+#include "util/AutoWarmth.h"
 #include "util/ButtonNavigator.h"
 #include "util/Gray16Tuning.h"
 #include "util/PluginEvents.h"
@@ -917,7 +918,8 @@ void setup() {
                               : slideSwitchOwnsLight()
                                   ? gpio.isToggleSwitchOn()
                                   : (SETTINGS.frontlightOn != 0 && SETTINGS.frontlightRestoreOnWake != 0);
-  Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, restoreLightOn);
+  // Auto warmth starts the light at the scheduled warmth, so a wake shows no jump.
+  Frontlight.begin(SETTINGS.frontlightBrightness, autowarmth::bootWarmth(SETTINGS.frontlightWarmth), restoreLightOn);
   // No light to toggle: drop the action so single clicks do not wait for a double click.
   if (!Frontlight.present() && SETTINGS.doublePwrBtn == CrossPointSettings::PWR_FRONTLIGHT) {
     SETTINGS.doublePwrBtn = CrossPointSettings::IGNORE;
@@ -1237,6 +1239,8 @@ void loop() {
 #define CROSSPOINT_NO_AUTO_SLEEP 0
 #endif
   // CROSSPOINT_NO_AUTO_SLEEP=1 keeps the device awake on a test bench; the power key still sleeps it.
+  autowarmth::tick();  // about once a minute
+
   const unsigned long sleepTimeoutMs = CROSSPOINT_NO_AUTO_SLEEP ? 0 : SETTINGS.getSleepTimeoutMs();
   if (sleepTimeoutMs > 0 && millis() - lastActivityTime >= sleepTimeoutMs) {
     LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);

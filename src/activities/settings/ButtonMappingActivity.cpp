@@ -81,6 +81,10 @@ ButtonMappingActivity::ButtonMappingActivity(GfxRenderer& renderer, MappedInputM
   if (BoardConfig::hasHomeKey()) buttons_[rowCount_++] = Button::Home;
 }
 
+int ButtonMappingActivity::buttonCount() {
+  return (BoardConfig::isMetalioEInk4Plus() ? 1 : 0) + 2 + (BoardConfig::hasHomeKey() ? 1 : 0);
+}
+
 UIIcon ButtonMappingActivity::badge(const Button button) {
   switch (button) {
     case Button::Shortcut:

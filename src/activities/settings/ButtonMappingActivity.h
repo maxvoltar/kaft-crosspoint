@@ -10,6 +10,8 @@
 class ButtonMappingActivity final : public UiListActivity {
  public:
   ButtonMappingActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+  // Rows this board shows, one per button (the "N options" value in Controls).
+  static int buttonCount();
 
  private:
   enum class Button : uint8_t { Shortcut, Volume, Power, Home };

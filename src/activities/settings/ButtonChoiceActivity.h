@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "activities/UiListActivity.h"
@@ -12,13 +13,16 @@ class ButtonChoiceActivity final : public UiListActivity {
  public:
   ButtonChoiceActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, StrId title, std::vector<StrId> labels,
                        int current, std::function<void(int)> onSelect);
+  // Runtime labels (font names, percentages).
+  ButtonChoiceActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, StrId title,
+                       std::vector<std::string> labels, int current, std::function<void(int)> onSelect);
   void onEnter() override;
 
  private:
   static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
 
   const StrId title;
-  const std::vector<StrId> labels;
+  const std::vector<std::string> labels;
   const int current;
   const std::function<void(int)> onSelect;
   std::vector<freeink::ui::ListItem> items_;

@@ -85,6 +85,8 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Trailing icon and secondary-gray text of row `index` (themed rows only).
   virtual UIIcon rowTrailingIcon(int index) const { return UIIcon::None; }
   virtual bool rowMuted(int index) const { return false; }
+  // Row `index` draws its value in Medium (Figma label/medium) instead of Regular.
+  virtual bool rowValueMedium(int index) const { return false; }
   virtual bool lastRowDivider() const { return true; }
   // Wrap limit of a themed row's subtitle (1 = truncate on one line).
   virtual uint8_t rowSubtitleLines() const { return 2; }

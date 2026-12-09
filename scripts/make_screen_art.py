@@ -17,7 +17,9 @@ Inputs (Figma file UqA1GqkJgcLfs31Yyye0Y7, exported as SVG / PNG at 2x)
   44:5908, -landscape 44:5934, -landscape-inverted 44:5989. Lists, headers,
   pickers: trash 1:401, chevron-right 1:81, chevron-left 1:77, folder-closed
   53:8487, book 1:407, usb 1:261, hotspot 68:10388, refresh 1:495, search 49:7284, online 76:16688,
-  frontlight (Figma "controls" art) 96:7745, advanced (settings in tile colour) 242:10865, add 107:10264, finished 107:12145, info 107:12101 (logo and settings
+  frontlight (Figma "controls" art) 96:7745, advanced (settings in tile colour) 242:10865, add 107:10264, finished 107:12145, info 107:12101, settings-files /-display /-controls /-library /-wifi
+  (Settings root rows, 328:72515 328:72435 328:72467 328:72483 328:72499), file-folder
+  /-book /-image /-font /-other (file browser rows, 338:61347 338:62220 338:62392 338:62511 339:62654) (logo and settings
   as above). Titles: boot 26:1762, sleep 28:1839, going-to-sleep 36:4805
   (same title art as sleep, so not used), crash 26:1804.:
   assets/kaft/icons/*.svg    24x24 icon components
@@ -133,6 +135,18 @@ KAFT_ICONS = [
     ("icon_k_deviceBadge2_mask", "device-badge-2"),
     ("icon_k_deviceBadge3_mask", "device-badge-3"),
     ("icon_k_deviceBadge4_mask", "device-badge-4"),
+    # Settings root rows, in the list's secondary gray (#5c5b59).
+    ("icon_k_settingsFiles_mask", "settings-files"),
+    ("icon_k_settingsDisplay_mask", "settings-display"),
+    ("icon_k_settingsControls_mask", "settings-controls"),
+    ("icon_k_settingsLibrary_mask", "settings-library"),
+    ("icon_k_settingsWifi_mask", "settings-wifi"),
+    # File browser rows (#5c5b59).
+    ("icon_k_fileFolder_mask", "file-folder"),
+    ("icon_k_fileBook_mask", "file-book"),
+    ("icon_k_fileImage_mask", "file-image"),
+    ("icon_k_fileFont_mask", "file-font"),
+    ("icon_k_fileOther_mask", "file-other"),
 ]
 # Button mapping device drawing: 123.387 x 205.645 design px, rasterized at 2 panel px per design px.
 BUTTON_DEVICE = ("button-device", 247, 411)

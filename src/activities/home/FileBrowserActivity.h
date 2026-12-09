@@ -53,7 +53,9 @@ class FileBrowserActivity final : public UiListActivity {
   void prewarmRowGlyphs(int start);
 
   int listCount() const override { return static_cast<int>(files.size()); }
-  UIIcon rowIcon(int index) const override { return UITheme::getFileIcon(files[index]); }
+  UIIcon rowIcon(int index) const override;
+  // Figma "Examples": the extension is label/medium.
+  bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;

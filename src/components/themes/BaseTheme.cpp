@@ -27,6 +27,18 @@
 #include "components/icons/headerIcons.h"
 #include "fontIds.h"
 
+void BaseTheme::drawWideButton(const GfxRenderer& renderer, const Rect& rect, const char* label,
+                               const bool pressed) const {
+  if (pressed) {
+    renderer.fillRect(rect.x, rect.y, rect.width, rect.height, true);
+  } else {
+    renderer.drawRect(rect.x, rect.y, rect.width, rect.height, true);
+  }
+  const int w = renderer.getTextWidth(UI_10_FONT_ID, label);
+  renderer.drawText(UI_10_FONT_ID, rect.x + (rect.width - w) / 2,
+                    rect.y + (rect.height - renderer.getLineHeight(UI_10_FONT_ID)) / 2, label, !pressed);
+}
+
 void BaseTheme::setCheckboxRow(freeink::ui::ListItem& item, const bool checked) {
   item.value = nullptr;
   item.toggle = true;

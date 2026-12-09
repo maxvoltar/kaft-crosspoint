@@ -89,7 +89,7 @@ that file from the SD card. The Fonts page can delete families stored in subfold
 
 ## Menu Fonts
 
-Choose a font under **Settings > Display > UI Font**, below **Refresh Frequency**.
+Choose a font under **Settings > Display > UI font**, then **Font**.
 A `.cpfont` family appears in the picker if it includes 8, 10, and 12 pt files.
 These sizes match the three menu font sizes. If an older install is missing
 a size, add the missing files manually.

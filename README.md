@@ -63,6 +63,9 @@ Compared with CrossPoint, these are the biggest differences:
   the whole book.
 - You choose where to tap to turn pages or open the menu, from four layouts.
 - Allo is the built-in typeface, and you can make text heavier.
+- Auto warmth: the light gets warmer in the evening on a schedule you set
+  (Settings > Display > Auto warmth). Changing the warmth by hand pauses the
+  schedule until its next step. It needs the clock to have been set over Wi-Fi.
 - New start, sleep and crash screens.
 - One device only: the Metalio E-Ink 4 Plus.
 - Its own version numbers, releases and updates.
@@ -121,7 +124,7 @@ memory card. See [SD card fonts](docs/sd-card-fonts.md).
 ### Update
 
 Install the newer file the same way. The device can also look for a new Kaft
-release itself over Wi-Fi: Settings > Check for Updates.
+release itself over Wi-Fi: Settings > System > Check for updates.
 
 ### Go back to CrossPoint
 
@@ -131,7 +134,7 @@ CrossPoint release.
 ## Versions
 
 Kaft has its own version number, separate from CrossPoint's. The device shows
-it when it starts, at the top of Settings and under Settings > About.
+it when it starts, at the bottom of Settings and under Settings > System > About.
 
 - `0.1.0` is a release, downloaded from this page.
 - `0.1.0-dev.1735-65ef328` is a build made from source: the version it is

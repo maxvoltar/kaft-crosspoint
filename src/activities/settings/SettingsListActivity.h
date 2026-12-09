@@ -1,27 +1,36 @@
 #pragma once
 
 #include <array>
+#include <string>
 
 #include "SettingsSection.h"
 #include "activities/UiListActivity.h"
 
-// Settings root: one row per SettingsSection, each opening a
-// SettingsActivity with that group's settings.
+// Settings root (Figma "Settings"): Browse files, Plugins (while the plugin
+// system is on), then one row per SettingsSection, each opening a
+// SettingsActivity with that group's settings. The version sits at the bottom.
 class SettingsListActivity final : public UiListActivity {
   // Section opened on the first loop pass (End = none), e.g. returning to
   // Network after the Wi-Fi rows' silent restart.
   SettingsSection pendingSection;
 
-  // One row per section, then Browse files (the only way into the file browser on
-  // touch), plus a trailing Plugins row when the plugin system is on
-  // (Home no longer lists it on the Kaft tab bar layout).
-  std::array<freeink::ui::ListItem, SETTINGS_SECTION_COUNT + 2> rowItems_{};
-  bool hasPluginsRow_ = false;
+  enum class Row : uint8_t { Files, Plugins, Section };
+  static constexpr size_t MAX_ROWS = SETTINGS_SECTION_COUNT + 2;
+
+  std::array<freeink::ui::ListItem, MAX_ROWS> rowItems_{};
+  std::array<Row, MAX_ROWS> rowKinds_{};
+  std::array<SettingsSection, MAX_ROWS> rowSections_{};
+  int rowCount_ = 0;
+  std::string pluginCount_;
 
   void rebuildRows();
+  void countPlugins();
   void openSection(SettingsSection section);
+  int rowOf(SettingsSection section) const;
 
-  int listCount() const override { return static_cast<int>(SETTINGS_SECTION_COUNT) + 1 + (hasPluginsRow_ ? 1 : 0); }
+  int listCount() const override { return rowCount_; }
+  UIIcon rowIcon(int index) const override;
+  bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onBackButton() override;

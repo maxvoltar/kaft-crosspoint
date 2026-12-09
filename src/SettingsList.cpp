@@ -259,6 +259,18 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                           "frontlightBrightness"));
 #if FREEINK_CAP_WARMLIGHT
   emit(SettingInfo::Value(StrId::STR_WARMTH, &CrossPointSettings::frontlightWarmth, {0, 100, 5}, "frontlightWarmth"));
+  // Auto warmth: persisted and web-exposed; its device rows live on the Display > Auto warmth screen.
+  emit(SettingInfo::Toggle(StrId::STR_AUTO_WARMTH_ENABLE, &CrossPointSettings::autoWarmthEnabled, "autoWarmthEnabled"));
+  emit(SettingInfo::Value(StrId::STR_AUTO_WARMTH_DAY_LEVEL, &CrossPointSettings::autoWarmthDayLevel, {0, 100, 10},
+                          "autoWarmthDayLevel"));
+  emit(SettingInfo::Value(StrId::STR_AUTO_WARMTH_START, &CrossPointSettings::autoWarmthStartHour, {0, 23, 1},
+                          "autoWarmthStartHour"));
+  emit(SettingInfo::Value(StrId::STR_AUTO_WARMTH_PEAK_TIME, &CrossPointSettings::autoWarmthPeakHour, {0, 23, 1},
+                          "autoWarmthPeakHour"));
+  emit(SettingInfo::Value(StrId::STR_AUTO_WARMTH_PEAK_LEVEL, &CrossPointSettings::autoWarmthPeakLevel, {0, 100, 10},
+                          "autoWarmthPeakLevel"));
+  emit(SettingInfo::Value(StrId::STR_AUTO_WARMTH_RESET, &CrossPointSettings::autoWarmthResetHour, {0, 23, 1},
+                          "autoWarmthResetHour"));
 #endif
   emit(SettingInfo::Toggle(StrId::STR_FRONTLIGHT, &CrossPointSettings::frontlightOn, "frontlightOn"));
 

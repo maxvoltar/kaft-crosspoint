@@ -573,6 +573,23 @@ void FileBrowserActivity::showFolder(const std::string& path) {
   requestUpdate();
 }
 
+// Kaft rows (Figma "SD card" / "Examples"): folder, book, image, font or any other file.
+UIIcon FileBrowserActivity::rowIcon(const int index) const {
+  const std::string& name = files[index];
+  if (name.empty()) return UIIcon::FileOther;
+  if (!GUI.hasRowList()) return UITheme::getFileIcon(name);
+  if (name.back() == '/') return UIIcon::FileFolder;
+  if (FsHelpers::hasEpubExtension(name) || FsHelpers::hasXtcExtension(name) || FsHelpers::hasTxtExtension(name) ||
+      FsHelpers::hasMarkdownExtension(name)) {
+    return UIIcon::FileBook;
+  }
+  if (FsHelpers::hasImageExtension(name)) return UIIcon::FileImage;
+  if (FsHelpers::checkFileExtension(name, ".ttf") || FsHelpers::checkFileExtension(name, ".otf")) {
+    return UIIcon::FileFont;
+  }
+  return UIIcon::FileOther;
+}
+
 bool FileBrowserActivity::pathInHeader() const { return mode == Mode::Books && GUI.hasBreadcrumbHeader(); }
 
 bool FileBrowserActivity::handleBreadcrumbTap() {
