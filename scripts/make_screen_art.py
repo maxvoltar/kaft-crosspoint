@@ -15,8 +15,8 @@ Inputs (Figma file UqA1GqkJgcLfs31Yyye0Y7, exported as SVG / PNG at 2x)
   -off 28:3175. Frontlight panel: minus 1:487, plus 1:491, light 1:363, moon 1:351,
   restart 1:283, warmth 36:5416, orientation-portrait 43:5892, -portrait-inverted
   44:5908, -landscape 44:5934, -landscape-inverted 44:5989. Lists, headers,
-  pickers: trash 1:401, chevron-right 1:81, folder-closed 53:8487, book 1:407,
-  usb 1:261, hotspot 68:10388, refresh 1:495, search 49:7284, online 76:16688,
+  pickers: trash 1:401, chevron-right 1:81, chevron-left 1:77, folder-closed
+  53:8487, book 1:407, usb 1:261, hotspot 68:10388, refresh 1:495, search 49:7284, online 76:16688,
   sun 1:324, add 107:10264, finished 107:12145, info 107:12101 (logo and settings
   as above). Titles: boot 26:1762, sleep 28:1839, going-to-sleep 36:4805
   (same title art as sleep, so not used), crash 26:1804.:

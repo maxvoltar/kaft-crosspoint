@@ -133,6 +133,8 @@ class KaftTheme : public BaseTheme {
   int segmentedHeaderHeight(const GfxRenderer& renderer) const override;
   void drawSegmentedHeader(const GfxRenderer& renderer, Rect rect, const SegmentedHeaderSpec& spec,
                            SegmentedHeaderLayout& layout) const override;
+  bool drawSearchHeader(const GfxRenderer& renderer, Rect rect, const char* title, bool search,
+                        Rect& searchHit) const override;
   // Library home (KaftHeader.cpp, KaftLibrary.cpp): title row, bottom band, Reading shelf.
   bool hasLibraryHeader() const override { return true; }
   void drawLibraryHeader(const GfxRenderer& renderer, Rect rect, const char* title, bool divider,

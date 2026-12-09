@@ -15,7 +15,6 @@
 #include "components/HeaderBackTapTarget.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
-#include "components/icons/headerIcons.h"
 #include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 
@@ -106,17 +105,15 @@ void drawTitleRow(const GfxRenderer& renderer, const Band& band, const char* tit
                   const bool backButton, const int reserveRight) {
   int textX = band.x0;
   if (backButton && gpio.hasTouch()) {
+    // Figma "Back Button": a 40 px box at x=8 with the 24 px chevron-left; the
+    // title text starts 4 px after the box.
     const int box = D(renderer, CONTENT);
-    const int boxX = band.x0 - D(renderer, 16) + D(renderer, 4);
+    const int boxX = band.x0 - D(renderer, 16) + D(renderer, 8);
     const int icon = D(renderer, 24);
-    freeink::ui::GfxRendererTarget target(renderer, true);
-    target.bitmap(freeink::ui::Rect{static_cast<int16_t>(boxX + (box - icon) / 2),
-                                    static_cast<int16_t>(band.top + (band.height - icon) / 2),
-                                    static_cast<int16_t>(icon), static_cast<int16_t>(icon)},
-                  freeink::ui::bitmapFromIcon(icon_header_back_32), freeink::ui::BitmapMode::Contain,
-                  freeink::ui::Paint::solid(freeink::ui::Color::Black));
+    drawMaskArt(renderer, icon_k_chevronLeft, KAFT_ICON_SRC, boxX + (box - icon) / 2,
+                band.top + (band.height - icon) / 2, icon, true);
     HeaderBackTapTarget::set(boxX, band.top, box, box);
-    textX = boxX + box;
+    textX = boxX + box + D(renderer, 4);
   } else {
     HeaderBackTapTarget::clear();
   }
@@ -207,6 +204,25 @@ void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const Segme
   drawSegments(r, x0, band.top + band.height + D(r, FILTER_GAP), width, 32, spec, layout);
 }
 
+// Catalog screens: the Header title row with back, plus a 40 px search box at the right.
+bool KaftTheme::drawSearchHeader(const GfxRenderer& r, Rect rect, const char* title, const bool search,
+                                 Rect& searchHit) const {
+  searchHit = Rect();
+  const Band band = drawBand(*this, r, rect);
+  int reserve = 0;
+  if (search) {
+    const int box = D(r, CONTENT);
+    const int icon = D(r, 24);
+    const int x = band.x1 - box;
+    searchHit = Rect(x, band.top, box, band.height);
+    drawMaskArt(r, icon_k_search, KAFT_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon,
+                true);
+    reserve = box + D(r, 8);  // 8 px between a long title and the icon
+  }
+  drawTitleRow(r, band, title ? title : "", nullptr, true, reserve);
+  return true;
+}
+
 // Figma "Library" title row (Kaft home): the logo in a 40 px box at x=8 (not
 // tappable), the name after it, and three 40 px action boxes at the right:
 // frontlight, add, settings.
@@ -228,7 +244,9 @@ void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* t
   action(icon_k_settings, layout.settings);
   action(icon_k_add, layout.add);
   action(icon_k_sun, layout.frontlight);
-  drawFit(r, logoX + box, band.textTop(r, TITLE_FONT), title, x - D(r, 8) - (logoX + box));
+  // Title 4 px after the logo box (x=52), like the back-button title row.
+  const int titleX = logoX + box + D(r, 4);
+  drawFit(r, titleX, band.textTop(r, TITLE_FONT), title, x - D(r, 8) - titleX);
 }
 
 // Bottom band of the Library: 16 px padding around a 40 px control, which takes

@@ -18,6 +18,21 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
                          const fui::BitmapRef& trailingIcon, const fui::ActionId trailingAction) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& theme = screen.theme();
+  // Designed header (Kaft): the theme draws the title row; any trailing action is search.
+  const bool search = trailingIcon && trailingAction != fui::NO_ACTION;
+  Rect searchHit;
+  if (GUI.drawSearchHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                           title, search, searchHit)) {
+    if (search && searchHit.width > 0) {
+      screen.frame().hit(fui::Rect{fui::clampI16(searchHit.x), fui::clampI16(searchHit.y),
+                                   fui::clampI16(searchHit.width), fui::clampI16(searchHit.height)},
+                         trailingAction, 0, fui::InputTouch);
+    }
+    screen.setContentMarginFromScreen(
+        fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing), 0,
+                    static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+    return;
+  }
   fui::HeaderProps header;
   header.title = title;
   header.borderEdges = fui::EdgeBottom;

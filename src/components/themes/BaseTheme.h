@@ -468,6 +468,13 @@ class BaseTheme {
                                    SegmentedHeaderLayout& layout) const {
     layout = SegmentedHeaderLayout();
   }
+  // Designed header with an optional search box at the right of the title row
+  // (catalog screens). Returns false when the theme has none; the caller then
+  // draws the generic header. `searchHit` is the box to hit-test.
+  virtual bool drawSearchHeader(const GfxRenderer&, Rect, const char* /*title*/, bool /*search*/,
+                                Rect& /*searchHit*/) const {
+    return false;
+  }
   // Library as a home screen (Kaft): a title row with three action boxes
   // (frontlight, add, settings), a segmented control in a band at the bottom
   // where the tab bar sits, and a Reading shelf above that band. The activity

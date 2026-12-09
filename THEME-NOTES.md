@@ -92,7 +92,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   a 1 px divider below it (`headerHeight`), tab bar 72 (padding 16, items 40,
   icon 24).
 - Screen header (Figma "Header"): `kaft/KaftHeader.cpp` overrides
-  `drawHeader` (title row, divider). With no tab bar, the old tab roots
+  `drawHeader` (title row, divider). On touch boards the back button is the
+  filled chevron-left in a 40 px box at x=8 and the title starts at x=52; the
+  Library home title also starts at 52, after the logo box. OPDS catalog
+  screens use `drawSearchHeader` (the same title row with a 40 px search box
+  at the right). With no tab bar, the old tab roots
   (Settings, Transfer) draw a back arrow home (`BaseTheme::tabRootsHaveBack`). The file browser shows its path there as a
   breadcrumb ("SD card > … > folder", `hasBreadcrumbHeader` /
   `drawBreadcrumbHeader`); tapping an ancestor opens it, and the old path band
