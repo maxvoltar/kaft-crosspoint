@@ -14,6 +14,8 @@ struct ThemedRowOptions {
   std::function<UIIcon(int index)> trailingIcon;  // trailing icon of row `index`
   std::function<bool(int index)> valueMedium;     // row `index` draws its value in Medium
   std::function<bool(int index)> muted;           // row `index` in the secondary gray
+  // Cover of row `index`; sets `path` to its thumb when it returns Art.
+  std::function<BaseTheme::ListRowSpec::Cover(int index, const char*& path)> cover;
   bool lastDivider = true;                        // false: the last row has no line under it
   uint8_t subtitleLines = 2;                      // wrap limit of a row subtitle (1 truncates)
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit

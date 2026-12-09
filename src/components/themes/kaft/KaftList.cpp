@@ -1,6 +1,8 @@
 // Kaft list rows, from the Figma "List Item" component. Sizes are design px
 // (designToLogical); 1 design px = 2 panel px.
+#include <Bitmap.h>
 #include <GfxRenderer.h>
+#include <HalStorage.h>
 
 #include <algorithm>
 #include <cmath>
@@ -31,6 +33,11 @@ constexpr int DESC_LINE = 20;
 constexpr int DESC_MIN_ROW = 80;
 constexpr int HEADING_BAND = 32;  // section label above a row, then its divider
 constexpr int TOGGLE_W = 40;      // Figma "Toggle", as in the reader menu
+constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "List Item", Cover)
+constexpr int COVER_H = 48;
+constexpr int COVER_RADIUS = 4;
+constexpr int COVER_ICON = 18;    // placeholder icon
+constexpr int COVER_LEVEL = 1;    // placeholder, #d0cec9
 
 const MaskArt* iconArt(const UIIcon icon) {
   switch (icon) {
@@ -116,26 +123,27 @@ void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, co
   drawMaskArt(r, art, KAFT_ICON_SRC, x, y, size, true);
 }
 
-// The icon text starts at: the row's content left plus icon and gap.
-int textInset(const GfxRenderer& r, const bool hasIcon) { return D(r, PAD) + (hasIcon ? D(r, ICON + ICON_GAP) : 0); }
+// The icon text starts at: the row's content left plus icon (or cover) and gap.
+int textInset(const GfxRenderer& r, const bool hasIcon, const bool hasCover = false) {
+  return D(r, PAD) + (hasCover ? D(r, COVER_W + ICON_GAP) : hasIcon ? D(r, ICON + ICON_GAP) : 0);
+}
 
 // A toggle keeps its column free for the whole row, description included.
 int toggleColumn(const GfxRenderer& r, const bool toggle) { return toggle ? D(r, TOGGLE_W + ICON_GAP) : 0; }
 
-void drawFit(const GfxRenderer& r, const int x, const int y, const char* text, const int maxW,
-             const EpdFontFamily::Style style) {
-  if (maxW <= 0) return;
-  if (r.getTextWidth(FONT, text, style) <= maxW) {
-    r.drawText(FONT, x, y, text, true, style);
-  } else {
-    r.drawText(FONT, x, y, r.truncatedText(FONT, text, maxW, style).c_str(), true, style);
+// Flat gray box (dither where the frame has no grays).
+void coverFill(const GfxRenderer& r, const int x, const int y, const int w, const int h) {
+  if (w <= 0 || h <= 0) return;
+#if CROSSPOINT_GRAY_UI
+  if (r.isGrayFrame()) {
+    r.fillRect(x, y, w, h, true);
+    r.tintGray(x, y, w, h, COVER_LEVEL);
+    return;
   }
+#endif
+  r.fillRectDither(x, y, w, h, Color::LightGray);
 }
 
-int descriptionLines(const GfxRenderer& r, const char* text, const int maxW, const int maxLines) {
-  if (maxLines <= 1) return 1;
-  return std::clamp(static_cast<int>(r.wrappedText(FONT, text, maxW, maxLines).size()), 1, maxLines);
-}
 }  // namespace
 
 void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int level) {
@@ -155,6 +163,98 @@ void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int le
   r.fillRectDither(x, y, w, h, Color::LightGray);
 }
 
+// Figma "Book Cover" (list rows and the grid): the thumb filling the box in the shelf's
+// tones, else a gray placeholder with a clock (cover still being made) or a
+// picture (no cover). A 1 design px edge darkens what is under it by 10%
+// (Figma overlay/tertiary), then the corners round off.
+void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec::Cover cover,
+                   const char* coverPath) {
+  using Cover = BaseTheme::ListRowSpec::Cover;
+  // Placeholder gray first, under the art.
+  coverFill(r, box.x, box.y, box.width, box.height);
+  bool art = false;
+  if (cover == Cover::Art && coverPath) {
+    HalFile file;
+    if (Storage.openFileForRead("LIB", coverPath, file)) {
+      Bitmap bitmap(file);
+      if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
+        // Zoom to fill: crop the art to the box's 2:3 around its centre, then
+        // scale it down to the box. Thumbs are made at least as large as the
+        // box (cover-scaled), so the art always fills it; drawBitmap does not
+        // enlarge, so a smaller thumb (GIF, XTC) is centred on the gray.
+        const float bw = static_cast<float>(bitmap.getWidth());
+        const float bh = static_cast<float>(bitmap.getHeight());
+        const float boxAspect = static_cast<float>(box.width) / static_cast<float>(box.height);
+        float cropX = 0.0f;
+        float cropY = 0.0f;
+        if (bw / bh > boxAspect) {
+          cropX = 1.0f - bh * boxAspect / bw;
+        } else {
+          cropY = 1.0f - bw / boxAspect / bh;
+        }
+        // Under a pixel a side: no crop, so a 2:3 thumb keeps the fast 1-bit path.
+        if (cropX * bw < 2.0f) cropX = 0.0f;
+        if (cropY * bh < 2.0f) cropY = 0.0f;
+        const float cw = static_cast<float>(r.bitmapWidth(bitmap)) * (1.0f - cropX);
+        const float scale = std::min(1.0f, static_cast<float>(box.width) / cw);
+        const int w = std::min(box.width, static_cast<int>(lroundf(cw * scale)));
+        const int h = std::min(box.height, static_cast<int>(lroundf(cw * scale / boxAspect)));
+        const int x = box.x + (box.width - w) / 2;
+        const int y = box.y + (box.height - h) / 2;
+        // Clipped to the box: rounding can leave the scaled art a pixel larger.
+        const auto clip = r.getClipRect();
+        const int left = std::max(box.x, clip[0]);
+        const int top = std::max(box.y, clip[1]);
+        r.setClipRect(left, top, std::max(0, std::min(box.x + box.width, clip[0] + clip[2]) - left),
+                      std::max(0, std::min(box.y + box.height, clip[1] + clip[3]) - top));
+        art = r.drawBitmap(bitmap, x, y, w, h, cropX, cropY);
+        r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
+#if CROSSPOINT_GRAY_UI
+        if (art) r.remapGray(x, y, w, h, kaftCoverToneLut());
+#endif
+      }
+      file.close();
+    }
+  }
+#if CROSSPOINT_GRAY_UI
+  if (r.isGrayFrame()) {
+    static const struct EdgeLut {
+      uint8_t lut[16];
+      EdgeLut() {
+        for (int level = 0; level < 16; ++level) lut[level] = static_cast<uint8_t>(level + (15 - level + 5) / 10);
+      }
+    } edge;
+    const int b = D(r, 1);
+    r.remapGray(box.x, box.y, box.width, b, edge.lut);
+    r.remapGray(box.x, box.y + box.height - b, box.width, b, edge.lut);
+    r.remapGray(box.x, box.y + b, b, box.height - 2 * b, edge.lut);
+    r.remapGray(box.x + box.width - b, box.y + b, b, box.height - 2 * b, edge.lut);
+  }
+#endif
+  r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, D(r, COVER_RADIUS));
+  if (!art) {
+    const int size = D(r, COVER_ICON);
+    const MaskArt& icon = cover == Cover::Pending ? icon_k_time : icon_k_image;
+    drawMaskIcon(r, icon.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, box.x + (box.width - size) / 2,
+                 box.y + (box.height - size) / 2, size, size, true, MASK_SECONDARY_LEVEL);
+  }
+}
+
+void drawFit(const GfxRenderer& r, const int x, const int y, const char* text, const int maxW,
+             const EpdFontFamily::Style style) {
+  if (maxW <= 0) return;
+  if (r.getTextWidth(FONT, text, style) <= maxW) {
+    r.drawText(FONT, x, y, text, true, style);
+  } else {
+    r.drawText(FONT, x, y, r.truncatedText(FONT, text, maxW, style).c_str(), true, style);
+  }
+}
+
+int descriptionLines(const GfxRenderer& r, const char* text, const int maxW, const int maxLines) {
+  if (maxLines <= 1) return 1;
+  return std::clamp(static_cast<int>(r.wrappedText(FONT, text, maxW, maxLines).size()), 1, maxLines);
+}
+
 int KaftTheme::rowListMinHeight(const GfxRenderer& r) const { return D(r, ROW) + D(r, 1); }
 
 void KaftTheme::drawRowPager(const GfxRenderer& r, const Rect& rect, const char* text, const bool prevEnabled,
@@ -170,13 +270,21 @@ int KaftTheme::rowListHeadingHeight(const GfxRenderer& r) const { return D(r, HE
 int KaftTheme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, const int width) const {
   const int heading = spec.heading ? rowListHeadingHeight(r) : 0;
   const int noDivider = spec.divider ? 0 : D(r, 1);
-  if (!spec.description) return heading + rowListMinHeight(r) - noDivider;
-  const int textW = width - textInset(r, spec.icon != UIIcon::None) - D(r, PAD) - toggleColumn(r, spec.toggle);
-  const int lines = descriptionLines(r, spec.description, textW, spec.descriptionLines);
-  return heading + std::max(D(r, DESC_MIN_ROW), D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines)) + D(r, 1) - noDivider;
+  const bool cover = spec.cover != ListRowSpec::Cover::None;
+  // A cover row keeps the two-line height when the author is missing.
+  if (!spec.description && !cover) return heading + rowListMinHeight(r) - noDivider;
+  const int textW = width - textInset(r, spec.icon != UIIcon::None, cover) - D(r, PAD) - toggleColumn(r, spec.toggle);
+  const int lines = spec.description ? descriptionLines(r, spec.description, textW, spec.descriptionLines) : 1;
+  // A cover row hugs its text (Figma: 76 + divider); the cover fits inside.
+  const int body = D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines);
+  return heading + (cover ? body : std::max(D(r, DESC_MIN_ROW), body)) + D(r, 1) - noDivider;
 }
 
 int KaftTheme::rowListRevealWidth(const GfxRenderer& r) const { return D(r, ROW); }
+
+// As readingShelfThumbHeight: JPEG and PNG thumbs cover a box 0.6 x this
+// height wide, so 5/3 of the box width makes them at least the box's size.
+int KaftTheme::listCoverThumbHeight(const GfxRenderer& r) const { return (D(r, COVER_W) * 5 + 2) / 3; }
 
 void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRowSpec& spec, const bool highlight,
                                const int revealWidth) const {
@@ -202,14 +310,21 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 
   if (highlight) kaftPlate(r, Rect(row.x, row.y, row.width - revealWidth, body), 0, false, false, false);
 
+  // Book cover, centred in the row; it takes the icon's place.
+  const bool cover = spec.cover != ListRowSpec::Cover::None;
+  if (cover) {
+    const int h = D(r, COVER_H);
+    kaftBookCover(r, Rect(row.x + pad, row.y + (body - h) / 2, D(r, COVER_W), h), spec.cover, spec.coverPath);
+  }
+
   // Icon, #92908d. A row with a description aligns it to the title line.
-  const MaskArt* art = iconArt(spec.icon);
+  const MaskArt* art = cover ? nullptr : iconArt(spec.icon);
   if (art) {
     const int size = D(r, ICON);
     drawRowIcon(r, spec.icon, *art, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size);
   }
 
-  const int textX = row.x + textInset(r, art != nullptr);
+  const int textX = row.x + textInset(r, art != nullptr, cover);
   int textRight = row.x + row.width - revealWidth - pad;
   if (spec.toggle) {
     // Centred on the title line: the whole row, or the first line of a row with a description.

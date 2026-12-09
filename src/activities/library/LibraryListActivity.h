@@ -2,6 +2,7 @@
 
 #include <LibraryIndexFile.h>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -39,6 +40,8 @@ class LibraryListActivity final : public UiTabListActivity {
   bool isHomeActivity() const override;
   void setCleanInitialRefresh(bool clean) { cleanNextRefresh = clean; }
   void onExit() override;
+  void loop() override;
+  void requestUpdate(bool immediate = false) override;
 
  protected:
   // --- UiListActivity / UiTabListActivity contract ---------------------------
@@ -48,10 +51,13 @@ class LibraryListActivity final : public UiTabListActivity {
   void onRowLongPress(int index) override;
   // Themed rows (BaseTheme::hasRowList): one-line authors, a clipped last row.
   UIIcon rowIcon(int index) const override;
+  BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const override;
   uint8_t rowSubtitleLines() const override { return 1; }
   bool themedPartialRow() const override { return true; }
 #if FREEINK_CAP_TOUCH
-  bool canSwipeDelete(int index) const override { return !groupsCollapsed && index >= 0 && index < listCount(); }
+  bool canSwipeDelete(int index) const override {
+    return !groupsCollapsed && !gridView() && index >= 0 && index < listCount();
+  }
   void swipeDelete(int index) override;
 #endif
   int tabCount() const override;
@@ -196,6 +202,30 @@ class LibraryListActivity final : public UiTabListActivity {
   // Themed rows: icon per window entry, and the entry the window starts at.
   std::vector<UIIcon> winIcons;
   int winFirst = 0;
+
+  // Kaft book covers (Unread, Finished): per window entry the book, its list
+  // thumb and whether the thumb is there. Thumbs are made on the card, one
+  // per idle loop pass, then the page redraws once (makeNextListCover).
+  bool listCovers() const;
+  // Grid view (Settings > Library): Unread and Finished as pages of covers.
+  bool gridView() const;
+  // Pages, not scrolling: the viewport starts on a whole page of the grid.
+  void alignGridPage(freeink::ui::ListProps& props, int perPage, int previousTop);
+  void drawGrid(UiScreen& screen, const freeink::ui::ListProps& props, const freeink::ui::Rect& area);
+  void makeNextListCover();
+  struct WinCover {
+    std::string book;
+    std::string thumb;  // empty: the book has no cover thumb
+    BaseTheme::ListRowSpec::Cover state = BaseTheme::ListRowSpec::Cover::None;
+  };
+  std::vector<WinCover> winCovers;
+  int winCoverCount = 0;
+  int winCoverPixels = 0;  // thumb size of this build's covers (list or grid)
+  std::atomic<bool> coverWork{false};  // a window entry is Pending (read by loop() unlocked)
+  bool coversMade = false;  // thumbs made since the last build
+  // Set by requestUpdate(), cleared when a render starts: no thumb is made
+  // while a frame is waiting to be drawn.
+  std::atomic<bool> updateRequested{false};
 
   // Pinned overlay state: per store entry its RecentAsc row (0xFFFF when the
   // book is not in the index), and the current-direction rows to skip, sorted

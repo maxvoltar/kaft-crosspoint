@@ -263,6 +263,7 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, con
   options.trailingIcon = [this](const int index) { return rowTrailingIcon(index); };
   options.muted = [this](const int index) { return rowMuted(index); };
   options.valueMedium = [this](const int index) { return rowValueMedium(index); };
+  options.cover = [this](const int index, const char*& path) { return rowCover(index, path); };
   options.lastDivider = lastRowDivider();
   options.subtitleLines = rowSubtitleLines();
   options.partialRow = themedPartialRow();

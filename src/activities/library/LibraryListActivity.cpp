@@ -83,6 +83,42 @@ constexpr library::SortOrder orderForTab(const int tab, const uint8_t descending
   return descending ? library::SortOrder::RecentDesc : library::SortOrder::RecentAsc;
 }
 
+using Cover = BaseTheme::ListRowSpec::Cover;
+
+// Books that get cover thumbs, as makeShelfCovers: EPUB and XTC.
+bool hasCoverThumb(const std::string& book) {
+  return (FsHelpers::hasReflowableBookExtension(book) && !Txt::isTxtOrMd(book)) || FsHelpers::hasXtcExtension(book);
+}
+
+// The list thumb of `book`, named by the book's own cache folder; empty when
+// the book has none.
+std::string listThumbPath(const std::string& book, const int pixels) {
+  if (FsHelpers::hasXtcExtension(book)) {
+    const auto xtc = makeUniqueNoThrow<Xtc>(book, "/.crosspoint");
+    return xtc ? xtc->getThumbBmpPath(pixels) : std::string();
+  }
+  if (!hasCoverThumb(book)) return {};
+  const auto epub = makeUniqueNoThrow<Epub>(book, "/.crosspoint");
+  return epub ? epub->getThumbBmpPath(pixels) : std::string();
+}
+
+// Makes the list thumb of `book`. One book parser lives at a time; both
+// exceed the stack budget. NoMemory is worth another try later; Failed is not.
+enum class ThumbResult : uint8_t { Made, Failed, NoMemory };
+ThumbResult makeListThumb(const std::string& book, const int pixels) {
+  bool made = false;
+  if (FsHelpers::hasXtcExtension(book)) {
+    const auto xtc = makeUniqueNoThrow<Xtc>(book, "/.crosspoint");
+    if (!xtc) return ThumbResult::NoMemory;
+    made = xtc->load() && xtc->generateThumbBmp(pixels);
+  } else {
+    const auto epub = makeUniqueNoThrow<Epub>(book, "/.crosspoint");
+    if (!epub) return ThumbResult::NoMemory;
+    made = epub->load(false, true) ? epub->generateThumbBmp(pixels) : epub->generateThumbBmpFromSource(pixels);
+  }
+  return made ? ThumbResult::Made : ThumbResult::Failed;
+}
+
 const char* tabLabelFor(const int tab) {
   if (tab == TITLE_TAB) return tr(STR_LIBRARY_TAB_TITLE);
   if (tab == AUTHOR_TAB) return tr(STR_LIBRARY_TAB_AUTHOR);
@@ -138,6 +174,26 @@ void LibraryListActivity::onEnter() {
   // menu): ignore its release, or we would open whatever sits at row 0.
   lockNextConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
   requestUpdate(true);
+}
+
+void LibraryListActivity::requestUpdate(const bool immediate) {
+  updateRequested = true;
+  UiTabListActivity::requestUpdate(immediate);
+}
+
+// Missing list covers are made only on a quiet pass: no frame waiting, no
+// popup, no button or finger down. One per pass, so input between books
+// stays live.
+void LibraryListActivity::loop() {
+  int x = 0;
+  int y = 0;
+  if (coverWork && !updateRequested && !optionPopup.isActive() && !gpio.wasAnyPressed() && !gpio.wasAnyReleased() &&
+      !gpio.wasTouchActivity() && !mappedInput.isScreenTouchHeld(x, y) && !mappedInput.hasRemoteClick() &&
+      !gpio.rawInputActive()) {
+    makeNextListCover();
+    return;
+  }
+  UiTabListActivity::loop();
 }
 
 void LibraryListActivity::onExit() {
@@ -915,14 +971,34 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   props.rowGap = std::max<int16_t>(screen.theme().listRowGap, 6);
   props.headerUnderline = false;
   const bool themed = prepareThemedRows(props);  // theme rows: full width, no gap
+  const fui::Rect body = screen.body();
+  const Rect gridArea(body.x, body.y, body.width, body.height);
+  const int perPage = themed && gridView() ? GUI.bookGridPageSize(renderer, gridArea) : 0;
+  const bool grid = perPage > 0;
+  // The fixed-height estimate the viewport plans with: one page of the grid.
+  if (grid) props.rowHeight = static_cast<int16_t>(std::max(1, body.height / perPage));
+  const int previousTop = nav.top;
   syncTabListViewport(screen, props);
+  if (grid) alignGridPage(props, perPage, previousTop);
 
   // Keep one extra entry in the reusable window for a clipped trailing row.
-  const size_t cap = static_cast<size_t>(nav.visibleRows > 0 ? nav.visibleRows : 1) + 1;
+  const size_t cap = grid ? static_cast<size_t>(perPage)
+                          : static_cast<size_t>(nav.visibleRows > 0 ? nav.visibleRows : 1) + 1;
   if (winTitles.size() < cap) winTitles.resize(cap);
   if (winAuthors.size() < cap) winAuthors.resize(cap);
   if (!groupsCollapsed && winHeaders.size() < cap) winHeaders.resize(cap);
   if (themed && winIcons.size() < cap) winIcons.resize(cap, UIIcon::None);
+  // Covers: the visible rows' thumbs, checked on the card each build.
+  const bool covers = themed && listCovers();
+  const int coverPixels =
+      !covers ? 0
+              : UITheme::coverThumbPixels(grid ? GUI.bookGridThumbHeight(renderer, gridArea)
+                                              : GUI.listCoverThumbHeight(renderer));
+  winCoverPixels = coverPixels;
+  if (covers && winCovers.size() < cap) winCovers.resize(cap);
+  winCoverCount = 0;
+  coverWork = false;
+  coversMade = false;  // whatever was made is drawn by this build
   winItems.clear();
   if (winItems.capacity() < cap) winItems.reserve(cap);
 
@@ -976,6 +1052,16 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
     } else if (fileIcon != UIIcon::None) {
       item.icon = listIconFor(fileIcon, 32);
     }
+    if (covers) {
+      const auto slot = static_cast<size_t>(rows);
+      WinCover& cover = winCovers[slot];
+      cover.thumb.clear();
+      if (!groupsCollapsed && pathForRow(entry, cover.book)) cover.thumb = listThumbPath(cover.book, coverPixels);
+      cover.state = Cover::Missing;
+      if (!cover.thumb.empty()) cover.state = Storage.exists(cover.thumb.c_str()) ? Cover::Art : Cover::Pending;
+      coverWork = coverWork || cover.state == Cover::Pending;
+      winCoverCount = rows + 1;
+    }
     item.actionValue = static_cast<int16_t>(entry);
     winItems.push_back(item);
     rows++;
@@ -987,10 +1073,13 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
 #if FREEINK_CAP_TOUCH
   configureSwipeDelete(screen, props);
 #endif
-  drawRows(screen, props, themed);
+  if (grid) {
+    drawGrid(screen, props, body);
+  } else {
+    drawRows(screen, props, themed);
+  }
 #if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
   const int next = nav.drawnRows;
-  const auto body = screen.body();
   LOG_DBG("LIB", "page tab=%d top=%d full=%d loaded=%d body=%d..%d next=%d title=%s", activeTabIndex, windowStart,
           nav.drawnRows, rows, body.y, body.bottom(),
           next < rows ? winItems[static_cast<size_t>(next)].actionValue : -1,
@@ -1003,6 +1092,115 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
 UIIcon LibraryListActivity::rowIcon(const int index) const {
   const int slot = index - winFirst;
   return slot >= 0 && slot < static_cast<int>(winIcons.size()) ? winIcons[static_cast<size_t>(slot)] : UIIcon::None;
+}
+
+Cover LibraryListActivity::rowCover(const int index, const char*& path) const {
+  const int slot = index - winFirst;
+  if (slot < 0 || slot >= winCoverCount) return Cover::None;
+  const WinCover& cover = winCovers[static_cast<size_t>(slot)];
+  if (cover.state == Cover::Art) path = cover.thumb.c_str();
+  return cover.state;
+}
+
+// Unread and Finished show covers; Reading draws its own shelf.
+bool LibraryListActivity::listCovers() const {
+  return kaftShelves() && !readingTab() && !groupsCollapsed && GUI.listCoverThumbHeight(renderer) > 0;
+}
+
+bool LibraryListActivity::gridView() const {
+  return listCovers() && SETTINGS.libraryView == CrossPointSettings::LIBRARY_VIEW_GRID && GUI.hasBookGrid();
+}
+
+// Button moves follow the selection to its page. A swipe moves the viewport by
+// the drawn page, which the list clamps short at the end (count - page) and
+// which is short on the last page, so it rounds to the page in the direction
+// it moved.
+void LibraryListActivity::alignGridPage(fui::ListProps& props, const int perPage, const int previousTop) {
+  auto& n = activeNav();
+  const int count = listCount();
+  const int lastPage = count > 0 ? (count - 1) / perPage * perPage : 0;
+  int top = props.topIndex;
+  if (n.followPending && props.selectedIndex >= 0) {
+    top = props.selectedIndex / perPage * perPage;
+  } else if (top > previousTop) {
+    top = (top + perPage - 1) / perPage * perPage;
+  } else {
+    top = top / perPage * perPage;
+  }
+  top = std::clamp(top, 0, lastPage);
+  n.top = top;
+  props.topIndex = static_cast<uint16_t>(top);
+}
+
+// The grid's page: one theme cell per book, each a tap / long-press target
+// like a list row. Reports the page back to the nav, as the list does.
+void LibraryListActivity::drawGrid(UiScreen& screen, const fui::ListProps& props, const fui::Rect& body) {
+  auto& frame = screen.frame();
+  const Rect area(body.x, body.y, body.width, body.height);
+  const int top = props.topIndex;
+  int drawn = 0;
+  bool selectedDrawn = false;
+  for (int i = 0; i < props.itemsWindowCount; ++i) {
+    const fui::ListItem& item = props.items[i];
+    const int index = props.itemsWindowFirst + i;
+    const Rect cell = GUI.bookGridCell(renderer, area, index - top);
+    if (cell.y + cell.height > area.y + area.height) break;
+    BaseTheme::ListRowSpec spec;
+    spec.title = item.label;
+    spec.description = item.subtitle;
+    spec.cover = rowCover(index, spec.coverPath);
+    const bool selected = props.selectedIndex == index;
+    selectedDrawn = selectedDrawn || selected;
+    fui::State state = selected ? fui::StateSelected : fui::StateNormal;
+    const fui::Rect hit{static_cast<int16_t>(cell.x), static_cast<int16_t>(cell.y), static_cast<int16_t>(cell.width),
+                        static_cast<int16_t>(cell.height)};
+    frame.hit(hit, props.action, item.actionValue, props.inputMask, state);
+    state = frame.stateFor(props.action, item.actionValue, state);
+    const bool highlight = fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||
+                           (fui::hasState(state, fui::StateSelected) && !focusvis::hidden());
+    GUI.drawBookGridCell(renderer, cell, spec, highlight);
+    ++drawn;
+  }
+  if (props.nav) {
+    props.nav->onListRendered(static_cast<uint16_t>(top), drawn, selectedDrawn);
+    if (drawn > 0) props.nav->drawnCount = props.count;
+  }
+}
+
+// Makes the first missing thumb of the visible rows. A book whose cover cannot
+// be made gets an empty thumb file, so it shows "no cover" and is not parsed
+// again on the next visit (out of memory is tried again on a later build).
+// Input waits while the main task makes that one book's thumb. When none is left, the page redraws once with all
+// of them. Under the render lock: the render task reads the card and these
+// window entries.
+void LibraryListActivity::makeNextListCover() {
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  const int pixels = winCoverPixels;
+  for (int slot = 0; slot < winCoverCount; ++slot) {
+    WinCover& cover = winCovers[static_cast<size_t>(slot)];
+    if (cover.state != Cover::Pending) continue;
+    const unsigned long start = millis();
+    const ThumbResult result = makeListThumb(cover.book, pixels);
+    LOG_INF("LIB", "list cover %d px: %lu ms (%s)", pixels, millis() - start, cover.book.c_str());
+    if (result == ThumbResult::Failed && !Storage.exists(cover.thumb.c_str())) {
+      // A book that fails early has no cache folder yet.
+      Storage.ensureDirectoryExists(cover.thumb.substr(0, cover.thumb.rfind('/')).c_str());
+      HalFile marker;
+      if (Storage.openFileForWrite("LIB", cover.thumb, marker)) marker.close();
+    }
+    cover.state = result == ThumbResult::Made ? Cover::Art : Cover::Missing;
+    // Redraw only for a thumb now on the card: one that could not be written
+    // would be Pending again on that redraw, and redraw again.
+    coversMade = coversMade || Storage.exists(cover.thumb.c_str());
+    return;
+  }
+  coverWork = false;
+  if (coversMade) {
+    coversMade = false;
+    lock.unlock();
+    requestUpdate();
+  }
 }
 
 void LibraryListActivity::formatInitialHeading(uint32_t initial, std::string& out) {
@@ -1235,6 +1433,7 @@ void LibraryListActivity::drawHoldHelp() const {
 // OptionPopup is a self-contained modal: it owns the whole frame (hints
 // included) whenever it is up, mirroring the FileBrowser pattern.
 void LibraryListActivity::render(RenderLock&& lock) {
+  updateRequested = false;
   if (optionPopup.processRender(renderer, mappedInput)) return;
   UiTabListActivity::render(std::move(lock));
 }

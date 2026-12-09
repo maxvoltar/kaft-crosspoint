@@ -87,6 +87,10 @@ class UiListActivity : public Activity, protected UiAppHost {
   virtual bool rowMuted(int index) const { return false; }
   // Row `index` draws its value in Medium (Figma label/medium) instead of Regular.
   virtual bool rowValueMedium(int index) const { return false; }
+  // Book cover of row `index` (themed rows only); sets `path` for Art.
+  virtual BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const {
+    return BaseTheme::ListRowSpec::Cover::None;
+  }
   virtual bool lastRowDivider() const { return true; }
   // Wrap limit of a themed row's subtitle (1 = truncate on one line).
   virtual uint8_t rowSubtitleLines() const { return 2; }

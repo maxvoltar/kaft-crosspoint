@@ -8,7 +8,7 @@ class ZipFile;
 class JpegToBmpConverter {
   static bool jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& bmpOut, int targetWidth, int targetHeight,
                                           bool oneBit, bool crop = true, bool originalThresholds = false,
-                                          bool gray8 = false);
+                                          bool gray8 = false, bool reducedDecode = false);
 
  public:
   static bool jpegFileToBmpStream(HalFile& jpegFile, Print& bmpOut, bool crop = true, bool originalThresholds = false);

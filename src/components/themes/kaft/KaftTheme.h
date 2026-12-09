@@ -95,6 +95,10 @@ void kaftPlate(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool
 // A flat rectangle at a panel gray level (0 paper .. 15 ink); a light dither
 // where the frame has no grays (KaftList.cpp).
 void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level);
+// Tone curve for cover art on the panel (KaftLibrary.cpp): GfxRenderer::remapGray table.
+const uint8_t* kaftCoverToneLut();
+// A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (KaftList.cpp).
+void kaftBookCover(const GfxRenderer& r, const Rect& box, BaseTheme::ListRowSpec::Cover cover, const char* coverPath);
 
 class KaftTheme : public BaseTheme {
  public:
@@ -151,6 +155,14 @@ class KaftTheme : public BaseTheme {
   int rowListHeight(const GfxRenderer& renderer, const ListRowSpec& spec, int width) const override;
   int rowListRevealWidth(const GfxRenderer& renderer) const override;
   int rowListHeadingHeight(const GfxRenderer& renderer) const override;
+  int listCoverThumbHeight(const GfxRenderer& renderer) const override;
+  // Figma "Library - grid" (KaftLibrary.cpp).
+  bool hasBookGrid() const override { return true; }
+  int bookGridPageSize(const GfxRenderer& renderer, const Rect& area) const override;
+  Rect bookGridCell(const GfxRenderer& renderer, const Rect& area, int slot) const override;
+  int bookGridThumbHeight(const GfxRenderer& renderer, const Rect& area) const override;
+  void drawBookGridCell(const GfxRenderer& renderer, const Rect& cell, const ListRowSpec& spec,
+                        bool highlight) const override;
   void drawRowListRow(const GfxRenderer& renderer, const Rect& row, const ListRowSpec& spec, bool highlight,
                       int revealWidth) const override;
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,

@@ -20,7 +20,8 @@ Inputs (Figma file UqA1GqkJgcLfs31Yyye0Y7, exported as SVG / PNG at 2x)
   frontlight (Figma "controls" art) 96:7745, advanced (settings in tile colour) 242:10865, add 107:10264, finished 107:12145, info 107:12101, settings-files /-display /-controls /-library /-wifi
   (Settings root rows, 328:72515 328:72435 328:72467 328:72483 328:72499), file-folder
   /-book /-image /-font /-other (file browser rows, 338:61347 338:62220 338:62392 338:62511 339:62654) (logo and settings
-  as above). Titles: boot 26:1762, sleep 28:1839, going-to-sleep 36:4805
+  as above), time and image (list cover placeholders, 18 px in 107:11622,
+  exported on a 24 px grid). Titles: boot 26:1762, sleep 28:1839, going-to-sleep 36:4805
   (same title art as sleep, so not used), crash 26:1804.:
   assets/kaft/icons/*.svg    24x24 icon components
   assets/kaft/titles/*.png   title blocks at 2x (556 px wide); only the title
@@ -126,6 +127,8 @@ KAFT_ICONS = [
     ("icon_k_wifiSignal33_mask", "wifi-signal-33"),
     ("icon_k_lock_mask", "lock"),
     ("icon_k_play_mask", "play"),
+    ("icon_k_time_mask", "time"),
+    ("icon_k_image_mask", "image"),
     # Button mapping: row badges (dark ink) and the secondary-gray badges drawn on the device and the badges drawn on the device.
     ("icon_k_badge1_mask", "badge-1"),
     ("icon_k_badge2_mask", "badge-2"),

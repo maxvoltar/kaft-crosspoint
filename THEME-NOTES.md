@@ -133,6 +133,41 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   thumbs at the front cover's size (`makeShelfCovers`, before the index
   opens). Search, manual rebuild and the online icon are not on the Kaft
   Library; OPDS stays a row on Add books.
+- Book covers in lists (Figma 107:11622, "List Item" with a Cover): Unread
+  and Finished rows show a 32 x 48 cover in place of the book icon, radius 4,
+  a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px
+  and the row is 76 + divider (title and one author line; the same height
+  without an author). Placeholders (gray
+  #d0cec9): a clock while the thumb is still being made, a picture when the
+  book has no usable cover. `BaseTheme::ListRowSpec::cover` / `coverPath`
+  carry it, `UiListActivity::rowCover` supplies it, `drawListCover` in
+  `KaftList.cpp` draws it. Thumbs are `thumb_<px>.bmp` in the book's cache
+  folder at `listCoverThumbHeight` (5/3 of the box width, as the shelf). Each
+  build checks the visible rows' thumbs on the card; `LibraryListActivity::loop`
+  makes missing ones one per quiet pass (no frame waiting, no input), under
+  the render lock, then redraws the page once (each logs its time: "list
+  cover ... ms"). A book that fails for good gets an empty thumb file, so it
+  is not parsed again; one that ran out of memory is tried again on a later
+  build. While one book's thumb is made the main task does not read input
+  (the owner measured about 2 s per book on the first build).
+  Covers zoom to fill (owner's call): `kaftBookCover` crops the thumb to 2:3
+  around its centre and scales it down to the box. JPEG and PNG thumbs are
+  cover-scaled, so they always fill; GIF and XTC thumbs are fit-scaled and
+  `drawBitmap` does not enlarge, so a wide one can leave gray bands. For
+  speed, thumbnail JPEGs decode at 1/2, 1/4 or 1/8 scale when that is still
+  at least the output size (`JpegToBmpConverter`, `reducedDecode`).
+- Grid view (Figma 338:60307), chosen in Settings > Library ("Show books as":
+  List or Grid, `CrossPointSettings::libraryView`, key `libraryView`): Unread
+  and Finished as three columns of 2:3 covers, 16 px apart and from the edges,
+  title (bold) and author centred under each. As many rows as fit make a
+  page (two in portrait). `BaseTheme::hasBookGrid` / `bookGridPageSize` /
+  `bookGridCell` / `bookGridThumbHeight` / `drawBookGridCell` in
+  `KaftLibrary.cpp`; covers through the same `kaftBookCover` and the same
+  lazy thumbs as the list, at the grid's size. The activity keeps the list
+  machinery (selection, taps, long press for the book sheet, swipes) and
+  `LibraryListActivity::alignGridPage` keeps the viewport on whole pages.
+  No swipe-to-delete in the grid. Button focus shows the list's plate around
+  the cell (not in the design).
 - Library header (other themes' segmented header):
   `BaseTheme::hasSegmentedHeader` / `drawSegmentedHeader`
   (Kaft in `KaftHeader.cpp`). The theme draws the title (or the quoted search

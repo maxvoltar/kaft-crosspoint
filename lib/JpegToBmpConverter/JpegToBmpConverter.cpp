@@ -240,7 +240,7 @@ int bmpDrawCallback(JPEGDRAW* pDraw) {
 // Internal implementation with configurable target size and bit depth
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& bmpOut, int targetWidth,
                                                      int targetHeight, bool oneBit, bool crop, bool originalThresholds,
-                                                     bool gray8Requested) {
+                                                     bool gray8Requested, const bool reducedDecode) {
   // 8-bit output is used only for the gray copies stored after covers and thumbnails, on gray-UI builds.
   const bool gray8 = CROSSPOINT_GRAY_UI && gray8Requested;
   LOG_DBG("JPG", "Converting JPEG to %s BMP (target: %dx%d)", oneBit ? "1-bit" : "2-bit", targetWidth, targetHeight);
@@ -269,15 +269,8 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& b
   const int srcWidth = jpeg->getWidth();
   const int srcHeight = jpeg->getHeight();
   const bool progressiveDecode = (jpeg->getJPEGType() == JPEG_MODE_PROGRESSIVE);
-  // JPEGDEC forces progressive streams to JPEG_SCALE_EIGHTH in DecodeJPEG,
-  // so callback coordinates and MCU buffering must use the reduced decode grid.
-  const int decodedSrcWidth = progressiveDecode ? ((srcWidth + 7) >> 3) : srcWidth;
-  const int decodedSrcHeight = progressiveDecode ? ((srcHeight + 7) >> 3) : srcHeight;
 
   LOG_DBG("JPG", "JPEG dimensions: %dx%d", srcWidth, srcHeight);
-  if (progressiveDecode) {
-    LOG_DBG("JPG", "Progressive JPEG decode uses 1/8 source: %dx%d", decodedSrcWidth, decodedSrcHeight);
-  }
 
   constexpr int MAX_IMAGE_WIDTH = 2048;
   constexpr int MAX_IMAGE_HEIGHT = 3072;
@@ -288,14 +281,32 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& b
     return false;
   }
 
-  int outWidth;
-  int outHeight;
+  int outWidth = srcWidth;
+  int outHeight = srcHeight;
+  if (targetWidth > 0 && targetHeight > 0 &&
+      !calculateBmpOutputSize(srcWidth, srcHeight, targetWidth, targetHeight, crop, outWidth, outHeight)) {
+    return false;
+  }
+  // JPEGDEC forces progressive streams to JPEG_SCALE_EIGHTH in DecodeJPEG, so
+  // callback coordinates and MCU buffering use the reduced decode grid. A small
+  // thumbnail (reducedDecode) also asks baseline streams for the smallest
+  // 1/2, 1/4 or 1/8 grid still at least the output size: far less IDCT work.
+  int decodeScale = progressiveDecode ? 8 : 1;
+  if (!progressiveDecode && reducedDecode && targetWidth > 0 && targetHeight > 0) {
+    for (int s = 8; s > 1; s >>= 1) {
+      if (srcWidth / s >= outWidth && srcHeight / s >= outHeight) {
+        decodeScale = s;
+        break;
+      }
+    }
+  }
+  const int decodedSrcWidth = (srcWidth + decodeScale - 1) / decodeScale;
+  const int decodedSrcHeight = (srcHeight + decodeScale - 1) / decodeScale;
   if (targetWidth <= 0 || targetHeight <= 0) {
     outWidth = decodedSrcWidth;
     outHeight = decodedSrcHeight;
-  } else if (!calculateBmpOutputSize(srcWidth, srcHeight, targetWidth, targetHeight, crop, outWidth, outHeight)) {
-    return false;
   }
+  if (decodeScale > 1) LOG_DBG("JPG", "Decoding at 1/%d: %dx%d", decodeScale, decodedSrcWidth, decodedSrcHeight);
 
   const int scaleSrcWidth = decodedSrcWidth;
   const int scaleSrcHeight = decodedSrcHeight;
@@ -348,7 +359,8 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& b
   jpeg->setPixelType(EIGHT_BIT_GRAYSCALE);
   jpeg->setUserPointer(&ctx);
 
-  rc = jpeg->decode(0, 0, 0);
+  static_assert(JPEG_SCALE_HALF == 2 && JPEG_SCALE_QUARTER == 4 && JPEG_SCALE_EIGHTH == 8, "decodeScale is the option");
+  rc = jpeg->decode(0, 0, progressiveDecode ? 0 : (decodeScale > 1 ? decodeScale : 0));
 
   if (rc == 1 && ctx.smoothUpscale && !ctx.error) {
     finishSmoothUpscale(&ctx);
@@ -374,7 +386,7 @@ bool JpegToBmpConverter::jpegFileToBmpStream(HalFile& jpegFile, Print& bmpOut, b
 // Convert to 1-bit BMP (black and white only, no grays) for fast home screen rendering
 bool JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(HalFile& jpegFile, Print& bmpOut, int targetMaxWidth,
                                                          int targetMaxHeight) {
-  return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true);
+  return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, false, false, true);
 }
 
 // The 8-bit grayscale twin of jpegFileToBmpStream: same size and crop
@@ -387,5 +399,5 @@ bool JpegToBmpConverter::jpegFileToGray8BmpStream(HalFile& jpegFile, Print& bmpO
 // Convert to an 8-bit grayscale BMP of the same size and crop as the 1-bit thumbnail
 bool JpegToBmpConverter::jpegFileToGray8BmpStreamWithSize(HalFile& jpegFile, Print& bmpOut, int targetMaxWidth,
                                                           int targetMaxHeight) {
-  return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, false, true, false, true);
+  return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, false, true, false, true, true);
 }

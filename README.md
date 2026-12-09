@@ -59,6 +59,7 @@ Compared with CrossPoint, these are the biggest differences:
 - A new look, also called Kaft: lists, menus, keyboard and control panel. It is
   the only look: CrossPoint's other themes and the UI Theme setting are gone.
 - Your library is the home screen, split into Reading, Unread and Finished.
+  Unread and Finished show covers, as a list or a grid (Settings > Library).
 - The reading progress bar is cut into chapters, and page numbers can count
   the whole book.
 - You choose where to tap to turn pages or open the menu, from four layouts.

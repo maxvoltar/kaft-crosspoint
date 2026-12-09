@@ -50,6 +50,7 @@ void drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer,
     spec.trailingIcon = options.trailingIcon ? options.trailingIcon(i) : UIIcon::None;
     spec.valueMedium = options.valueMedium && options.valueMedium(i);
     spec.muted = options.muted && options.muted(i);
+    if (options.cover) spec.cover = options.cover(i, spec.coverPath);
     spec.divider = options.lastDivider || i + 1 < props.count;
     spec.toggle = item.toggle;
     spec.toggleOn = item.toggleChecked;

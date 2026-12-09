@@ -555,7 +555,22 @@ class BaseTheme {
     bool muted = false;                  // title and value in the secondary gray (a fixed, locked row)
     bool toggle = false;                 // an on/off switch at the right edge
     bool toggleOn = false;
+    // Book cover in place of the icon (lists of books). Art draws the thumb at
+    // coverPath; Pending (still being made) and Missing get placeholders.
+    enum class Cover : uint8_t { None, Pending, Missing, Art };
+    Cover cover = Cover::None;
+    const char* coverPath = nullptr;
   };
+  // Height to make list cover thumbs at (as readingShelfThumbHeight); 0 = no covers.
+  virtual int listCoverThumbHeight(const GfxRenderer&) const { return 0; }
+  // Book grid (the Library's grid view): books per page in `area` (0 = no
+  // grid), the cell of page slot `slot`, the thumb height its covers need,
+  // and one cell (ListRowSpec title, description = author, cover).
+  virtual bool hasBookGrid() const { return false; }
+  virtual int bookGridPageSize(const GfxRenderer&, const Rect& /*area*/) const { return 0; }
+  virtual Rect bookGridCell(const GfxRenderer&, const Rect& /*area*/, int /*slot*/) const { return Rect(); }
+  virtual int bookGridThumbHeight(const GfxRenderer&, const Rect& /*area*/) const { return 0; }
+  virtual void drawBookGridCell(const GfxRenderer&, const Rect& /*cell*/, const ListRowSpec&, bool /*highlight*/) const {}
   virtual bool hasRowList() const { return false; }
   virtual int rowListMinHeight(const GfxRenderer&) const { return 0; }
   virtual int rowListHeight(const GfxRenderer&, const ListRowSpec&, int /*width*/) const { return 0; }
