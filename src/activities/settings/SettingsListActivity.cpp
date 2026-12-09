@@ -32,11 +32,6 @@ void SettingsListActivity::onEnter() {
   rebuildRows();
 }
 
-void SettingsListActivity::onExit() {
-  UiListActivity::onExit();
-  UITheme::getInstance().reload();  // Re-apply theme in case it was changed
-}
-
 void SettingsListActivity::loop() {
   if (pendingSection != SettingsSection::End) {
     const SettingsSection section = pendingSection;

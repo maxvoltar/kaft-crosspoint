@@ -12,11 +12,14 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 
 - `src/components/themes/kaft/` holds the theme. `KaftTheme.h` has the
   design numbers (`KaftMetrics`), `KaftTheme.cpp` the drawing code.
-- The theme is registered as `UI_THEME::KAFT` in `src/CrossPointSettings.h`,
-  `src/components/UITheme.cpp` and `src/SettingsList.h`. Its menu label is
-  `STR_THEME_KAFT` in `lib/I18n/translations/english.yaml`.
-  `src/activities/home/HomeActivity.cpp` loads reading progress for it, as it
-  does for Lyra.
+- Kaft is the only theme. CrossPoint's other themes (Lyra, Lyra Extended,
+  RoundedRaff, Cover Grid home) and the UI Theme setting are deleted.
+  `UITheme::reload()` in `src/components/UITheme.cpp` picks Kaft on boards
+  with PSRAM and falls back to the plain `BaseTheme` (Classic) elsewhere, so
+  other board builds still compile and run. `UITheme::isKaft()` replaces the
+  old `uiTheme == KAFT` checks. Kaft is built on `BaseTheme`, so that stays.
+  An old settings file with a `uiTheme` key loads fine: the key is ignored and
+  dropped on the next save.
 - `platformio.simulator.ini` holds the desktop preview setup.
 - Experiment: book pages with text smoothing on and no images are drawn as one
   gray frame, as the menus are (`renderContents` in
@@ -228,8 +231,6 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Home covers: a book whose cover could not be made is not tried again until
   the next boot, and Home draws once when no cover changed.
 
-On the device: Settings > Display > UI Theme > Kaft.
-
 ## Tools this needs
 
 - PlatformIO Core 6.2 or newer (the commands below expect it at
@@ -270,8 +271,13 @@ in the README table "How current it is with CrossPoint". `git log` shows the
 newest upstream commit under the Kaft commits.
 
 After that, update with `git pull --rebase upstream develop`. If a rebase
-stops on a conflict, the likely files are the registration files listed above,
-plus `platformio.ini` (one line: `extra_configs`).
+stops on a conflict, the likely files are `src/components/UITheme.cpp`,
+`src/activities/home/HomeActivity.cpp`, `src/SettingsList.h`, and
+`platformio.ini` (one line: `extra_configs`). Upstream changes to the deleted
+themes (`src/components/themes/lyra/`, `src/components/themes/roundedraff/`,
+`src/components/CoverGridHomeUi.*`) show up as "deleted by us" conflicts:
+keep them deleted (`git rm` the file) unless the change also touches shared
+code, which then needs carrying over by hand.
 
 ## Back up to GitHub
 

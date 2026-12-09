@@ -31,6 +31,5 @@ class SettingsListActivity final : public UiListActivity {
                                 SettingsSection openSection = SettingsSection::End);
   void onEnter() override;
   NavTabBar::Tab navTab() const override { return NavTabBar::Tab::Settings; }
-  void onExit() override;
   void loop() override;
 };

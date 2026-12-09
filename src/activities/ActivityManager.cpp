@@ -443,7 +443,7 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
   // in Home's dithered areas.
   if (BoardConfig::isEegoA4() && isReaderActivity()) cleanInitialRefresh = true;
   // Kaft: the Library is the home screen (initialMenuItem has no Library equivalent).
-  if (static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme) == CrossPointSettings::UI_THEME::KAFT) {
+  if (UITheme::getInstance().isKaft()) {
     auto library = makeUniqueNoThrow<LibraryListActivity>(renderer, mappedInput);
     if (!library) {
       LOG_ERR("ACT", "OOM: library activity");

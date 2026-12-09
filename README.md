@@ -44,7 +44,8 @@ The interface is designed in Figma first and then built to match.
 
 Compared with CrossPoint, these are the biggest differences:
 
-- A new look, also called Kaft: lists, menus, keyboard and light panel.
+- A new look, also called Kaft: lists, menus, keyboard and light panel. It is
+  the only look: CrossPoint's other themes and the UI Theme setting are gone.
 - Your library is the home screen, split into Reading, Unread and Finished.
 - The reading progress bar is cut into chapters, and page numbers can count
   the whole book.

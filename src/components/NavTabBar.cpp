@@ -116,7 +116,7 @@ void open(const Tab tab) {
 
 ExtraEntries extraEntries(const GfxRenderer& renderer, const bool pluginsOn, const bool hasOpdsServers) {
   ExtraEntries e{};
-  if (enabled(renderer) && !UITheme::hasCoverGridHome()) {
+  if (enabled(renderer)) {
     e.settingsPlugins = pluginsOn;
     e.transferOpds = hasOpdsServers;
     return e;

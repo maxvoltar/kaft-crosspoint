@@ -8,8 +8,6 @@
 #include "CrossPointSettings.h"
 #include "components/themes/BaseTheme.h"
 
-class CoverGridHomeUi;
-
 class UITheme {
   // Static instance
   static UITheme instance;
@@ -17,7 +15,6 @@ class UITheme {
  public:
   enum class TextVerticalAlignment { TOP, CENTER, BOTTOM };
 
-  UITheme();
   static UITheme& getInstance() { return instance; }
 
   const ThemeMetrics& getMetrics() const;
@@ -49,11 +46,10 @@ class UITheme {
                                       int maxLines, bool black = true,
                                       EpdFontFamily::Style style = EpdFontFamily::REGULAR,
                                       TextVerticalAlignment verticalAlignment = TextVerticalAlignment::CENTER);
-  static bool supportsCoverGrid();
-  static bool hasCoverGridHome();
-  static void drawCoverGridHome(CoverGridHomeUi& home);
+  // Picks Kaft (boards with PSRAM) or the base theme. setup() calls it once at boot.
   void reload();
-  void setTheme(CrossPointSettings::UI_THEME type);
+  // True when Kaft is the active theme (false on boards that fall back to the base theme).
+  bool isKaft() const { return currentTheme != nullptr; }
   // Thumbs are generated at physical pixels: a logical cover height times the
   // board's UI scale. getCoverThumbPath() names the file by that size too.
   static int coverThumbPixels(int coverHeight);
