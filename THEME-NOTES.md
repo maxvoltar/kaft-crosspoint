@@ -271,8 +271,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   band, dimmed book), with the same height cap as the live sheets.
   A child row (`Item::child`: Publisher fonts under Embedded style, Chapter
   markers under the Book progress bar) has a 24 px arrow icon and its label and
-  description at x = 52. A segmented control block is 16 px left/right and 12 px
-  top/bottom (16 px gap above its caption). Status bar is a full-screen panel
+  description at x = 52. A segmented control block is 16 px all round (Figma
+  261:55399, `SEGMENT_PAD`; 16 px gap above its caption). A sheet header's value
+  (e.g. "+20%", "14pt") is Figma heading: Allo 16/21 SemiBold in #5c5b59
+  (`UI_HEADING_FONT_ID`, wght 600, drawn in `kaftReaderSubHeader`). Status bar is a full-screen panel
   (`Sheet::fullScreen`, `bottomReserve`): status row, back header and rows on an
   opaque page, stopping above the reader's real status bar, which stays visible
   as a live preview. Each change re-lays out the book and the panel's bottom

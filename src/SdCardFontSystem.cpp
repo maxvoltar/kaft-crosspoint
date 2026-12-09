@@ -167,8 +167,9 @@ constexpr UiMediumFace kUiMediumFaces[] = {
     {UI_KEY_FONT_ID, 20, 500, 2},
     {UI_SMALL_FONT_ID, 14, 500, 0},
     {UI_VALUE_FONT_ID, 15, 500, 1},
+    {UI_HEADING_FONT_ID, 16, 600, 1},
 };
-static_assert(std::size(kUiMediumFaces) == 4, "SdCardFontSystem::uiMediumTtf_ holds one font per face");
+static_assert(std::size(kUiMediumFaces) == 5, "SdCardFontSystem::uiMediumTtf_ holds one font per face");
 
 // The Metalio E-Ink 4 Plus has no raster UI faces, so Allo is its only UI font:
 // every path that would restore the built-ins rebuilds Allo instead.

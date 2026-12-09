@@ -18,6 +18,7 @@
 namespace {
 constexpr int LABEL_FONT = UI_10_FONT_ID;   // 15/20 SemiBold rows and buttons
 constexpr int TITLE_FONT = UI_12_FONT_ID;   // 18/24 SemiBold sub-header
+constexpr int HEADER_VALUE_FONT = UI_HEADING_FONT_ID;  // 16/21 SemiBold, the sub-header's value (Figma heading)
 constexpr int SMALL = UI_SMALL_FONT_ID;     // Allo 14 px: Medium (Bold style) labels, Regular tile sub-lines
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr auto REGULAR = EpdFontFamily::REGULAR;
@@ -235,8 +236,8 @@ void kaftReaderSubHeader(const GfxRenderer& r, const Rect& rc, const char* title
   const int textX = rc.x + kaftReaderPx(r, PAD) + kaftReaderPx(r, 24) + kaftReaderPx(r, 12);
   centredY(r, TITLE_FONT, text, textX, title, 0, BOLD);
   if (value && *value) {
-    const int w = r.getTextWidth(TITLE_FONT, value, BOLD);
-    centredY(r, TITLE_FONT, text, rc.x + rc.width - kaftReaderPx(r, 12) - w, value, SECONDARY_LEVEL, BOLD);
+    const int w = r.getTextWidth(HEADER_VALUE_FONT, value, BOLD);
+    centredY(r, HEADER_VALUE_FONT, text, rc.x + rc.width - kaftReaderPx(r, 12) - w, value, SECONDARY_LEVEL, BOLD);
   }
   kaftGrayFill(r, rc.x, rc.y + rc.height - divider, rc.width, divider, DIVIDER_LEVEL);
 }

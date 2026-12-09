@@ -26,9 +26,7 @@ constexpr int HEADER_ICON = 24;
 constexpr int PAD = 16;
 constexpr int GAP = 8;
 constexpr int BUTTON_H = 48;
-constexpr int SEGMENT_PAD_X = 16;  // segmented control block: 16 left/right, 12 top/bottom
-constexpr int SEGMENT_PAD_Y = 12;
-constexpr int SEGMENT_PAD_FULL = 16;  // inside a full-screen panel's list the block is 16 all round, divider below
+constexpr int SEGMENT_PAD = 16;  // segmented control block: 16 all round (Figma 261:55399); a divider below in a full-screen list
 constexpr int SEGMENT_H = 40;
 constexpr int SEGMENT_GAP = 2;
 constexpr int CAPTION_GAP = 16;
@@ -155,7 +153,7 @@ int ReaderToolbarUi::fullScreenRowBudget(const GfxRenderer& r, const int bottomR
 }
 
 int ReaderToolbarUi::segmentBlockHeight(const GfxRenderer& r, const bool fullScreen) {
-  const int padY = px(r, fullScreen ? SEGMENT_PAD_FULL : SEGMENT_PAD_Y);
+  const int padY = px(r, SEGMENT_PAD);
   return 2 * padY + px(r, SEGMENT_H) + (fullScreen ? std::max(1, px(r, 1)) : 0);
 }
 
@@ -290,22 +288,21 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         while (end + 1 < sheet_.count && sheet_.items[end + 1].kind == Kind::Segment) ++end;
         const int n = end - start + 1;
         const int segGap = px(r, SEGMENT_GAP);
-        const int padX = px(r, SEGMENT_PAD_X);
-        const int padY = px(r, full ? SEGMENT_PAD_FULL : SEGMENT_PAD_Y);
-        const int areaX = l + padX;
-        const int areaW = rowW - 2 * padX;
+        const int segPad = px(r, SEGMENT_PAD);
+        const int areaX = l + segPad;
+        const int areaW = rowW - 2 * segPad;
         const int segW = (areaW - (n - 1) * segGap) / n;
         const int idx = i - start;
         const int x = areaX + idx * (segW + segGap);
         const int w = i == end ? areaX + areaW - x : segW;
-        it.rect = box(x, y + padY, w, px(r, SEGMENT_H));
+        it.rect = box(x, y + segPad, w, px(r, SEGMENT_H));
         if (i == end) {
-          y += padY + px(r, SEGMENT_H);
+          y += segPad + px(r, SEGMENT_H);
           trailing = 0;
-          endPad = padY;
+          endPad = segPad;
           // In a list the block closes with its bottom padding and a divider.
           if (full) {
-            y += padY + line;
+            y += segPad + line;
             endPad = 0;
           }
         }
@@ -315,7 +312,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         it.rect = box(l, y + px(r, CAPTION_GAP), rowW, px(r, CAPTION_H));
         y += px(r, CAPTION_GAP) + px(r, CAPTION_H);
         trailing = 0;
-        endPad = px(r, SEGMENT_PAD_Y);
+        endPad = px(r, SEGMENT_PAD);
         break;
     }
   }
@@ -421,7 +418,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         const bool first = i == 0 || sheet_.items[i - 1].kind != Kind::Segment;
         const bool last = i + 1 >= sheet_.count || sheet_.items[i + 1].kind != Kind::Segment;
         kaftReaderSegment(r, rc, it.label.c_str(), it.on, first, last, it.icon);
-        if (full && last) kaftReaderRule(r, ::Rect(l, rc.y + rc.height + px(r, SEGMENT_PAD_FULL), rowW, line));
+        if (full && last) kaftReaderRule(r, ::Rect(l, rc.y + rc.height + px(r, SEGMENT_PAD), rowW, line));
         break;
       }
       case Kind::Caption:

@@ -20,9 +20,17 @@
 // Without a vector UI font it draws the built-in UI 10 family.
 #define UI_VALUE_FONT_ID (1263682135)
 
+// Figma heading (16 px, SemiBold): Allo with its Bold style at wght 600; the
+// value in a reader menu sheet header. Without a vector UI font it draws the
+// built-in UI 10 family.
+#define UI_HEADING_FONT_ID (1263682136)
+
 static_assert(UI_SMALL_FONT_ID != UI_CAPTION_FONT_ID && UI_SMALL_FONT_ID != UI_KEY_FONT_ID,
               "UI font id collision");
 static_assert(UI_VALUE_FONT_ID != UI_CAPTION_FONT_ID && UI_VALUE_FONT_ID != UI_KEY_FONT_ID &&
                   UI_VALUE_FONT_ID != UI_SMALL_FONT_ID,
+              "UI font id collision");
+static_assert(UI_HEADING_FONT_ID != UI_CAPTION_FONT_ID && UI_HEADING_FONT_ID != UI_KEY_FONT_ID &&
+                  UI_HEADING_FONT_ID != UI_SMALL_FONT_ID && UI_HEADING_FONT_ID != UI_VALUE_FONT_ID,
               "UI font id collision");
 static_assert(UI_SMALL_FONT_ID != 0, "Font ID collision with sentinel");
