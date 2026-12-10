@@ -46,6 +46,13 @@ Level 0 holds three settings for the whole table:
 A pixel that changes is cleared to white and then driven to its new level. A
 gray pixel that does not change is not driven.
 
+One exception, for a black pixel that turns into a gray. If that gray's `black`
+number is as high as or higher than the `black` number of level 15, the pixel
+only gets the gray's `pull` frames: it is already as black as the first step
+would make it. Clearing it and pushing it black again showed the old text a
+second time, which looked like two refreshes for one change (brightness steps in
+the control panel). The SDK does this in `pullBlackToGray` (`EpdiyDriver.cpp`).
+
 ## What was learned on the Plus
 
 - A smooth gray is a push to black and a pull back. Pulling back is steep,
