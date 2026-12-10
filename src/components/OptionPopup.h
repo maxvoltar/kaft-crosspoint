@@ -122,7 +122,8 @@ class OptionPopup {
           requestUpdate();
           return true;
         }
-        if (snap.touchPressed) {
+        // The themed sheet has no pressed state: it would cost a second refresh per tap.
+        if (snap.touchPressed && !GUI.hasOptionPicker()) {
           // Touch-down on an option moves the highlight (route() latched the
           // hit as the active interaction; read it back, no re-hit-testing).
           const int16_t idx = interactions.activeIndex();
@@ -130,7 +131,6 @@ class OptionPopup {
             const freeink::ui::Interaction& hit = interactions.publishedData()[idx];
             if (hit.action == ACTION_OPTION && selectedIndex != hit.value) {
               selectedIndex = hit.value;
-              pressShown = true;
               requestUpdate();
             }
           }
@@ -168,7 +168,6 @@ class OptionPopup {
                      const std::function<void()>& requestUpdate) {
     if (!active) return false;
     const int count = static_cast<int>(ownedStrings.size());
-    if (previous || next) pressShown = false;
     if (previous) {
       selectedIndex = (selectedIndex - 1 + count) % count;
       pendingScroll = 0;
@@ -375,8 +374,8 @@ class OptionPopup {
     firstShown = firstOption;
     visibleOptions = visibleCount;
     spec.first = firstOption;
-    // The cursor outline follows the focus setting; a finger's press shows it too.
-    spec.cursor = !focusvis::hidden() || pressShown ? selected : -1;
+    // The cursor outline follows the focus setting.
+    spec.cursor = !focusvis::hidden() ? selected : -1;
 
     const auto fr = [](const Rect& r) {
       return fui::Rect{fui::clampI16(r.x), fui::clampI16(r.y), fui::clampI16(r.width), fui::clampI16(r.height)};
@@ -408,7 +407,6 @@ class OptionPopup {
     const int count = static_cast<int>(ownedStrings.size());
     currentValue = currentIndex >= 0 && currentIndex < count ? currentIndex : -1;
     veiled = false;
-    pressShown = false;
     selectedIndex = currentIndex >= 0 && currentIndex < count ? currentIndex : 0;
     firstOption = 0;
     firstShown = 0;
@@ -427,7 +425,6 @@ class OptionPopup {
   std::vector<std::string> ownedStrings;
   bool veilEnabled = true;
   int currentValue = -1;      // the option marked as current (-1 = none)
-  std::atomic<bool> pressShown{false};
   mutable bool veiled = false;
   mutable uint32_t veilInkResetCount = 0;
   std::atomic<int> selectedIndex{0};

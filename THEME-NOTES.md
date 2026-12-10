@@ -262,7 +262,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and hit rects, so every picker and `ConfirmationActivity` gets the bottom
   sheet; other themes keep the FreeInkUI dialog. The dark pill is the current
   value; the button cursor is a 2 px outline around a pill (hidden until a button is
-  pressed, but a finger press shows it). Pills are 40
+  pressed). A finger press draws nothing: the outline cost a second refresh
+  on every tap. Pills are 40
   design px tall (310x40, label centred). There is no Cancel row: tap outside
   the sheet, press Back, or swipe down to dismiss. A swipe down scrolls back
   a page when the list is scrolled down, and closes the sheet when it is at
