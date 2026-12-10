@@ -87,7 +87,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (`KaftTheme::drawStatusBar`, `drawHeaderStatusRow`). The 16-level grays are
   flat tones (`CROSSPOINT_GRAY_UI_FULL_TONE` in `platformio.ini`;
   `GfxRenderer::tintGray`). Full-tone grays add gray copies to cover
-  thumbnails, so thumbnail cache files are bigger.
+  thumbnails, so thumbnail cache files are bigger. The status row's Bluetooth
+  icon follows the page turner setting (off glyph when off), then shows
+  disconnected or connected; the radio itself only runs while a remote may link.
 - UI sizes (design px): status bar 50 (padding 16, row 18), title row 52 plus
   a 1 px divider below it (`headerHeight`), tab bar 72 (padding 16, items 40,
   icon 24).
