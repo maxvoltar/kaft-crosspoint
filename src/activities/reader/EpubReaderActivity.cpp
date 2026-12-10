@@ -4580,8 +4580,15 @@ void EpubReaderActivity::activateMenuId(const int id) {
     case ID_STATUS_THICKNESS_1:
     case ID_STATUS_THICKNESS_2:
       if (SETTINGS.statusBarProgressBarThickness != id - ID_STATUS_THICKNESS) {
+        const int reserve = UITheme::getStatusBarHeight();
         SETTINGS.statusBarProgressBarThickness = static_cast<uint8_t>(id - ID_STATUS_THICKNESS);
-        applyTextSettingLive();  // the bar's height changes the page area
+        if (UITheme::getStatusBarHeight() != reserve) {
+          applyTextSettingLive();  // the bar's height changes the page area
+        } else {
+          SETTINGS.saveToFile();
+          discardOverlayPage();
+          requestUpdate();
+        }
       }
       return;
     case ID_STATUS_CHAPTER_MARKS:
