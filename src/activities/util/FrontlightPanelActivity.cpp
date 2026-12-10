@@ -298,7 +298,9 @@ void FrontlightPanelActivity::loop() {
   if (draggingSlider) {
     if (!touch.snap.touchHeld) {
       draggingSlider = false;
-      cleanRefreshPending = true;
+      // Kaft stays on the fast path: a gray frame already clears each changed
+      // pixel, and the clean pass flashes the whole screen black.
+      cleanRefreshPending = !UITheme::getInstance().isKaft();
       requestUpdate();
     }
     return;
