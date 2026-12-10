@@ -627,6 +627,13 @@ class GfxRenderer {
   // is then undefined (rewindToData() before drawing it another way).
   bool displayGray16Bitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight, float cropX = 0,
                            float cropY = 0) const;
+#if CROSSPOINT_GRAY_UI_FULL_TONE
+  // Gray frames only: draw an 8-bit luminance image held in memory (top row
+  // first) scaled to the box, in one pass. `tone` maps each ink level
+  // (0 white .. 15 black) to the level shown.
+  void drawGrayImage(const uint8_t* gray, int srcWidth, int srcHeight, int x, int y, int width, int height,
+                     const uint8_t tone[16]) const;
+#endif
 #else
   static bool isGrayFrame() { return false; }
   static bool grayLevelsCurrent() { return false; }

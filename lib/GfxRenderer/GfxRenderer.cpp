@@ -945,7 +945,12 @@ bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode) co
     }
   }
   // FAST drives the pixels that changed; the cleanup modes drive every pixel.
-  return display.displayGray16Image(grayImage_, refreshMode == HalDisplay::FAST_REFRESH);
+  if (display.displayGray16Image(grayImage_, refreshMode == HalDisplay::FAST_REFRESH)) return true;
+  // A draw the panel could not finish leaves pixels half driven. The B/W
+  // fallback would show this frame's grays as solid black, so first draw the
+  // gray image again, every pixel.
+  LOG_ERR("GFX", "gray frame failed; drawing it again");
+  return display.displayGray16Image(grayImage_, false);
 }
 
 bool GfxRenderer::displayGray16Bitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight,
@@ -2196,6 +2201,39 @@ void GfxRenderer::tintGray(int x, int y, int width, int height, const int level)
     }
   }
 }
+
+#if CROSSPOINT_GRAY_UI_FULL_TONE
+void GfxRenderer::drawGrayImage(const uint8_t* gray, const int srcWidth, const int srcHeight, int x, int y, int width,
+                                int height, const uint8_t tone[16]) const {
+  if (uiScaleActive_) {
+    const PhysicalScope off(*this);
+    spRect(x, y, width, height);
+    drawGrayImage(gray, srcWidth, srcHeight, x, y, width, height, tone);
+    return;
+  }
+  if (!grayFrameActive_ || _stripActive || !gray || width <= 0 || height <= 0) return;
+  // Night mode complements every level on its way to the panel, so the image
+  // is stored complemented to come out positive (as recordBitmapGray).
+  const bool preInvert = display.isInverted();
+  uint8_t shown[256];
+  for (int lum = 0; lum < 256; ++lum) shown[lum] = tone[preInvert ? lum / 17 : 15 - lum / 17];
+  const int lx1 = std::min({x + width, clipRight_, getScreenWidth()});
+  const int ly1 = std::min({y + height, clipBottom_, getScreenHeight()});
+  for (int ly = std::max({y, clipTop_, 0}); ly < ly1; ++ly) {
+    const uint8_t* row = gray + static_cast<size_t>((ly - y) * srcHeight / height) * srcWidth;
+    for (int lx = std::max({x, clipLeft_, 0}); lx < lx1; ++lx) {
+      int px, py;
+      rotateCoordinates(orientation, lx, ly, &px, &py, panelWidth, panelHeight);
+      if (px < 0 || px >= panelWidth || py < 0 || py >= panelHeight) continue;
+      const uint8_t level = shown[row[(lx - x) * srcWidth / width]];
+      grayInk_[py * panelWidth + px] = level;
+      uint8_t& bits = frameBuffer[py * panelWidthBytes + px / 8];
+      const uint8_t mask = 0x80u >> (px & 7);
+      bits = level >= 8 ? bits & ~mask : bits | mask;
+    }
+  }
+}
+#endif
 
 void GfxRenderer::veilGray(int x, int y, int width, int height, const int permille) const {
   if (uiScaleActive_) {
