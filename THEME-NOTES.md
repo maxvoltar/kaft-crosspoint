@@ -177,6 +177,14 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - A gray frame the panel fails to draw is drawn again
   (`GfxRenderer::displayGrayFrame`). Without this the black-and-white
   fallback showed every gray as solid black over a half-finished refresh.
+- Scrolling full-screen lists (owner's call: only sheets that cover part of
+  the screen turn pages). A swipe scrolls as far as the finger moved, in whole
+  rows, at least one and at most a screenful (`UiListActivity::swipeRows`,
+  `rowsForSwipeTravel`; the Wi-Fi list calls the latter itself); the grid
+  moves by rows of covers. One fast refresh per swipe. The side buttons move
+  the highlight and the list follows. The row that does not fit is cut off at
+  the bottom (`UiListActivity::themedPartialRow`), and the thin scroll bar at
+  the right shows where you are.
 - Book covers in lists (Figma 107:11622, "List Item" with a Cover): Unread
   and Finished rows show a 32 x 48 cover in place of the book icon, radius 4,
   a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px
@@ -203,13 +211,14 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Grid view (Figma 338:60307), chosen in Settings > Library ("Show books as":
   List or Grid, `CrossPointSettings::libraryView`, key `libraryView`): Unread
   and Finished as three columns of 2:3 covers, 16 px apart and from the edges,
-  title (bold) and author centred under each. As many rows as fit make a
-  page (two in portrait). `BaseTheme::hasBookGrid` / `bookGridPageSize` /
+  title (bold) and author centred under each. As many rows as fit show (two
+  in portrait), then the next row cut off at the bottom.
+  `BaseTheme::hasBookGrid` / `bookGridPageSize` /
   `bookGridCell` / `bookGridThumbHeight` / `drawBookGridCell` in
   `KaftLibrary.cpp`; covers through the same `kaftBookCover` and the same
   lazy thumbs as the list, at the grid's size. The activity keeps the list
   machinery (selection, taps, long press for the book sheet, swipes) and
-  `LibraryListActivity::alignGridPage` keeps the viewport on whole pages.
+  `LibraryListActivity::alignGridRow` keeps a whole row at the top.
   No swipe-to-delete in the grid. Button focus shows the list's plate around
   the cell (not in the design).
 - Library header (other themes' segmented header):
@@ -452,7 +461,7 @@ design's Home row shows "3"; it is built as 4 to match the badge on the drawing.
 Other themes get the rows without art. Rows open `ButtonOptionsActivity` (one class, `Kind` Shortcut / Home / Volume / Power): Kaft list rows
 (bold title, current value at the right, optional description) in the reader menu's style; a row with
 choices opens `ButtonChoiceActivity`, a full screen of radio rows (checked on the current value, a tap
-applies and returns, paged with the bottom pager over the fewest pages, opens on the current value's page; touch pager only), an on/off row flips on tap and shows On / Off. Shortcut and Home:
+applies and returns; the list scrolls and opens with the current value in view), an on/off row flips on tap and shows On / Off. Shortcut and Home:
 Tap, Double tap, Long press. Volume ("Volume buttons"): Side buttons (value in short form, sheet in full),
 Orient side buttons (with a description), Page turn long press. Power: Short click, Double click
 (where the board has it), Quick return from links (only while a power action is Links and footnotes) and a locked
@@ -483,8 +492,8 @@ bottom ("Version " + `CROSSPOINT_VERSION`). Rows start right under the header.
 Sections (`SettingsActivity`): Kaft list rows (`drawThemedRowList`), values in label/medium
 (`UiListActivity::rowValueMedium`), on/off settings as the Figma toggle (`ListRowSpec::toggle`,
 drawn with the reader menu's `kaftReaderToggle`; a description keeps the toggle's column free). A
-setting with choices opens `ButtonChoiceActivity` (radio rows, paged), which now also takes runtime
-labels. Rows that don't fit go to the next page with the bottom pager (`paginate`; touch only).
+setting with choices opens `ButtonChoiceActivity` (radio rows), which now also takes runtime
+labels. Rows that don't fit are reached by scrolling.
 Kaft shows only the designed rows: a shared setting with no row here is logged, not shown (other
 themes still list it at the end). Order:
 - System: Language, Keyboard layouts, Show hidden files, Show file extensions, Clock ("5 options"),
@@ -531,11 +540,9 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   format. `LanguageSelectActivity` and `TimezonePickerActivity` are gone; `IntervalSelectionActivity`
   has no Settings caller any more.
 - Lists use the designed rows, flush under the header (`setThemedListMargins`), with values in
-  label/medium and on/off rows as toggles: Clock, Keyboard layouts (ten layouts, paged), Button
-  options. Long lists page with `RowPages` (`src/components/RowPages.*`, a fixed-size split, so the
-  render task can recompute it while a tap reads it), which `SettingsActivity` also uses;
-  `UiListActivity::bindRowPager` turns the page under the render lock. A radio screen opens with
-  the cursor on the current choice.
+  label/medium and on/off rows as toggles: Clock, Keyboard layouts, Button options. Long lists
+  scroll, with the row that does not fit cut off at the bottom. A radio screen opens with the
+  cursor on the current choice.
 - OPDS server fields: the "For Calibre, add /opds to your URL" hint is the URL row's description.
   A Kaft row with a description draws its value (or toggle) on the title line and the description
   under both.

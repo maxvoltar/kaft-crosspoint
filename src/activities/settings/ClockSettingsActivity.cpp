@@ -12,7 +12,7 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "ButtonChoiceActivity.h"
-#include "components/RowPages.h"
+#include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "util/Timezones.h"
 

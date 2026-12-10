@@ -39,9 +39,6 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   bool handleButtons() override;
   // Header is drawn inside the safe area (not full-width like the base).
   void drawChrome() override;
-  // The Figma list runs to the bottom edge of the frame: the row that does not
-  // fit is clipped (UiListActivity default would leave a blank strip instead).
-  bool themedPartialRow() const override { return true; }
 
  public:
   explicit EpubReaderChapterSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,

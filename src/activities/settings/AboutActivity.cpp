@@ -14,7 +14,7 @@
 
 #include "MappedInputManager.h"
 #include "activities/RenderLock.h"
-#include "components/RowPages.h"
+#include "components/ThemedRowList.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
 
@@ -141,7 +141,6 @@ const char* AboutActivity::headerTitle() const { return "About"; }
 
 void AboutActivity::onEnter() {
   UiListActivity::onEnter();
-  bindRowPager(pages_, ACTION_PAGE);
   for (int i = 0; i < ITEM_COUNT; i++) {
     rowItems_[i].label = menuNames[i];
     rowItems_[i].actionValue = static_cast<int16_t>(i);
@@ -220,8 +219,6 @@ void AboutActivity::buildScreen(UiScreen& screen) {
     screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                   static_cast<int16_t>(metrics.buttonHintsHeight), 0});
     screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-    pages_.reset();
-    pages_.setPage(0);
     props.items = rowItems_;
     props.count = ITEM_COUNT;
     props.action = ACTION_ROW;
@@ -235,14 +232,8 @@ void AboutActivity::buildScreen(UiScreen& screen) {
   }
 
   setThemedListMargins(renderer, screen);
-  if (!pages_.laidOut()) pages_.layout(renderer, rowItems_, ITEM_COUNT, screen.body().height);
-  pages_.drawPager(renderer, screen, ACTION_PAGE);
-
-  const int first = pages_.first();
-  const int count = listCount();
-  for (int i = 0; i < count; ++i) rowItems_[first + i].actionValue = static_cast<int16_t>(i);
-  props.items = rowItems_ + first;
-  props.count = static_cast<uint16_t>(count);
+  props.items = rowItems_;
+  props.count = ITEM_COUNT;
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   syncListViewport(screen, props);

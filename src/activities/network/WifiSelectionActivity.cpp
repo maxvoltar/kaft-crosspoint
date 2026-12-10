@@ -823,9 +823,12 @@ void WifiSelectionActivity::loop() {
     if (!networks.empty()) {
       // Swipes scroll the viewport; the selection stays put and button
       // navigation pulls the view back to it.
-      const auto swipe = mappedInput.wasSwipe();
+      int travel = 0;
+      const auto swipe = mappedInput.wasSwipe(nullptr, nullptr, &travel);
       if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-        const int delta = swipe == MappedInputManager::SwipeDir::Up ? listNav.visibleRows : -listNav.visibleRows;
+        // As far as the finger moved; without a measured row (the SDK list), a page.
+        const int rows = rowsForSwipeTravel(travel, rowPitch.load(), listNav.visibleRows);
+        const int delta = swipe == MappedInputManager::SwipeDir::Up ? rows : -rows;
         if (listNav.scrollBy(delta, static_cast<int>(networks.size()))) requestUpdate();
         return;
       }
@@ -1006,7 +1009,7 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
   };
   options.partialRow = true;
   screen.syncListViewport(listNav, props, static_cast<int>(networks.size()));
-  drawThemedRowList(screen, renderer, props, options);
+  rowPitch = drawThemedRowList(screen, renderer, props, options);
 }
 
 void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMetrics* metrics) {

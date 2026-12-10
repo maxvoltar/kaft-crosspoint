@@ -2,7 +2,6 @@
 
 #include "OpdsServerStore.h"
 #include "activities/UiListActivity.h"
-#include "components/RowPages.h"
 
 /**
  * Edit screen for a single OPDS server.
@@ -23,9 +22,7 @@ class OpdsSettingsActivity final : public UiListActivity {
   OpdsServer editServer;
   bool isNewServer = false;
 
-  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
-
-  int listCount() const override { return pages_.count(getMenuItemCount()); }
+  int listCount() const override { return getMenuItemCount(); }
   bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
@@ -43,7 +40,6 @@ class OpdsSettingsActivity final : public UiListActivity {
   // pointers.
   static constexpr int MAX_MENU_ITEMS = 7;
   freeink::ui::ListItem fieldRowItems[MAX_MENU_ITEMS]{};
-  RowPages pages_;
 
   // Masked "Name: ******" display text for the two custom header rows.
   // fieldRowItems[i].value points here, so these must outlive each render

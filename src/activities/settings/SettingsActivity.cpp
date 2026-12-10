@@ -36,6 +36,7 @@
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
+#include "components/ThemedRowList.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
@@ -345,7 +346,6 @@ SettingsActivity::SettingsActivity(GfxRenderer& renderer, MappedInputManager& ma
 
 void SettingsActivity::onEnter() {
   UiListActivity::onEnter();
-  bindRowPager(pages_, ACTION_PAGE);
   app.on(ACTION_FOOTER, [](const fui::ActionEvent&, void* user) {
     auto* self = static_cast<SettingsActivity*>(user);
     self->app.clearTapFlash();
@@ -374,12 +374,10 @@ void SettingsActivity::rebuildRowItems() {
   for (size_t i = 0; i < settings.size(); i++) {
     fui::ListItem item;
     item.label = I18N.get(settings[i].nameId);
-    // Row index on its page; buildScreen() renumbers.
     item.actionValue = static_cast<int16_t>(i);
     if (settings[i].valuePtr == &CrossPointSettings::quickResumeSleepScreen) item.subtitle = tr(STR_QUICK_RESUME_DESC);
     rowItems_.push_back(item);
   }
-  pages_.reset();
 }
 
 const char* SettingsActivity::headerTitle() const {
@@ -408,7 +406,7 @@ void SettingsActivity::activateIndex(const int index) {
   // lingering tap flash would gray an unrelated element.
   app.clearTapFlash();
   nav.selected = index;
-  activateSetting(pages_.first() + index);
+  activateSetting(index);
   requestUpdate();
 }
 
@@ -1009,8 +1007,6 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
     screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                   static_cast<int16_t>(metrics.buttonHintsHeight), 0});
     screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-    pages_.reset();
-    pages_.setPage(0);
     props.items = rowItems_.data();
     props.count = static_cast<uint16_t>(rowItems_.size());
     props.action = ACTION_ROW;
@@ -1038,14 +1034,8 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
                        pressed);
   }
 
-  if (!pages_.laidOut()) pages_.layout(renderer, rowItems_.data(), static_cast<int>(rowItems_.size()), screen.body().height);
-  pages_.drawPager(renderer, screen, ACTION_PAGE);
-
-  const int first = pages_.first();
-  const int count = listCount();
-  for (int i = 0; i < count; ++i) rowItems_[first + i].actionValue = static_cast<int16_t>(i);
-  props.items = rowItems_.data() + first;
-  props.count = static_cast<uint16_t>(count);
+  props.items = rowItems_.data();
+  props.count = static_cast<uint16_t>(rowItems_.size());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   // The last row keeps its line, as in the design.
@@ -1054,7 +1044,7 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
 }
 
 void SettingsActivity::drawFooter() {
-  const int selected = pages_.first() + nav.selected;
+  const int selected = nav.selected;
   const bool picker =
       selected >= 0 && selected < static_cast<int>(settings.size()) && !isToggle(settings[selected]);
   const auto labels =

@@ -12,7 +12,6 @@
 #include "SettingsSection.h"
 #include "activities/UiListActivity.h"
 #include "components/OptionPopup.h"
-#include "components/RowPages.h"
 
 enum class SettingType { TOGGLE, ENUM, ACTION, VALUE, STRING };
 
@@ -200,10 +199,9 @@ enum class SettingsGroup : uint8_t { Root, Haptic, UiFont, SleepScreen, AutoWarm
 // The rows of one SettingsSection (Figma "Settings / <section>"): Kaft list rows
 // with the value or a toggle at the right. A toggle flips on tap; a row with
 // choices opens a full-screen radio list (ButtonChoiceActivity); other rows open
-// their screen. Rows that don't fit go to the next page with the bottom pager.
+// their screen. The list scrolls.
 class SettingsActivity final : public UiListActivity {
-  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
-  static constexpr freeink::ui::ActionId ACTION_FOOTER = ACTION_USER + 1;
+  static constexpr freeink::ui::ActionId ACTION_FOOTER = ACTION_USER;
 
   const SettingsSection section;
   const SettingsGroup group;
@@ -218,8 +216,6 @@ class SettingsActivity final : public UiListActivity {
   // buildScreen() by assigning into the existing strings.
   std::vector<std::string> rowValues_;
   std::vector<freeink::ui::ListItem> rowItems_;
-
-  RowPages pages_;
 
   // Warmth in the Auto warmth header; the schedule can move it while the screen is open.
   std::atomic<uint8_t> shownWarmth_{0};
@@ -243,7 +239,7 @@ class SettingsActivity final : public UiListActivity {
   bool hasFooterButton() const;
   std::string settingValueText(const SettingInfo& setting) const;
 
-  int listCount() const override { return pages_.count(static_cast<int>(rowItems_.size())); }
+  int listCount() const override { return static_cast<int>(rowItems_.size()); }
   bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
