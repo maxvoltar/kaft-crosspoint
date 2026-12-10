@@ -21,6 +21,10 @@ struct ThemedRowOptions {
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit
 };
 
+// Kaft list screens (BaseTheme::hasRowList): the content area under the header, flush with it and
+// running to the bottom bezel inset (the designs have no hint bar).
+void setThemedListMargins(const GfxRenderer& renderer, UiAppHost::UiScreen& screen);
+
 // Whole rows of height `pitch` covered by a swipe of `travel` pixels, at least
 // one and at most the `pageRows` on screen.
 int rowsForSwipeTravel(int travel, int pitch, int pageRows);

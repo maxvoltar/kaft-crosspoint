@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "activities/UiListActivity.h"
-#include "components/RowPages.h"
 
 class MappedInputManager;
 
@@ -22,9 +21,7 @@ class BleSettingsActivity final : public UiListActivity {
   void loop() override;
 
  private:
-  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
-
-  int listCount() const override { return pages_.count(static_cast<int>(rows.size())); }
+  int listCount() const override { return static_cast<int>(rows.size()); }
   bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
@@ -45,8 +42,6 @@ class BleSettingsActivity final : public UiListActivity {
 
   // Written on the main loop under the render lock, read by buildScreen on the render task.
   std::vector<freeink::ui::ListItem> rows;
-  std::vector<freeink::ui::ListItem> pageItems_;  // the current page of rows, numbered within the page
-  RowPages pages_;
   std::vector<std::string> labels;
   std::string status;
   uint32_t shownSignature = 0;

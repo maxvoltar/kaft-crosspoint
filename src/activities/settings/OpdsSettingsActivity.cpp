@@ -8,7 +8,7 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
-#include "components/RowPages.h"
+#include "components/ThemedRowList.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
 
@@ -44,7 +44,6 @@ int OpdsSettingsActivity::getMenuItemCount() const {
 
 void OpdsSettingsActivity::onEnter() {
   UiListActivity::onEnter();
-  bindRowPager(pages_, ACTION_PAGE);
 
   isNewServer = (serverIndex < 0);
   if (!isNewServer) {
@@ -66,7 +65,7 @@ void OpdsSettingsActivity::activateIndex(const int index) {
   // Activation opens a keyboard or leaves the screen; a lingering flash would
   // gray an unrelated row.
   app.clearTapFlash();
-  handleSelection(pages_.first() + index);  // rows are numbered within the page
+  handleSelection(index);
 }
 
 bool OpdsSettingsActivity::saveServer() {
@@ -225,8 +224,6 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   if (!themed) {
-    pages_.reset();
-    pages_.setPage(0);
     for (int i = 0; i < total; ++i) fieldRowItems[i].actionValue = static_cast<int16_t>(i);
     props.items = fieldRowItems;
     props.count = static_cast<uint16_t>(total);
@@ -240,16 +237,9 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
     return;
   }
 
-  // The values change as fields are edited, and so can the row heights: split again each build.
-  // No reset first: a tap read between the two would see page 1. The same rows give the same split.
-  pages_.layout(renderer, fieldRowItems, total, screen.body().height);
-  pages_.drawPager(renderer, screen, ACTION_PAGE);
-
-  const int first = pages_.first();
-  const int count = listCount();
-  for (int i = 0; i < count; ++i) fieldRowItems[first + i].actionValue = static_cast<int16_t>(i);
-  props.items = fieldRowItems + first;
-  props.count = static_cast<uint16_t>(count);
+  for (int i = 0; i < total; ++i) fieldRowItems[i].actionValue = static_cast<int16_t>(i);
+  props.items = fieldRowItems;
+  props.count = static_cast<uint16_t>(total);
   syncListViewport(screen, props);
   drawRows(screen, props, themed);
 }

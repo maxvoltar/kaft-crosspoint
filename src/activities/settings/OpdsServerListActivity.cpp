@@ -15,7 +15,7 @@
 #include "activities/ActivityManager.h"
 #include "activities/browser/OpdsBookBrowserActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
-#include "components/RowPages.h"
+#include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "util/OpdsFilename.h"
 
@@ -60,7 +60,6 @@ OpdsServerListActivity::OpdsServerListActivity(GfxRenderer& renderer, MappedInpu
 
 void OpdsServerListActivity::onEnter() {
   UiListActivity::onEnter();
-  bindRowPager(pages_, ACTION_PAGE);
 
   // Reload from disk in case servers were added/removed by a subactivity or the web UI
   OPDS_STORE.loadFromFile();
@@ -135,7 +134,7 @@ void OpdsServerListActivity::activateIndex(const int index) {
   // Activation opens an editor/browser or repaints a new value; a lingering
   // flash would gray an unrelated row.
   app.clearTapFlash();
-  handleSelection(pages_.first() + index);  // rows are numbered within the page
+  handleSelection(index);
   requestUpdate();
 }
 
@@ -244,8 +243,6 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   if (!themed) {
-    pages_.reset();
-    pages_.setPage(0);
     for (int i = 0; i < static_cast<int>(rowItems_.size()); ++i) rowItems_[i].actionValue = static_cast<int16_t>(i);
     props.items = rowItems_.data();
     props.count = static_cast<uint16_t>(rowItems_.size());
@@ -254,16 +251,9 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
     return;
   }
 
-  // The subtitles change with the settings, and so can the row heights: split again each build.
-  // No reset first: a tap read between the two would see page 1. The same rows give the same split.
-  pages_.layout(renderer, rowItems_.data(), static_cast<int>(rowItems_.size()), screen.body().height);
-  pages_.drawPager(renderer, screen, ACTION_PAGE);
-
-  const int first = pages_.first();
-  const int count = listCount();
-  for (int i = 0; i < count; ++i) rowItems_[first + i].actionValue = static_cast<int16_t>(i);
-  props.items = rowItems_.data() + first;
-  props.count = static_cast<uint16_t>(count);
+  for (int i = 0; i < static_cast<int>(rowItems_.size()); ++i) rowItems_[i].actionValue = static_cast<int16_t>(i);
+  props.items = rowItems_.data();
+  props.count = static_cast<uint16_t>(rowItems_.size());
   syncListViewport(screen, props);
   drawRows(screen, props, themed);
 }

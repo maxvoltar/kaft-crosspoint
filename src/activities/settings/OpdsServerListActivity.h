@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "activities/UiListActivity.h"
-#include "components/RowPages.h"
 
 /**
  * Activity showing the list of configured OPDS servers.
@@ -19,9 +18,7 @@ class OpdsServerListActivity final : public UiListActivity {
   void onEnter() override;
 
  private:
-  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
-
-  int listCount() const override { return pages_.count(getItemCount()); }
+  int listCount() const override { return getItemCount(); }
   bool rowValueMedium(int) const override { return true; }
   // A full-screen radio list; `apply` runs when a choice is made, then it is saved.
   void openChoice(StrId title, std::vector<StrId> labels, int current, std::function<void(int)> apply);
@@ -32,7 +29,6 @@ class OpdsServerListActivity final : public UiListActivity {
   const char* headerTitle() const override;
 
   bool pickerMode = false;
-  RowPages pages_;
 
   // Row structure (labels, actionValue; server subtitles), rebuilt only when
   // the server list itself reloads (rebuildRowItems(), called from onEnter()

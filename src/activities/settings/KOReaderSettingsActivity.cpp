@@ -15,7 +15,7 @@
 #include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "activities/util/KeyboardEntryActivity.h"
-#include "components/RowPages.h"
+#include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -55,10 +55,9 @@ KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, Mapped
 
 void KOReaderSettingsActivity::onEnter() {
   UiListActivity::onEnter();
-  bindRowPager(pages_, ACTION_PAGE);
 }
 
-int KOReaderSettingsActivity::listCount() const { return pages_.count(MENU_ITEMS); }
+int KOReaderSettingsActivity::listCount() const { return MENU_ITEMS; }
 
 void KOReaderSettingsActivity::openChoice(const StrId title, std::vector<StrId> labels, const int current,
                                           std::function<void(int)> apply) {
@@ -76,8 +75,7 @@ void KOReaderSettingsActivity::openChoice(const StrId title, std::vector<StrId> 
 
 const char* KOReaderSettingsActivity::headerTitle() const { return tr(STR_KOREADER_SYNC); }
 
-void KOReaderSettingsActivity::activateIndex(const int localIndex) {
-  const int index = pages_.first() + localIndex;  // rows are numbered within the page
+void KOReaderSettingsActivity::activateIndex(const int index) {
   // Activation opens a keyboard/sub-activity or repaints a new value; a
   // lingering flash would gray an unrelated row.
   app.clearTapFlash();
@@ -229,8 +227,6 @@ void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
     screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                   static_cast<int16_t>(metrics.buttonHintsHeight), 0});
     screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-    pages_.reset();
-    pages_.setPage(0);
     props.items = rowItems_;
     props.count = static_cast<uint16_t>(MENU_ITEMS);
     props.action = ACTION_ROW;
@@ -246,16 +242,8 @@ void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
   }
 
   setThemedListMargins(renderer, screen);
-  // Values change with the settings, and so can the row heights: split again each build.
-  // No reset first: a tap read between the two would see page 1. The same rows give the same split.
-  pages_.layout(renderer, rowItems_, MENU_ITEMS, screen.body().height);
-  pages_.drawPager(renderer, screen, ACTION_PAGE);
-
-  const int first = pages_.first();
-  const int count = listCount();
-  for (int i = 0; i < count; ++i) rowItems_[first + i].actionValue = static_cast<int16_t>(i);
-  props.items = rowItems_ + first;
-  props.count = static_cast<uint16_t>(count);
+  props.items = rowItems_;
+  props.count = static_cast<uint16_t>(MENU_ITEMS);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   syncListViewport(screen, props);

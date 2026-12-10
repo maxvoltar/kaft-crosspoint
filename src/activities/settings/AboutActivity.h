@@ -4,7 +4,6 @@
 #include <string>
 
 #include "activities/UiListActivity.h"
-#include "components/RowPages.h"
 
 // Read-only device information: detected hardware (device profile, display
 // controller and panel, touch, frontlight, RTC, IMU), firmware version, MAC address, EEGO UID, and the SD card's
@@ -19,15 +18,12 @@ class AboutActivity final : public UiListActivity {
   void onEnter() override;
 
  private:
-  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
-
-  int listCount() const override { return pages_.count(ITEM_COUNT); }
+  int listCount() const override { return ITEM_COUNT; }
   bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int) override {}
   const char* headerTitle() const override;
 
-  RowPages pages_;
   std::string rowValues_[ITEM_COUNT];
   freeink::ui::ListItem rowItems_[ITEM_COUNT]{};
 };

@@ -49,11 +49,10 @@ class LibraryListActivity final : public UiTabListActivity {
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;
-  // Themed rows (BaseTheme::hasRowList): one-line authors, a clipped last row.
+  // Themed rows (BaseTheme::hasRowList): one-line authors.
   UIIcon rowIcon(int index) const override;
   BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const override;
   uint8_t rowSubtitleLines() const override { return 1; }
-  bool themedPartialRow() const override { return true; }
   // The grid moves by whole rows of covers.
   int swipeRows(int travel) override;
 #if FREEINK_CAP_TOUCH
@@ -211,7 +210,7 @@ class LibraryListActivity final : public UiTabListActivity {
   // thumb and whether the thumb is there. Thumbs are made on the card, one
   // per idle loop pass, then the page redraws once (makeNextListCover).
   bool listCovers() const;
-  // Grid view (Settings > Library): Unread and Finished as pages of covers.
+  // Grid view (Settings > Library): Unread and Finished as a grid of covers.
   bool gridView() const;
   // The grid scrolls by rows: the viewport starts on the first book of a row.
   void alignGridRow(freeink::ui::ListProps& props, int perPage, int columns, int previousTop);

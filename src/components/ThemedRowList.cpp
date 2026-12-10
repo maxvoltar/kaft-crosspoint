@@ -12,6 +12,14 @@
 
 namespace fui = freeink::ui;
 
+void setThemedListMargins(const GfxRenderer& renderer, UiAppHost::UiScreen& screen) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+  screen.setContentMarginFromScreen(
+      fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
+                  static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
+}
+
 int rowsForSwipeTravel(const int travel, const int pitch, const int pageRows) {
   const int page = std::max(1, pageRows);
   return pitch > 0 ? std::clamp((travel + pitch / 2) / pitch, 1, page) : page;
@@ -28,7 +36,7 @@ bool prepareThemedRowList(const GfxRenderer& renderer, fui::ListProps& props) {
 // Same contract as fui::list for what the activities rely on: virtualized from
 // topIndex, one hit rect per fully drawn row (plus the revealed delete cell),
 // viewport feedback to props.nav, scroll indicator. A section heading becomes a
-// band above its row; a clipped trailing row is opt-in (options.partialRow).
+// band above its row; options.partialRow draws a clipped trailing row.
 int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const fui::ListProps& props,
                        const ThemedRowOptions& options) {
   if (props.count == 0 || (!props.items && !props.rowProvider)) return 0;
