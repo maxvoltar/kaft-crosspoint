@@ -222,3 +222,46 @@ TEST(LibraryIndexFile, RejectsFolderRecordBeyondFolderBlob) {
   std::string path;
   EXPECT_FALSE(index.readPath(record, path));
 }
+
+namespace {
+
+std::vector<uint8_t> makeOrderedIndex() {
+  library::ClixHeader header{};
+  std::memcpy(header.magic, library::CLIX_MAGIC, sizeof(header.magic));
+  header.formatVersion = library::CLIX_FORMAT_VERSION;
+  header.foldVersion = library::CLIX_FOLD_VERSION;
+  header.bookCount = 3;
+  library::layoutSections(header, 0, 0);
+
+  std::vector<uint8_t> bytes(header.selfSize, 0);
+  std::memcpy(bytes.data(), &header, sizeof(header));
+  const uint16_t authorOrder[] = {2, 0, 1};
+  std::memcpy(bytes.data() + library::authorOrderOffset(header, 0), authorOrder, sizeof(authorOrder));
+  return bytes;
+}
+
+}  // namespace
+
+TEST(LibraryIndexFile, ReadsFromMemoryAfterOpen) {
+  HalMemory::psramAvailable = true;
+  Storage.setFile("/library.clx", makeOrderedIndex());
+  library::LibraryIndexFile index;
+  ASSERT_TRUE(index.open("/library.clx"));
+  Storage.clearFile();  // the card is not needed any more
+
+  EXPECT_EQ(index.ordinalForRow(library::SortOrder::AuthorAsc, 0), 2);
+  EXPECT_FALSE(index.ioFailed());
+  index.close();
+  EXPECT_EQ(index.ordinalForRow(library::SortOrder::AuthorAsc, 0), 0xFFFF);
+}
+
+TEST(LibraryIndexFile, ReadsFromTheCardWithoutPsram) {
+  HalMemory::psramAvailable = false;
+  Storage.setFile("/library.clx", makeOrderedIndex());
+  library::LibraryIndexFile index;
+  ASSERT_TRUE(index.open("/library.clx"));
+
+  EXPECT_EQ(index.ordinalForRow(library::SortOrder::AuthorAsc, 0), 2);
+  EXPECT_FALSE(index.ioFailed());
+  HalMemory::psramAvailable = true;
+}

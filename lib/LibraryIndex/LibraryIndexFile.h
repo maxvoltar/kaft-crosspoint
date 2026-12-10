@@ -2,11 +2,13 @@
 
 // Read side of the CLX1 index.
 //
-// Holds one open file handle and a few hundred bytes; nothing that scales with
-// the library stays resident. A page of rows is a handful of seeks, which is
-// what the fixed 128-byte record stride buys — record k is always at
+// open() copies the whole index into PSRAM while it stays open, so shelves and
+// search do not go to the card for every field. Without PSRAM, or when the
+// index does not fit, it holds one open file handle and a few hundred bytes,
+// and a page of rows is a handful of seeks: record k is always at
 // recordStart + 128k, so no offset table has to be loaded to find it.
 
+#include <HalMemory.h>
 #include <HalStorage.h>
 
 #include <cstdint>
@@ -90,11 +92,18 @@ class LibraryIndexFile {
   bool readPath(const ClixRecord& record, std::string& out);
 
  private:
+  // Several thousand books. A bigger index is read from the card.
+  static constexpr uint32_t MAX_CACHED_BYTES = 2 * 1024 * 1024;
+
   bool openImpl(const char* path, bool acceptStaleFold);
+  void loadIntoPsram();
   bool readAt(uint32_t offset, void* dst, size_t len);
   bool readBlobField(const ClixRecord& record, uint8_t field, std::string& out);
 
   HalFile file;
+  // The whole index file, from open() to close(). Null: read from the card.
+  HalMemory::PsramBuffer cache;
+  uint32_t cacheSize = 0;
   ClixHeader head{};
   bool opened = false;
   bool readFailed = false;

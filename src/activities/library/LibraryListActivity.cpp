@@ -204,6 +204,12 @@ void LibraryListActivity::onExit() {
   Activity::onExit();
 }
 
+// close() frees the in-memory index, which the render task may be reading.
+void LibraryListActivity::closeIndex() {
+  RenderLock lock(*this);
+  index.close();
+}
+
 bool LibraryListActivity::rebuildIndex() {
   library::BuildStats stats;
   const bool ok = library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0);
@@ -328,7 +334,7 @@ void LibraryListActivity::openSelectedBook() {
 // hold a file open at a time, and the reader is about to open files of its own.
 void LibraryListActivity::openBookByPath(const std::string& path) {
   app.clearTapFlash();
-  index.close();
+  closeIndex();
   onSelectBook(path);
 }
 
@@ -462,7 +468,7 @@ void LibraryListActivity::resetAfterRebuild() {
 
 void LibraryListActivity::promptRemoveRecentBook(const std::string& path, const std::string& title) {
   const bool reopenIndex = index.isOpen();
-  index.close();
+  closeIndex();
   auto confirmation =
       makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_REMOVE_FROM_RECENTS), title);
   if (!confirmation) {
@@ -508,7 +514,7 @@ void LibraryListActivity::promptDeleteBook(const int entry) {
 
 void LibraryListActivity::promptDeleteBookByPath(const std::string& path, const std::string& title) {
   // The dialog and the delete both want the card; reopen when we resume.
-  index.close();
+  closeIndex();
   auto confirmation =
       makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_ITEM_CONFIRM), title);
   if (!confirmation) {

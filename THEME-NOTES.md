@@ -143,6 +143,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   thumbs at the front cover's size (`makeShelfCovers`, before the index
   opens). Search, manual rebuild and the online icon are not on the Kaft
   Library; OPDS stays a row on Add books.
+  While the Library is open, the whole book index sits in PSRAM
+  (`LibraryIndexFile::loadIntoPsram`, about 300 bytes a book, up to 2 MB), so
+  Unread, Finished and search do not read the card field by field. It is
+  freed whenever the index closes: leaving the Library, and before every
+  rebuild, so changed books are never read from an old copy.
   For quick page turns and a quick return from a book, the stack keeps the
   gray copies of up to seven cover thumbs in PSRAM (about 220 KB each, also
   while reading) and draws each in one pass (`shelfCover` in

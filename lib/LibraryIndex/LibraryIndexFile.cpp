@@ -39,12 +39,31 @@ bool LibraryIndexFile::openImpl(const char* path, const bool acceptStaleFold) {
     file.close();
     return false;
   }
+  // A rebuild reads the old index once, front to back; not worth the copy.
+  // Loaded before `opened`, so no reader sees a half-loaded index.
+  if (!acceptStaleFold) loadIntoPsram();
   opened = true;
   return true;
 }
 
+void LibraryIndexFile::loadIntoPsram() {
+  const uint64_t size = head.selfSize;  // validated against the file size
+  if (size > MAX_CACHED_BYTES) return;
+  auto buffer = HalMemory::allocatePsram(static_cast<size_t>(size));
+  if (!buffer) return;
+  if (!file.seekSet(0) || file.read(buffer.get(), static_cast<size_t>(size)) != static_cast<int>(size)) {
+    LOG_ERR("LIBIDX", "cannot load the index into memory; reading from the card");
+    return;
+  }
+  cache = std::move(buffer);
+  cacheSize = static_cast<uint32_t>(size);
+  file.close();
+}
+
 void LibraryIndexFile::close() {
   if (file.isOpen()) file.close();
+  cache.reset();
+  cacheSize = 0;
   opened = false;
 }
 
@@ -53,6 +72,14 @@ bool LibraryIndexFile::readAt(const uint32_t offset, void* dst, const size_t len
   // Every offset handed to this function comes from the header, and the header
   // was validated against the real file size, so a short read means the card
   // changed under us rather than a bad computation.
+  if (cache) {
+    if (offset > cacheSize || len > cacheSize - offset) {
+      readFailed = true;
+      return false;
+    }
+    memcpy(dst, cache.get() + offset, len);
+    return true;
+  }
   if (!file.seekSet(offset) || file.read(dst, len) != static_cast<int>(len)) {
     readFailed = true;
     return false;
