@@ -61,9 +61,9 @@ const CoverLuts& coverLuts() {
 }
 
 #if CROSSPOINT_GRAY_UI_FULL_TONE
-// The shelf's covers, kept in PSRAM while the Library is open. A page turn
-// shows mostly the same books, and reading them from the card again is slow.
-// One byte per pixel, about 220 KB each; the shelf shows at most five.
+// The shelf's covers, kept in PSRAM for the next page turn or the next visit:
+// reading them from the card again is slow. One byte per pixel, about 220 KB
+// each, so 1.5 MB with every slot filled.
 struct ShelfCover {
   std::string path;
   uint8_t* gray = nullptr;  // 8-bit luminance, top row first
