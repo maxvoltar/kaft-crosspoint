@@ -177,6 +177,12 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - A gray frame the panel fails to draw is drawn again
   (`GfxRenderer::displayGrayFrame`). Without this the black-and-white
   fallback showed every gray as solid black over a half-finished refresh.
+- Scrolling full-screen lists (owner's call: only sheets that cover part of
+  the screen turn pages). A swipe scrolls as far as the finger moved, in whole
+  rows, at least one and at most a screenful (`UiListActivity::rowsForSwipe`,
+  turned on by overriding `swipeRows`); the grid moves by rows of covers. One
+  fast refresh per swipe. The side buttons move the highlight and the list
+  follows. So far: Unread, Finished and the chapter picker.
 - Book covers in lists (Figma 107:11622, "List Item" with a Cover): Unread
   and Finished rows show a 32 x 48 cover in place of the book icon, radius 4,
   a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px
@@ -203,13 +209,14 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Grid view (Figma 338:60307), chosen in Settings > Library ("Show books as":
   List or Grid, `CrossPointSettings::libraryView`, key `libraryView`): Unread
   and Finished as three columns of 2:3 covers, 16 px apart and from the edges,
-  title (bold) and author centred under each. As many rows as fit make a
-  page (two in portrait). `BaseTheme::hasBookGrid` / `bookGridPageSize` /
+  title (bold) and author centred under each. As many rows as fit show (two
+  in portrait), then the next row cut off at the bottom.
+  `BaseTheme::hasBookGrid` / `bookGridPageSize` /
   `bookGridCell` / `bookGridThumbHeight` / `drawBookGridCell` in
   `KaftLibrary.cpp`; covers through the same `kaftBookCover` and the same
   lazy thumbs as the list, at the grid's size. The activity keeps the list
   machinery (selection, taps, long press for the book sheet, swipes) and
-  `LibraryListActivity::alignGridPage` keeps the viewport on whole pages.
+  `LibraryListActivity::alignGridRow` keeps a whole row at the top.
   No swipe-to-delete in the grid. Button focus shows the list's plate around
   the cell (not in the design).
 - Library header (other themes' segmented header):

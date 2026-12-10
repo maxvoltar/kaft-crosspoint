@@ -24,9 +24,9 @@ bool prepareThemedRowList(const GfxRenderer& renderer, fui::ListProps& props) {
 // topIndex, one hit rect per fully drawn row (plus the revealed delete cell),
 // viewport feedback to props.nav, scroll indicator. A section heading becomes a
 // band above its row; a clipped trailing row is opt-in (options.partialRow).
-void drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const fui::ListProps& props,
+int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const fui::ListProps& props,
                        const ThemedRowOptions& options) {
-  if (props.count == 0 || (!props.items && !props.rowProvider)) return;
+  if (props.count == 0 || (!props.items && !props.rowProvider)) return 0;
   auto& frame = screen.frame();
   const fui::Rect area = screen.body();
   const int revealWidth = GUI.rowListRevealWidth(renderer);
@@ -114,4 +114,5 @@ void drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer,
     props.nav->onListRendered(top, drawn, selectedDrawn);
     if (drawn > 0) props.nav->drawnCount = props.count;
   }
+  return drawn > 0 ? (y - area.y) / drawn : 0;
 }

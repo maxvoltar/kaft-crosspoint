@@ -999,14 +999,23 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   const Rect gridArea(body.x, body.y, body.width, body.height);
   const int perPage = themed && gridView() ? GUI.bookGridPageSize(renderer, gridArea) : 0;
   const bool grid = perPage > 0;
+  // Cells in the first row of the theme's grid.
+  int columns = 0;
+  if (grid) {
+    const int rowY = GUI.bookGridCell(renderer, gridArea, 0).y;
+    for (columns = 1; columns < perPage && GUI.bookGridCell(renderer, gridArea, columns).y == rowY; ++columns) {
+    }
+    gridRowPitch = GUI.bookGridCell(renderer, gridArea, columns).y - rowY;
+  }
+  gridColumns = columns;
   // The fixed-height estimate the viewport plans with: one page of the grid.
   if (grid) props.rowHeight = static_cast<int16_t>(std::max(1, body.height / perPage));
   const int previousTop = nav.top;
   syncTabListViewport(screen, props);
-  if (grid) alignGridPage(props, perPage, previousTop);
+  if (grid) alignGridRow(props, perPage, columns, previousTop);
 
-  // Keep one extra entry in the reusable window for a clipped trailing row.
-  const size_t cap = grid ? static_cast<size_t>(perPage)
+  // Keep room in the reusable window for a clipped trailing row.
+  const size_t cap = grid ? static_cast<size_t>(perPage + columns)
                           : static_cast<size_t>(nav.visibleRows > 0 ? nav.visibleRows : 1) + 1;
   if (winTitles.size() < cap) winTitles.resize(cap);
   if (winAuthors.size() < cap) winAuthors.resize(cap);
@@ -1135,29 +1144,43 @@ bool LibraryListActivity::gridView() const {
   return listCovers() && SETTINGS.libraryView == CrossPointSettings::LIBRARY_VIEW_GRID && GUI.hasBookGrid();
 }
 
-// Button moves follow the selection to its page. A swipe moves the viewport by
-// the drawn page, which the list clamps short at the end (count - page) and
-// which is short on the last page, so it rounds to the page in the direction
-// it moved.
-void LibraryListActivity::alignGridPage(fui::ListProps& props, const int perPage, const int previousTop) {
+int LibraryListActivity::swipeRows(const int travel) {
+  const int columns = gridColumns.load();
+  const int pitch = gridRowPitch.load();
+  if (columns > 0 && pitch > 0) {
+    // Rounded up: the last row of the library may be a short one.
+    const int pageRows = std::max(1, (activeNav().inputPageRows() + columns - 1) / columns);
+    return std::clamp((travel + pitch / 2) / pitch, 1, pageRows) * columns;
+  }
+  return kaftShelves() ? rowsForSwipe(travel) : UiTabListActivity::swipeRows(travel);
+}
+
+// Button moves pull the viewport just far enough to show the selected row. A
+// swipe moves it by books, which the list clamps short at the end
+// (count - page), so it rounds to a row in the direction it moved.
+void LibraryListActivity::alignGridRow(fui::ListProps& props, const int perPage, const int columns,
+                                       const int previousTop) {
   auto& n = activeNav();
   const int count = listCount();
-  const int lastPage = count > 0 ? (count - 1) / perPage * perPage : 0;
-  int top = props.topIndex;
+  const int pageRows = std::max(1, perPage / columns);
+  const int lastTopRow = std::max(0, (count + columns - 1) / columns - pageRows);
+  int row;
   if (n.followPending && props.selectedIndex >= 0) {
-    top = props.selectedIndex / perPage * perPage;
-  } else if (top > previousTop) {
-    top = (top + perPage - 1) / perPage * perPage;
+    const int selectedRow = props.selectedIndex / columns;
+    row = std::clamp(previousTop / columns, std::max(0, selectedRow - pageRows + 1), selectedRow);
+  } else if (props.topIndex > previousTop) {
+    row = (props.topIndex + columns - 1) / columns;
   } else {
-    top = top / perPage * perPage;
+    row = props.topIndex / columns;
   }
-  top = std::clamp(top, 0, lastPage);
+  const int top = std::clamp(row, 0, lastTopRow) * columns;
   n.top = top;
   props.topIndex = static_cast<uint16_t>(top);
 }
 
-// The grid's page: one theme cell per book, each a tap / long-press target
-// like a list row. Reports the page back to the nav, as the list does.
+// The visible grid: one theme cell per book, each a tap / long-press target
+// like a list row, then the next row cut off at the bottom to show there is
+// more. Reports the full cells back to the nav, as the list does.
 void LibraryListActivity::drawGrid(UiScreen& screen, const fui::ListProps& props, const fui::Rect& body) {
   auto& frame = screen.frame();
   const Rect area(body.x, body.y, body.width, body.height);
@@ -1168,16 +1191,28 @@ void LibraryListActivity::drawGrid(UiScreen& screen, const fui::ListProps& props
     const fui::ListItem& item = props.items[i];
     const int index = props.itemsWindowFirst + i;
     const Rect cell = GUI.bookGridCell(renderer, area, index - top);
-    if (cell.y + cell.height > area.y + area.height) break;
+    const int bottom = area.y + area.height;
+    if (cell.y >= bottom) break;
+    const bool partial = cell.y + cell.height > bottom;
     BaseTheme::ListRowSpec spec;
     spec.title = item.label;
     spec.description = item.subtitle;
     spec.cover = rowCover(index, spec.coverPath);
-    const bool selected = props.selectedIndex == index;
+    const bool selected = !partial && props.selectedIndex == index;
     selectedDrawn = selectedDrawn || selected;
     fui::State state = selected ? fui::StateSelected : fui::StateNormal;
     const fui::Rect hit{static_cast<int16_t>(cell.x), static_cast<int16_t>(cell.y), static_cast<int16_t>(cell.width),
-                        static_cast<int16_t>(cell.height)};
+                        static_cast<int16_t>(std::min(cell.height, bottom - cell.y))};
+    if (partial) {
+      // The cut-off row is never highlighted, and takes taps only when enough of it shows.
+      if (hit.height >= UITheme::touchHeight(0))
+        frame.hit(hit, props.action, item.actionValue, fui::InputTouch, state);
+      const fui::Rect previousClip = frame.target().clipRect();
+      frame.target().setClipRect(body);
+      GUI.drawBookGridCell(renderer, cell, spec, false);
+      frame.target().setClipRect(previousClip);
+      continue;
+    }
     frame.hit(hit, props.action, item.actionValue, props.inputMask, state);
     state = frame.stateFor(props.action, item.actionValue, state);
     const bool highlight = fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||

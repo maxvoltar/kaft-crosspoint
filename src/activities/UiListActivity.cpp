@@ -180,10 +180,12 @@ void UiListActivity::loop() {
 
   // Swipes scroll the viewport; the selection stays put (it may scroll
   // off-screen) and button navigation pulls the view back to it.
-  const auto swipe = mappedInput.wasSwipe();
+  int travel = 0;
+  const auto swipe = mappedInput.wasSwipe(nullptr, nullptr, &travel);
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
     auto& n = activeNav();
-    const int delta = swipe == MappedInputManager::SwipeDir::Up ? n.inputPageRows() : -n.inputPageRows();
+    const int rows = swipeRows(travel);
+    const int delta = swipe == MappedInputManager::SwipeDir::Up ? rows : -rows;
     LOG_DBG("LIST", "%s swipe delta=%d count=%d", name.c_str(), delta, listCount());
     n.requestScroll(delta);
     requestUpdate();
@@ -191,6 +193,15 @@ void UiListActivity::loop() {
   }
 
   navigateButtons();
+}
+
+int UiListActivity::rowsForSwipe(const int travel) {
+  const int pageRows = std::max(1, activeNav().inputPageRows());
+  // Rows can differ in height; the page's average is close enough.
+  int pitch = rowPitch_.load();
+  if (pitch <= 0) pitch = listHeight_.load() / pageRows;
+  if (pitch <= 0) return pageRows;
+  return std::clamp((travel + pitch / 2) / pitch, 1, pageRows);
 }
 
 void UiListActivity::navigateButtons() {
@@ -222,6 +233,8 @@ void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, c
   const int prevTop = n.top;
   const bool trusted = n.trusts(listCount());
   const int drawn = n.drawnRows;
+  listHeight_ = screen.body().height;
+  rowPitch_ = 0;
 
   screen.syncListViewport(n, props, listCount(), selectionOffset);
 
@@ -268,7 +281,11 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, con
   options.lastDivider = lastRowDivider();
   options.subtitleLines = rowSubtitleLines();
   options.partialRow = themedPartialRow();
-  drawThemedRowList(screen, renderer, props, options);
+  drawThemedRows(screen, props, options);
+}
+
+void UiListActivity::drawThemedRows(UiScreen& screen, const fui::ListProps& props, const ThemedRowOptions& options) {
+  rowPitch_ = drawThemedRowList(screen, renderer, props, options);
 }
 
 void UiListActivity::bindRowPager(RowPages& pages, const fui::ActionId action) {

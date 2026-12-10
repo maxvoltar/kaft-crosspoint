@@ -54,6 +54,8 @@ class LibraryListActivity final : public UiTabListActivity {
   BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const override;
   uint8_t rowSubtitleLines() const override { return 1; }
   bool themedPartialRow() const override { return true; }
+  // Kaft shelves follow the finger; the grid moves by whole rows of covers.
+  int swipeRows(int travel) override;
 #if FREEINK_CAP_TOUCH
   bool canSwipeDelete(int index) const override {
     return !groupsCollapsed && !gridView() && index >= 0 && index < listCount();
@@ -211,8 +213,11 @@ class LibraryListActivity final : public UiTabListActivity {
   bool listCovers() const;
   // Grid view (Settings > Library): Unread and Finished as pages of covers.
   bool gridView() const;
-  // Pages, not scrolling: the viewport starts on a whole page of the grid.
-  void alignGridPage(freeink::ui::ListProps& props, int perPage, int previousTop);
+  // The grid scrolls by rows: the viewport starts on the first book of a row.
+  void alignGridRow(freeink::ui::ListProps& props, int perPage, int columns, int previousTop);
+  // Books across the grid and the distance between its rows, at the last build.
+  std::atomic<int> gridColumns{0};  // 0: not the grid
+  std::atomic<int> gridRowPitch{0};
   void drawGrid(UiScreen& screen, const freeink::ui::ListProps& props, const freeink::ui::Rect& area);
   void makeNextListCover();
   struct WinCover {

@@ -20,6 +20,7 @@
 // Screens that are not a single list (sliders, tab layouts, state machines)
 // should NOT derive from this — they use UiAppHost directly.
 class RowPages;
+struct ThemedRowOptions;
 
 class UiListActivity : public Activity, protected UiAppHost {
  public:
@@ -71,6 +72,11 @@ class UiListActivity : public Activity, protected UiAppHost {
   // The button-navigation tail of loop(): press steps the selection, hold
   // jumps by page. UiTabListActivity replaces it with the ring walk.
   virtual void navigateButtons();
+  // Rows a vertical swipe of `travel` pixels scrolls. Default: a page. A
+  // full-screen list returns rowsForSwipe(travel) so it follows the finger.
+  virtual int swipeRows(int travel) { return activeNav().inputPageRows(); }
+  // Whole rows covered by `travel`, at least one and at most a page.
+  int rowsForSwipe(int travel);
   // First hook in loop(); return true when the pass is consumed (popups, extra
   // buttons, gestures). Runs before the base button handling.
   virtual bool handleCustomInput() { return false; }
@@ -101,6 +107,8 @@ class UiListActivity : public Activity, protected UiAppHost {
   virtual bool themedPartialRow() const { return false; }
   bool prepareThemedRows(freeink::ui::ListProps& props);
   void drawRows(UiScreen& screen, const freeink::ui::ListProps& props, bool themed);
+  // drawThemedRowList with the screen's own options; remembers the row height for swipes.
+  void drawThemedRows(UiScreen& screen, const freeink::ui::ListProps& props, const ThemedRowOptions& options);
   // Call in onEnter for a screen paged with RowPages: a tap on the pager's ends (`action`, value
   // -1/+1) turns the page under the render lock and starts the selection on the new page.
   void bindRowPager(RowPages& pages, freeink::ui::ActionId action);
@@ -144,6 +152,9 @@ class UiListActivity : public Activity, protected UiAppHost {
 #endif
 
   const bool wantsTouchLongPress;
+  // Height of the list band and of one drawn row at the last build (render task writes).
+  std::atomic<int> listHeight_{0};
+  std::atomic<int> rowPitch_{0};  // 0: not measured (the SDK list)
  private:
   RowPages* rowPager_ = nullptr;
   static void onRowPagerEvent(const freeink::ui::ActionEvent& event, void* user);

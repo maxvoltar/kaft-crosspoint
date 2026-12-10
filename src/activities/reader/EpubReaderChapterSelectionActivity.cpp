@@ -196,7 +196,7 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   options.subtitleLines = rowSubtitleLines();
   options.partialRow = themedPartialRow();
   options.valueMedium = [this](const int index) { return index == currentTocIndex; };
-  drawThemedRowList(screen, renderer, props, options);
+  drawThemedRows(screen, props, options);
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {

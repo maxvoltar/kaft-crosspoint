@@ -25,7 +25,7 @@ control does not help someone read, it should not be there.**
   a swipe down; there is no Cancel row. The selection cursor stays hidden
   until a button is pressed.
 - **Sheets turn pages, full screens scroll.** A sheet that covers only part of
-  the screen never scrolls. A reader menu sheet is at most 60% of the screen
+  the screen turns pages instead of scrolling. A reader menu sheet is at most 60% of the screen
   height in portrait and 80% in landscape; rows that don't fit go to the next
   page with the bottom pager, spread evenly over the fewest pages. A list that
   fills the screen from top to bottom (chapters, the Unread and Finished

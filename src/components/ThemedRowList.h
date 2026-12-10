@@ -28,5 +28,6 @@ bool prepareThemedRowList(const GfxRenderer& renderer, freeink::ui::ListProps& p
 // Draws the visible themed rows of `props` (call only after
 // prepareThemedRowList() returned true), with one hit rect per fully drawn row, the selection
 // highlight, the viewport feedback to props.nav and the scroll indicator.
-void drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const freeink::ui::ListProps& props,
+// Returns the average height of the fully drawn rows (0 when none).
+int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const freeink::ui::ListProps& props,
                        const ThemedRowOptions& options);
