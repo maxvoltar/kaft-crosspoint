@@ -2368,14 +2368,52 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   };
 
 #if CROSSPOINT_GRAY_UI
-  // Theme branch experiment: a text page goes out as one gray frame, as the
-  // menus do, so its edges and the status bar get the UI's gray levels
-  // instead of the B/W base plus overlay below.
-  if (needsTextGrayscale && !page->hasImages() && renderer.beginGrayFrame()) {
+  // A page goes out as one gray frame, as the menus do, so its edges and the
+  // status bar get the UI's gray levels instead of the B/W base plus overlay
+  // below. Images add their two grayscale planes to the same frame. In night
+  // mode pages with images keep the overlay path.
+  const size_t imagePlaneBytes =
+      static_cast<size_t>(renderer.getDisplayWidthBytes()) * static_cast<size_t>(renderer.getDisplayHeight());
+  bool grayPage = needsTextGrayscale && (!page->hasImages() || !display.isInverted());
+  if (grayPage && pageHasImages) {
+#ifdef BOARD_HAS_PSRAM
+    if (!grayPlanes || grayPlaneCapacity < imagePlaneBytes) {
+      grayPlanes.reset();
+      grayPlaneCapacity = 0;
+      grayPlanes = HalMemory::allocatePsram(2 * imagePlaneBytes);
+      if (grayPlanes) grayPlaneCapacity = imagePlaneBytes;
+    }
+    grayPage = static_cast<bool>(grayPlanes);
+#else
+    grayPage = false;
+#endif
+  }
+  if (grayPage && renderer.beginGrayFrame()) {
     pageShownWithGrays = true;  // the stored B/W page lacks the grays: redraw after overlays
+    if (pageHasImagesNeedingDecode && !sheetOpen) {
+      page->renderWithImagePlaceholders(renderer, fontId, orientedMarginLeft, orientedMarginTop);
+      renderStatusBar();
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      renderer.clearScreen();
+    }
     drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
     page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
     renderStatusBar();
+#ifdef BOARD_HAS_PSRAM
+    if (pageHasImages) {
+      uint8_t* const lsb = grayPlanes.get();
+      uint8_t* const msb = lsb + imagePlaneBytes;
+      for (const bool lsbPlane : {true, false}) {
+        renderer.setRenderMode(lsbPlane ? GfxRenderer::GRAYSCALE_LSB : GfxRenderer::GRAYSCALE_MSB);
+        renderer.beginStripTarget(lsbPlane ? lsb : msb, 0, renderer.getDisplayHeight());
+        renderer.clearScreen(0x00);
+        page->renderImages(renderer, fontId, orientedMarginLeft, orientedMarginTop);
+        renderer.endStripTarget();
+      }
+      renderer.setRenderMode(GfxRenderer::BW);
+      renderer.recordGrayPlanes(lsb, msb);
+    }
+#endif
     // A menu sheet is open: renderBook() paints it over this page and pushes
     // the one frame, so the bare page is never shown. endGrayFrame keeps the
     // recorded levels for the sheet's own gray frame to build on.
@@ -2383,7 +2421,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
       ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
     }
     renderer.endGrayFrame();
-    LOG_DBG("ERS", "Page render (gray frame): total=%lums", millis() - t0);
+    LOG_DBG("ERS", "Page render (gray frame): images=%d total=%lums", pageHasImages ? 1 : 0, millis() - t0);
     return;
   }
 #endif

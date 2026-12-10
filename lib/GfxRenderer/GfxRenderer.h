@@ -618,6 +618,9 @@ class GfxRenderer {
   // The recorded levels still describe the framebuffer (see grayInkCurrent_): a gray frame begun
   // now keeps them, so a strip painted over the screen leaves the rest of it as it is.
   bool grayLevelsCurrent() const { return grayInkCurrent_; }
+  // Gray frames only: record a page's two grayscale planes (panel layout, a set
+  // bit in either marks a gray pixel) at the two levels a book page uses.
+  void recordGrayPlanes(const uint8_t* lsb, const uint8_t* msb) const;
   // Show a still picture in the panel's 16 levels, placed as drawBitmap()
   // places it, in one clean frame of the panel's own table (smooth levels; a
   // still does not mind that they pass through black). The levels come from

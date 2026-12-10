@@ -21,9 +21,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   An old settings file with a `uiTheme` key loads fine: the key is ignored and
   dropped on the next save.
 - `platformio.simulator.ini` holds the desktop preview setup.
-- Experiment: book pages with text smoothing on and no images are drawn as one
-  gray frame, as the menus are (`renderContents` in
+- Experiment: book pages with text smoothing on are drawn as one gray frame,
+  as the menus are (`renderContents` in
   `src/activities/reader/EpubReaderActivity.cpp`). Delete that one block to undo.
+  A picture's two gray planes are added to the same frame
+  (`GfxRenderer::recordGrayPlanes`), so a picture page takes one refresh. In
+  night mode, pages with pictures still use the black and white base plus gray
+  overlay.
 - UI font size, 75–125% (Settings > Display > UI font size):
   `uiFontScale` in `src/CrossPointSettings.h`, applied in
   `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPointSize`).
@@ -354,7 +358,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   on the sheets are Allo Medium 15 px in the secondary gray
   (`UI_VALUE_FONT_ID`), the same as Settings rows; labels stay SemiBold.
   With a sheet open, a live re-layout pushes page and sheet in one refresh
-  (text pages; pages with images still show the page first).
+  (with text smoothing off, or pictures in night mode, the page shows first).
   Go to % is a sheet with a slider; Chapters is a full screen whose X closes
   the menu and returns to the book. Its entry holding the current page (the
   same `currentTocIndex` as the Navigation row) shows "You are here" in the

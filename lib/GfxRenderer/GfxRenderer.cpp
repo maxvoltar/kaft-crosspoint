@@ -717,6 +717,25 @@ uint8_t GfxRenderer::grayUnder(const int px, const int py) const {
   return (frameBuffer[py * panelWidthBytes + (px >> 3)] & (0x80 >> (px & 7))) ? 0 : 15;
 }
 
+void GfxRenderer::recordGrayPlanes(const uint8_t* lsb, const uint8_t* msb) const {
+  if (!grayFrameActive_ || _stripActive || !lsb || !msb) return;
+  for (int py = 0; py < panelHeight; ++py) {
+    const size_t row = static_cast<size_t>(py) * panelWidthBytes;
+    uint8_t* ink = grayInk_ + static_cast<size_t>(py) * panelWidth;
+    for (int i = 0; i < panelWidthBytes; ++i) {
+      const uint8_t l = lsb[row + i];
+      const uint8_t m = msb[row + i];
+      if ((l | m) == 0) continue;
+      for (int bit = 0; bit < 8; ++bit) {
+        const uint8_t mask = 0x80 >> bit;
+        if (((l | m) & mask) == 0) continue;
+        // The same choice the overlay pass makes: MSB alone is the light gray.
+        ink[i * 8 + bit] = (m & mask) && !(l & mask) ? GRAY_EDGE_LIGHT_INK : GRAY_EDGE_DARK_INK;
+      }
+    }
+  }
+}
+
 void GfxRenderer::grayBlend(const int x, const int y, const int target, const int coverage) const {
   if (coverage <= 0 || x < clipLeft_ || y < clipTop_ || x >= clipRight_ || y >= clipBottom_) return;
   int px, py;
