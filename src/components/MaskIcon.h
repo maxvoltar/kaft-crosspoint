@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "KaftShade.h"
+
 class GfxRenderer;
 
 // Draws a 1-bit mask (srcW x srcH, row-major, MSB first) scaled to w x h
@@ -20,11 +22,11 @@ struct MaskArt {
   const uint8_t* dark = nullptr;
 };
 
-// Panel gray levels of the secondary layers: Kaft's shades 2 and 3 (Figma
-// icon/tertiary and icon/secondary; KaftShade). The same fraction of the way
-// from the icon's colour to its plate, so they also work as paper ink on black.
-constexpr int MASK_SECONDARY_LEVEL = 5;
-constexpr int MASK_DARK_LEVEL = 10;
+// Panel gray levels of the secondary layers: Figma icon/tertiary and
+// icon/secondary. The same fraction of the way from the icon's colour to its
+// plate, so they also work as paper ink on black.
+constexpr int MASK_SECONDARY_LEVEL = KaftShade::TERTIARY;
+constexpr int MASK_DARK_LEVEL = KaftShade::SECONDARY;
 
 // Draws the gray layers, then the ink over them. `black` false is paper ink (on a
 // dark plate).

@@ -41,9 +41,9 @@ constexpr int HEADER_BAR = 67;  // 50
 constexpr int HEADER_STRIP = HEADER_BAR - BaseTheme::HEADER_STATUS_TOP;
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
-constexpr int SLASH_LEVEL = KaftShade::LIGHT;  // text/tertiary
-constexpr int TRACK_LEVEL = KaftShade::LIGHT;  // surface/placeholder
-constexpr int FILL_LEVEL = KaftShade::INK;     // fill/strong
+constexpr int SLASH_LEVEL = KaftShade::TERTIARY;  // text/tertiary
+constexpr int TRACK_LEVEL = KaftShade::TRACK;  // fill/track
+constexpr int FILL_LEVEL = KaftShade::STRONG;    // fill/strong
 
 // Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }

@@ -30,8 +30,10 @@ header band, including the reader menu sheet (`ReaderToolbarUi.cpp`).
 
 ## Four tones
 
-Kaft uses four shades on every device (`KaftShade` in `KaftTheme.h`: 0, 5, 10,
-15), so each Kaft gray is a tone the X4 Pro can show.
+Kaft's grays are named tokens (`KaftShade` in `src/components/KaftShade.h`).
+Each token has a 16-gray value for the Plus and a four-tone value (0, 5, 10,
+15) for the X4 Pro, picked at build time by `CROSSPOINT_GRAY_UI_4TONE`, so each
+Kaft gray is a tone the X4 Pro can show.
 
 - **Kaft screens** are drawn as gray frames, then converted to the panel's four
   tones in `GfxRenderer::displayGray4Frame`. It uses the panel's Direct gray

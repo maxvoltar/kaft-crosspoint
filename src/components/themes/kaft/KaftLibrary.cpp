@@ -34,10 +34,10 @@ constexpr int GAP = 16;       // cover to bar, bar to text
 constexpr int BAR_H = 8;      // thick progress bar
 constexpr int TEXT_W = 278;   // text block width
 constexpr int TEXT_GAP = 4;
-constexpr int GRAY_TEXT_LEVEL = KaftShade::DARK;  // text/secondary, the list rows' value gray
+constexpr int GRAY_TEXT_LEVEL = KaftShade::SECONDARY;  // text/secondary, the list rows' value gray
 constexpr int COVER_RADIUS = 8;
-constexpr int BAR_TRACK_LEVEL = KaftShade::LIGHT;  // surface/placeholder
-constexpr int BAR_FILL_LEVEL = KaftShade::INK;     // fill/strong
+constexpr int BAR_TRACK_LEVEL = KaftShade::TRACK;  // fill/track
+constexpr int BAR_FILL_LEVEL = KaftShade::STRONG;    // fill/strong
 // Cover art reads darker on the panel than on screen: a tone curve
 // (level^1.5, 0 white .. 15 black) lifts the mid-tones and keeps black and
 // paper. Neighbours then fade toward paper as in Figma ("Faded 1" 25%,

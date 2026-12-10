@@ -29,9 +29,9 @@ constexpr int PAD = 16;
 constexpr int ROW_H = 56;
 constexpr int SUB_ROW = 40;  // sub-header first line; the header is this + 8 padding + 1 border
 constexpr int PLATE_RADIUS = 8;
-constexpr int SECONDARY_LEVEL = KaftShade::DARK;  // text/secondary
-constexpr int DIVIDER_LEVEL = KaftShade::LIGHT;   // border/subtle
-constexpr int DISABLED_LEVEL = KaftShade::LIGHT;  // text/tertiary
+constexpr int SECONDARY_LEVEL = KaftShade::SECONDARY;  // text/secondary
+constexpr int DIVIDER_LEVEL = KaftShade::DIVIDER;   // border/subtle
+constexpr int DISABLED_LEVEL = KaftShade::TERTIARY;  // text/tertiary
 constexpr int SLIDER_PAD_X = 16;  // Figma 255:41841 / 261:54866: 16 left and right, 12 above and below
 constexpr int SLIDER_PAD_Y = 12;
 constexpr int SLIDER_H = 65;      // 12 + 40 + 12, then the 1 px divider
@@ -319,7 +319,7 @@ void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, cons
   const int body = rc.height - (divider ? line : 0);
   const Rect text(rc.x, rc.y, rc.width, body);
   const int lead = child ? kaftReaderPx(r, LEAD) : 0;
-  if (child) icon(r, icon_k_child, Rect(rc.x + pad, rc.y, kaftReaderPx(r, 24), body), KaftShade::LIGHT);
+  if (child) icon(r, icon_k_child, Rect(rc.x + pad, rc.y, kaftReaderPx(r, 24), body), KaftShade::TERTIARY);
   const int labelX = rc.x + pad + lead;
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
   if (value && *value) {
@@ -376,7 +376,7 @@ void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label
   const int pad = kaftReaderPx(r, PAD);
   const Rect first(rc.x, rc.y + pad, rc.width, kaftReaderPx(r, DETAIL_FIRST_LINE));
   const int labelX = rc.x + pad + (child ? kaftReaderPx(r, LEAD) : 0);
-  if (child) icon(r, icon_k_child, Rect(rc.x + pad, first.y, kaftReaderPx(r, 24), first.height), KaftShade::LIGHT);
+  if (child) icon(r, icon_k_child, Rect(rc.x + pad, first.y, kaftReaderPx(r, 24), first.height), KaftShade::TERTIARY);
   centredY(r, LABEL_FONT, first, labelX, label, 0, BOLD);
   if (toggle) {
     kaftReaderToggle(r, kaftReaderToggleRect(r, first), on);

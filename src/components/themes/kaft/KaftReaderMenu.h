@@ -2,8 +2,8 @@
 
 // Kaft reader menu pieces, from the Figma reader menu frames (342x608 design
 // px). They draw with GfxRenderer and take logical rects; ReaderToolbarUi lays
-// them out and registers the touch targets. Grays are Kaft's four shades
-// (KaftShade in KaftTheme.h).
+// them out and registers the touch targets. Grays are Kaft's gray tokens
+// (KaftShade in src/components/KaftShade.h).
 
 #include "components/MaskIcon.h"
 #include "components/themes/BaseTheme.h"

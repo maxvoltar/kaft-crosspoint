@@ -12,7 +12,7 @@
 
 namespace statusline {
 namespace {
-// #5c5b59, the list's secondary text gray (KaftList VALUE_LEVEL).
+// #5c5b59, text/secondary: the same level on both panels.
 constexpr int WORKING_LEVEL = 10;
 
 char message[64];

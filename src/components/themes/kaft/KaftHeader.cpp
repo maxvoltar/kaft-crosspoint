@@ -24,8 +24,8 @@ namespace {
 constexpr int TITLE_FONT = UI_12_FONT_ID;
 constexpr int PILL_FONT = UI_10_FONT_ID;  // Medium 14 as bold, like the status bar
 constexpr auto BOLD = EpdFontFamily::BOLD;
-constexpr int DIVIDER_LEVEL = KaftShade::LIGHT;  // border/subtle
-constexpr int VALUE_LEVEL = KaftShade::DARK;     // text/secondary
+constexpr int DIVIDER_LEVEL = KaftShade::DIVIDER;  // border/subtle
+constexpr int VALUE_LEVEL = KaftShade::SECONDARY;  // text/secondary
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 constexpr int CONTENT = 40;  // design px

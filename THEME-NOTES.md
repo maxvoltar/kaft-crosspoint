@@ -192,7 +192,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px
   and the row is 76 + divider (title and one author line; the same height
   without an author). Placeholders
-  (surface/placeholder, `KaftShade::LIGHT`): a clock while the thumb is still being made, a picture when the
+  (surface/placeholder, `KaftShade::PLACEHOLDER`): a clock while the thumb is still being made, a picture when the
   book has no usable cover. `BaseTheme::ListRowSpec::cover` / `coverPath`
   carry it, `UiListActivity::rowCover` supplies it, `drawListCover` in
   `KaftList.cpp` draws it. Thumbs are `thumb_<px>.bmp` in the book's cache
@@ -644,10 +644,13 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   4 Plus 1.5 at 297 PPI, X4 Pro 1.1 at 219 PPI). Kaft sizes are logical units
   at the 4 Plus's scale: `designToLogical()` is design px x 4/3 on every
   board (`KAFT_REFERENCE_UI_SCALE` in `src/components/MaskIcon.h`).
-- Four grays on every board: Kaft's UI colours are Figma's "4 shades"
-  collection (the UI tokens alias it), as levels 0, 5, 10, 15 (`KaftShade` in
-  `src/components/themes/kaft/KaftTheme.h`). The 4 Plus shows them as four of
-  its sixteen levels. Night frames in Figma set "4 shades" to its warm Dark mode.
+- Gray tokens per panel: Kaft's UI colours are named tokens (`KaftShade` in
+  `src/components/KaftShade.h`, after Figma's UI tokens). On a 16-gray panel
+  each token has the design's finer level (placeholder 1, divider 3, track 4,
+  tertiary 6, secondary 10, strong 13); on a four-tone panel the nearest of
+  Figma's "4 shades" (0, 5, 10, 15). `CROSSPOINT_GRAY_UI_4TONE` (in
+  `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Night frames in
+  Figma set "4 shades" to its warm Dark mode.
 - Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
   (text edges included) goes to the nearest tone, flat, shown with the panel's
   Direct gray waveform in one pass (`displayGray4Frame` in

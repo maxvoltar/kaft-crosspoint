@@ -29,6 +29,17 @@
 #define CROSSPOINT_GRAY_UI_FULL_TONE 0
 #endif
 
+// The panel shows four tones (white, light, dark, black), not 16 levels:
+// gray frames are rounded to them (displayGray4Frame) and Kaft's shades use
+// their four-tone values.
+#ifndef CROSSPOINT_GRAY_UI_4TONE
+#if CROSSPOINT_GRAY_UI && FREEINK_DEVICE_X4PRO
+#define CROSSPOINT_GRAY_UI_4TONE 1
+#else
+#define CROSSPOINT_GRAY_UI_4TONE 0
+#endif
+#endif
+
 // Hi-res UI icons: a board with a UI scale draws an icon from artwork made at
 // twice its drawn size instead of enlarging the 1x icon. Compiled only for
 // the boards that ship that artwork (src/components/icons/hiResIcons.h): the

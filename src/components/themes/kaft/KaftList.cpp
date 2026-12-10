@@ -20,8 +20,8 @@
 namespace {
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
-constexpr int VALUE_LEVEL = KaftShade::DARK;     // text/secondary
-constexpr int DIVIDER_LEVEL = KaftShade::LIGHT;  // border/subtle
+constexpr int VALUE_LEVEL = KaftShade::SECONDARY;     // text/secondary
+constexpr int DIVIDER_LEVEL = KaftShade::DIVIDER;  // border/subtle
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 constexpr int ROW = 56;       // single-line row, without its divider
@@ -37,7 +37,7 @@ constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "Lis
 constexpr int COVER_H = 48;
 constexpr int COVER_RADIUS = 4;
 constexpr int COVER_ICON = 18;    // placeholder icon
-constexpr int COVER_LEVEL = KaftShade::LIGHT;  // surface/placeholder
+constexpr int COVER_LEVEL = KaftShade::PLACEHOLDER;  // surface/placeholder
 
 const MaskArt* iconArt(const UIIcon icon) {
   switch (icon) {

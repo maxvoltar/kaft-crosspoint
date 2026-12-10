@@ -155,10 +155,11 @@ class GfxRenderer {
   // GRAY_FOLLOWS_FB means the pixel is whatever the framebuffer says; any
   // other value is its ink, 0 = white .. 15 = black.
   static constexpr uint8_t GRAY_FOLLOWS_FB = 0xFF;
-  // Flat levels for the two dither colors in full-tone gray frames: Kaft's
-  // light and dark shades (Figma shades 2 and 3).
-  static constexpr uint8_t GRAY_LIGHT_INK = 5;
-  static constexpr uint8_t GRAY_DARK_INK = 10;
+  // Flat levels for the two dither colors in full-tone gray frames: about
+  // their ink shares (1 in 4, 1 in 2) on 16 levels, or the light and dark
+  // tones on a four-tone panel.
+  static constexpr uint8_t GRAY_LIGHT_INK = CROSSPOINT_GRAY_UI_4TONE ? 5 : 4;
+  static constexpr uint8_t GRAY_DARK_INK = CROSSPOINT_GRAY_UI_4TONE ? 10 : 8;
   // The two edge levels shown without CROSSPOINT_GRAY_UI_FULL_TONE. On the
   // Metalio E-Ink4-Plus the display maps these inks to the waveform levels its
   // overlay grayscale uses for a book page's light and dark gray.
