@@ -38,6 +38,7 @@ constexpr int COVER_H = 48;
 constexpr int COVER_RADIUS = 4;
 constexpr int COVER_ICON = 18;    // placeholder icon
 constexpr int COVER_LEVEL = KaftShade::PLACEHOLDER;  // surface/placeholder
+constexpr int ON_PLATE_ICON_LEVEL = KaftShade::ON_PLACEHOLDER;  // a row icon on the cover or highlight plate
 
 const MaskArt* iconArt(const UIIcon icon) {
   switch (icon) {
@@ -117,9 +118,10 @@ bool ownColors(const UIIcon icon) {
 }
 
 void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y,
-                 const int size) {
+                 const int size, const bool onPlate) {
   if (!ownColors(icon) && art.ink) {
-    drawMaskIcon(r, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true, MASK_SECONDARY_LEVEL);
+    drawMaskIcon(r, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true,
+                 onPlate ? ON_PLATE_ICON_LEVEL : MASK_SECONDARY_LEVEL);
     return;
   }
   drawMaskArt(r, art, KAFT_ICON_SRC, x, y, size, true);
@@ -240,7 +242,7 @@ void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListR
     const int size = D(r, COVER_ICON);
     const MaskArt& icon = cover == Cover::Pending ? icon_k_time : icon_k_image;
     drawMaskIcon(r, icon.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, box.x + (box.width - size) / 2,
-                 box.y + (box.height - size) / 2, size, size, true, MASK_SECONDARY_LEVEL);
+                 box.y + (box.height - size) / 2, size, size, true, ON_PLATE_ICON_LEVEL);
   }
 }
 
@@ -327,7 +329,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   const MaskArt* art = cover ? nullptr : iconArt(spec.icon);
   if (art) {
     const int size = D(r, ICON);
-    drawRowIcon(r, spec.icon, *art, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size);
+    drawRowIcon(r, spec.icon, *art, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size, highlight);
   }
 
   const int textX = row.x + textInset(r, art != nullptr, cover);
@@ -343,7 +345,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   if (const MaskArt* trailing = iconArt(spec.trailingIcon)) {
     const int size = D(r, ICON);
     const int x = textRight - size;
-    drawRowIcon(r, spec.trailingIcon, *trailing, x, row.y + (twoLine ? pad : (body - size) / 2), size);
+    drawRowIcon(r, spec.trailingIcon, *trailing, x, row.y + (twoLine ? pad : (body - size) / 2), size, highlight);
     textRight = x - D(r, ICON_GAP);
   }
   // The description runs under the title and the value, up to any toggle or trailing icon.

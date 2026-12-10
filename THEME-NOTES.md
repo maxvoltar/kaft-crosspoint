@@ -192,7 +192,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px
   and the row is 76 + divider (title and one author line; the same height
   without an author). Placeholders
-  (surface/placeholder, `KaftShade::PLACEHOLDER`): a clock while the thumb is still being made, a picture when the
+  (surface/placeholder, `KaftShade::PLACEHOLDER`, icon in
+  `KaftShade::ON_PLACEHOLDER`): a clock while the thumb is still being made, a picture when the
   book has no usable cover. `BaseTheme::ListRowSpec::cover` / `coverPath`
   carry it, `UiListActivity::rowCover` supplies it, `drawListCover` in
   `KaftList.cpp` draws it. Thumbs are `thumb_<px>.bmp` in the book's cache
@@ -648,7 +649,10 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   `src/components/KaftShade.h`, after Figma's UI tokens). On a 16-gray panel
   each token has the design's finer level (placeholder 1, divider 3, track 4,
   tertiary 6, secondary 10, strong 13); on a four-tone panel the nearest of
-  Figma's "4 shades" (0, 5, 10, 15). `CROSSPOINT_GRAY_UI_4TONE` (in
+  Figma's "4 shades" (0, 5, 10, 15). Placeholder, track and tertiary share a
+  tone there, so an icon on a placeholder uses `ON_PLACEHOLDER` (Figma
+  icon/on-placeholder: 6 on 16 grays, 10 on four tones): the missing-cover
+  icon (`kaftBookCover`) and a highlighted list row's icons (`drawRowIcon`). `CROSSPOINT_GRAY_UI_4TONE` (in
   `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Figma's "Gray"
   collection has both sets as modes, "16 grays (Metalio)" and "4 grays (X4
   Pro)"; the UI tokens alias it. The "4 grays" mode shows the tokens' X4 Pro
