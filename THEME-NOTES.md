@@ -649,8 +649,13 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   each token has the design's finer level (placeholder 1, divider 3, track 4,
   tertiary 6, secondary 10, strong 13); on a four-tone panel the nearest of
   Figma's "4 shades" (0, 5, 10, 15). `CROSSPOINT_GRAY_UI_4TONE` (in
-  `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Night frames in
-  Figma set "4 shades" to its warm Dark mode.
+  `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Figma's "Gray"
+  collection has both sets as modes, "16 grays (Metalio)" and "4 grays (X4
+  Pro)"; the UI tokens alias it. The "4 grays" mode shows the tokens' X4 Pro
+  values. The panel itself rounds any other level (text edges, covers, veils)
+  as 0-2 white, 3-7 light, 8-12 dark, 13-15 black (`displayGray4Frame`), so
+  levels 1 and 2 show as white on the X4 Pro. Night frames in Figma set
+  "4 shades" to its warm Dark mode.
 - Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
   (text edges included) goes to the nearest tone, flat, shown with the panel's
   Direct gray waveform in one pass (`displayGray4Frame` in
