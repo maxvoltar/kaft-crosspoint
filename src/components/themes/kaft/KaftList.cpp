@@ -273,7 +273,9 @@ int KaftTheme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, cons
   const bool cover = spec.cover != ListRowSpec::Cover::None;
   // A cover row keeps the two-line height when the author is missing.
   if (!spec.description && !cover) return heading + rowListMinHeight(r) - noDivider;
-  const int textW = width - textInset(r, spec.icon != UIIcon::None, cover) - D(r, PAD) - toggleColumn(r, spec.toggle);
+  const int trailing = spec.trailingIcon != UIIcon::None ? D(r, ICON + ICON_GAP) : 0;  // as drawRowListRow wraps
+  const int textW =
+      width - textInset(r, spec.icon != UIIcon::None, cover) - D(r, PAD) - toggleColumn(r, spec.toggle) - trailing;
   const int lines = spec.description ? descriptionLines(r, spec.description, textW, spec.descriptionLines) : 1;
   // A cover row hugs its text (Figma: 76 + divider); the cover fits inside.
   const int body = D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines);
@@ -340,6 +342,8 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     drawRowIcon(r, spec.trailingIcon, *trailing, x, row.y + (twoLine ? pad : (body - size) / 2), size);
     textRight = x - D(r, ICON_GAP);
   }
+  // The description runs under the title and the value, up to any toggle or trailing icon.
+  const int descriptionRight = textRight;
   if (spec.value && spec.value[0]) {
     // Regular by default; Medium (label/medium) where the design asks for it.
     const int font = spec.valueMedium ? UI_VALUE_FONT_ID : FONT;
@@ -350,7 +354,8 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     const std::string shown = r.truncatedText(font, spec.value, std::max(room, 0), style);
     const int w = r.getTextWidth(font, shown.c_str(), style);
     const int x = textRight - w;
-    const int y = row.y + (body - valueH) / 2;
+    // On the title line: the whole row, or the first line of a row with a description.
+    const int y = twoLine ? row.y + pad + (D(r, TITLE_BOX) - valueH) / 2 : row.y + (body - valueH) / 2;
     r.drawText(font, x, y, shown.c_str(), true, style);
 #if CROSSPOINT_GRAY_UI
     r.tintGray(x, y, w, valueH, VALUE_LEVEL);
@@ -360,7 +365,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 
   if (twoLine) {
     drawFit(r, textX, row.y + pad + (D(r, TITLE_BOX) - lineH) / 2, spec.title, textRight - textX, BOLD);
-    const auto lines = r.wrappedText(FONT, spec.description, textRight - textX, spec.descriptionLines);
+    const auto lines = r.wrappedText(FONT, spec.description, descriptionRight - textX, spec.descriptionLines);
     int y = row.y + pad + D(r, TITLE_BOX);
     for (const auto& line : lines) {
       r.drawText(FONT, textX, y + (D(r, DESC_LINE) - lineH) / 2, line.c_str());

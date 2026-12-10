@@ -212,6 +212,8 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
   // new strings built) need refreshing here.
   fieldRowItems[0].value = editServer.name.empty() ? tr(STR_NOT_SET) : editServer.name.c_str();
   fieldRowItems[1].value = editServer.url.empty() ? tr(STR_NOT_SET) : editServer.url.c_str();
+  // Kaft rows sit flush under the header, so the Calibre hint is the URL row's description.
+  if (GUI.hasRowList()) fieldRowItems[1].subtitle = tr(STR_CALIBRE_URL_HINT);
   fieldRowItems[2].value = editServer.username.empty() ? tr(STR_NOT_SET) : editServer.username.c_str();
   fieldRowItems[3].value = editServer.password.empty() ? tr(STR_NOT_SET) : "******";
   for (size_t i = 0; i < OpdsServer::MAX_CUSTOM_HEADERS; i++) {

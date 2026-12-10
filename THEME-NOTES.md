@@ -477,6 +477,9 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   render task can recompute it while a tap reads it), which `SettingsActivity` also uses;
   `UiListActivity::bindRowPager` turns the page under the render lock. A radio screen opens with
   the cursor on the current choice.
+- OPDS server fields: the "For Calibre, add /opds to your URL" hint is the URL row's description.
+  A Kaft row with a description draws its value (or toggle) on the title line and the description
+  under both.
 - Flow screens share one layout (`src/components/StatusMessage.*`): the header, then a title
   (heading, 16 px SemiBold) and a body (15 px) centred in the free space, a progress bar under them
   while working, and a wide button at the bottom where the screen asks to confirm (Check for
