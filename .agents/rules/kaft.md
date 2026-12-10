@@ -24,11 +24,13 @@ control does not help someone read, it should not be there.**
   (`KaftMetrics::MIN_TOUCH_HEIGHT`). Sheets close with a tap outside, Back, or
   a swipe down; there is no Cancel row. The selection cursor stays hidden
   until a button is pressed.
-- **Pages, not scrolling.** E-ink redraws slowly, so long content turns pages
-  instead of scrolling. Swipe gestures are fine. A reader menu sheet is at most
-  60% of the screen height in portrait and 80% in landscape; rows that don't
-  fit go to the next page with the bottom pager, spread evenly over the fewest
-  pages.
+- **Sheets turn pages, full screens scroll.** A sheet that covers only part of
+  the screen never scrolls. A reader menu sheet is at most 60% of the screen
+  height in portrait and 80% in landscape; rows that don't fit go to the next
+  page with the bottom pager, spread evenly over the fewest pages. A list that
+  fills the screen from top to bottom (chapters, the Unread and Finished
+  shelves) scrolls instead, with no pager. A scroll step is one fast refresh,
+  never a full one.
 - **The book stays visible.** Reader settings sit over the book, and the book
   updates live as a setting changes, so the reader sees the result, not a
   preview.
