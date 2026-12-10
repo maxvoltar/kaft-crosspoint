@@ -1877,6 +1877,7 @@ void LibraryListActivity::drawKaftChrome() {
   spec.labels = labels;
   spec.count = 3;
   spec.selected = activeTab();
+  spec.topDivider = !readingTab();  // Unread and Finished: the list runs up to the bar, as under the header
   GUI.drawSegmentedFooter(renderer, Rect{0, footerY, width, footerH}, spec, footerHits);
 
   if (!readingTab()) {

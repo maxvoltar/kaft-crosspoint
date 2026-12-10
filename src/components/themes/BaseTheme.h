@@ -474,6 +474,7 @@ class BaseTheme {
     bool search = false;
     bool online = false;  // online catalogs (OPDS)
     bool back = false;
+    bool topDivider = false;  // footer: a divider along its top edge
   };
   struct SegmentedHeaderLayout {
     Rect refresh;

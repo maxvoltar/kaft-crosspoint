@@ -242,7 +242,7 @@ void SettingsActivity::rebuildSettings() {
     case SettingsSection::Display:
       switch (group) {
         case SettingsGroup::UiFont:
-          addAction(StrId::STR_FONT, SettingAction::UiFont);
+          addAction(StrId::STR_READER_FONT_FAMILY, SettingAction::UiFont);  // the reader's wording
           addAction(StrId::STR_UI_SIZE, SettingAction::UiFontScale);
           take(&CrossPointSettings::uiTextWeight, StrId::STR_READER_TEXT_WEIGHT);
           break;
@@ -649,7 +649,7 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           marks.push_back(UIIcon::None);
         }
         pendingChoice_ = -1;
-        auto activity = makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, StrId::STR_UI_FONT,
+        auto activity = makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, StrId::STR_READER_FONT_FAMILY,
                                                                 fontChoices_, current,
                                                                 [this](const int idx) { pendingChoice_ = idx; });
         if (!activity) return;

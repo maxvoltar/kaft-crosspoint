@@ -268,6 +268,8 @@ void KaftTheme::drawSegmentedFooter(const GfxRenderer& r, Rect rect, const Segme
   int t, right, b, left;
   r.getOrientedViewableTRBL(&t, &right, &b, &left);
   const int pad = D(r, 16);
+  // The header's divider, mirrored: 1 design px along the top edge.
+  if (spec.topDivider) kaftGrayFill(r, rect.x, rect.y, rect.width, D(r, 1), DIVIDER_LEVEL);
   drawSegments(r, rect.x + left + pad, rect.y + pad, rect.width - left - right - 2 * pad, FOOTER_CONTROL, spec, layout);
 }
 
