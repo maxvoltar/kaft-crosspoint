@@ -244,8 +244,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   during it, the SDK turns black pixels straight into the light gray behind
   them (`pullBlackToGray` in `EpdiyDriver.cpp`, see `docs/gray16-tuning.md`).
   The warmth button toggles 0% and the last warm value. Everything below the
-  panel gets a 10% black veil on the first frame (`GfxRenderer::veilGray`, gray
-  frames only, not repeatable: later frames keep it). Icons:
+  panel gets a light black veil on the first frame (`GfxRenderer::veilGray`, gray
+  frames only, not repeatable: later frames keep it). Experiment: 20% in code
+  for the design's 10%, because the panel draws level 3 with half the flash of
+  level 2 and the two look about the same (`kGrayUiLevels`). Icons:
   `controlCenterIcons.h`, made by `scripts/make_screen_art.py`.
   The panel has 3 square tiles (sleep device, invert colors, Bluetooth; the
   Bluetooth tile only when compiled in): refresh, orientation and the touch

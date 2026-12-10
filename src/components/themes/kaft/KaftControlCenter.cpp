@@ -223,9 +223,12 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
   }
 
 #if CROSSPOINT_GRAY_UI
-  // Everything below the panel gets a 10% black veil.
+  // Everything below the panel gets a light black veil. The design says 10%,
+  // but that is gray level 2, which the panel reaches by way of near black.
+  // 20% is level 3: about the same on the glass (measured lightness 85 against
+  // 87 of 100) with half the push toward black.
   if (veil && renderer.isGrayFrame()) {
-    renderer.veilGray(0, layout.bottom, W, renderer.getScreenHeight() - layout.bottom, 100);
+    renderer.veilGray(0, layout.bottom, W, renderer.getScreenHeight() - layout.bottom, 200);
   }
 #else
   (void)veil;
