@@ -1148,6 +1148,10 @@ void SleepActivity::renderCoverSleepScreen() const {
 }
 
 void SleepActivity::renderLastScreenSleepScreen() const {
+#if CROSSPOINT_GRAY_UI
+  // A screen shown in grays gets the moon in grays too: a B/W update would redraw every gray pixel.
+  const bool grayFrame = renderer.grayLevelsCurrent() && renderer.beginGrayFrame();
+#endif
   int top, right, bottom, left;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   // Clear the rounded bottom corner too: how far its arc cuts in at the icon's bottom row.
@@ -1156,8 +1160,11 @@ void SleepActivity::renderLastScreenSleepScreen() const {
   const int d = std::max(0, radius - bottom);
   const int intrusion =
       radius > 0 ? static_cast<int>(std::ceil(radius - std::sqrt(static_cast<float>(radius * radius - d * d)))) : 0;
-  renderer.drawImage(MoonIcon, std::max(left, intrusion), renderer.getScreenHeight() - bottom - MOONICON_HEIGHT,
-                     MOONICON_WIDTH, MOONICON_HEIGHT);
+  const int moonX = std::max(left, intrusion);
+  const int moonY = renderer.getScreenHeight() - bottom - MOONICON_HEIGHT;
+  // drawImage leaves recorded grays in place; fillRect drops those under the moon.
+  renderer.fillRect(moonX, moonY, MOONICON_WIDTH, MOONICON_HEIGHT, false);
+  renderer.drawImage(MoonIcon, moonX, moonY, MOONICON_WIDTH, MOONICON_HEIGHT);
   // Only the moon differs from the displayed frame, so a differential FAST
   // update adds it without the flashing clean pass (which sweeps the panel
   // through the inverse — a full white flash on a night-mode page).
@@ -1166,6 +1173,9 @@ void SleepActivity::renderLastScreenSleepScreen() const {
   } else {
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
+#if CROSSPOINT_GRAY_UI
+  if (grayFrame) renderer.endGrayFrame();
+#endif
 }
 
 void SleepActivity::renderBlankSleepScreen() const {
