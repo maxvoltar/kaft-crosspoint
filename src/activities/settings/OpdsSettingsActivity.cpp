@@ -8,6 +8,7 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/RowPages.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -42,6 +43,7 @@ int OpdsSettingsActivity::getMenuItemCount() const {
 
 void OpdsSettingsActivity::onEnter() {
   UiListActivity::onEnter();
+  bindRowPager(pages_, ACTION_PAGE);
 
   isNewServer = (serverIndex < 0);
   showSaveError = false;
@@ -65,7 +67,7 @@ void OpdsSettingsActivity::activateIndex(const int index) {
   // Activation opens a keyboard or leaves the screen; a lingering flash would
   // gray an unrelated row.
   app.clearTapFlash();
-  handleSelection();
+  handleSelection(pages_.first() + index);  // rows are numbered within the page
 }
 
 bool OpdsSettingsActivity::saveServer() {
@@ -98,10 +100,10 @@ bool OpdsSettingsActivity::saveServer() {
   return success;
 }
 
-void OpdsSettingsActivity::handleSelection() {
+void OpdsSettingsActivity::handleSelection(const int selected) {
   // Each field edit is saved immediately so partially configured servers
   // survive navigation and power-loss scenarios.
-  if (nav.selected == 0) {
+  if (selected == 0) {
     // Server Name
     auto handler = [this](const ActivityResult& result) {
       if (!result.isCancelled) {
@@ -114,7 +116,7 @@ void OpdsSettingsActivity::handleSelection() {
     startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_SERVER_NAME),
                                                                    editServer.name, 63, InputType::Text),
                            handler);
-  } else if (nav.selected == 1) {
+  } else if (selected == 1) {
     // Server URL
     const std::string prefillUrl = editServer.url.empty() ? "https://" : editServer.url;
     auto handler = [this](const ActivityResult& result) {
@@ -128,7 +130,7 @@ void OpdsSettingsActivity::handleSelection() {
     startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_OPDS_SERVER_URL),
                                                                    prefillUrl, 127, InputType::Url),
                            handler);
-  } else if (nav.selected == 2) {
+  } else if (selected == 2) {
     // Username
     auto handler = [this](const ActivityResult& result) {
       if (!result.isCancelled) {
@@ -141,7 +143,7 @@ void OpdsSettingsActivity::handleSelection() {
     startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_USERNAME),
                                                                    editServer.username, 63, InputType::Text),
                            handler);
-  } else if (nav.selected == 3) {
+  } else if (selected == 3) {
     // Password
     auto handler = [this](const ActivityResult& result) {
       if (!result.isCancelled) {
@@ -154,10 +156,10 @@ void OpdsSettingsActivity::handleSelection() {
     startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_PASSWORD),
                                                                    editServer.password, 63, InputType::Text),
                            handler);
-  } else if (nav.selected == CUSTOM_HEADER_1_INDEX || nav.selected == CUSTOM_HEADER_2_INDEX) {
+  } else if (selected == CUSTOM_HEADER_1_INDEX || selected == CUSTOM_HEADER_2_INDEX) {
     // Custom Header 1 or 2 - single "Name: Value" line, parsed on save.
-    const size_t slot = static_cast<size_t>(nav.selected == CUSTOM_HEADER_1_INDEX ? 0 : 1);
-    const StrId label = nav.selected == CUSTOM_HEADER_1_INDEX ? StrId::STR_CUSTOM_HEADER_1 : StrId::STR_CUSTOM_HEADER_2;
+    const size_t slot = static_cast<size_t>(selected == CUSTOM_HEADER_1_INDEX ? 0 : 1);
+    const StrId label = selected == CUSTOM_HEADER_1_INDEX ? StrId::STR_CUSTOM_HEADER_1 : StrId::STR_CUSTOM_HEADER_2;
     const std::string prefill = formatHttpHeaderLine(editServer.customHeaders[slot]);
     auto handler = [this, slot](const ActivityResult& result) {
       if (!result.isCancelled) {
@@ -170,7 +172,7 @@ void OpdsSettingsActivity::handleSelection() {
     startActivityForResult(
         std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, I18N.get(label), prefill, 160, InputType::Text),
         handler);
-  } else if (nav.selected == BASE_ITEMS && !isNewServer) {
+  } else if (selected == BASE_ITEMS && !isNewServer) {
     // Delete flow is only available for existing servers.
     if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
       LOG_ERR("OPS", "Failed to remove OPDS server at index %d", serverIndex);
@@ -184,20 +186,26 @@ void OpdsSettingsActivity::handleSelection() {
 
 void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  // Content below the GUI.drawHeader band, above the button hints; derived
-  // from the safe area so board bezel insets apply (same as LanguageSelect).
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  screen.setContentMarginFromScreen(
-      fui::Insets{static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
-                  static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
-                  static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.buttonHintsHeight),
-                  static_cast<int16_t>(safe.x)});
+  fui::ListProps props;
+  const bool themed = prepareThemedRows(props);
+  if (themed) {
+    setThemedListMargins(renderer, screen);
+  } else {
+    // Content below the GUI.drawHeader band, above the button hints; derived
+    // from the safe area so board bezel insets apply.
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+    screen.setContentMarginFromScreen(fui::Insets{
+        static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
+        static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
+        static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.buttonHintsHeight),
+        static_cast<int16_t>(safe.x)});
 
-  // URL hint where the old sub-header band sat.
-  const fui::Rect band = screen.takeTop(static_cast<int16_t>(metrics.tabBarHeight));
-  const int16_t pad = screen.theme().headerSidePadding;
-  screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), tr(STR_CALIBRE_URL_HINT), screen.theme().smallText);
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+    // URL hint where the old sub-header band sat.
+    const fui::Rect band = screen.takeTop(static_cast<int16_t>(metrics.tabBarHeight));
+    const int16_t pad = screen.theme().headerSidePadding;
+    screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), tr(STR_CALIBRE_URL_HINT), screen.theme().smallText);
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  }
 
   // fieldRowItems' labels/actionValue were set once in the constructor; only
   // the live value pointers (already pointing at editServer's own fields, no
@@ -212,18 +220,37 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
         headerDisplayBuf[i].empty() ? tr(STR_NOT_SET) : headerDisplayBuf[i].c_str();
   }
 
-  fui::ListProps props;
-  props.items = fieldRowItems;
-  props.count = static_cast<uint16_t>(getMenuItemCount());
+  const int total = getMenuItemCount();
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  props.valueInset = 8;               // air between the value and the row edge
-  // Label at the value's font size: both sides of the row read as one unit.
-  // maxLines=2 also marks the style caller-owned (see textStyleUnset).
-  props.labelText = screen.theme().smallText;
-  props.labelText.maxLines = 2;
+  if (!themed) {
+    pages_.reset();
+    pages_.setPage(0);
+    for (int i = 0; i < total; ++i) fieldRowItems[i].actionValue = static_cast<int16_t>(i);
+    props.items = fieldRowItems;
+    props.count = static_cast<uint16_t>(total);
+    props.valueInset = 8;  // air between the value and the row edge
+    // Label at the value's font size: both sides of the row read as one unit.
+    // maxLines=2 also marks the style caller-owned (see textStyleUnset).
+    props.labelText = screen.theme().smallText;
+    props.labelText.maxLines = 2;
+    syncListViewport(screen, props);
+    screen.list(props);
+    return;
+  }
+
+  // The values change as fields are edited, and so can the row heights: split again each build.
+  // No reset first: a tap read between the two would see page 1. The same rows give the same split.
+  pages_.layout(renderer, fieldRowItems, total, screen.body().height);
+  pages_.drawPager(renderer, screen, ACTION_PAGE);
+
+  const int first = pages_.first();
+  const int count = listCount();
+  for (int i = 0; i < count; ++i) fieldRowItems[first + i].actionValue = static_cast<int16_t>(i);
+  props.items = fieldRowItems + first;
+  props.count = static_cast<uint16_t>(count);
   syncListViewport(screen, props);
-  screen.list(props);
+  drawRows(screen, props, themed);
 }
 
 const char* OpdsSettingsActivity::headerTitle() const {

@@ -11,7 +11,8 @@
 #include "ClockSyncActivity.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
-#include "TimezonePickerActivity.h"
+#include "ButtonChoiceActivity.h"
+#include "components/RowPages.h"
 #include "components/UITheme.h"
 #include "util/Timezones.h"
 
@@ -52,20 +53,42 @@ void ClockSettingsActivity::activateIndex(const int index) {
   nav.selected = index;
   app.clearTapFlash();
   switch (index) {
-    case ITEM_TIMEZONE:
-      if (auto activity = makeUniqueNoThrow<TimezonePickerActivity>(renderer, mappedInput)) {
-        startActivityForResult(std::move(activity), nullptr);
-      } else {
-        LOG_ERR("CLKSET", "OOM: TimezonePickerActivity");
+    case ITEM_TIMEZONE: {
+      // A radio list of every zone (city or region, its UTC offset at the right).
+      const size_t count = timezones::count();
+      std::vector<std::string> names;
+      std::vector<std::string> offsets;
+      names.reserve(count);
+      offsets.reserve(count);
+      for (size_t i = 0; i < count; i++) {
+        char offset[12];
+        timezones::formatOffset(static_cast<uint8_t>(i), offset, sizeof(offset));
+        names.emplace_back(timezones::table()[i].name);
+        offsets.emplace_back(offset);
       }
+      openChoice(StrId::STR_TIMEZONE, std::move(names), timezones::activeIndex(), [](const int idx) {
+        SETTINGS.clockTimezone = static_cast<uint8_t>(idx);
+        timezones::applyToClock();
+      });
+      if (choice_) choice_->setValues(std::move(offsets));
+      startChoice();
       return;
-    case ITEM_DST:
-      SETTINGS.clockDst = (SETTINGS.clockDst + 1) % CrossPointSettings::CLOCK_DST_MODE_COUNT;
-      timezones::applyToClock();
-      break;
+    }
+    case ITEM_DST: {
+      std::vector<std::string> labels;
+      for (const StrId id : dstNames) labels.emplace_back(I18N.get(id));
+      openChoice(StrId::STR_CLOCK_DST, std::move(labels), SETTINGS.clockDst, [](const int idx) {
+        SETTINGS.clockDst = static_cast<uint8_t>(idx);
+        timezones::applyToClock();
+      });
+      startChoice();
+      return;
+    }
     case ITEM_FORMAT:
-      SETTINGS.clockFormat = (SETTINGS.clockFormat + 1) % 2;
-      break;
+      openChoice(StrId::STR_CLOCK_FORMAT, {tr(STR_CLOCK_FORMAT_24H), tr(STR_CLOCK_FORMAT_12H)}, SETTINGS.clockFormat,
+                 [](const int idx) { SETTINGS.clockFormat = static_cast<uint8_t>(idx); });
+      startChoice();
+      return;
     case ITEM_SHOW_ON_HOME:
       SETTINGS.clockShowInHeader = (SETTINGS.clockShowInHeader + 1) % 2;
       break;
@@ -83,11 +106,33 @@ void ClockSettingsActivity::activateIndex(const int index) {
   requestUpdate();
 }
 
+// Prepares the radio list for a row; startChoice() opens it (after optional row values are set).
+void ClockSettingsActivity::openChoice(const StrId title, std::vector<std::string> labels, const int current,
+                                       std::function<void(int)> apply) {
+  choice_ = makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, title, std::move(labels), current,
+                                                    std::move(apply));
+  if (!choice_) LOG_ERR("CLKSET", "OOM: choice list");
+}
+
+void ClockSettingsActivity::startChoice() {
+  if (!choice_) return;
+  startActivityForResult(std::move(choice_), [this](const ActivityResult&) {
+    SETTINGS.saveToFile();
+    requestUpdate();
+  });
+}
+
 void ClockSettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  fui::ListProps props;
+  const bool themed = prepareThemedRows(props);
+  if (themed) {
+    setThemedListMargins(renderer, screen);
+  } else {
+    screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
+                                                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  }
 
   // Every value is a flash/translation string or the member time buffer, so
   // the render pass allocates nothing.
@@ -103,7 +148,6 @@ void ClockSettingsActivity::buildScreen(UiScreen& screen) {
           ? syncTime_
           : tr(STR_NOT_SET);
 
-  fui::ListProps props;
   props.items = rowItems_;
   props.count = ITEM_COUNT;
   props.action = ACTION_ROW;
@@ -112,5 +156,5 @@ void ClockSettingsActivity::buildScreen(UiScreen& screen) {
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 2;
   syncListViewport(screen, props);
-  screen.list(props);
+  drawRows(screen, props, themed);
 }

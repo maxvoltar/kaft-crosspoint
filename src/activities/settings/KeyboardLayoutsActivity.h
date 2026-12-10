@@ -4,6 +4,7 @@
 
 #include "activities/UiListActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
+#include "components/RowPages.h"
 
 class MappedInputManager;
 
@@ -16,7 +17,10 @@ class KeyboardLayoutsActivity final : public UiListActivity {
   void onExit() override;
 
  private:
-  int listCount() const override { return keyboard_layouts::COUNT; }
+  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
+
+  int listCount() const override { return pages_.count(keyboard_layouts::COUNT); }
+  bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   const char* headerTitle() const override;
@@ -24,6 +28,7 @@ class KeyboardLayoutsActivity final : public UiListActivity {
   bool isLocked(uint8_t i) const;
 
   freeink::ui::ListItem rowItems[keyboard_layouts::COUNT]{};
+  RowPages pages_;
 
   uint16_t workingMask = 0;
   // Do not persist a derived default merely because the screen was visited.

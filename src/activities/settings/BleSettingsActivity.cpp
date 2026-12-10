@@ -10,6 +10,7 @@
 #include "CrossPointSettings.h"
 #include "I18nKeys.h"
 #include "MappedInputManager.h"
+#include "components/RowPages.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -30,6 +31,7 @@ constexpr unsigned long CLEAR_HOLD_MS = 700;
 
 void BleSettingsActivity::onEnter() {
   UiListActivity::onEnter();
+  bindRowPager(pages_, ACTION_PAGE);
   radioVisit = activityManager.visit();
   // A saved opt-in brings the radio up here, so scanning and pairing work at once.
   if (SETTINGS.ble.enabled) bleturner::switchOn();
@@ -46,7 +48,7 @@ void BleSettingsActivity::loop() {
   }
   // Holding Confirm on an action clears it (touch: a long press on the row, onRowLongPress).
   if (view == View::Mapping && mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, CLEAR_HOLD_MS)) {
-    clearMapping(nav.selected);
+    clearMapping(pages_.first() + nav.selected);
   }
   UiListActivity::loop();
   if (millis() - lastPollMs < 250) return;
@@ -81,6 +83,7 @@ void BleSettingsActivity::showView(const View target) {
   {
     RenderLock lock(*this);
     view = target;
+    pages_.setPage(0);
     learnAction = bleturner::Action::None;
     learnNote = nullptr;
     nav.reset();
@@ -144,6 +147,7 @@ void BleSettingsActivity::refresh() {
   }
 
   rows.clear();
+  pages_.reset();  // the rows changed: split them again
   const auto add = [this](const char* label, const int16_t code, const bool enabled = true) -> fui::ListItem& {
     fui::ListItem row;
     row.label = label;
@@ -205,9 +209,10 @@ void BleSettingsActivity::refresh() {
   if (nav.selected >= static_cast<int>(rows.size())) nav.selected = static_cast<int>(rows.size()) - 1;
 }
 
-void BleSettingsActivity::activateIndex(const int index) {
+void BleSettingsActivity::activateIndex(const int localIndex) {
+  const int index = pages_.first() + localIndex;  // rows are numbered within the page
   if (index < 0 || index >= static_cast<int>(rows.size()) || !rows[index].enabled) return;
-  nav.selected = index;
+  nav.selected = localIndex;
   app.clearTapFlash();
   const int16_t code = rows[index].actionValue;
   switch (view) {
@@ -335,7 +340,7 @@ void BleSettingsActivity::keepLearned(const bool hold) {
 }
 
 void BleSettingsActivity::onRowLongPress(const int index) {
-  if (view == View::Mapping) clearMapping(index);
+  if (view == View::Mapping) clearMapping(pages_.first() + index);
 }
 
 void BleSettingsActivity::clearMapping(const int index) {
@@ -358,20 +363,40 @@ void BleSettingsActivity::clearMapping(const int index) {
 
 void BleSettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-
   fui::ListProps props;
-  props.rowProvider = [](void* ctx, const uint16_t index, fui::ListItem& item) {
-    item = static_cast<BleSettingsActivity*>(ctx)->rows[index];
-    // UiListActivity dispatches row indices; keep Bluetooth action codes in rows.
-    item.actionValue = static_cast<int16_t>(index);
-  };
-  props.rowProviderCtx = this;
-  props.count = static_cast<uint16_t>(rows.size());
+  const bool themed = prepareThemedRows(props);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;  // physical buttons stay in loop()
+
+  if (!themed) {
+    screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
+                                                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+    pages_.reset();
+    pages_.setPage(0);
+    props.rowProvider = [](void* ctx, const uint16_t index, fui::ListItem& item) {
+      item = static_cast<BleSettingsActivity*>(ctx)->rows[index];
+      // UiListActivity dispatches row indices; keep Bluetooth action codes in rows.
+      item.actionValue = static_cast<int16_t>(index);
+    };
+    props.rowProviderCtx = this;
+    props.count = static_cast<uint16_t>(rows.size());
+    syncListViewport(screen, props);
+    screen.list(props);
+    return;
+  }
+
+  setThemedListMargins(renderer, screen);
+  if (!pages_.laidOut()) pages_.layout(renderer, rows.data(), static_cast<int>(rows.size()), screen.body().height);
+  pages_.drawPager(renderer, screen, ACTION_PAGE);
+
+  // The page's rows, numbered within the page; the Bluetooth action codes stay in `rows`.
+  const int first = pages_.first();
+  const int count = listCount();
+  pageItems_.assign(rows.begin() + first, rows.begin() + first + count);
+  for (int i = 0; i < count; ++i) pageItems_[i].actionValue = static_cast<int16_t>(i);
+  props.items = pageItems_.data();
+  props.count = static_cast<uint16_t>(count);
   syncListViewport(screen, props);
-  screen.list(props);
+  drawRows(screen, props, themed);
 }

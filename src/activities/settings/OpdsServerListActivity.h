@@ -1,9 +1,10 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 
 #include "activities/UiListActivity.h"
-#include "components/OptionPopup.h"
+#include "components/RowPages.h"
 
 /**
  * Activity showing the list of configured OPDS servers.
@@ -16,20 +17,22 @@ class OpdsServerListActivity final : public UiListActivity {
   explicit OpdsServerListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool pickerMode = false);
 
   void onEnter() override;
-  void render(RenderLock&&) override;
 
  private:
-  int listCount() const override { return getItemCount(); }
+  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
+
+  int listCount() const override { return pages_.count(getItemCount()); }
+  bool rowValueMedium(int) const override { return true; }
+  // A full-screen radio list; `apply` runs when a choice is made, then it is saved.
+  void openChoice(StrId title, std::vector<StrId> labels, int current, std::function<void(int)> apply);
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
-  // Popup input goes first; while it is open it consumes the pass.
-  bool handleCustomInput() override;
   // Picker mode backs out to the home menu rather than finishing.
   void onBackButton() override;
   const char* headerTitle() const override;
 
   bool pickerMode = false;
-  OptionPopup optionPopup;
+  RowPages pages_;
 
   // Row structure (labels, actionValue; server subtitles), rebuilt only when
   // the server list itself reloads (rebuildRowItems(), called from onEnter()
@@ -39,5 +42,5 @@ class OpdsServerListActivity final : public UiListActivity {
   void rebuildRowItems();
 
   int getItemCount() const;
-  void handleSelection();
+  void handleSelection(int selected);
 };

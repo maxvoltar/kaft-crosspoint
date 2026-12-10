@@ -8,6 +8,7 @@
 
 #include "MappedInputManager.h"
 #include "components/FocusVisibility.h"
+#include "components/RowPages.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #if FREEINK_CAP_TOUCH
@@ -268,6 +269,23 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, con
   options.subtitleLines = rowSubtitleLines();
   options.partialRow = themedPartialRow();
   drawThemedRowList(screen, renderer, props, options);
+}
+
+void UiListActivity::bindRowPager(RowPages& pages, const fui::ActionId action) {
+  rowPager_ = &pages;
+  app.on(action, &UiListActivity::onRowPagerEvent, this);
+}
+
+void UiListActivity::onRowPagerEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<UiListActivity*>(user);
+  self->app.clearTapFlash();
+  {
+    // The render task reads the page while it builds the screen.
+    RenderLock lock(*self);
+    if (!self->rowPager_ || !self->rowPager_->step(event.value)) return;
+    self->activeNav().reset();
+  }
+  self->requestUpdate();
 }
 
 void UiListActivity::drawFooter() {

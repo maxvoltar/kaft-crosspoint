@@ -7,6 +7,7 @@
 
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
+#include "components/StatusMessage.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
@@ -15,12 +16,6 @@ void ClearCacheActivity::onEnter() {
   Activity::onEnter();
 
   state = WARNING;
-  const char* options[] = {tr(STR_CANCEL), tr(STR_CLEAR_BUTTON)};
-  confirmPopup.showMessage(tr(STR_CLEAR_READING_CACHE), tr(STR_CLEAR_CACHE_WARNING_2), options, 2, 0, [this](int idx) {
-    if (idx == 1) {
-      beginClear();
-    }
-  });
   requestUpdate();
 }
 
@@ -29,47 +24,34 @@ void ClearCacheActivity::onExit() { Activity::onExit(); }
 void ClearCacheActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
 
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CLEAR_READING_CACHE));
 
+  const Rect area = statusMessageArea(renderer, state == WARNING);
+
   if (state == WARNING) {
-    confirmPopup.processRender(renderer, mappedInput);
-    return;
-  }
-
-  if (state == CLEARING) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, tr(STR_CLEARING_CACHE));
-    renderer.displayBuffer();
-    return;
-  }
-
-  if (state == SUCCESS) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20, tr(STR_CACHE_CLEARED), true, EpdFontFamily::BOLD);
+    // The header already names the action, so the message is the warning alone.
+    drawStatusMessage(renderer, area, nullptr, tr(STR_CLEAR_CACHE_WARNING_2));
+    GUI.drawWideButton(renderer, statusButtonRect(renderer), tr(STR_CLEAR_BUTTON), false);
+  } else if (state == CLEARING) {
+    drawStatusMessage(renderer, area, tr(STR_CLEARING_CACHE), nullptr);
+  } else if (state == SUCCESS) {
     std::string resultText = std::to_string(clearedCount) + " " + std::string(tr(STR_ITEMS_REMOVED));
     if (failedCount > 0) {
       resultText += ", " + std::to_string(failedCount) + " " + std::string(tr(STR_FAILED_LOWER));
     }
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, resultText.c_str());
-
+    drawStatusMessage(renderer, area, tr(STR_CACHE_CLEARED), resultText.c_str());
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer();
-    return;
-  }
-
-  if (state == FAILED) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20, tr(STR_CLEAR_CACHE_FAILED), true,
-                              EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, tr(STR_CHECK_SERIAL_OUTPUT));
-
+  } else if (state == FAILED) {
+    drawStatusMessage(renderer, area, tr(STR_CLEAR_CACHE_FAILED), tr(STR_CHECK_SERIAL_OUTPUT));
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer();
-    return;
   }
+
+  renderer.displayBuffer();
 }
 
 void ClearCacheActivity::beginClear() {
@@ -131,11 +113,15 @@ void ClearCacheActivity::clearCache() {
 
 void ClearCacheActivity::loop() {
   if (state == WARNING) {
-    confirmPopup.handleInput(mappedInput, [this] { requestUpdate(); });
-    // The selection callback can change state through beginClear().
-    // cppcheck-suppress knownConditionTrueFalse
-    if (!confirmPopup.isActive() && state == WARNING) {
-      goBack();
+    switch (statusConfirmInput(renderer, mappedInput)) {
+      case StatusConfirm::Cancel:
+        goBack();
+        break;
+      case StatusConfirm::Confirm:
+        beginClear();
+        break;
+      case StatusConfirm::None:
+        break;
     }
     return;
   }

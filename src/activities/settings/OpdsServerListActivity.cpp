@@ -8,12 +8,14 @@
 #include <cstring>
 
 #include "CrossPointSettings.h"
+#include "ButtonChoiceActivity.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "OpdsSettingsActivity.h"
 #include "activities/ActivityManager.h"
 #include "activities/browser/OpdsBookBrowserActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/RowPages.h"
 #include "components/UITheme.h"
 #include "util/OpdsFilename.h"
 
@@ -58,6 +60,7 @@ OpdsServerListActivity::OpdsServerListActivity(GfxRenderer& renderer, MappedInpu
 
 void OpdsServerListActivity::onEnter() {
   UiListActivity::onEnter();
+  bindRowPager(pages_, ACTION_PAGE);
 
   // Reload from disk in case servers were added/removed by a subactivity or the web UI
   OPDS_STORE.loadFromFile();
@@ -103,8 +106,18 @@ void OpdsServerListActivity::rebuildRowItems() {
   }
 }
 
-bool OpdsServerListActivity::handleCustomInput() {
-  return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+void OpdsServerListActivity::openChoice(const StrId title, std::vector<StrId> labels, const int current,
+                                        std::function<void(int)> apply) {
+  auto activity =
+      makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, title, std::move(labels), current, std::move(apply));
+  if (!activity) {
+    LOG_ERR("OPS", "OOM: choice list");
+    return;
+  }
+  startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+    SETTINGS.saveToFile();
+    requestUpdate();
+  });
 }
 
 void OpdsServerListActivity::onBackButton() {
@@ -122,17 +135,17 @@ void OpdsServerListActivity::activateIndex(const int index) {
   // Activation opens an editor/browser or repaints a new value; a lingering
   // flash would gray an unrelated row.
   app.clearTapFlash();
-  handleSelection();
+  handleSelection(pages_.first() + index);  // rows are numbered within the page
   requestUpdate();
 }
 
-void OpdsServerListActivity::handleSelection() {
+void OpdsServerListActivity::handleSelection(const int selected) {
   const auto serverCount = static_cast<int>(OPDS_STORE.getCount());
 
   if (pickerMode) {
     // Picker mode: selecting a server navigates to the OPDS browser
-    if (nav.selected < serverCount) {
-      const auto* server = OPDS_STORE.getServer(static_cast<size_t>(nav.selected));
+    if (selected < serverCount) {
+      const auto* server = OPDS_STORE.getServer(static_cast<size_t>(selected));
       if (server) {
         activityManager.replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, *server));
       }
@@ -151,7 +164,7 @@ void OpdsServerListActivity::handleSelection() {
   }
 
   // Index layout: [servers 0..serverCount-1], [Add Server], [Download folder], [Filename format].
-  if (nav.selected == serverCount + 1) {
+  if (selected == serverCount + 1) {
     auto folderHandler = [this](const ActivityResult& result) {
       if (!result.isCancelled) {
         const auto& kb = std::get<KeyboardResult>(result.data);
@@ -169,16 +182,12 @@ void OpdsServerListActivity::handleSelection() {
     return;
   }
 
-  // "Filename format": picker like every other multi-option setting.
-  if (nav.selected == serverCount + 2) {
-    static constexpr StrId formatLabels[] = {StrId::STR_FMT_AUTHOR_TITLE, StrId::STR_FMT_TITLE_AUTHOR,
-                                             StrId::STR_FMT_TITLE};
-    optionPopup.show(StrId::STR_OPDS_FILENAME_FORMAT, formatLabels, static_cast<int>(OpdsFilenameFormat::Count),
-                     SETTINGS.opdsFilenameFormat, [this](int idx) {
-                       SETTINGS.opdsFilenameFormat = static_cast<uint8_t>(idx);
-                       SETTINGS.saveToFile();
-                     });
-    requestUpdate();
+  // "Filename format": a radio list.
+  if (selected == serverCount + 2) {
+    openChoice(StrId::STR_OPDS_FILENAME_FORMAT,
+               {StrId::STR_FMT_AUTHOR_TITLE, StrId::STR_FMT_TITLE_AUTHOR, StrId::STR_FMT_TITLE},
+               SETTINGS.opdsFilenameFormat,
+               [](const int idx) { SETTINGS.opdsFilenameFormat = static_cast<uint8_t>(idx); });
     return;
   }
 
@@ -190,8 +199,8 @@ void OpdsServerListActivity::handleSelection() {
     rebuildRowItems();
   };
 
-  if (nav.selected < serverCount) {
-    startActivityForResult(std::make_unique<OpdsSettingsActivity>(renderer, mappedInput, nav.selected), resultHandler);
+  if (selected < serverCount) {
+    startActivityForResult(std::make_unique<OpdsSettingsActivity>(renderer, mappedInput, selected), resultHandler);
   } else {
     startActivityForResult(std::make_unique<OpdsSettingsActivity>(renderer, mappedInput, -1), resultHandler);
   }
@@ -199,15 +208,21 @@ void OpdsServerListActivity::handleSelection() {
 
 void OpdsServerListActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  // Content below the GUI.drawHeader band, above the button hints; derived
-  // from the safe area so board bezel insets apply (same as LanguageSelect).
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  screen.setContentMarginFromScreen(
-      fui::Insets{static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
-                  static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
-                  static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.buttonHintsHeight),
-                  static_cast<int16_t>(safe.x)});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  fui::ListProps props;
+  const bool themed = prepareThemedRows(props);
+  if (themed) {
+    setThemedListMargins(renderer, screen);
+  } else {
+    // Content below the GUI.drawHeader band, above the button hints; derived
+    // from the safe area so board bezel insets apply.
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+    screen.setContentMarginFromScreen(fui::Insets{
+        static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
+        static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
+        static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.buttonHintsHeight),
+        static_cast<int16_t>(safe.x)});
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  }
 
   const int itemCount = getItemCount();
   if (itemCount == 0) {
@@ -226,19 +241,29 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
     rowItems_[serverCount + 2].subtitle = I18N.get(opdsFormatLabel(SETTINGS.opdsFilenameFormat));
   }
 
-  fui::ListProps props;
-  props.items = rowItems_.data();
-  props.count = static_cast<uint16_t>(rowItems_.size());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
+  if (!themed) {
+    pages_.reset();
+    pages_.setPage(0);
+    for (int i = 0; i < static_cast<int>(rowItems_.size()); ++i) rowItems_[i].actionValue = static_cast<int16_t>(i);
+    props.items = rowItems_.data();
+    props.count = static_cast<uint16_t>(rowItems_.size());
+    syncListViewport(screen, props);
+    screen.list(props);
+    return;
+  }
+
+  // The subtitles change with the settings, and so can the row heights: split again each build.
+  // No reset first: a tap read between the two would see page 1. The same rows give the same split.
+  pages_.layout(renderer, rowItems_.data(), static_cast<int>(rowItems_.size()), screen.body().height);
+  pages_.drawPager(renderer, screen, ACTION_PAGE);
+
+  const int first = pages_.first();
+  const int count = listCount();
+  for (int i = 0; i < count; ++i) rowItems_[first + i].actionValue = static_cast<int16_t>(i);
+  props.items = rowItems_.data() + first;
+  props.count = static_cast<uint16_t>(count);
   syncListViewport(screen, props);
-  screen.list(props);
-}
-
-void OpdsServerListActivity::render(RenderLock&& lock) {
-  if (optionPopup.processRender(renderer, mappedInput)) return;
-
-  // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
-  // indicator; the rest of the screen renders through the base skeleton.
-  UiListActivity::render(std::move(lock));
+  drawRows(screen, props, themed);
 }

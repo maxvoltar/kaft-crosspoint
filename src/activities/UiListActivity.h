@@ -19,6 +19,8 @@
 //
 // Screens that are not a single list (sliders, tab layouts, state machines)
 // should NOT derive from this — they use UiAppHost directly.
+class RowPages;
+
 class UiListActivity : public Activity, protected UiAppHost {
  public:
   void onEnter() override;
@@ -99,6 +101,9 @@ class UiListActivity : public Activity, protected UiAppHost {
   virtual bool themedPartialRow() const { return false; }
   bool prepareThemedRows(freeink::ui::ListProps& props);
   void drawRows(UiScreen& screen, const freeink::ui::ListProps& props, bool themed);
+  // Call in onEnter for a screen paged with RowPages: a tap on the pager's ends (`action`, value
+  // -1/+1) turns the page under the render lock and starts the selection on the new page.
+  void bindRowPager(RowPages& pages, freeink::ui::ActionId action);
   // Header band, drawn before the app renders. Default paints GUI.drawHeader
   // with headerTitle(); override either for custom chrome.
   virtual const char* headerTitle() const { return nullptr; }
@@ -139,4 +144,7 @@ class UiListActivity : public Activity, protected UiAppHost {
 #endif
 
   const bool wantsTouchLongPress;
+ private:
+  RowPages* rowPager_ = nullptr;
+  static void onRowPagerEvent(const freeink::ui::ActionEvent& event, void* user);
 };

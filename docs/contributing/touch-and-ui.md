@@ -12,7 +12,7 @@ The old bridge helpers (`rowTouch`, `colTouch`, manual rect `contains()` checks)
 
 | Your screen is... | Use | In-tree reference |
 |---|---|---|
-| A single list of rows | subclass `UiListActivity` | [`LanguageSelectActivity`](../../src/activities/settings/LanguageSelectActivity.cpp) (minimal), [`FileBrowserActivity`](../../src/activities/home/FileBrowserActivity.cpp) (long-press and lazy rows) |
+| A single list of rows | subclass `UiListActivity` | [`ClockSettingsActivity`](../../src/activities/settings/ClockSettingsActivity.cpp) (minimal), [`FileBrowserActivity`](../../src/activities/home/FileBrowserActivity.cpp) (long-press and lazy rows) |
 | Tabbed lists | subclass `UiTabListActivity` | [`SettingsActivity`](../../src/activities/settings/SettingsActivity.cpp) |
 | Custom FUI layout (sliders, prompts, state machines) | inherit `UiAppHost` directly | [`EpubReaderPercentSelectionActivity`](../../src/activities/reader/EpubReaderPercentSelectionActivity.cpp), [`WifiSelectionActivity`](../../src/activities/network/WifiSelectionActivity.cpp) |
 | A modal picker or confirm inside a legacy activity | `OptionPopup` (or push `ConfirmationActivity`) | [`OtaUpdateActivity`](../../src/activities/settings/OtaUpdateActivity.cpp) |
@@ -74,7 +74,7 @@ class MyListActivity final : public UiListActivity {
 };
 ```
 
-For small bounded lists, [`LanguageSelectActivity`](../../src/activities/settings/LanguageSelectActivity.cpp)
+For small bounded lists, [`ClockSettingsActivity`](../../src/activities/settings/ClockSettingsActivity.cpp)
 builds a fixed row array in `onEnter()` and reuses it in `buildScreen()`. For
 large lists, follow [`FileBrowserActivity::provideRow()`](../../src/activities/home/FileBrowserActivity.cpp)
 and `fui::ListProps::rowProvider`: format rows on demand into reusable scratch

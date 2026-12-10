@@ -11,6 +11,7 @@
 #include "SettingsSection.h"
 #include "activities/UiListActivity.h"
 #include "components/OptionPopup.h"
+#include "components/RowPages.h"
 
 enum class SettingType { TOGGLE, ENUM, ACTION, VALUE, STRING };
 
@@ -217,9 +218,7 @@ class SettingsActivity final : public UiListActivity {
   std::vector<std::string> rowValues_;
   std::vector<freeink::ui::ListItem> rowItems_;
 
-  // Paging: rows [pageStarts_[page_], pageStarts_[page_ + 1]) are on screen.
-  std::vector<uint16_t> pageStarts_;
-  int page_ = 0;
+  RowPages pages_;
 
   // Choice made on a radio list, applied when it returns (-1 = none).
   int pendingChoice_ = -1;
@@ -238,12 +237,9 @@ class SettingsActivity final : public UiListActivity {
   void openSleepTimeoutPicker();
   void syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChanged, bool quickResumeTimeoutChanged);
   bool hasFooterButton() const;
-  int pageFirst() const { return pageStarts_.empty() ? 0 : pageStarts_[page_]; }
-  int pageCount() const { return pageStarts_.size() > 1 ? static_cast<int>(pageStarts_.size()) - 1 : 1; }
-  void paginate(int available);
   std::string settingValueText(const SettingInfo& setting) const;
 
-  int listCount() const override;
+  int listCount() const override { return pages_.count(static_cast<int>(rowItems_.size())); }
   bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;

@@ -44,10 +44,14 @@ UIIcon ButtonChoiceActivity::rowIcon(const int index) const {
 }
 
 void ButtonChoiceActivity::changePage(const int delta) {
-  const int next = page_ + delta;
-  if (next < 0 || next >= pages_) return;
-  page_ = next;
-  activeNav().reset();
+  {
+    // The render task reads and clamps the page while it builds the screen.
+    RenderLock lock(*this);
+    const int next = page_ + delta;
+    if (next < 0 || next >= pages_) return;
+    page_ = next;
+    activeNav().reset();
+  }
   requestUpdate();
 }
 
@@ -92,6 +96,10 @@ void ButtonChoiceActivity::buildScreen(UiScreen& screen) {
   if (page_ >= pages_) page_ = pages_ - 1;
   const int first = page_ * perPage_;
   pageRows_ = std::min(perPage_, total - first);
+  if (!cursorSet_) {  // the cursor starts on the current choice, so Confirm keeps it
+    cursorSet_ = true;
+    if (current >= first && current < first + pageRows_) activeNav().selected = current - first;
+  }
 
   if (pages_ > 1 && themed) {
     const fui::Rect band = screen.takeBottom(static_cast<int16_t>(rowH));
@@ -111,6 +119,7 @@ void ButtonChoiceActivity::buildScreen(UiScreen& screen) {
   items_.assign(pageRows_, fui::ListItem{});
   for (int i = 0; i < pageRows_; ++i) {
     items_[i].label = labels[first + i].c_str();
+    if (first + i < static_cast<int>(values.size())) items_[i].value = values[first + i].c_str();
     items_[i].actionValue = static_cast<int16_t>(i);
   }
   props.items = items_.data();

@@ -1,4 +1,10 @@
 #pragma once
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "ButtonChoiceActivity.h"
 #include "activities/UiListActivity.h"
 
 // Clock configuration under System settings: timezone, 12/24-hour format,
@@ -17,6 +23,11 @@ class ClockSettingsActivity final : public UiListActivity {
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   const char* headerTitle() const override;
+  bool rowValueMedium(int) const override { return true; }
+  void openChoice(StrId title, std::vector<std::string> labels, int current, std::function<void(int)> apply);
+  void startChoice();
+
+  std::unique_ptr<ButtonChoiceActivity> choice_;
 
   // Row values are flash/translation strings assigned directly into rowItems_;
   // the one formatted value (the sync row's live time) lives here so its

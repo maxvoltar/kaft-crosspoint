@@ -14,6 +14,7 @@
 
 #include "MappedInputManager.h"
 #include "activities/RenderLock.h"
+#include "components/RowPages.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -139,6 +140,7 @@ const char* AboutActivity::headerTitle() const { return "About"; }
 
 void AboutActivity::onEnter() {
   UiListActivity::onEnter();
+  bindRowPager(pages_, ACTION_PAGE);
   for (int i = 0; i < ITEM_COUNT; i++) {
     rowItems_[i].label = menuNames[i];
     rowItems_[i].actionValue = static_cast<int16_t>(i);
@@ -206,22 +208,41 @@ void AboutActivity::onEnter() {
 
 void AboutActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-
   for (int i = 0; i < ITEM_COUNT; i++) {
     rowItems_[i].value = rowValues_[i].c_str();
   }
 
   fui::ListProps props;
-  props.items = rowItems_;
-  props.count = ITEM_COUNT;
+  const bool themed = prepareThemedRows(props);
+  if (!themed) {
+    screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
+                                                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+    pages_.reset();
+    pages_.setPage(0);
+    props.items = rowItems_;
+    props.count = ITEM_COUNT;
+    props.action = ACTION_ROW;
+    props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
+    props.valueInset = 8;
+    props.labelText = screen.theme().smallText;
+    props.labelText.maxLines = 1;
+    syncListViewport(screen, props);
+    screen.list(props);
+    return;
+  }
+
+  setThemedListMargins(renderer, screen);
+  if (!pages_.laidOut()) pages_.layout(renderer, rowItems_, ITEM_COUNT, screen.body().height);
+  pages_.drawPager(renderer, screen, ACTION_PAGE);
+
+  const int first = pages_.first();
+  const int count = listCount();
+  for (int i = 0; i < count; ++i) rowItems_[first + i].actionValue = static_cast<int16_t>(i);
+  props.items = rowItems_ + first;
+  props.count = static_cast<uint16_t>(count);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  props.valueInset = 8;
-  props.labelText = screen.theme().smallText;
-  props.labelText.maxLines = 1;
   syncListViewport(screen, props);
-  screen.list(props);
+  drawRows(screen, props, themed);
 }

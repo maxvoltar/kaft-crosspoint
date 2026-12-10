@@ -25,7 +25,6 @@
 #include "CrossPointSettings.h"
 #include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
-#include "LanguageSelectActivity.h"
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
 #include "OpdsServerStore.h"
@@ -35,7 +34,6 @@
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
-#include "activities/util/IntervalSelectionActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
@@ -343,15 +341,7 @@ SettingsActivity::SettingsActivity(GfxRenderer& renderer, MappedInputManager& ma
 
 void SettingsActivity::onEnter() {
   UiListActivity::onEnter();
-  app.on(ACTION_PAGE, [](const fui::ActionEvent& event, void* user) {
-    auto* self = static_cast<SettingsActivity*>(user);
-    self->app.clearTapFlash();
-    const int next = self->page_ + event.value;
-    if (next < 0 || next >= self->pageCount()) return;
-    self->page_ = next;
-    self->activeNav().reset();
-    self->requestUpdate();
-  }, this);
+  bindRowPager(pages_, ACTION_PAGE);
   app.on(ACTION_FOOTER, [](const fui::ActionEvent&, void* user) {
     auto* self = static_cast<SettingsActivity*>(user);
     self->app.clearTapFlash();
@@ -385,12 +375,7 @@ void SettingsActivity::rebuildRowItems() {
     if (settings[i].valuePtr == &CrossPointSettings::quickResumeSleepScreen) item.subtitle = tr(STR_QUICK_RESUME_DESC);
     rowItems_.push_back(item);
   }
-  pageStarts_.clear();
-}
-
-int SettingsActivity::listCount() const {
-  if (pageStarts_.size() < 2) return static_cast<int>(rowItems_.size());
-  return pageStarts_[page_ + 1] - pageStarts_[page_];
+  pages_.reset();
 }
 
 const char* SettingsActivity::headerTitle() const {
@@ -419,7 +404,7 @@ void SettingsActivity::activateIndex(const int index) {
   // lingering tap flash would gray an unrelated element.
   app.clearTapFlash();
   nav.selected = index;
-  activateSetting(pageFirst() + index);
+  activateSetting(pages_.first() + index);
   requestUpdate();
 }
 
@@ -604,12 +589,39 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
       case SettingAction::SdFirmwareUpdate:
         startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
         break;
-      case SettingAction::Language:
-        // Row labels are translated once in rebuildRowItems() and don't
-        // re-run on Pop (see ActivityManager::loop()), so a language switch
-        // needs the rebuild in resultHandler.
-        startActivityForResult(std::make_unique<LanguageSelectActivity>(renderer, mappedInput), resultHandler);
-        break;
+      case SettingAction::Language: {
+        // A radio list of every language in its own name; the language changes once the list has closed.
+        std::vector<std::string> names;
+        names.reserve(getLanguageCount());
+        int current = 0;
+        const auto active = static_cast<uint8_t>(I18N.getLanguage());
+        for (const uint8_t index : SORTED_LANGUAGE_INDICES) {
+          if (index == active) current = static_cast<int>(names.size());
+          names.emplace_back(I18N.getLanguageName(static_cast<Language>(index)));
+        }
+        pendingChoice_ = -1;
+        auto activity = makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, StrId::STR_LANGUAGE,
+                                                                std::move(names), current,
+                                                                [this](const int idx) { pendingChoice_ = idx; });
+        if (!activity) return;
+        startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+          const int choice = pendingChoice_;
+          pendingChoice_ = -1;
+          if (choice >= 0 && choice < static_cast<int>(getLanguageCount())) {
+            const uint8_t langIndex = SORTED_LANGUAGE_INDICES[choice];
+            {
+              RenderLock lock(*this);
+              I18N.setLanguage(static_cast<Language>(langIndex));
+            }
+            SETTINGS.language = langIndex;
+            SETTINGS.saveToFile();
+          }
+          // Row labels are translated once in rebuildRowItems(), so a language switch needs the rebuild.
+          rebuildSettings();
+          requestUpdate();
+        });
+        return;
+      }
       case SettingAction::UiFont: {
         const auto& families = sdFontSystem.registry().getFamilies();
         fontChoices_.clear();
@@ -687,9 +699,7 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
   SETTINGS.saveToFile();
   // Rows can appear or disappear with a change (e.g. the footnote-back toggle).
   const int keep = nav.selected;
-  const int keepPage = page_;
   rebuildSettings();
-  page_ = keepPage;
   nav.selected = keep;
 }
 
@@ -799,19 +809,37 @@ void SettingsActivity::syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChan
   }
 }
 
+// Time to sleep: a radio list of common times and Never, plus the saved time if it is another one.
 void SettingsActivity::openSleepTimeoutPicker() {
-  startActivityForResult(
-      std::make_unique<IntervalSelectionActivity>(
-          renderer, mappedInput, "SleepTimeoutInterval", StrId::STR_TIME_TO_SLEEP, SETTINGS.sleepTimeoutMinutes,
-          CrossPointSettings::MIN_SLEEP_TIMEOUT_MINUTES, CrossPointSettings::MAX_SLEEP_TIMEOUT_MINUTES, 1, 5,
-          StrId::STR_SLEEP_TIMER_VALUE_FORMAT, false, StrId::STR_SLEEP_NEVER),
-      [this](const ActivityResult& result) {
-        if (!result.isCancelled) {
-          SETTINGS.sleepTimeoutMinutes = static_cast<uint8_t>(std::get<IntervalResult>(result.data).value);
-          SETTINGS.saveToFile();
-        }
-        requestUpdate();
+  static constexpr uint8_t PRESETS[] = {1, 2, 5, 10, 15, 20, 30, CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES};
+  std::vector<uint8_t> minutes(std::begin(PRESETS), std::end(PRESETS));
+  const uint8_t saved = std::min(SETTINGS.sleepTimeoutMinutes, CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES);
+  if (std::find(minutes.begin(), minutes.end(), saved) == minutes.end()) {
+    minutes.insert(std::upper_bound(minutes.begin(), minutes.end() - 1, saved), saved);
+  }
+  std::vector<std::string> labels;
+  labels.reserve(minutes.size());
+  int current = 0;
+  for (const uint8_t m : minutes) {
+    if (m == saved) current = static_cast<int>(labels.size());
+    if (m >= CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES) {
+      labels.emplace_back(tr(STR_SLEEP_NEVER));
+    } else {
+      char buf[24];
+      snprintf(buf, sizeof(buf), tr(STR_SLEEP_TIMER_VALUE_FORMAT), static_cast<unsigned>(m));
+      labels.emplace_back(buf);
+    }
+  }
+  auto activity = makeUniqueNoThrow<ButtonChoiceActivity>(
+      renderer, mappedInput, StrId::STR_TIME_TO_SLEEP, std::move(labels), current,
+      [minutes](const int idx) {
+        if (idx >= 0 && idx < static_cast<int>(minutes.size())) SETTINGS.sleepTimeoutMinutes = minutes[idx];
       });
+  if (!activity) return;
+  startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+    SETTINGS.saveToFile();
+    requestUpdate();
+  });
 }
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) const {
@@ -919,42 +947,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
   return "";
 }
 
-// Splits the rows into the fewest pages that fit `available` (less a pager row
-// when there is more than one page), spread as evenly as the row heights allow.
-void SettingsActivity::paginate(const int available) {
-  const int n = static_cast<int>(rowItems_.size());
-  std::vector<int> heights(n);
-  for (int i = 0; i < n; ++i) {
-    BaseTheme::ListRowSpec spec{rowItems_[i].label, rowItems_[i].subtitle, rowItems_[i].value};
-    spec.toggle = rowItems_[i].toggle;
-    heights[i] = GUI.rowListHeight(renderer, spec, renderer.getScreenWidth());
-  }
-  const auto fill = [&](const int room, const int perPage) {
-    std::vector<uint16_t> starts{0};
-    int used = 0, count = 0;
-    for (int i = 0; i < n; ++i) {
-      if (count > 0 && (used + heights[i] > room || (perPage > 0 && count >= perPage))) {
-        starts.push_back(static_cast<uint16_t>(i));
-        used = 0;
-        count = 0;
-      }
-      used += heights[i];
-      ++count;
-    }
-    starts.push_back(static_cast<uint16_t>(n));
-    return starts;
-  };
-  pageStarts_ = fill(available, 0);
-  if (pageStarts_.size() > 2) {
-    const int room = available - GUI.rowListMinHeight(renderer);  // the pager takes one row
-    const auto greedy = fill(room, 0);
-    const int pages = static_cast<int>(greedy.size()) - 1;
-    const auto even = fill(room, (n + pages - 1) / pages);
-    pageStarts_ = even.size() == greedy.size() ? even : greedy;
-  }
-  if (page_ >= pageCount()) page_ = pageCount() - 1;
-}
-
 void SettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   fui::ListProps props;
@@ -980,8 +972,8 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
     screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                   static_cast<int16_t>(metrics.buttonHintsHeight), 0});
     screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-    pageStarts_.clear();
-    page_ = 0;
+    pages_.reset();
+    pages_.setPage(0);
     props.items = rowItems_.data();
     props.count = static_cast<uint16_t>(rowItems_.size());
     props.action = ACTION_ROW;
@@ -994,11 +986,7 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
     return;
   }
 
-  // Rows start right under the header and run to the bottom, above the bezel inset only.
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-  screen.setContentMarginFromScreen(
-      fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                  static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
+  setThemedListMargins(renderer, screen);
 
   if (hasFooterButton()) {
     const fui::Rect band = screen.takeBottom(static_cast<int16_t>(designToLogical(renderer, FOOTER_BAND)));
@@ -1013,27 +1001,10 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
                        pressed);
   }
 
-  if (pageStarts_.empty()) paginate(screen.body().height);
-  if (pageCount() > 1) {
-    const int rowH = GUI.rowListMinHeight(renderer);
-    const fui::Rect band = screen.takeBottom(static_cast<int16_t>(rowH));
-    char text[32];
-    snprintf(text, sizeof(text), tr(STR_PAGE_OF), page_ + 1, pageCount());
-    GUI.drawRowPager(renderer, Rect{band.x, band.y, band.width, band.height}, text, page_ > 0,
-                     page_ + 1 < pageCount());
-    // Touch targets: a row-wide square at each end.
-    if (page_ > 0) {
-      screen.frame().hit(fui::Rect{band.x, band.y, static_cast<int16_t>(rowH), band.height}, ACTION_PAGE, -1,
-                         fui::InputTouch);
-    }
-    if (page_ + 1 < pageCount()) {
-      screen.frame().hit(fui::Rect{static_cast<int16_t>(band.x + band.width - rowH), band.y,
-                                   static_cast<int16_t>(rowH), band.height},
-                         ACTION_PAGE, 1, fui::InputTouch);
-    }
-  }
+  if (!pages_.laidOut()) pages_.layout(renderer, rowItems_.data(), static_cast<int>(rowItems_.size()), screen.body().height);
+  pages_.drawPager(renderer, screen, ACTION_PAGE);
 
-  const int first = pageFirst();
+  const int first = pages_.first();
   const int count = listCount();
   for (int i = 0; i < count; ++i) rowItems_[first + i].actionValue = static_cast<int16_t>(i);
   props.items = rowItems_.data() + first;
@@ -1046,7 +1017,7 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
 }
 
 void SettingsActivity::drawFooter() {
-  const int selected = pageFirst() + nav.selected;
+  const int selected = pages_.first() + nav.selected;
   const bool picker =
       selected >= 0 && selected < static_cast<int>(settings.size()) && !isToggle(settings[selected]);
   const auto labels =

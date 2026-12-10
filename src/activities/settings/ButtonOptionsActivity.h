@@ -42,6 +42,7 @@ class ButtonOptionsActivity final : public UiListActivity {
   int listCount() const override { return rowCount_; }
   UIIcon rowTrailingIcon(int index) const override;
   bool rowMuted(int index) const override;
+  bool rowValueMedium(int) const override { return true; }
   const char* headerTitle() const override;
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;

@@ -3,15 +3,19 @@
 #include <GfxRenderer.h>
 #include <HttpHeader.h>
 #include <I18n.h>
+#include <Logging.h>
+#include <Memory.h>
 
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "ButtonChoiceActivity.h"
 #include "KOReaderAuthActivity.h"
 #include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/RowPages.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -37,9 +41,6 @@ constexpr StrId menuNames[KOReaderSettingsActivity::MENU_ITEMS] = {
     StrId::STR_SYNC_BEHAVIOR,   StrId::STR_SYNC_CLIPPINGS,  StrId::STR_SYNC_ON_SLEEP,     StrId::STR_SIGN_UP,
     StrId::STR_AUTHENTICATE};
 
-constexpr int SERVER_TYPE_ITEMS = 3;
-constexpr StrId serverTypeNames[SERVER_TYPE_ITEMS] = {StrId::STR_CROSSPOINT, StrId::STR_KOSYNC_SERVER,
-                                                      StrId::STR_OTHER};
 }  // namespace
 
 KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -52,16 +53,31 @@ KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, Mapped
   }
 }
 
-int KOReaderSettingsActivity::listCount() const { return MENU_ITEMS; }
+void KOReaderSettingsActivity::onEnter() {
+  UiListActivity::onEnter();
+  bindRowPager(pages_, ACTION_PAGE);
+}
+
+int KOReaderSettingsActivity::listCount() const { return pages_.count(MENU_ITEMS); }
+
+void KOReaderSettingsActivity::openChoice(const StrId title, std::vector<StrId> labels, const int current,
+                                          std::function<void(int)> apply) {
+  auto activity =
+      makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, title, std::move(labels), current, std::move(apply));
+  if (!activity) {
+    LOG_ERR("KOR", "OOM: choice list");
+    return;
+  }
+  startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+    KOREADER_STORE.saveToFile();
+    requestUpdate();
+  });
+}
 
 const char* KOReaderSettingsActivity::headerTitle() const { return tr(STR_KOREADER_SYNC); }
 
-bool KOReaderSettingsActivity::handleCustomInput() {
-  return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
-}
-
-void KOReaderSettingsActivity::activateIndex(const int index) {
-  if (optionPopup.isActive()) return;
+void KOReaderSettingsActivity::activateIndex(const int localIndex) {
+  const int index = pages_.first() + localIndex;  // rows are numbered within the page
   // Activation opens a keyboard/sub-activity or repaints a new value; a
   // lingering flash would gray an unrelated row.
   app.clearTapFlash();
@@ -101,14 +117,11 @@ void KOReaderSettingsActivity::activateIndex(const int index) {
                              }
                            });
   } else if (index == IDX_SERVER_TYPE) {
-    const auto current = KOREADER_STORE.getServerType();
-    optionPopup.show(StrId::STR_SERVER_TYPE, serverTypeNames, SERVER_TYPE_ITEMS, static_cast<int>(current),
-                     [this](const int selected) {
-                       if (selected == static_cast<int>(KOREADER_STORE.getServerType())) return;
-                       KOREADER_STORE.setServerType(static_cast<KOReaderServerType>(selected));
-                       KOREADER_STORE.saveToFile();
-                     });
-    requestUpdate();
+    openChoice(StrId::STR_SERVER_TYPE, {StrId::STR_CROSSPOINT, StrId::STR_KOSYNC_SERVER, StrId::STR_OTHER},
+               static_cast<int>(KOREADER_STORE.getServerType()), [](const int selected) {
+                 if (selected == static_cast<int>(KOREADER_STORE.getServerType())) return;
+                 KOREADER_STORE.setServerType(static_cast<KOReaderServerType>(selected));
+               });
   } else if (index == IDX_CUSTOM_HEADER_1 || index == IDX_CUSTOM_HEADER_2) {
     // Single "Name: Value" line, parsed on save.
     const size_t slot = static_cast<size_t>(index == IDX_CUSTOM_HEADER_1 ? 0 : 1);
@@ -126,23 +139,23 @@ void KOReaderSettingsActivity::activateIndex(const int index) {
           }
         });
   } else if (index == IDX_MATCH_METHOD) {
-    const auto current = KOREADER_STORE.getMatchMethod();
-    const auto newMethod =
-        (current == DocumentMatchMethod::FILENAME) ? DocumentMatchMethod::BINARY : DocumentMatchMethod::FILENAME;
-    KOREADER_STORE.setMatchMethod(newMethod);
-    KOREADER_STORE.saveToFile();
-    requestUpdate();
+    // Choice 0 = filename, 1 = binary.
+    openChoice(StrId::STR_DOCUMENT_MATCHING, {StrId::STR_FILENAME, StrId::STR_BINARY},
+               KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::FILENAME ? 0 : 1, [](const int selected) {
+                 KOREADER_STORE.setMatchMethod(selected == 0 ? DocumentMatchMethod::FILENAME
+                                                             : DocumentMatchMethod::BINARY);
+               });
   } else if (index == IDX_SEND_METADATA) {
     KOREADER_STORE.setSendMetadata(!KOREADER_STORE.getSendMetadata());
     KOREADER_STORE.saveToFile();
     requestUpdate();
   } else if (index == IDX_SYNC_BEHAVIOR) {
-    const auto current = KOREADER_STORE.getSyncBehavior();
-    const auto newBehavior = (current == KOReaderSyncBehavior::ASK_EVERY_TIME) ? KOReaderSyncBehavior::SMART
-                                                                               : KOReaderSyncBehavior::ASK_EVERY_TIME;
-    KOREADER_STORE.setSyncBehavior(newBehavior);
-    KOREADER_STORE.saveToFile();
-    requestUpdate();
+    // Choice 0 = ask every time, 1 = smart sync.
+    openChoice(StrId::STR_SYNC_BEHAVIOR, {StrId::STR_ASK_EVERY_TIME, StrId::STR_SMART_SYNC},
+               KOREADER_STORE.getSyncBehavior() == KOReaderSyncBehavior::SMART ? 1 : 0, [](const int selected) {
+                 KOREADER_STORE.setSyncBehavior(selected == 1 ? KOReaderSyncBehavior::SMART
+                                                              : KOReaderSyncBehavior::ASK_EVERY_TIME);
+               });
   } else if (index == IDX_SYNC_CLIPPINGS) {
     KOREADER_STORE.setSyncClippings(!KOREADER_STORE.getSyncClippings());
     KOREADER_STORE.saveToFile();
@@ -164,10 +177,6 @@ void KOReaderSettingsActivity::activateIndex(const int index) {
 
 void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  // Content below the GUI.drawHeader band, above the button hints.
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   // rowItems_'s labels/actionValue were set once in the constructor; only the
   // live value text needs refreshing here, by assigning into the existing
@@ -214,20 +223,41 @@ void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
   GUI.setCheckboxRow(rowItems_[IDX_SYNC_ON_SLEEP], KOREADER_STORE.getSyncOnSleep());
 
   fui::ListProps props;
-  props.items = rowItems_;
-  props.count = static_cast<uint16_t>(MENU_ITEMS);
+  const bool themed = prepareThemedRows(props);
+  if (!themed) {
+    // Content below the GUI.drawHeader band, above the button hints.
+    screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
+                                                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+    pages_.reset();
+    pages_.setPage(0);
+    props.items = rowItems_;
+    props.count = static_cast<uint16_t>(MENU_ITEMS);
+    props.action = ACTION_ROW;
+    props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
+    props.valueInset = 8;               // air between the value and the row edge
+    // Label at the value's font size: both sides of the row read as one unit.
+    // maxLines=2 also marks the style caller-owned (see textStyleUnset).
+    props.labelText = screen.theme().smallText;
+    props.labelText.maxLines = 2;
+    syncListViewport(screen, props);
+    screen.list(props);
+    return;
+  }
+
+  setThemedListMargins(renderer, screen);
+  // Values change with the settings, and so can the row heights: split again each build.
+  // No reset first: a tap read between the two would see page 1. The same rows give the same split.
+  pages_.layout(renderer, rowItems_, MENU_ITEMS, screen.body().height);
+  pages_.drawPager(renderer, screen, ACTION_PAGE);
+
+  const int first = pages_.first();
+  const int count = listCount();
+  for (int i = 0; i < count; ++i) rowItems_[first + i].actionValue = static_cast<int16_t>(i);
+  props.items = rowItems_ + first;
+  props.count = static_cast<uint16_t>(count);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  props.valueInset = 8;               // air between the value and the row edge
-  // Label at the value's font size: both sides of the row read as one unit.
-  // maxLines=2 also marks the style caller-owned (see textStyleUnset).
-  props.labelText = screen.theme().smallText;
-  props.labelText.maxLines = 2;
   syncListViewport(screen, props);
-  screen.list(props);
-}
-
-void KOReaderSettingsActivity::render(RenderLock&& lock) {
-  if (optionPopup.processRender(renderer, mappedInput)) return;
-  UiListActivity::render(std::move(lock));
+  drawRows(screen, props, themed);
 }

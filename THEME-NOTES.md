@@ -465,6 +465,26 @@ file. Six new keys: `autoWarmthEnabled`, `autoWarmthDayLevel`, `autoWarmthStartH
 `autoWarmthPeakHour`, `autoWarmthPeakLevel`, `autoWarmthResetHour` (missing keys load their
 defaults, so no settings version change).
 
+Sub-screens without a Figma frame (designed in the same language, for the owner to review):
+- Single choices are `ButtonChoiceActivity` radio screens: Language (every language in its own
+  name), Time to sleep (1, 2, 5, 10, 15, 20, 30 min, Never, plus a saved time that is none of
+  these), Clock > Time zone (the UTC offset as the row value, `setValues`), Daylight saving, Clock
+  format. `LanguageSelectActivity` and `TimezonePickerActivity` are gone; `IntervalSelectionActivity`
+  has no Settings caller any more.
+- Lists use the designed rows, flush under the header (`setThemedListMargins`), with values in
+  label/medium and on/off rows as toggles: Clock, Keyboard layouts (ten layouts, paged), Button
+  options. Long lists page with `RowPages` (`src/components/RowPages.*`, a fixed-size split, so the
+  render task can recompute it while a tap reads it), which `SettingsActivity` also uses;
+  `UiListActivity::bindRowPager` turns the page under the render lock. A radio screen opens with
+  the cursor on the current choice.
+- Flow screens share one layout (`src/components/StatusMessage.*`): the header, then a title
+  (heading, 16 px SemiBold) and a body (15 px) centred in the free space, a progress bar under them
+  while working, and a wide button at the bottom where the screen asks to confirm (Check for
+  updates: Update; Clear reading cache: Clear; SD card firmware update: Update). The button replaces
+  the old confirm popups; Back cancels (`statusConfirmInput`). Result screens still close on a tap anywhere or Back. Used by
+  `OtaUpdateActivity`, `ClearCacheActivity`, `SdFirmwareUpdateActivity`, `ClockSyncActivity` and
+  `KOReaderAuthActivity`.
+
 File browser rows (Figma "SD card", "Examples"): icons per kind in the secondary gray (folder, book
 for epub/xtc/txt/md, image, font for .ttf/.otf, any other file; `assets/kaft/icons/file-*.svg`) and
 the extension in label/medium. Other themes keep `UITheme::getFileIcon`.
@@ -519,8 +539,10 @@ code, which then needs carrying over by hand. The settings cleanup deleted
 more files, which conflict the same way: `src/activities/home/HomeActivity.*`,
 `src/activities/settings/TextSettingsActivity.*`,
 `src/activities/settings/TextSettingsPreview.*`,
-`src/activities/settings/FontDownloadActivity.*` and
-`src/activities/settings/ButtonRemapActivity.*`. Upstream edits to these
+`src/activities/settings/FontDownloadActivity.*`,
+`src/activities/settings/ButtonRemapActivity.*`, and (Settings redesign)
+`src/activities/settings/LanguageSelectActivity.*` and
+`src/activities/settings/TimezonePickerActivity.*`. Upstream edits to these
 need carrying over by hand only if they touch shared code.
 
 ## Back up to GitHub

@@ -157,7 +157,12 @@ void ButtonOptionsActivity::buildScreen(UiScreen& screen) {
     rows_[i] = fui::ListItem{};
     rows_[i].label = I18N.get(defs_[i].title);
     rows_[i].subtitle = defs_[i].description == StrId::STR_NONE_OPT ? nullptr : I18N.get(defs_[i].description);
-    rows_[i].value = valueText(defs_[i]);
+    // An on/off row is a toggle, as in the Settings sections.
+    if (defs_[i].choices.empty() && defs_[i].lockedValue == StrId::STR_NONE_OPT && defs_[i].get) {
+      GUI.setCheckboxRow(rows_[i], defs_[i].get() != 0);
+    } else {
+      rows_[i].value = valueText(defs_[i]);
+    }
     rows_[i].actionValue = static_cast<int16_t>(i);
     rows_[i].enabled = defs_[i].lockedValue == StrId::STR_NONE_OPT;
   }
