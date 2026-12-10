@@ -20,7 +20,7 @@ the reference (`KAFT_REFERENCE_UI_SCALE` in `src/components/MaskIcon.h`). The
 board values `pixelsPerInch` and `uiScale` live in the SDK's `BoardConfig.h`.
 
 Screens fit the smaller display by showing less, not by shrinking: lists show
-fewer rows per page, and the reading shelf checks the width as well as the
+fewer rows on screen, and the reading shelf checks the width as well as the
 height (`KaftLibrary.cpp`). The crash panel keeps its height and gives up space
 above it (`CrashActivity.cpp`).
 
