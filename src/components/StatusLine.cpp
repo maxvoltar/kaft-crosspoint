@@ -80,7 +80,7 @@ void dropScreen() {
 }
 
 void setReaderSlot(const Slot& slot) { currentReaderSlot = slot; }
-void clearReaderSlot() { currentReaderSlot = Slot{}; }
+void clearReaderSlot() { currentReaderSlot = Slot(); }  // Slot{} fails on Apple clang
 const Slot& readerSlot() { return currentReaderSlot; }
 void setReaderTitleLane(const Rect& lane) { titleLane = lane; }
 Rect readerTitleLane() { return titleLane; }
