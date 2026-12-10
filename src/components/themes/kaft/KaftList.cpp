@@ -37,7 +37,7 @@ constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "Lis
 constexpr int COVER_H = 48;
 constexpr int COVER_RADIUS = 4;
 constexpr int COVER_ICON = 18;    // placeholder icon
-constexpr int COVER_LEVEL = 1;    // placeholder, #d0cec9
+constexpr int COVER_LEVEL = KaftShade::LIGHT;  // surface/placeholder
 
 const MaskArt* iconArt(const UIIcon icon) {
   switch (icon) {

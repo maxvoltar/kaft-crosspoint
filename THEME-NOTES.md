@@ -191,8 +191,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and Finished rows show a 32 x 48 cover in place of the book icon, radius 4,
   a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px
   and the row is 76 + divider (title and one author line; the same height
-  without an author). Placeholders (gray
-  #d0cec9): a clock while the thumb is still being made, a picture when the
+  without an author). Placeholders
+  (surface/placeholder, `KaftShade::LIGHT`): a clock while the thumb is still being made, a picture when the
   book has no usable cover. `BaseTheme::ListRowSpec::cover` / `coverPath`
   carry it, `UiListActivity::rowCover` supplies it, `drawListCover` in
   `KaftList.cpp` draws it. Thumbs are `thumb_<px>.bmp` in the book's cache
