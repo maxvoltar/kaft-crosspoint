@@ -214,6 +214,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   so only Kaft draws it (`kaft/KaftControlCenter.cpp`); other themes keep the
   FreeInkUI sheet. `FrontlightPanelActivity` registers the hit rects and runs
   the actions. The zzz tile sets `deviceSleepRequested` (main.cpp loop sleeps).
+  A -/+ tap is one fast refresh. So that the old digits do not blink back
+  during it, the SDK turns black pixels straight into the light gray behind
+  them (`pullBlackToGray` in `EpdiyDriver.cpp`, see `docs/gray16-tuning.md`).
   The warmth button toggles 0% and the last warm value. Everything below the
   panel gets a 10% black veil on the first frame (`GfxRenderer::veilGray`, gray
   frames only, not repeatable: later frames keep it). Icons:
