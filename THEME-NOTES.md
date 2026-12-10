@@ -155,7 +155,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   drops them when cover files may have changed: the index is rebuilt on the
   way into the Library, or covers were just made. This relies on thumbs only
   being written when they are missing. A thumb without a gray copy is drawn
-  from the card each time. Kaft also skips the pinned-books
+  from the card each time. A thumb's 1-bit picture and its gray copy come
+  from one decode of the cover (`BmpStreamWriter::copyRowsTo`; the gray copy
+  waits in PSRAM, `GrayThumbBuffer` in `Epub.cpp`, until it is appended). Kaft also skips the pinned-books
   lookup (`resolvePinned`) on the way in; its shelves pin nothing.
 - A gray frame the panel fails to draw is drawn again
   (`GfxRenderer::displayGrayFrame`). Without this the black-and-white

@@ -21,6 +21,10 @@ class BmpStreamWriter {
   // gray8: 8-bit grayscale rows, no dithering (oneBit is ignored)
   bool begin(Print& output, int width, int height, bool oneBit, bool originalThresholds = false, bool gray8 = false);
   bool writeRow(const uint8_t* grayRow, int y);
+  // Every later row also goes to `writer`, so one decode makes two bitmaps.
+  // A failure there does not fail this one; ask copyComplete() afterwards.
+  void copyRowsTo(BmpStreamWriter& writer) { copy = &writer; }
+  bool copyComplete() const { return copy && !copyFailed; }
 
   int getWidth() const { return width; }
   int getHeight() const { return height; }
@@ -28,6 +32,8 @@ class BmpStreamWriter {
 
  private:
   Print* output{nullptr};
+  BmpStreamWriter* copy{nullptr};
+  bool copyFailed{false};
   int width{0};
   int height{0};
   int bytesPerRow{0};

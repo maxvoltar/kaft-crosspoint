@@ -61,6 +61,29 @@ TEST(BmpStreamWriter, WritesOneBitTopDownBitmap) {
   EXPECT_EQ(output.bytes[62], 0x40);
 }
 
+// One decode feeds the 1-bit thumbnail and its gray copy.
+TEST(BmpStreamWriter, CopiedRowsMatchASeparatelyWrittenBitmap) {
+  VectorPrint oneBit;
+  VectorPrint copy;
+  VectorPrint alone;
+  BmpStreamWriter writer;
+  BmpStreamWriter gray;
+  BmpStreamWriter separate;
+  ASSERT_TRUE(writer.begin(oneBit, 3, 2, true));
+  ASSERT_TRUE(gray.begin(copy, 3, 2, false, false, true));
+  ASSERT_TRUE(separate.begin(alone, 3, 2, false, false, true));
+  writer.copyRowsTo(gray);
+
+  const uint8_t rows[2][3] = {{0, 128, 255}, {200, 60, 10}};
+  for (int y = 0; y < 2; y++) {
+    ASSERT_TRUE(writer.writeRow(rows[y], y));
+    ASSERT_TRUE(separate.writeRow(rows[y], y));
+  }
+
+  EXPECT_TRUE(writer.copyComplete());
+  EXPECT_EQ(copy.bytes, alone.bytes);
+}
+
 TEST(BmpStreamWriter, AreaAveragesRowsBeforePacking) {
   VectorPrint output;
   BmpStreamWriter writer;
