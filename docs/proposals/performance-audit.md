@@ -4,6 +4,10 @@ Date: 2026-12-10. Device: Metalio E-Ink 4 Plus (`metalio_eink4_plus`).
 Based on `claude/test-0.2.x` (839f3ccf). This is a report only. No firmware
 code was changed.
 
+**Since then:** findings 1 to 6 and a small part of 10 (the control panel veil)
+are implemented on this branch for a device test. The findings below describe
+the code as it was before.
+
 **How sure is this?** Everything below comes from reading the code. Nothing
 was measured on the device. Times are estimates from the screen's own recipe
 tables, at about 20 ms per screen step (`docs/gray16-tuning.md`). The last

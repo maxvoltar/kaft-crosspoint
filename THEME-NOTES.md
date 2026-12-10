@@ -25,9 +25,17 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   as the menus are (`renderContents` in
   `src/activities/reader/EpubReaderActivity.cpp`). Delete that one block to undo.
   A picture's two gray planes are added to the same frame
-  (`GfxRenderer::recordGrayPlanes`), so a picture page takes one refresh. In
+  (`GfxRenderer::recordGrayPlanes`), so a picture page takes one refresh (two
+  the first time, while the picture is decoded: placeholder, then picture). In
   night mode, pages with pictures still use the black and white base plus gray
   overlay.
+- Fewer refreshes and shorter waits (trials, see
+  `docs/proposals/performance-audit.md`): opening a book with text smoothing on
+  (`ReaderActivity::create`) and returning to the Library
+  (`ActivityManager::goHome`) use no clean flash; letting go of a light slider
+  does not either (`FrontlightPanelActivity::loop`); the Plus build no longer
+  waits 250 ms for USB serial at start, and the SDK reads touch once the
+  controller has settled instead of blocking 300 ms.
 - UI font size, 75–125% (Settings > Display > UI font size):
   `uiFontScale` in `src/CrossPointSettings.h`, applied in
   `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPointSize`).
