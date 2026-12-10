@@ -923,14 +923,49 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
   }
 }
 
+#if CROSSPOINT_GRAY_UI_4TONE
+// True when the frame about to be shown differs from the last four-tone frame
+// on the panel in few enough rows for the overlay path. Updates the checksums.
+bool GfxRenderer::smallGray4Change() const {
+  // Tune here: a change in more rows than this takes a Direct (flashing) frame.
+  static constexpr int kDirectChangedRowsPercent = 25;
+  if (!grayRowHash_) {
+    grayRowHash_ = static_cast<uint32_t*>(
+        heap_caps_malloc(static_cast<size_t>(panelHeight) * sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!grayRowHash_) return false;
+    grayRowHashValid_ = false;
+  }
+  int changed = 0;
+  for (int py = 0; py < panelHeight; ++py) {
+    // FNV-1a over the row's levels, then its framebuffer bytes.
+    uint32_t h = 2166136261u;
+    const uint8_t* ink = grayInk_ + static_cast<size_t>(py) * panelWidth;
+    for (int px = 0; px < panelWidth; ++px) h = (h ^ ink[px]) * 16777619u;
+    const uint8_t* fb = frameBuffer + static_cast<size_t>(py) * panelWidthBytes;
+    for (int b = 0; b < panelWidthBytes; ++b) h = (h ^ fb[b]) * 16777619u;
+    if (h != grayRowHash_[py]) ++changed;
+    grayRowHash_[py] = h;
+  }
+  const bool small = grayRowHashValid_ && changed * 100 <= panelHeight * kDirectChangedRowsPercent;
+  grayRowHashValid_ = true;
+  return small;
+}
+#endif
+
 bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) const {
   // grayImage_ (panel pixels / 2 bytes) holds the saved framebuffer and both
   // gray planes: 3 x 1/8 byte per pixel.
   const bool grays = display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Overlay).supported();
-  // Direct paints all four tones in one full-quality pass from whatever was on
-  // screen. The overlay path lightens grays from a differential B/W base, so
-  // large gray areas keep a ghost of the previous screen.
-  const bool direct = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Direct).supported();
+  // Direct paints all four tones in one clean pass from whatever was on screen,
+  // but drives every pixel through black and white: a full-screen flash. The
+  // overlay path lightens grays over a differential B/W base: no flash, but a
+  // large change leaves a ghost of the old screen in gray areas. So Direct is
+  // for a new screen, the overlay path for a small change on the same one.
+  bool direct = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Direct).supported();
+#if CROSSPOINT_GRAY_UI_4TONE
+  // Every frame shown records its rows, a clean (non-fast) one included.
+  if (direct && smallGray4Change() && refreshMode == HalDisplay::FAST_REFRESH) direct = false;
+#endif
   uint8_t* const saved = grayImage_;
   uint8_t* const lsb = saved + frameBufferSize;
   uint8_t* const msb = lsb + frameBufferSize;
@@ -984,6 +1019,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
       display.copyGrayscaleMsbBuffers(msb);
       display.displayGrayBuffer(fadingFix);
     } else {
+      forgetGray4Frame();
       display.displayBuffer(refreshMode, fadingFix);
     }
   } else if (grays) {
@@ -995,6 +1031,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
     display.displayGrayBuffer(fadingFix);
     display.cleanupGrayscaleBuffers(frameBuffer);
   } else {
+    forgetGray4Frame();
     display.displayBuffer(refreshMode, fadingFix);
   }
   memcpy(frameBuffer, saved, frameBufferSize);
@@ -2893,6 +2930,7 @@ void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
   // A B/W frame was drawn: the recorded levels may no longer match it.
   if (!grayFrameActive_) grayInkCurrent_ = false;
 #endif
+  forgetGray4Frame();
   display.displayBuffer(refreshMode, fadingFix);
 }
 
@@ -2902,6 +2940,7 @@ void GfxRenderer::displayBufferAsync(HalDisplay::RefreshMode refreshMode) const 
   if (grayFrameActive_ && displayGrayFrame(refreshMode)) return;
   if (!grayFrameActive_) grayInkCurrent_ = false;
 #endif
+  forgetGray4Frame();
   // The async path has no turn-off-screen hook, which the sunlight fading fix
   // relies on; keep those users on the blocking path.
   if (fadingFix) {
@@ -3744,11 +3783,13 @@ size_t GfxRenderer::getBufferSize() const { return frameBufferSize; }
 // void GfxRenderer::grayscaleRevert() const { display.grayscaleRevert(); }
 
 void GfxRenderer::displayGrayscaleBase(HalDisplay::RefreshMode fallback) const {
+  forgetGray4Frame();
   absoluteGrayPlanes = false;
   display.displayGrayscaleBase(applyPromotedRefresh(fallback), fadingFix);
 }
 
 bool GfxRenderer::displayGrayscaleBase(HalDisplay::GrayscaleMode mode, HalDisplay::RefreshMode fallback) const {
+  forgetGray4Frame();
   absoluteGrayPlanes = false;
   if (!display.displayGrayscaleBase(mode, promotedRefreshPending_ ? promotedRefresh_ : fallback, fadingFix))
     return false;
@@ -3765,22 +3806,31 @@ bool GfxRenderer::displayRetainedGrayscaleOverlay(int x, int y, int width, int h
   rotateCoordinates(orientation, x, y, &ax, &ay, panelWidth, panelHeight);
   rotateCoordinates(orientation, x + width - 1, y + height - 1, &bx, &by, panelWidth, panelHeight);
   const int x0 = std::min(ax, bx), y0 = std::min(ay, by);
+  forgetGray4Frame();
   return display.displayRetainedGrayscaleOverlay(x0, y0, std::abs(ax - bx) + 1, std::abs(ay - by) + 1, restore);
 }
 
 void GfxRenderer::preconditionGrayscale() const { display.preconditionGrayscale(); }
 
-void GfxRenderer::copyGrayscaleLsbBuffers() const { display.copyGrayscaleLsbBuffers(frameBuffer); }
+void GfxRenderer::copyGrayscaleLsbBuffers() const {
+  forgetGray4Frame();
+  display.copyGrayscaleLsbBuffers(frameBuffer);
+}
 
-void GfxRenderer::copyGrayscaleMsbBuffers() const { display.copyGrayscaleMsbBuffers(frameBuffer); }
+void GfxRenderer::copyGrayscaleMsbBuffers() const {
+  forgetGray4Frame();
+  display.copyGrayscaleMsbBuffers(frameBuffer);
+}
 
 void GfxRenderer::displayGrayBuffer() const {
+  forgetGray4Frame();
   display.displayGrayBuffer(fadingFix);
   absoluteGrayPlanes = false;
 }
 
 void GfxRenderer::setRenderMode(RenderMode mode) {
   if (mode == BW && absoluteGrayPlanes) {
+    forgetGray4Frame();
     display.cleanupGrayscaleBuffers(nullptr);  // cancel an unfinished absolute pass
     absoluteGrayPlanes = false;
   }
@@ -3790,6 +3840,7 @@ void GfxRenderer::setRenderMode(RenderMode mode) {
 void GfxRenderer::writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* scratch, int yStart, int numRows) const {
   // Guard the uint16_t casts below: a negative would wrap to a huge length.
   assert(yStart >= 0 && numRows > 0 && yStart <= static_cast<int>(panelHeight) - numRows);
+  forgetGray4Frame();
   display.writeGrayscalePlaneStrip(lsbPlane, scratch, static_cast<uint16_t>(yStart), static_cast<uint16_t>(numRows));
 }
 
@@ -3891,6 +3942,7 @@ void GfxRenderer::restoreBwBuffer(const bool resyncPanelBaseline) {
 #endif
 
   if (resyncPanelBaseline) {
+    forgetGray4Frame();
     display.cleanupGrayscaleBuffers(frameBuffer);
   }
 
@@ -3904,6 +3956,7 @@ void GfxRenderer::restoreBwBuffer(const bool resyncPanelBaseline) {
  */
 void GfxRenderer::cleanupGrayscaleWithFrameBuffer() const {
   if (frameBuffer) {
+    forgetGray4Frame();
     display.cleanupGrayscaleBuffers(frameBuffer);
   }
 }

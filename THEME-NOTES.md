@@ -660,9 +660,13 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   levels 1 and 2 show as white on the X4 Pro. Night frames in Figma set
   "4 shades" to its warm Dark mode.
 - Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
-  (text edges included) goes to the nearest tone, flat, shown with the panel's
-  Direct gray waveform in one pass (`displayGray4Frame` in
-  `lib/GfxRenderer/GfxRenderer.cpp`). Covers are dithered between the four
+  (text edges included) goes to the nearest tone, flat (`displayGray4Frame` in
+  `lib/GfxRenderer/GfxRenderer.cpp`). A new screen or a change in more than
+  25% of panel rows (`kDirectChangedRowsPercent`, per-row checksums in
+  `smallGray4Change`) uses the panel's Direct gray waveform: clean, one full
+  flash. A smaller change uses the overlay path (differential B/W base, then
+  a gray pass) with no flash; after a Direct frame the SDK driver continues
+  from its B/W base (`resumeAfterDirectGray`). Covers are dithered between the four
   tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
   anti-aliased path, except while the reader menu sheet is open: then the page
   is drawn into the sheet's gray frame, so a setting change does not flash.

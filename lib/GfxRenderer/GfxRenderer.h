@@ -174,13 +174,22 @@ class GfxRenderer {
   // endGrayFrame() and restoreBwBuffer(); cleared by clearScreen(),
   // invertScreen(), a B/W display and region writes outside a gray frame.
   mutable bool grayInkCurrent_ = false;
+#if CROSSPOINT_GRAY_UI_4TONE
+  // One checksum per panel row of the last four-tone frame shown (levels and
+  // framebuffer), to tell a small change on the same screen from a new screen
+  // (displayGray4Frame). Invalid after any other kind of panel update.
+  mutable uint32_t* grayRowHash_ = nullptr;
+  mutable bool grayRowHashValid_ = false;
+  bool smallGray4Change() const;
+#endif
   // grayInk_ saved with storeBwBuffer() (PSRAM, allocated on first use).
   uint8_t* grayInkStore_ = nullptr;
   bool grayInkStored_ = false;
   // Show the framebuffer and the recorded levels as one 16-level image.
   bool displayGrayFrame(HalDisplay::RefreshMode refreshMode) const;
   // The same frame on a four-tone panel (X4 Pro): each level goes to the
-  // nearest tone, flat, through the panel's B/W base plus gray pass.
+  // nearest tone, flat: a Direct frame for a new screen, the B/W base plus gray
+  // pass for a small change.
   bool displayGray4Frame(HalDisplay::RefreshMode refreshMode) const;
   // A 16-level panel, or a four-tone one that takes a gray pass.
   bool grayFrameSupported() const;
@@ -199,6 +208,11 @@ class GfxRenderer {
   // Soften the outer edge of a quarter disc of `radius` (and the inner edge of
   // a ring from `innerRadius`, 0 = disc) just drawn in `ink` around (cx, cy).
   void grayArcEdge(int radius, int innerRadius, int cx, int cy, int xDir, int yDir, int ink) const;
+#endif
+#if CROSSPOINT_GRAY_UI_4TONE
+  void forgetGray4Frame() const { grayRowHashValid_ = false; }
+#else
+  void forgetGray4Frame() const {}
 #endif
   mutable uint32_t inkResetCount_ = 0;
   mutable int clipLeft_ = 0;

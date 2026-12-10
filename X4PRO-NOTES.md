@@ -36,11 +36,20 @@ Each token has a 16-gray value for the Plus and a four-tone value (0, 5, 10,
 Kaft gray is a tone the X4 Pro can show.
 
 - **Kaft screens** are drawn as gray frames, then converted to the panel's four
-  tones in `GfxRenderer::displayGray4Frame`. It uses the panel's Direct gray
-  waveform, which paints all four tones in one pass from whatever was on
-  screen. The older overlay path (a black-and-white base, then a gray pass)
-  left a ghost of the previous screen in large gray areas. After a Direct
-  frame, the driver does a full clear on the next black-and-white refresh.
+  tones in `GfxRenderer::displayGray4Frame`, in one of two ways:
+  - A new screen, a big change or a clean refresh uses the panel's Direct gray
+    waveform: all four tones in one clean pass, but the whole screen flashes.
+  - A small change on the same screen (a tap, a highlight, a key, a slider
+    step) uses the overlay path: a differential black-and-white base, then a
+    gray pass. No flash. Over a big change it would leave a ghost of the old
+    screen in gray areas, which is why big changes take Direct.
+  - "Big" means more than `kDirectChangedRowsPercent` (25%) of panel rows
+    changed, from one checksum per row of the last frame shown
+    (`smallGray4Change`). Any other panel update (a book page, the sleep
+    screen) resets the checksums, so the next Kaft frame takes Direct.
+  - After a Direct frame, the driver keeps that frame's black-and-white base
+    (`resumeAfterDirectGray` in the SDK's `Uc8179Driver.cpp`), so the next
+    overlay frame continues from it instead of a full clear.
 - **UI is never dithered.** Book covers are the exception: on a four-tone panel
   they are dithered between the four tones (`recordBitmapGray`), so they keep
   their shading.
@@ -86,9 +95,10 @@ Add `-t upload` to flash. Never run two builds at the same time.
 
 ## Open
 
-- **Speed.** Kaft screens on the X4 Pro feel slow. Settings and page turns
-  are fine, so the gray frame alone does not explain it; library loading is
-  the next suspect.
+- **Speed.** Every Kaft frame used to be a flashing Direct frame; small
+  changes now take the faster overlay path. If screens still feel slow,
+  library loading is the next suspect. The 25% threshold is to be tuned on
+  the device.
 - **Glass size.** 4.26" is the Xteink X4 family's size, not confirmed for the
   X4 Pro. At 4.3" the density is 217 and the scale stays 1.1.
 - **Button mapping art** is Plus-only; on the X4 Pro the area above the rows is
