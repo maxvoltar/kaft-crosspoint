@@ -407,7 +407,8 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
   }
 
   // From the right edge: night mode (only while on), Bluetooth (page turner),
-  // then Wi-Fi. The radios show an off glyph while off.
+  // then Wi-Fi. The radios show an off glyph while off. Bluetooth follows the
+  // setting: its radio only runs while a remote may link.
   int right = x1;
   if (SETTINGS.screenInverted) {
     right -= drawIcon(renderer, icon_cc_moon, right, rowY, true);
@@ -415,9 +416,9 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
   }
   const auto ble = bleturner::status();
   if (ble.compiledIn) {
-    const MaskArt& bleIcon = !ble.running    ? icon_bluetoothOff
-                             : ble.connected ? icon_bluetooth
-                                             : icon_bluetoothDisconnected;
+    const MaskArt& bleIcon = !SETTINGS.ble.enabled ? icon_bluetoothOff
+                             : ble.connected       ? icon_bluetooth
+                                                   : icon_bluetoothDisconnected;
     right -= drawIcon(renderer, bleIcon, right, rowY, true);
     right -= ITEM_GAP;
   }
