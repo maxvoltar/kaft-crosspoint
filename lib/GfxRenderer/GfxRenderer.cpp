@@ -719,6 +719,12 @@ uint8_t GfxRenderer::grayUnder(const int px, const int py) const {
 
 void GfxRenderer::recordGrayPlanes(const uint8_t* lsb, const uint8_t* msb) const {
   if (!grayFrameActive_ || _stripActive || !lsb || !msb) return;
+#if CROSSPOINT_GRAY_UI_FULL_TONE
+  constexpr uint8_t light = GRAY_EDGE_LIGHT_INK;
+#else
+  // displayGrayFrame() rounds recorded levels 4..8 to the light edge gray.
+  constexpr uint8_t light = 6;
+#endif
   for (int py = 0; py < panelHeight; ++py) {
     const size_t row = static_cast<size_t>(py) * panelWidthBytes;
     uint8_t* ink = grayInk_ + static_cast<size_t>(py) * panelWidth;
@@ -730,7 +736,7 @@ void GfxRenderer::recordGrayPlanes(const uint8_t* lsb, const uint8_t* msb) const
         const uint8_t mask = 0x80 >> bit;
         if (((l | m) & mask) == 0) continue;
         // The same choice the overlay pass makes: MSB alone is the light gray.
-        ink[i * 8 + bit] = (m & mask) && !(l & mask) ? GRAY_EDGE_LIGHT_INK : GRAY_EDGE_DARK_INK;
+        ink[i * 8 + bit] = (m & mask) && !(l & mask) ? light : GRAY_EDGE_DARK_INK;
       }
     }
   }
