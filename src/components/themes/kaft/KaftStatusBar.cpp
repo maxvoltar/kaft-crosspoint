@@ -124,9 +124,9 @@ int drawText(const GfxRenderer& renderer, const int x, const int top, const char
 
 int KaftTheme::statusBarReserve(const bool textLane, const int barPx) const {
   if (!textLane && barPx <= 0) return 0;
-  // Every thickness reserves the thickest bar, so a new thickness keeps the
-  // page area and the book is not laid out again.
-  const int bar = barPx > 0 ? barThickness((CrossPointSettings::PROGRESS_BAR_THICK + 1) * 2) : 0;
+  // Every thickness reserves the Medium bar, so a new thickness keeps the page
+  // area and the book is not laid out again. Thick takes 3 px of the gap above.
+  const int bar = barPx > 0 ? barThickness((CrossPointSettings::PROGRESS_BAR_NORMAL + 1) * 2) : 0;
   return PAD + (textLane ? ROW : 0) + (textLane && barPx > 0 ? ROW_BAR_GAP : 0) + bar + PAD;
 }
 

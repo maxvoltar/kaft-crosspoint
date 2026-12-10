@@ -42,9 +42,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   Until the first estimate (8 KB of laid-out text), Kaft shows "…/…". Kaft's
   title sits against an empty side and is centred when both sides match.
   Books with more than 1000 contents entries get no segments. Kaft reserves
-  the Thick bar's height for every thickness (`KaftTheme::statusBarReserve`),
-  so changing it does not lay the book out again; with Medium or Thin the text
-  stops 2 or 4 design px higher than the design's gap. Kaft draws the
+  the Medium bar's height for every thickness (`KaftTheme::statusBarReserve`),
+  so changing it does not lay the book out again. The gap between the page area
+  and the status bar is about 20 design px with Medium (as designed), 22 with
+  Thin and 18 with Thick. Kaft draws the
   marks 1 design px (2 panel px) wide and skips marks closer than the bar is
   thick; the fill is gray level 13 in gray frames (10, the design value,
   reads too light on the glass) and solid black on B/W pages
