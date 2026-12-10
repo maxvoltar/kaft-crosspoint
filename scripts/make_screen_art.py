@@ -17,7 +17,7 @@ Inputs (Figma file UqA1GqkJgcLfs31Yyye0Y7, exported as SVG / PNG at 2x)
   44:5908, -landscape 44:5934, -landscape-inverted 44:5989. Lists, headers,
   pickers: trash 1:401, chevron-right 1:81, chevron-left 1:77, folder-closed
   53:8487, book 1:407, usb 1:261, hotspot 68:10388, refresh 1:495, search 49:7284, online 76:16688,
-  frontlight (Figma "controls" art) 96:7745, advanced (settings in tile colour) 242:10865, add 107:10264, finished 107:12145, info 107:12101, settings-files /-display /-controls /-library /-wifi
+  frontlight (Figma "controls" art) 96:7745, advanced (settings, icon/secondary) 242:10865, add 107:10264, finished 107:12145, info 107:12101, settings-files /-display /-controls /-library /-wifi
   (Settings root rows, 328:72515 328:72435 328:72467 328:72483 328:72499), file-folder
   /-book /-image /-font /-other (file browser rows, 338:61347 338:62220 338:62392 338:62511 339:62654) (logo and settings
   as above), time and image (list cover placeholders, 18 px in 107:11622,
@@ -172,10 +172,18 @@ def to_mask(args, ink_is_zero=True):
     return pack_pbm(out, ink_is_zero)
 
 
+def strip_backdrop(src):
+    """Drops Figma's backdrop rects. Clip paths go first: their own rect would
+    be dropped too, and an empty clip hides the whole icon."""
+    src = re.sub(r"<clipPath\b.*?</clipPath>\n?", "", src, flags=re.S)
+    src = re.sub(r'\sclip-path="[^"]*"', "", src)
+    return re.sub(r"<rect[^>]*/>\n?", "", src)
+
+
 def render_svg(path, size, tmp):
     """Rasterizes an icon without the Figma backdrop rects: black on white,
     with every non-transparent part (gray ones too) as ink."""
-    src = re.sub(r"<rect[^>]*/>\n?", "", open(path).read())
+    src = strip_backdrop(open(path).read())
     svg = os.path.join(tmp, "icon.svg")
     open(svg, "w").write(src)
     png = os.path.join(tmp, "icon.png")
@@ -202,7 +210,7 @@ def split_layers(path):
     """Splits a Figma icon export into (ink, gray, dark) svgs, each None when
     empty, by path fill. Backdrop rects are dropped; paths with other fills are
     skipped with a warning."""
-    src = re.sub(r"<rect[^>]*/>\n?", "", open(path).read())
+    src = strip_backdrop(open(path).read())
     layers = {k: src for k in LAYERS}
     found = {k: False for k in LAYERS}
     for m in re.finditer(r"<path\b[^>]*/>", src):
@@ -235,7 +243,10 @@ def two_tone_header(name_for, items, icons, size, tmp):
         names = []
         for layer, svg in zip(("_mask", "_gray", "_dark"), split_layers(f"{icons}/{f}.svg")):
             if svg:
-                text += array(base + layer, layer_mask(svg, size, tmp))
+                data = layer_mask(svg, size, tmp)
+                if all(b == 0xFF for b in data):
+                    sys.exit(f"error: {f}.svg: the {layer[1:]} layer has paths but renders empty")
+                text += array(base + layer, data)
                 names.append(base + layer)
             else:
                 names.append("nullptr")
@@ -330,7 +341,7 @@ def main():
         # Button mapping device drawing: one 0 = ink mask, rendered at its own size.
         name, dw, dh = BUTTON_DEVICE
         svg = os.path.join(tmp, "device.svg")
-        open(svg, "w").write(re.sub(r"<rect[^>]*/>\n?", "", open(f"{icons}/{name}.svg").read()))
+        open(svg, "w").write(strip_backdrop(open(f"{icons}/{name}.svg").read()))
         png = os.path.join(tmp, "device.png")
         open(png, "wb").write(run("rsvg-convert", "-w", str(dw), "-h", str(dh), svg).stdout)
         flat = os.path.join(tmp, "device-flat.png")
