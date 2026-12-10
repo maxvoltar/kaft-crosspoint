@@ -1,5 +1,11 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="24" height="24" fill="#F5F5F5" style="fill:#F5F5F5;fill:color(display-p3 0.9608 0.9608 0.9608);fill-opacity:1;"/>
+<g id="Icons">
+<rect width="924" height="984" transform="translate(-376 -524)" fill="#DCDAD5" style="fill:#DCDAD5;fill:color(display-p3 0.8627 0.8549 0.8353);fill-opacity:1;"/>
+<g id="Frame 13">
 <g id="bookmarks">
-<path id="Primary" d="M9 11.7931C9 12.2385 9.53857 12.4616 9.85355 12.1466L11.6464 10.3537C11.8417 10.1585 12.1583 10.1585 12.3536 10.3537L14.1464 12.1466C14.4614 12.4616 15 12.2385 15 11.7931V2.50019C15 2.22404 15.2239 2.00019 15.5 2.00019H18C19.1046 2.00019 20 2.89562 20 4.00019V20.0002C19.9999 21.1047 19.1045 22.0002 18 22.0002H6C4.89549 22.0002 4.0001 21.1047 4 20.0002V4.00019C4 2.89562 4.89543 2.00019 6 2.00019H8.5C8.77614 2.00019 9 2.22404 9 2.50019V11.7931Z" fill="#5C5B59" style="fill:#5C5B59;fill:color(display-p3 0.3608 0.3569 0.3490);fill-opacity:1;"/>
+<path id="Primary" d="M9 11.7931C9 12.2385 9.53857 12.4616 9.85355 12.1466L11.6464 10.3537C11.8417 10.1585 12.1583 10.1585 12.3536 10.3537L14.1464 12.1466C14.4614 12.4616 15 12.2385 15 11.7931V2.50018C15 2.22404 15.2239 2.00018 15.5 2.00018H18C19.1046 2.00018 20 2.89561 20 4.00018V20.0002C19.9999 21.1047 19.1045 22.0002 18 22.0002H6C4.89549 22.0002 4.0001 21.1047 4 20.0002V4.00018C4 2.89561 4.89543 2.00018 6 2.00018H8.5C8.77614 2.00018 9 2.22404 9 2.50018V11.7931Z" fill="#20201F" style="fill:#20201F;fill:color(display-p3 0.1255 0.1255 0.1216);fill-opacity:1;"/>
+</g>
+</g>
 </g>
 </svg>

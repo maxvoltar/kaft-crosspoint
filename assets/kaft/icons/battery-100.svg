@@ -1,7 +1,7 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 <rect width="24" height="24" fill="#F5F5F5" style="fill:#F5F5F5;fill:color(display-p3 0.9608 0.9608 0.9608);fill-opacity:1;"/>
 <g id="Icons">
-<rect width="792" height="764" transform="translate(-156 -84)" fill="#DCDAD5" style="fill:#DCDAD5;fill:color(display-p3 0.8627 0.8549 0.8353);fill-opacity:1;"/>
+<rect width="924" height="984" transform="translate(-156 -84)" fill="#DCDAD5" style="fill:#DCDAD5;fill:color(display-p3 0.8627 0.8549 0.8353);fill-opacity:1;"/>
 <g id="Frame 5">
 <g id="battery-100">
 <path id="Primary" d="M18 4C20.2091 4 22 5.79086 22 8V8.5C22 8.77614 22.2273 8.99359 22.4949 9.06171C23.3601 9.28197 24 10.0663 24 11V13C24 13.9337 23.3601 14.718 22.4949 14.9383C22.2273 15.0064 22 15.2239 22 15.5V16C22 18.2091 20.2091 20 18 20H4C1.79086 20 0 18.2091 0 16V8C0 5.79086 1.79086 4 4 4H18ZM4 6C2.89543 6 2 6.89543 2 8V16C2 17.1046 2.89543 18 4 18H18C19.1046 18 20 17.1046 20 16V8C20 6.89543 19.1046 6 18 6H4ZM18 15.5C18 15.7761 17.7761 16 17.5 16H4.5C4.22386 16 4 15.7761 4 15.5V8.5C4 8.22386 4.22386 8 4.5 8H17.5C17.7761 8 18 8.22386 18 8.5V15.5Z" fill="#20201F" style="fill:#20201F;fill:color(display-p3 0.1255 0.1255 0.1216);fill-opacity:1;"/>

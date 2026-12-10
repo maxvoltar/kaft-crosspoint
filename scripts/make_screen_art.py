@@ -192,7 +192,9 @@ def icon_mask(path, size, tmp, ink_is_zero):
 
 # Figma fills that are painted: primary ink and the two secondary grays.
 # Anything else on a path (debug reds, #d9d9d9 helpers) is never rendered.
-LAYER_FILLS = {"ink": {"#20201f"}, "gray": {"#92908d"}, "dark": {"#5c5b59"}}
+# The gray layer was #92908d (Ink 09) before the four-shade palette; it is now
+# icon/tertiary, shade 2 (#a09e9b). Both are accepted.
+LAYER_FILLS = {"ink": {"#20201f"}, "gray": {"#92908d", "#a09e9b"}, "dark": {"#5c5b59"}}
 LAYERS = tuple(LAYER_FILLS)
 
 
