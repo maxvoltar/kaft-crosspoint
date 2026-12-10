@@ -17,6 +17,7 @@
 
 namespace {
 constexpr int LABEL_FONT = UI_10_FONT_ID;   // 15/20 SemiBold rows and buttons
+constexpr int VALUE_FONT = UI_VALUE_FONT_ID;  // 15/20 Medium (Bold style) row values, as in Settings
 constexpr int TITLE_FONT = UI_12_FONT_ID;   // 18/24 SemiBold sub-header
 constexpr int HEADER_VALUE_FONT = UI_HEADING_FONT_ID;  // 16/21 SemiBold, the sub-header's value (Figma heading)
 constexpr int SMALL = UI_SMALL_FONT_ID;     // Allo 14 px: Medium (Bold style) labels, Regular tile sub-lines
@@ -324,9 +325,9 @@ void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, cons
     // A long value is shortened before it reaches the label.
     char buf[96];
     const int room = rc.x + rc.width - pad - (labelX + r.getTextWidth(LABEL_FONT, label, BOLD) + kaftReaderPx(r, 12));
-    const char* shown = fitValue(r, LABEL_FONT, value, std::max(0, room), buf, sizeof(buf), BOLD);
-    const int w = r.getTextWidth(LABEL_FONT, shown, BOLD);
-    centredY(r, LABEL_FONT, text, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
+    const char* shown = fitValue(r, VALUE_FONT, value, std::max(0, room), buf, sizeof(buf), BOLD);
+    const int w = r.getTextWidth(VALUE_FONT, shown, BOLD);
+    centredY(r, VALUE_FONT, text, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
   }
   if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, DIVIDER_LEVEL);
 }
@@ -381,9 +382,9 @@ void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label
   } else if (value && *value) {
     char buf[96];
     const int room = rc.x + rc.width - pad - (labelX + r.getTextWidth(LABEL_FONT, label, BOLD) + kaftReaderPx(r, 12));
-    const char* shown = fitValue(r, LABEL_FONT, value, std::max(0, room), buf, sizeof(buf), BOLD);
-    const int w = r.getTextWidth(LABEL_FONT, shown, BOLD);
-    centredY(r, LABEL_FONT, first, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
+    const char* shown = fitValue(r, VALUE_FONT, value, std::max(0, room), buf, sizeof(buf), BOLD);
+    const int w = r.getTextWidth(VALUE_FONT, shown, BOLD);
+    centredY(r, VALUE_FONT, first, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
   }
   detailLines(r, rc, first.y + first.height, detail, toggle, child);
   if (divider) {
@@ -427,12 +428,12 @@ void kaftReaderRadioRow(const GfxRenderer& r, const Rect& rc, const char* label,
     right -= size + gap;
   }
   if (value && *value) {
-    const int w = r.getTextWidth(LABEL_FONT, value, BOLD);
-    centredY(r, LABEL_FONT, text, right - w, value, SECONDARY_LEVEL, BOLD);
+    const int w = r.getTextWidth(VALUE_FONT, value, BOLD);
+    centredY(r, VALUE_FONT, text, right - w, value, SECONDARY_LEVEL, BOLD);
   }
   // A long name is clipped before the value, never drawn over it.
   const int labelX = rc.x + pad + size + gap;
-  const int labelRight = (value && *value) ? right - r.getTextWidth(LABEL_FONT, value, BOLD) - gap : right;
+  const int labelRight = (value && *value) ? right - r.getTextWidth(VALUE_FONT, value, BOLD) - gap : right;
   const auto clip = r.getClipRect();
   r.setClipRect(labelX, text.y, std::max(0, labelRight - labelX), text.height);
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);

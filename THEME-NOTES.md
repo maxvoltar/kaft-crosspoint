@@ -324,7 +324,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   Embedded style is off (its saved value is kept). Rows can carry a
   description line (`Item::detail`, up to 3 lines). The menu's small text
   uses a 14 px Allo face (`UI_SMALL_FONT_ID`: one more FreeType face over the
-  shared Allo data, glyph cache budget 32 KB per style, in PSRAM).
+  shared Allo data, glyph cache budget 32 KB per style, in PSRAM). Row values
+  on the sheets are Allo Medium 15 px in the secondary gray
+  (`UI_VALUE_FONT_ID`), the same as Settings rows; labels stay SemiBold.
   With a sheet open, a live re-layout pushes page and sheet in one refresh
   (text pages; pages with images still show the page first).
   Go to % is a sheet with a slider; Chapters is a full screen whose X closes
@@ -332,8 +334,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   same `currentTocIndex` as the Navigation row) shows "You are here" in the
   row's value slot (Figma 244:15893, `EpubReaderChapterSelectionActivity::
   refreshTocWindow`), in Allo Medium like Figma (`UI_VALUE_FONT_ID`, 15 px
-  wght 500, one more FreeType face like `UI_SMALL_FONT_ID`; only this label
-  uses it, through `ThemedRowOptions::valueMedium`), and the list opens on that
+  wght 500, one more FreeType face like `UI_SMALL_FONT_ID`, through
+  `ThemedRowOptions::valueMedium`), and the list opens on that
   entry. Sliders (Go to %, Font size, Screen margin) are 16 px from the sides and
   12 px above and below, then a divider, flush to the sheet foot (Figma
   255:41841, 261:54866). The Font sheet's first row and the family picker are
