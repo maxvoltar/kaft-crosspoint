@@ -43,6 +43,11 @@ UIIcon ButtonChoiceActivity::rowIcon(const int index) const {
   return page_ * perPage_ + index == current ? UIIcon::RadioChecked : UIIcon::RadioUnchecked;
 }
 
+UIIcon ButtonChoiceActivity::rowTrailingIcon(const int index) const {
+  const int row = page_ * perPage_ + index;
+  return row < static_cast<int>(trailingIcons.size()) ? trailingIcons[row] : UIIcon::None;
+}
+
 void ButtonChoiceActivity::changePage(const int delta) {
   {
     // The render task reads and clamps the page while it builds the screen.

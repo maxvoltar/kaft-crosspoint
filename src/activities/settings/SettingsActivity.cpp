@@ -310,6 +310,8 @@ void SettingsActivity::rebuildSettings() {
       break;
 
     case SettingsSection::Library:
+      // takeRest() adds no undesigned rows on Kaft, so the list/grid choice is taken by name.
+      take(&CrossPointSettings::libraryView);
       take(&CrossPointSettings::libraryUseMetadata);
       addAction(StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);
       // No rows on Kaft (still saved and on the web page): the Library shelves ignore the two recent-list
@@ -627,18 +629,32 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         const auto& families = sdFontSystem.registry().getFamilies();
         fontChoices_.clear();
         fontChoices_.reserve(families.size() + 1);
-        fontChoices_.emplace_back(sdFontSystem.usingBundledUiFont() ? kBundledUiFontLabel : tr(STR_DEFAULT_VALUE));
+        // Metalio builds ship Allo: the built-in row is "Allo" with the Kaft mark, a variable font. A card
+        // family of the same name would be a second "Allo", so it is left out.
+        constexpr bool builtinAllo = CrossPointSettings::BUILTIN_FONT_NAME == StrId::STR_ALLO_FONT;
+        std::vector<std::string> values;
+        std::vector<UIIcon> marks;
+        fontChoices_.emplace_back(builtinAllo                        ? tr(STR_ALLO_FONT)
+                                  : sdFontSystem.usingBundledUiFont() ? kBundledUiFontLabel
+                                                                      : tr(STR_DEFAULT_VALUE));
+        values.emplace_back(builtinAllo ? tr(STR_VARIABLE_FONT) : "");
+        marks.push_back(builtinAllo ? UIIcon::KaftMark : UIIcon::None);
         int current = 0;
         for (const auto& fam : families) {
           if (!SdCardFontSystem::supportsUiFont(fam)) continue;
+          if (builtinAllo && strcasecmp(fam.name.c_str(), tr(STR_ALLO_FONT)) == 0) continue;
           if (fam.name == sdFontSystem.activeUiFontName()) current = static_cast<int>(fontChoices_.size());
           fontChoices_.push_back(fam.name);
+          values.emplace_back(fam.variable ? tr(STR_VARIABLE_FONT) : "");
+          marks.push_back(UIIcon::None);
         }
         pendingChoice_ = -1;
         auto activity = makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, StrId::STR_UI_FONT,
                                                                 fontChoices_, current,
                                                                 [this](const int idx) { pendingChoice_ = idx; });
         if (!activity) return;
+        activity->setValues(std::move(values));
+        activity->setTrailingIcons(std::move(marks));
         // The font is applied here, after the list has closed, so this screen redraws in it.
         startActivityForResult(std::move(activity), [this](const ActivityResult&) {
           if (pendingChoice_ >= 0) applyUiFont(pendingChoice_);
@@ -850,6 +866,7 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
     case SettingAction::OpenUiFont: {
       const char* name = sdFontSystem.activeUiFontName();
       if (name[0] != '\0') return name;
+      if (CrossPointSettings::BUILTIN_FONT_NAME == StrId::STR_ALLO_FONT) return tr(STR_ALLO_FONT);
       return sdFontSystem.usingBundledUiFont() ? kBundledUiFontLabel : tr(STR_DEFAULT_VALUE);
     }
     case SettingAction::UiFontScale:

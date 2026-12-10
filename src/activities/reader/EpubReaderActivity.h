@@ -284,7 +284,9 @@ class EpubReaderActivity final : public ReaderActivity {
   int clippingAtPoint(const Page& page, int x, int y) const;
   void openClippings();
   void applyProgressChange(const ProgressChangeResult& progress);
-  bool launchKOReaderSync();
+  // fromMenu: the reader menu is on screen, showing "Syncing progress…" on its button.
+  bool launchKOReaderSync(bool fromMenu = false);
+  bool syncStartedFromMenu = false;  // the menu's Sync button reads "Syncing progress…"
   unsigned long confirmLongPressThreshold() const;
   void toggleAutoPageTurn(uint8_t selectedPageTurnOption);
   void loadCachedBookmarks();

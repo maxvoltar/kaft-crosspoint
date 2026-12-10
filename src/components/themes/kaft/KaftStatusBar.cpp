@@ -349,7 +349,8 @@ int iconWidth(const MaskArt& art) {
 Rect lastStatusLineSlot;
 
 // Centre strip of the header status row: as wide as fits evenly between the battery (with "100%")
-// and the widest set of radio icons, so the text never moves when an icon comes or goes.
+// and the widest set of radio icons, so the text never moves when an icon comes or goes. Its top is
+// the clock's text top and its height one line, so the text sits exactly where the clock does.
 Rect headerStatusLineSlot(const GfxRenderer& renderer, const int x0, const int x1, const int rowY) {
   int left = x0 + iconWidth(icon_battery100);
   if (SETTINGS.hideBatteryPercentage != CrossPointSettings::HIDE_BATTERY_PERCENTAGE::HIDE_ALWAYS) {
@@ -359,7 +360,7 @@ Rect headerStatusLineSlot(const GfxRenderer& renderer, const int x0, const int x
   if (bleturner::status().compiledIn) right -= iconWidth(icon_bluetooth) + ITEM_GAP;
   const int centre = (x0 + x1) / 2;
   const int half = std::max(0, std::min(centre - left, right - centre) - ITEM_GAP);
-  return Rect(centre - half, rowY, 2 * half, ROW);
+  return Rect(centre - half, textTop(renderer, rowY + ROW / 2), 2 * half, renderer.getLineHeight(FONT));
 }
 }  // namespace
 

@@ -71,6 +71,8 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_badge3;
     case UIIcon::Badge4:
       return &icon_k_badge4;
+    case UIIcon::KaftMark:
+      return &icon_k_logo;
     case UIIcon::RadioChecked:
       return &icon_k_radioChecked;
     case UIIcon::RadioUnchecked:

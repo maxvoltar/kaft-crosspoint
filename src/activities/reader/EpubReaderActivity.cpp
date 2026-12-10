@@ -1474,7 +1474,8 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       break;
     }
     case EpubReaderMenuActivity::MenuAction::SYNC: {
-      launchKOReaderSync();
+      launchKOReaderSync(syncStartedFromMenu);
+      syncStartedFromMenu = false;
       break;
     }
     case EpubReaderMenuActivity::MenuAction::BOOKMARKS: {
@@ -1521,16 +1522,22 @@ unsigned long EpubReaderActivity::confirmLongPressThreshold() const {
   }
 }
 
-bool EpubReaderActivity::launchKOReaderSync() {
+bool EpubReaderActivity::launchKOReaderSync(const bool fromMenu) {
   flushReaderSession();
+  {
+    // The sync lends the framebuffer away; its status lines need this screen back (StatusLine.h).
+    RenderLock lock;
+    statusline::keepScreen(renderer);
+  }
 
   // Without a KOReader server the sync activity only brings the device online
   // and drains that outbox; a failed join exits back to the reader with the
   // events still queued.
   if (!KOREADER_STORE.hasCredentials()) {
-    activityManager.replaceActivity(std::make_unique<KOReaderSyncActivity>(
-        renderer, mappedInput, epub->getPath(), getCurrentPosition(), SavedProgressPosition{}, "",
-        /*pluginEventsOnly=*/true));
+    auto sync = std::make_unique<KOReaderSyncActivity>(renderer, mappedInput, epub->getPath(), getCurrentPosition(),
+                                                       SavedProgressPosition{}, "", /*pluginEventsOnly=*/true);
+    if (fromMenu) sync->statusInHeaderRow();
+    activityManager.replaceActivity(std::move(sync));
     return true;
   }
 
@@ -1579,8 +1586,10 @@ bool EpubReaderActivity::launchKOReaderSync() {
   }
   LOG_DBG("KOSync", "Epub released (heap after: %u)", (unsigned)ESP.getFreeHeap());
 
-  activityManager.replaceActivity(std::make_unique<KOReaderSyncActivity>(
-      renderer, mappedInput, savedEpubPath, localPos, std::move(localKoPos), std::move(localChapterName)));
+  auto sync = std::make_unique<KOReaderSyncActivity>(renderer, mappedInput, savedEpubPath, localPos,
+                                                     std::move(localKoPos), std::move(localChapterName));
+  if (fromMenu) sync->statusInHeaderRow();
+  activityManager.replaceActivity(std::move(sync));
   return true;
 }
 
@@ -3710,7 +3719,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
         row(Kind::Row, ID_FOOTNOTES, StrId::STR_FOOTNOTES, std::to_string(currentPageFootnotes.size()));
       if (syncAvailable()) {
         auto& b = sheet.add(Kind::Button, ID_SYNC);
-        b.label = I18N.get(StrId::STR_SYNC_PROGRESS);
+        b.label = I18N.get(syncStartedFromMenu ? StrId::STR_SYNCING_PROGRESS : StrId::STR_SYNC_PROGRESS);
         b.icon = &icon_k_refresh;
       }
       break;
@@ -4464,6 +4473,9 @@ void EpubReaderActivity::activateMenuId(const int id) {
       runMenuLeaf(MA::FOOTNOTES);
       return;
     case ID_SYNC:
+      // The button says "Syncing progress…" while the sync runs over the open menu.
+      syncStartedFromMenu = true;
+      repaintOverlay();
       runMenuLeaf(MA::SYNC);
       return;
     case ID_SCREENSHOT:

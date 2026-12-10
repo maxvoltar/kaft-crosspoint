@@ -176,7 +176,8 @@ enum UIIcon {
   FileBook,
   FileImage,
   FileFont,
-  FileOther
+  FileOther,
+  KaftMark  // the built-in font's mark in font lists (Kaft logo)
 };
 
 // Default theme implementation (Classic Theme)

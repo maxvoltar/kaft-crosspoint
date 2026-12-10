@@ -2,8 +2,10 @@
 
 #include <Arduino.h>
 #include <GfxRenderer.h>
+#include <esp_heap_caps.h>
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 #include "components/UITheme.h"
@@ -20,6 +22,8 @@ Tone currentTone = Tone::Working;
 uint32_t until = 0;  // millis() when a held note ends; 0 = held until clear()
 Slot currentReaderSlot;
 Rect titleLane;
+uint8_t* keptScreen = nullptr;
+uint32_t keptLoans = 0;  // frameBufferLoanCount() when the copy last matched the framebuffer
 
 bool expired() { return active && until != 0 && static_cast<int32_t>(millis() - until) >= 0; }
 }  // namespace
@@ -61,6 +65,20 @@ bool expiredSinceDrawn() {
   return wasDrawn;
 }
 
+void keepScreen(GfxRenderer& renderer) {
+  dropScreen();
+  if (!UITheme::getInstance().isKaft() || !renderer.hasFrameBuffer()) return;
+  keptScreen = static_cast<uint8_t*>(heap_caps_malloc(renderer.getBufferSize(), MALLOC_CAP_SPIRAM));
+  if (!keptScreen) return;
+  memcpy(keptScreen, renderer.getFrameBuffer(), renderer.getBufferSize());
+  keptLoans = renderer.frameBufferLoanCount();
+}
+
+void dropScreen() {
+  heap_caps_free(keptScreen);
+  keptScreen = nullptr;
+}
+
 void setReaderSlot(const Slot& slot) { currentReaderSlot = slot; }
 void clearReaderSlot() { currentReaderSlot = Slot{}; }
 const Slot& readerSlot() { return currentReaderSlot; }
@@ -89,6 +107,10 @@ void show(GfxRenderer& renderer, const char* text, const Tone tone, const Where 
     return;
   }
   if (!renderer.hasFrameBuffer()) return;  // lent to a chapter build: nothing may draw
+  if (keptScreen && renderer.frameBufferLoanCount() != keptLoans) {
+    memcpy(renderer.getFrameBuffer(), keptScreen, renderer.getBufferSize());
+    keptLoans = renderer.frameBufferLoanCount();
+  }
 
   Slot slot;
   if (where == Where::Reader && currentReaderSlot.fontId != 0) {

@@ -43,6 +43,14 @@ bool expiredSinceDrawn();
 // chapter build. Themes without a status line (not Kaft) fall back to drawPopup.
 void show(GfxRenderer& renderer, const char* text, Tone tone = Tone::Working, Where where = Where::Header);
 
+// A framebuffer loan (chapter builds, progress mapping) hands the buffer back white, while the
+// recorded gray levels stay: a strip painted then would show a blank screen with only its gray
+// edges left. Work that lends the buffer while its status lines show keeps a copy of the screen
+// first (PSRAM, the size of the framebuffer); show() puts it back after a loan. Drop it as soon
+// as a new screen is drawn.
+void keepScreen(GfxRenderer& renderer);
+void dropScreen();
+
 // The reader's slot, registered by EpubReaderActivity at each page layout.
 struct Slot {
   Rect rect;       // the strip to clear and centre the text in (logical px)

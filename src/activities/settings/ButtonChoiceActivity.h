@@ -19,6 +19,8 @@ class ButtonChoiceActivity final : public UiListActivity {
   void onEnter() override;
   // Optional right-hand value per row (e.g. a time zone's UTC offset).
   void setValues(std::vector<std::string> rowValues) { values = std::move(rowValues); }
+  // Optional trailing mark per row (e.g. the built-in font's Kaft mark).
+  void setTrailingIcons(std::vector<UIIcon> rowIcons) { trailingIcons = std::move(rowIcons); }
 
  private:
   static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
@@ -26,6 +28,7 @@ class ButtonChoiceActivity final : public UiListActivity {
   const StrId title;
   const std::vector<std::string> labels;
   std::vector<std::string> values;
+  std::vector<UIIcon> trailingIcons;
   const int current;
   const std::function<void(int)> onSelect;
   std::vector<freeink::ui::ListItem> items_;
@@ -38,6 +41,7 @@ class ButtonChoiceActivity final : public UiListActivity {
 
   int listCount() const override { return pageRows_; }
   UIIcon rowIcon(int index) const override;
+  UIIcon rowTrailingIcon(int index) const override;
   bool rowValueMedium(int) const override { return true; }
   const char* headerTitle() const override { return I18N.get(title); }
   void buildScreen(UiScreen& screen) override;

@@ -349,12 +349,13 @@ void KOReaderSyncActivity::onEnter() {
   // Launch WiFi selection subactivity
   LOG_DBG("KOSync", "Launching WifiSelectionActivity...");
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, /*autoConnect=*/true,
-                                                                 /*statusOverReader=*/true),
+                                                                 /*statusOverReader=*/!statusInHeader),
                          [this](const ActivityResult& result) { onWifiSelectionComplete(!result.isCancelled); });
 }
 
 void KOReaderSyncActivity::onExit() {
   Activity::onExit();
+  statusline::dropScreen();
 
   if (wifiActivated) {
     WiFi.disconnect(false);
@@ -542,6 +543,7 @@ void KOReaderSyncActivity::render(RenderLock&&) {
   // Return before clearScreen() for the same reason.
   if (isQuietState()) return;
   statusline::clear();  // a full screen (choice, failure): the header row shows the clock again
+  statusline::dropScreen();  // the kept reader screen is no longer what the panel shows
 
   renderer.clearScreen();
 

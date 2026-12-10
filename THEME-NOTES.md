@@ -536,6 +536,15 @@ patterns B and E).
 - Gone without a replacement: the bookmark toast (the folded corner shows),
   "Going to sleep" (the sleep screen shows), the clippings list's clear and
   pill, "Clipping saved" and "Clipping removed" (the highlight shows or goes).
+- A framebuffer loan (chapter build, KOReader sync's progress mapping) hands
+  the buffer back white while the gray levels stay; a strip painted then shows
+  a blank screen with only gray edges (icons drawn in plain ink vanish). Sync
+  keeps a PSRAM copy of the screen (`statusline::keepScreen`, from
+  `launchKOReaderSync`); `show()` puts it back after a loan. Dropped when the
+  sync draws a full screen or exits.
+- Sync from the reader menu: the button reads "Syncing progress…" while it
+  runs (`syncStartedFromMenu`), and the status line goes in the menu's header
+  row.
 - Restarts show "One moment" in the status line (`showRestartNote` in
   `src/main.cpp`).
 - `drawPopup` stays only as a fallback: for the plain `BaseTheme` (boards
