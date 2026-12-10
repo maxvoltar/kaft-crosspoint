@@ -68,6 +68,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   from `tr()`). Image sleep screens (cover, custom) show no screen before the
   image: the panel goes white, then the image is drawn, in portrait. The brand line "CrossPoint Kaft fork v" is
   in `BootActivity.cpp`.
+- Quick resume (the Sleep screen choice, or on timeout) keeps the screen and
+  adds a moon in the corner. If the screen is in grays,
+  `renderLastScreenSleepScreen` adds the moon in a gray frame over the recorded
+  levels, so only the moon's square changes.
 - Version: Kaft has its own number, `[kaft] version` in `platformio.ini`
   (`[crosspoint] version` stays the upstream version). `scripts/git_branch.py`
   turns it into the string the device shows: `0.1.0` for a release build
