@@ -259,8 +259,20 @@ class LibraryListActivity final : public UiTabListActivity {
   // Recomputes the Reading books and the front book's progress caption. Call
   // whenever the store, the read state or the front book changes.
   void refreshReading();
-  // Makes missing cover thumbs for the books the Reading shelf shows.
-  void makeShelfCovers();
+  // Reading shelf covers are made like list covers, one per quiet loop pass,
+  // after the shelf is on screen. The covers it shows come first and appear
+  // together in one redraw; the rest are made without one.
+  void startShelfCovers();
+  void makeNextShelfCover();
+  bool shelfCoverMissing(const RecentBook& book) const;
+  // The next book that needs a cover, nearest the front first, or nullptr.
+  // `shown` says whether the shelf draws it right now.
+  const RecentBook* nextShelfCover(bool& shown) const;
+  bool shelfCoverWork = false;
+  bool shelfRedraw = false;  // a shown cover, or the status line, changed
+  // Books whose cover could not be made this session (at most the 10
+  // recents), so one without a usable cover is not parsed again on each visit.
+  static std::vector<std::string> failedShelfCovers;
   void cycleReading(int step);
   void openFrontBook();
   bool pathForRow(int entry, std::string& path);

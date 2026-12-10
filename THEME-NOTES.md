@@ -140,8 +140,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   the rest. Unread and Finished are title-sorted index rows through the
   search-filter path. Long press opens the book sheet (Mark as finished or
   unread, Book details, Remove from device). The shelf makes its own cover
-  thumbs at the front cover's size (`makeShelfCovers`, before the index
-  opens). Search, manual rebuild and the online icon are not on the Kaft
+  thumbs at the front cover's size, after the Library is on screen
+  (`makeNextShelfCover`, one book per quiet loop pass, as list covers). The
+  shelf shows its placeholder and "Making covers" in the status line until
+  the covers it shows are done, then redraws once; covers further along the
+  stack are made without a redraw. Search, manual rebuild and the online icon are not on the Kaft
   Library; OPDS stays a row on Add books.
   While the Library is open, the whole book index sits in PSRAM
   (`LibraryIndexFile::loadIntoPsram`, about 300 bytes a book, up to 2 MB), so
@@ -153,7 +156,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   while reading) and draws each in one pass (`shelfCover` in
   `KaftLibrary.cpp`, `GfxRenderer::drawGrayImage`). `releaseReadingShelf`
   drops them when cover files may have changed: the index is rebuilt on the
-  way into the Library, or covers were just made. This relies on thumbs only
+  way into the Library, or shown covers were just made. This relies on thumbs only
   being written when they are missing. A thumb without a gray copy is drawn
   from the card each time. A thumb's 1-bit picture and its gray copy come
   from one decode of the cover (`BmpStreamWriter::copyRowsTo`; the gray copy
