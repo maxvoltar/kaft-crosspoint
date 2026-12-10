@@ -21,6 +21,7 @@
 #include "XtcReaderActivity.h"
 #include "activities/RenderLock.h"
 #include "components/FocusVisibility.h"
+#include "components/UITheme.h"
 #include "sync/ReadingSessionLog.h"
 #include "util/PluginEvents.h"
 
@@ -40,7 +41,13 @@ std::unique_ptr<ReaderActivity> ReaderActivity::create(GfxRenderer& renderer, Ma
   if (FsHelpers::hasXtcExtension(path)) {
     activity = makeUniqueNoThrow<XtcReaderActivity>(renderer, mappedInput, std::move(path), allowFastInitialRefresh);
   } else {
-    activity = makeUniqueNoThrow<EpubReaderActivity>(renderer, mappedInput, std::move(path), allowFastInitialRefresh);
+    bool fast = allowFastInitialRefresh;
+#if CROSSPOINT_GRAY_UI
+    // Kaft's anti-aliased pages are gray frames, as the screen before them is:
+    // the first one needs no clean flash.
+    fast = fast || (UITheme::getInstance().isKaft() && SETTINGS.textAntiAliasing);
+#endif
+    activity = makeUniqueNoThrow<EpubReaderActivity>(renderer, mappedInput, std::move(path), fast);
   }
 
   if (!activity) {

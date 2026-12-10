@@ -418,7 +418,9 @@ void ActivityManager::goHome(bool cleanInitialRefresh) {
   // Screens opened from the book (menu, footnotes, dictionary, clip selection)
   // sit on the stack above the reader, so look through it. Matches the reader
   // activity names "EpubReader" and "XtcReader".
-  if (BoardConfig::isMetalioEInk4Plus()) {
+  // Kaft does not: its Library is a gray frame, which clears each changed pixel
+  // itself, and after a black and white page the driver runs a clear cycle.
+  if (BoardConfig::isMetalioEInk4Plus() && !UITheme::getInstance().isKaft()) {
     const auto isReader = [](const Activity* a) { return a && (a->name == "EpubReader" || a->name == "XtcReader"); };
     bool fromBook = isReader(currentActivity.get());
     for (const auto& a : stackActivities) fromBook = fromBook || isReader(a.get());
