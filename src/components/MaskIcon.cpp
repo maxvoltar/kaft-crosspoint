@@ -36,8 +36,8 @@ void drawMaskArt(const GfxRenderer& renderer, const MaskArt& art, const int srcS
   if (art.ink) drawMaskIcon(renderer, art.ink, srcSize, srcSize, true, x, y, size, size, black);
 }
 
-int physicalToLogical(const GfxRenderer& renderer, const int px) {
-  return static_cast<int>(lroundf(static_cast<float>(px) / renderer.uiScale()));
+int physicalToLogical(const GfxRenderer&, const int px) {
+  return static_cast<int>(lroundf(static_cast<float>(px) / KAFT_REFERENCE_UI_SCALE));
 }
 
 int designToLogical(const GfxRenderer& renderer, const int px) { return physicalToLogical(renderer, px * 2); }

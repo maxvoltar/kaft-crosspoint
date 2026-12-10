@@ -333,6 +333,8 @@ class BaseTheme {
     const std::vector<uint16_t>* chapterMarks = nullptr;
     int bookPage = 0;
     int bookPageCount = 0;  // 0 = unknown
+    // The page's overlay gray pass redraws the bar to lighten its track.
+    bool overlayGrayTrack = false;
   };
   virtual void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                              const int pageCount, std::string title, const int paddingBottom = 0,

@@ -247,6 +247,8 @@ class EpubReaderActivity final : public ReaderActivity {
   bool overlayGrayFrame = false;
   // The page on screen went out with a grayscale pass (images or AA text).
   bool pageShownWithGrays = false;
+  // The page's overlay gray pass redraws the status bar to lighten its track.
+  bool statusBarOverlayTrack = false;
   void endOverlayGrayFrame();
   void openOverlay(Overlay target);
   void closeOverlayToPage();

@@ -59,10 +59,12 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and the status bar is about 20 design px with Medium (as designed), 22 with
   Thin and 18 with Thick. Kaft draws the
   marks 1 design px (2 panel px) wide and skips marks closer than the bar is
-  thick; the fill is gray level 13 in gray frames (10, the design value,
-  reads too light on the glass) and solid black on B/W pages
-  (a 50% checker read far too light). The reader's bar is measured from the
-  glass edge, not the board's bottom inset, like the tab bar; the page text
+  thick; the fill is ink (fill/strong) in gray frames and solid black on
+  B/W pages. On B/W pages the track is a thin black line (never a dither),
+  except on four-tone panels with text smoothing on: there the bar is black in
+  the B/W page and its track is lightened in the smoothing pass
+  (`fillRoundedOverlayGray`, `StatusBarExtras::overlayGrayTrack`). The
+  reader's bar is measured from the glass edge, not the board's bottom inset, like the tab bar; the page text
   area is unchanged, so section caches stay valid.
 - Hidden selection (touch boards, always on; the "Hide selection until button
   press" setting was removed): lists show no cursor until Up, Down, Left,
@@ -632,6 +634,32 @@ patterns B and E).
 - `GfxRenderer::grayLevelsCurrent()` tells the status line whether the panel
   still holds the recorded gray levels, so a painted strip keeps the rest of
   the screen's grays.
+
+### Xteink X4 Pro
+
+One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
+
+- Same physical size: each board's `uiScale` follows its pixel density
+  (`BoardProfile::uiScale` and `pixelsPerInch` in the SDK's `BoardConfig.h`;
+  4 Plus 1.5 at 297 PPI, X4 Pro 1.1 at 219 PPI). Kaft sizes are logical units
+  at the 4 Plus's scale: `designToLogical()` is design px x 4/3 on every
+  board (`KAFT_REFERENCE_UI_SCALE` in `src/components/MaskIcon.h`).
+- Four grays on every board: Kaft's UI colours are Figma's "4 shades"
+  collection (the UI tokens alias it), as levels 0, 5, 10, 15 (`KaftShade` in
+  `src/components/themes/kaft/KaftTheme.h`). The 4 Plus shows them as four of
+  its sixteen levels. Night frames in Figma set "4 shades" to its warm Dark mode.
+- Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
+  (text edges included) goes to the nearest tone, flat, shown with the panel's
+  Direct gray waveform in one pass (`displayGray4Frame` in
+  `lib/GfxRenderer/GfxRenderer.cpp`). Covers are dithered between the four
+  tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
+  anti-aliased path, except while the reader menu sheet is open: then the page
+  is drawn into the sheet's gray frame, so a setting change does not flash.
+- Header: the bezel covers the top 9 panel rows, so the X4 Pro's
+  `headerOffsetY` is 7 (SDK `BoardConfig.h`).
+- Touch: the pressed state waits 400 ms on the X4 Pro (`MappedInputManager.h`).
+- Font size sheet: real points, `readerSizeSteps` / `readerSizeLabel` in
+  `src/ReaderFontSizes.cpp`. The stored size stays in the 150 DPI unit.
 
 ## Tools this needs
 

@@ -6,8 +6,9 @@
 // Gray UI: screens that ask for it are drawn as a 16-level image, with
 // anti-aliased text, icons and corners and flat grays, on panels that take
 // one. Compiled only where the board has one and the SDK provides the call.
+// The X4 Pro shows the same frames in its four tones (see displayGray4Frame).
 #ifndef CROSSPOINT_GRAY_UI
-#if defined(FREEINK_HAS_GRAY16) && FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if defined(FREEINK_HAS_GRAY16) && (FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO)
 #define CROSSPOINT_GRAY_UI 1
 #else
 #define CROSSPOINT_GRAY_UI 0
@@ -30,9 +31,10 @@
 
 // Hi-res UI icons: a board with a UI scale draws an icon from artwork made at
 // twice its drawn size instead of enlarging the 1x icon. Compiled only for
-// the board that ships that artwork (src/components/icons/hiResIcons.h).
+// the boards that ship that artwork (src/components/icons/hiResIcons.h): the
+// 4 Plus and the X4 Pro, whose 1.1 scale would blur an enlarged 1x icon.
 #ifndef CROSSPOINT_HIRES_UI_ICONS
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO
 #define CROSSPOINT_HIRES_UI_ICONS 1
 #else
 #define CROSSPOINT_HIRES_UI_ICONS 0

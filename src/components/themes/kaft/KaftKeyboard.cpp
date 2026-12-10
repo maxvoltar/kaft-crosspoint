@@ -23,7 +23,7 @@ constexpr int KEY_RADIUS = 8;     // design px
 constexpr int PANEL_PADDING = 8;  // design px
 constexpr int ICON_SIZE = 18;     // design px, shift and backspace glyphs
 constexpr int BORDER = 2;         // design px, active shift and mode keys
-constexpr int PANEL_LEVEL = 1;    // #d0cec9 on paper
+constexpr int PANEL_LEVEL = KaftShade::LIGHT;  // surface/placeholder on paper
 constexpr int CHAR_FONT = UI_KEY_FONT_ID;    // Allo Medium 20 px
 constexpr int CONTROL_FONT = UI_10_FONT_ID;  // Allo 15 px; drawn bold for the design's SemiBold
 

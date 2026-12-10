@@ -22,7 +22,7 @@ constexpr int TITLE_FONT = UI_12_FONT_ID;
 constexpr int SUBTITLE_FONT = SMALL_FONT_ID;
 constexpr int BODY_FONT = UI_10_FONT_ID;
 constexpr int PILL_FONT = UI_10_FONT_ID;
-constexpr int SUBTITLE_LEVEL = 10;  // #5c5b59
+constexpr int SUBTITLE_LEVEL = KaftShade::DARK;  // text/secondary
 
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 

@@ -1,9 +1,12 @@
 #include "ReaderFontSizes.h"
 
+#include <cmath>
+#include <cstdlib>
 #include <iterator>
 #include <numeric>
 
 #include "BoardFontSizes.h"
+#include "components/UITheme.h"
 
 std::vector<uint8_t> readerFontPointSizes(const SdCardFontRegistry* registry, const char* sdFamilyName) {
   if (registry && sdFamilyName && sdFamilyName[0] != '\0') {
@@ -34,4 +37,40 @@ uint8_t snapToNearestPointSize(const uint8_t* sizes, const size_t count, const u
     }
   }
   return best;
+}
+
+namespace {
+float realPoints(const uint8_t pt) {
+  return pt * RASTER_POINTS_DPI / static_cast<float>(BoardConfig::DEFAULT_DEVICE.pixelsPerInch);
+}
+}  // namespace
+
+bool readerSizesInRealPoints() {
+  return BoardConfig::DEFAULT_DEVICE.pixelsPerInch != 0 && UITheme::getInstance().isKaft();
+}
+
+int readerSizeLabel(const uint8_t pt) {
+  return readerSizesInRealPoints() ? static_cast<int>(lroundf(realPoints(pt))) : pt;
+}
+
+std::vector<uint8_t> readerSizeSteps(const std::vector<uint8_t>& sizes) {
+  if (!readerSizesInRealPoints() || sizes.empty()) return sizes;
+  std::vector<uint8_t> steps;
+  const float pixelsPerPoint = BoardConfig::DEFAULT_DEVICE.pixelsPerInch / RASTER_POINTS_DPI;
+  for (int real = readerSizeLabel(sizes.front()); real <= readerSizeLabel(sizes.back()); ++real) {
+    const auto target = static_cast<uint8_t>(std::clamp(lroundf(real * pixelsPerPoint), 1L, 255L));
+    const uint8_t pick = snapToNearestPointSize(sizes, target);
+    if (steps.empty() || steps.back() != pick) steps.push_back(pick);
+  }
+  return steps;
+}
+
+int readerSizeStepIndex(const std::vector<uint8_t>& steps, const uint8_t pt) {
+  if (steps.empty()) return 0;
+  const int label = readerSizeLabel(pt);
+  for (size_t i = 0; i < steps.size(); ++i) {
+    if (readerSizeLabel(steps[i]) == label) return static_cast<int>(i);
+  }
+  const uint8_t nearest = snapToNearestPointSize(steps, pt);
+  return static_cast<int>(std::find(steps.begin(), steps.end(), nearest) - steps.begin());
 }

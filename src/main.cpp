@@ -87,7 +87,7 @@ FontCacheManager fontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts
 static unsigned long allowSleepAt = 0;
 
 // Fonts
-#if !FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if !CROSSPOINT_ALLO_ONLY_UI
 EpdFont notosans14RegularFont(&notosans_14_regular);
 EpdFont notosans14BoldFont(&notosans_14_bold);
 EpdFont notosans14ItalicFont(&notosans_14_italic);
@@ -120,7 +120,7 @@ EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFo
 // Other boards draw UI text in these 1-bit faces. The Metalio E-Ink 4 Plus
 // (uiScale 1.5) has no raster UI faces: its UI ids are bound to Allo, the
 // bundled TTF in flash, by sdFontSystem.begin().
-#if !FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if !CROSSPOINT_ALLO_ONLY_UI
 EpdFont smallFont(&ubuntu_8_regular);
 EpdFontFamily smallFontFamily(8, &smallFont);
 
@@ -679,7 +679,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   }
   fontCacheManager.setFontDecompressor(&fontDecompressor);
   renderer.setFontCacheManager(&fontCacheManager);
-#if !FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if !CROSSPOINT_ALLO_ONLY_UI
   // Metalio has no Noto Sans: its built-in reader font is Allo, bound by sdFontSystem.begin().
   renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily);
 #ifndef OMIT_FONTS
@@ -693,11 +693,11 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(NOTOSANS_16_FONT_ID, notosans14FontFamily);
   renderer.insertFont(NOTOSANS_18_FONT_ID, notosans14FontFamily);
 #endif  // OMIT_FONTS
-#endif  // !FREEINK_DEVICE_METALIO_EINK4_PLUS
+#endif  // !CROSSPOINT_ALLO_ONLY_UI
 #if CROSSPOINT_HIRES_UI_ICONS
   renderer.setHiResIcons(kHiResIcons, sizeof(kHiResIcons) / sizeof(kHiResIcons[0]));
 #endif
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if CROSSPOINT_ALLO_ONLY_UI
   // No raster UI faces: begin() binds Allo to the UI ids before anything draws.
   sdFontSystem.begin(renderer, nullptr, nullptr, nullptr);
 #else

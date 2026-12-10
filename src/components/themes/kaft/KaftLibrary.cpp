@@ -34,10 +34,10 @@ constexpr int GAP = 16;       // cover to bar, bar to text
 constexpr int BAR_H = 8;      // thick progress bar
 constexpr int TEXT_W = 278;   // text block width
 constexpr int TEXT_GAP = 4;
-constexpr int GRAY_TEXT_LEVEL = 10;  // #5c5b59, the list rows' value gray
+constexpr int GRAY_TEXT_LEVEL = KaftShade::DARK;  // text/secondary, the list rows' value gray
 constexpr int COVER_RADIUS = 8;
-constexpr int BAR_TRACK_LEVEL = 2;  // #c4c3bf, Figma track 77% gray
-constexpr int BAR_FILL_LEVEL = 13;  // as the reader status bar's fill on gray frames
+constexpr int BAR_TRACK_LEVEL = KaftShade::LIGHT;  // surface/placeholder
+constexpr int BAR_FILL_LEVEL = KaftShade::INK;     // fill/strong
 // Cover art reads darker on the panel than on screen: a tone curve
 // (level^1.5, 0 white .. 15 black) lifts the mid-tones and keeps black and
 // paper. Neighbours then fade toward paper as in Figma ("Faded 1" 25%,
@@ -150,7 +150,7 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   layout = ReadingShelfLayout();
   const int lineTitle = renderer.getLineHeight(UI_12_FONT_ID);
   const int lineSmall = renderer.getLineHeight(UI_10_FONT_ID);
-  const int textW = D(renderer, TEXT_W);
+  const int textW = std::min(D(renderer, TEXT_W), area.width);
   const int textGap = D(renderer, TEXT_GAP);
 
   // Centred line of text in the area, `y` from its top.
@@ -225,7 +225,12 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   // The cover gives way first when the area is short: it keeps its aspect.
   const int avail = area.height - 2 * pad;
   const int fixed = gap + barH + gap + textH;
-  const int coverH = std::max(D(renderer, 60), std::min(D(renderer, COVER_H), avail - fixed));
+  // The whole stack (front plus both far neighbours peeking out, 311 design px
+  // at full size) also has to fit the width, for narrower screens.
+  constexpr int STACK_W = 311;
+  const int widthCoverH = area.width * COVER_W / STACK_W * COVER_H / COVER_W;
+  const int coverH =
+      std::max(D(renderer, 60), std::min({D(renderer, COVER_H), avail - fixed, widthCoverH}));
   const int coverW = coverH * D(renderer, COVER_W) / D(renderer, COVER_H);
   const int scale = coverH * 1000 / D(renderer, COVER_H);  // permille of the design size
   const int stackH = coverH + fixed;

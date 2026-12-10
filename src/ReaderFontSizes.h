@@ -52,3 +52,17 @@ uint8_t snapToNearestPointSize(const uint8_t* sizes, size_t count, uint8_t pt);
 inline uint8_t snapToNearestPointSize(const std::vector<uint8_t>& sizes, const uint8_t pt) {
   return sizes.empty() ? pt : snapToNearestPointSize(sizes.data(), sizes.size(), pt);
 }
+
+// Font size in real points (1/72 inch on the glass) for the Kaft size sheet.
+// Off (sizes and labels stay CrossPoint's) for other themes and for boards
+// without a known pixel density.
+bool readerSizesInRealPoints();
+// A reader size's label: whole real points when readerSizesInRealPoints(),
+// else the size itself.
+int readerSizeLabel(uint8_t pt);
+// The sizes the size sheet steps through: one per whole real point, each the
+// available size nearest to it, when readerSizesInRealPoints(); else `sizes`.
+std::vector<uint8_t> readerSizeSteps(const std::vector<uint8_t>& sizes);
+// Index in `steps` for the stored size `pt`: the step with the same label,
+// else the nearest one.
+int readerSizeStepIndex(const std::vector<uint8_t>& steps, uint8_t pt);

@@ -4,6 +4,16 @@
 
 class GfxRenderer;
 
+// Kaft's four grays, as panel levels (0 paper .. 15 ink): Figma's "4 shades"
+// collection 1..4, the tones every UI colour token maps to. The X4 Pro shows
+// exactly these four; the 4 Plus shows them as four of its sixteen levels.
+namespace KaftShade {
+constexpr int PAPER = 0;   // shade 1: surface/default
+constexpr int LIGHT = 5;   // shade 2: surface/placeholder, border/subtle, fill/track, text and icon tertiary
+constexpr int DARK = 10;   // shade 3: text/secondary, icon/secondary
+constexpr int INK = 15;    // shade 4: text/primary, fill/strong
+}  // namespace KaftShade
+
 // Kaft theme metrics (zero runtime cost)
 namespace KaftMetrics {
 // Every tappable button or control is at least 40 design px tall (80 physical

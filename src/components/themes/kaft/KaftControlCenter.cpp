@@ -21,7 +21,7 @@ constexpr int FONT = UI_10_FONT_ID;
 constexpr int SMALL = UI_SMALL_FONT_ID;  // Allo 14 px: Medium tile labels, Regular status lines
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr auto REGULAR = EpdFontFamily::REGULAR;
-constexpr int TILE_GRAY_LEVEL = 10;  // #5c5b59, the status line and icon of an off tile
+constexpr int TILE_GRAY_LEVEL = KaftShade::DARK;  // text/secondary: the status line and icon of an off tile
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 // `ink` false is paper ink on a dark plate; the secondary gray of two-tone icons
@@ -88,7 +88,7 @@ void centredText(const GfxRenderer& r, const Rect& box, const int y, const char*
 }
 }  // namespace
 
-constexpr int KAFT_PLATE_LEVEL = 1;  // #d0cec9 on #dcdad5
+constexpr int KAFT_PLATE_LEVEL = KaftShade::LIGHT;  // surface/placeholder on paper
 
 // A rounded plate in black (`dark`) or the light button gray. Gray frames draw
 // black for smooth corners, then tint it to the design's gray.

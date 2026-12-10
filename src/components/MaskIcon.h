@@ -20,10 +20,10 @@ struct MaskArt {
   const uint8_t* dark = nullptr;
 };
 
-// Panel gray levels of the secondary layers: #92908d and #5c5b59. The same
-// fraction of the way from the icon's colour to its plate, so they also work as
-// paper ink on black.
-constexpr int MASK_SECONDARY_LEVEL = 6;
+// Panel gray levels of the secondary layers: Kaft's shades 2 and 3 (Figma
+// icon/tertiary and icon/secondary; KaftShade). The same fraction of the way
+// from the icon's colour to its plate, so they also work as paper ink on black.
+constexpr int MASK_SECONDARY_LEVEL = 5;
 constexpr int MASK_DARK_LEVEL = 10;
 
 // Draws the gray layers, then the ink over them. `black` false is paper ink (on a
@@ -31,9 +31,13 @@ constexpr int MASK_DARK_LEVEL = 10;
 void drawMaskArt(const GfxRenderer& renderer, const MaskArt& art, int srcSize, int x, int y, int size,
                  bool black = true);
 
-// Physical panel pixels to logical units (rounded).
+// Kaft's sizes are fixed in logical units, the ones the 4 Plus uses at its
+// uiScale of 1.5. Each board's uiScale is set from its pixel density, so the
+// same logical size measures the same in millimetres on every panel.
+constexpr float KAFT_REFERENCE_UI_SCALE = 1.5f;
+
+// 4 Plus panel pixels (screen art is exported at that size) to logical units.
 int physicalToLogical(const GfxRenderer& renderer, int px);
-// Kaft design pixels to logical units. One design pixel is two physical pixels
-// (the designs are drawn at half the 4 Plus panel's resolution), so sizes stay
-// the same on any panel and only layouts that fill the screen grow.
+// Kaft design pixels to logical units. One design pixel is two 4 Plus panel
+// pixels (the designs are drawn at half that panel's resolution).
 int designToLogical(const GfxRenderer& renderer, int px);

@@ -350,11 +350,16 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
     }
   }
   if (!overPage && !full && !sheet_.headerTitle.empty()) {
-    const int textW = r.getTextWidth(TITLE_FONT, sheet_.headerTitle.c_str(), EpdFontFamily::BOLD);
+    // Centred between the two buttons; a long title ends in "…" before them.
+    const int inset = button + 2 * px(r, GAP);
+    const int maxW = rowW - 2 * inset;
+    const std::string shown = r.truncatedText(TITLE_FONT, sheet_.headerTitle.c_str(), maxW, EpdFontFamily::BOLD);
+    const int textW = r.getTextWidth(TITLE_FONT, shown.c_str(), EpdFontFamily::BOLD);
     const int lh = r.getLineHeight(TITLE_FONT);
-    const int x = std::max(l + button + 2 * px(r, GAP), l + (rowW - textW) / 2);
-    r.drawText(TITLE_FONT, x, headerTop + (headerRowH - lh) / 2, sheet_.headerTitle.c_str(), true,
-               EpdFontFamily::BOLD);
+    if (maxW > 0 && textW <= maxW) {
+      r.drawText(TITLE_FONT, l + (rowW - textW) / 2, headerTop + (headerRowH - lh) / 2, shown.c_str(), true,
+                 EpdFontFamily::BOLD);
+    }
   }
 
   // Sheet.

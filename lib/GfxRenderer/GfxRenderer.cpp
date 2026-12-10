@@ -849,8 +849,13 @@ static constexpr uint8_t kGrayUiLevels[16][3] = {
 };
 #endif
 
+bool GfxRenderer::grayFrameSupported() const {
+  return display.supportsGray16Image() ||
+         display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Overlay).supported();
+}
+
 bool GfxRenderer::beginGrayFrame() const {
-  if (grayFrameActive_ || !frameBuffer || _stripActive || renderMode != BW || !display.supportsGray16Image()) {
+  if (grayFrameActive_ || !frameBuffer || _stripActive || renderMode != BW || !grayFrameSupported()) {
     return false;
   }
   const size_t pixels = static_cast<size_t>(panelWidth) * panelHeight;
@@ -886,6 +891,7 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
   // levels are stored complemented to come out positive, as its framebuffer
   // bits are (see preserveImagePolarity).
   const bool preInvert = display.isInverted();
+  const bool fullGray = display.supportsGray16Image();
   auto scratch = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(width) + gray.getRowBytes());
   if (!scratch) return;
   uint8_t* const lum = scratch.get();
@@ -903,12 +909,100 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
       screenX += x;
       if (screenX < 0) continue;
       if (screenX >= getScreenWidth()) break;
-      grayBlend(screenX, screenY, preInvert ? lum[col] / 17 : 15 - lum[col] / 17, 256);
+      int ink = 15 - lum[col] / 17;
+      if (!fullGray) {
+        // Four-tone panel: pictures are dithered between its tones (inks 0, 5,
+        // 10, 15) with a 4x4 ordered pattern, so covers keep their shading.
+        static constexpr uint8_t kBayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+        const int scaled = (255 - lum[col]) * 3;  // 0 .. 765, one tone step per 255
+        const int step = (scaled % 255) * 16 / 255 > kBayer[screenY & 3][screenX & 3] ? 1 : 0;
+        ink = std::min(scaled / 255 + step, 3) * 5;
+      }
+      grayBlend(screenX, screenY, preInvert ? 15 - ink : ink, 256);
     }
   }
 }
 
+bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) const {
+  // grayImage_ (panel pixels / 2 bytes) holds the saved framebuffer and both
+  // gray planes: 3 x 1/8 byte per pixel.
+  const bool grays = display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Overlay).supported();
+  // Direct paints all four tones in one full-quality pass from whatever was on
+  // screen. The overlay path lightens grays from a differential B/W base, so
+  // large gray areas keep a ghost of the previous screen.
+  const bool direct = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Direct).supported();
+  uint8_t* const saved = grayImage_;
+  uint8_t* const lsb = saved + frameBufferSize;
+  uint8_t* const msb = lsb + frameBufferSize;
+  memcpy(saved, frameBuffer, frameBufferSize);
+  memset(lsb, 0, frameBufferSize);
+  memset(msb, 0, frameBufferSize);
+  static constexpr uint64_t kAllFollow = 0x0101010101010101ULL * GRAY_FOLLOWS_FB;
+  for (int py = 0; py < panelHeight; ++py) {
+    const uint8_t* inkRow = grayInk_ + static_cast<size_t>(py) * panelWidth;
+    const size_t rowByte = static_cast<size_t>(py) * panelWidthBytes;
+    for (int px = 0; px < panelWidth; px += 8) {
+      uint64_t ink;
+      memcpy(&ink, inkRow + px, 8);
+      if (ink == kAllFollow) {  // plain black and white
+        if (direct) {
+          // Absolute planes carry every pixel, black and white included.
+          lsb[rowByte + (px >> 3)] = frameBuffer[rowByte + (px >> 3)];
+          msb[rowByte + (px >> 3)] = frameBuffer[rowByte + (px >> 3)];
+        }
+        continue;
+      }
+      uint8_t base = 0, dark = 0, gray = 0;
+      for (int k = 0; k < 8; ++k) {
+        // Nearest of white, light gray, dark gray, black (inks 0, 5, 10, 15).
+        // Kaft's lightest grays (1, 2: plates, keyboard panel, cover progress
+        // track) round to white. To keep them visible, lower kLightFrom to 1.
+        static constexpr int kLightFrom = 3;
+        const int ink = grayUnder(px + k, py);
+        const int tone = ink < kLightFrom ? 0 : ink < 8 ? 1 : ink < 13 ? 2 : 3;
+        const uint8_t bit = 0x80 >> k;
+        // Without a gray pass (night mode), light goes to white, dark to black.
+        if (tone == 0 || (!grays && tone == 1)) base |= bit;  // a set bit is white
+        if (direct) {
+          // Absolute planes (LSB, MSB): black 00, dark 10, light 01, white 11.
+          if (tone == 0 || tone == 2) dark |= bit;
+          if (tone == 0 || tone == 1) gray |= bit;
+        } else {
+          if (tone == 2) dark |= bit;
+          if (tone == 1 || tone == 2) gray |= bit;
+        }
+      }
+      frameBuffer[rowByte + (px >> 3)] = base;
+      lsb[rowByte + (px >> 3)] = dark;
+      msb[rowByte + (px >> 3)] = gray;
+    }
+  }
+  if (direct) {
+    // The planes are in the absolute encoding, which the overlay pass would misread.
+    if (display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Direct, refreshMode)) {
+      display.copyGrayscaleLsbBuffers(lsb);
+      display.copyGrayscaleMsbBuffers(msb);
+      display.displayGrayBuffer(fadingFix);
+    } else {
+      display.displayBuffer(refreshMode, fadingFix);
+    }
+  } else if (grays) {
+    // Overlay encoding: the base shows every gray as black, then the pass
+    // lightens dark gray (LSB and MSB) and light gray (MSB only).
+    display.displayGrayscaleBase(refreshMode);
+    display.copyGrayscaleLsbBuffers(lsb);
+    display.copyGrayscaleMsbBuffers(msb);
+    display.displayGrayBuffer(fadingFix);
+    display.cleanupGrayscaleBuffers(frameBuffer);
+  } else {
+    display.displayBuffer(refreshMode, fadingFix);
+  }
+  memcpy(frameBuffer, saved, frameBufferSize);
+  return true;
+}
+
 bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode) const {
+  if (!display.supportsGray16Image()) return displayGray4Frame(refreshMode);
 #if CROSSPOINT_GRAY_UI_FULL_TONE
   const auto shown = [](const uint8_t ink) { return ink; };
 #else
@@ -1980,6 +2074,31 @@ void GfxRenderer::fillArc(const int maxRadius, const int cx, const int cy, const
 void GfxRenderer::fillRoundedRect(const int x, const int y, const int width, const int height, const int cornerRadius,
                                   const Color color) const {
   fillRoundedRect(x, y, width, height, cornerRadius, true, true, true, true, color);
+}
+
+void GfxRenderer::fillRoundedOverlayGray(const int x, const int y, const int width, const int height,
+                                         const int cornerRadius, const bool roundLeft, const bool roundRight,
+                                         const bool dark) const {
+  if (renderMode == BW) return;
+  // In a gray plane a set (white) bit marks the pixel: dark is LSB and MSB,
+  // light is MSB only.
+  const auto mark = [&] {
+    fillRoundedRect(x, y, width, height, cornerRadius, roundLeft, roundRight, roundLeft, roundRight, Color::White);
+  };
+#ifdef BOARD_HAS_PSRAM
+  if (_grayPairMsb) {  // both planes in one pass: write each on its own
+    uint8_t* const lsb = _stripBuf;
+    uint8_t* const msb = _grayPairMsb;
+    _grayPairMsb = nullptr;
+    if (dark) mark();
+    _stripBuf = msb;
+    mark();
+    _stripBuf = lsb;
+    _grayPairMsb = msb;
+    return;
+  }
+#endif
+  if (dark || renderMode == GRAYSCALE_MSB) mark();
 }
 
 void GfxRenderer::fillRoundedRect(int x, int y, int width, int height, const int cornerRadius, bool roundTopLeft,
@@ -3085,7 +3204,7 @@ size_t GfxRenderer::getRegionByteSize(int lx, int ly, int lw, int lh) const {
 #if CROSSPOINT_GRAY_UI
   // A snapshot taken during a gray frame also keeps each pixel's level: a
   // flag byte, then one byte per pixel of the same byte-aligned rectangle.
-  if (display.supportsGray16Image()) return fbBytes + 1 + fbBytes * 8;
+  if (grayFrameSupported()) return fbBytes + 1 + fbBytes * 8;
 #endif
   return fbBytes;
 }

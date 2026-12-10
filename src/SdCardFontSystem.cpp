@@ -174,7 +174,7 @@ static_assert(std::size(kUiMediumFaces) == 6, "SdCardFontSystem::uiMediumTtf_ ho
 
 // The Metalio E-Ink 4 Plus has no raster UI faces, so Allo is its only UI font:
 // every path that would restore the built-ins rebuilds Allo instead.
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if CROSSPOINT_ALLO_ONLY_UI
 constexpr bool kAlloOnlyUi = true;
 #else
 constexpr bool kAlloOnlyUi = false;

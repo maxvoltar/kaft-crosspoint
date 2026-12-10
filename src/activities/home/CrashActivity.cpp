@@ -1,5 +1,7 @@
 #include "CrashActivity.h"
 
+#include <algorithm>
+
 #include <GfxRenderer.h>
 #include <HalSystem.h>
 #include <I18n.h>
@@ -38,7 +40,9 @@ void CrashActivity::render(RenderLock&&) {
   const auto pageHeight = renderer.getScreenHeight();
 
   // Top area: icon, title, note. Bottom panel: black, with the crash reason.
-  const int panelTop = designToLogical(renderer, 422);
+  // 422 design px down on the 4 Plus; on a shorter screen the panel keeps its
+  // height (186 design px) and the top area gives way.
+  const int panelTop = std::min(designToLogical(renderer, 422), pageHeight - designToLogical(renderer, 186));
   drawStatusScreen(renderer, {IconError, IconErrorW, IconErrorH}, {TitleCrash, TitleCrashW, TitleCrashH},
                    tr(STR_CRASH_REPORT_SAVED), panelTop);
 

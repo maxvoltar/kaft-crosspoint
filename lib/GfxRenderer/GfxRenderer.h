@@ -155,9 +155,10 @@ class GfxRenderer {
   // GRAY_FOLLOWS_FB means the pixel is whatever the framebuffer says; any
   // other value is its ink, 0 = white .. 15 = black.
   static constexpr uint8_t GRAY_FOLLOWS_FB = 0xFF;
-  // Flat levels for the two dither colors: their ink shares, 1 in 4 and 1 in 2.
-  static constexpr uint8_t GRAY_LIGHT_INK = 4;
-  static constexpr uint8_t GRAY_DARK_INK = 8;
+  // Flat levels for the two dither colors in full-tone gray frames: Kaft's
+  // light and dark shades (Figma shades 2 and 3).
+  static constexpr uint8_t GRAY_LIGHT_INK = 5;
+  static constexpr uint8_t GRAY_DARK_INK = 10;
   // The two edge levels shown without CROSSPOINT_GRAY_UI_FULL_TONE. On the
   // Metalio E-Ink4-Plus the display maps these inks to the waveform levels its
   // overlay grayscale uses for a book page's light and dark gray.
@@ -177,6 +178,11 @@ class GfxRenderer {
   bool grayInkStored_ = false;
   // Show the framebuffer and the recorded levels as one 16-level image.
   bool displayGrayFrame(HalDisplay::RefreshMode refreshMode) const;
+  // The same frame on a four-tone panel (X4 Pro): each level goes to the
+  // nearest tone, flat, through the panel's B/W base plus gray pass.
+  bool displayGray4Frame(HalDisplay::RefreshMode refreshMode) const;
+  // A 16-level panel, or a four-tone one that takes a gray pass.
+  bool grayFrameSupported() const;
   // Record the 8-bit gray copy stored after a thumbnail's 1-bit bitmap, if any.
   void recordBitmapGray(const Bitmap& bitmap, int x, int y, float scale, bool isScaled, int cropPixX,
                         int cropPixY) const;
@@ -433,6 +439,10 @@ class GfxRenderer {
   // PreserveInk adds the pattern's black pixels without clearing existing ink.
   void fillRectDither(int x, int y, int width, int height, Color color, DitherMode mode = DitherMode::Replace) const;
   void fillRoundedRect(int x, int y, int width, int height, int cornerRadius, Color color) const;
+  // Overlay gray passes (GRAYSCALE_LSB/MSB) only: marks a rounded rect light or
+  // dark gray in the planes being rendered. The B/W base must be black there.
+  void fillRoundedOverlayGray(int x, int y, int width, int height, int cornerRadius, bool roundLeft, bool roundRight,
+                              bool dark) const;
   void fillRoundedRect(int x, int y, int width, int height, int cornerRadius, bool roundTopLeft, bool roundTopRight,
                        bool roundBottomLeft, bool roundBottomRight, Color color) const;
   void drawImage(const uint8_t bitmap[], int x, int y, int width, int height) const;
@@ -621,6 +631,8 @@ class GfxRenderer {
   // Gray frames only: record a page's two grayscale planes (panel layout, a set
   // bit in either marks a gray pixel) at the two levels a book page uses.
   void recordGrayPlanes(const uint8_t* lsb, const uint8_t* msb) const;
+  // The panel shows all 16 levels (Metalio E-Ink4-Plus), not four tones.
+  bool hasGray16Panel() const { return display.supportsGray16Image(); }
   // Show a still picture in the panel's 16 levels, placed as drawBitmap()
   // places it, in one clean frame of the panel's own table (smooth levels; a
   // still does not mind that they pass through black). The levels come from

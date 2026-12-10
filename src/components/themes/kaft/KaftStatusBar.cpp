@@ -41,11 +41,9 @@ constexpr int HEADER_BAR = 67;  // 50
 constexpr int HEADER_STRIP = HEADER_BAR - BaseTheme::HEADER_STATUS_TOP;
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
-// Panel gray levels (0 paper .. 15 ink) closest to the design's colours.
-constexpr int SLASH_LEVEL = 6;  // #92908d
-constexpr int TRACK_LEVEL = 4;  // #c4c2be
-// #5c5b59 is level 10, but on the glass that reads far lighter than the design.
-constexpr int FILL_LEVEL = 13;
+constexpr int SLASH_LEVEL = KaftShade::LIGHT;  // text/tertiary
+constexpr int TRACK_LEVEL = KaftShade::LIGHT;  // surface/placeholder
+constexpr int FILL_LEVEL = KaftShade::INK;     // fill/strong
 
 // Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }
@@ -198,6 +196,78 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   const int rowY = (bar ? barY - ROW_BAR_GAP : bottom - PAD) - ROW + offsetY;
   const int top = textTop(renderer, rowY + ROW / 2);
 
+  // The progress bar. On a four-tone reader page (overlayGrayTrack) the B/W
+  // pass draws the whole bar black and the page's gray pass lightens the
+  // track: no dither, and no gray frame needed.
+  const bool overlayTrack = bar && extras && extras->overlayGrayTrack;
+  const bool grayPass = renderer.getRenderMode() != GfxRenderer::BW;
+  const auto drawProgress = [&]() {
+    if (!bar) return;
+    size_t progress;
+    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
+      progress = static_cast<size_t>(bookProgress);
+    } else {
+      progress = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) * 100 : 0;
+    }
+    const int barW = x1 - x0;
+    const int fillW = barW * static_cast<int>(std::min<size_t>(progress, 100)) / 100;
+    const int radius = thickness / 2;
+#if CROSSPOINT_GRAY_UI
+    if (renderer.isGrayFrame()) {
+      // Drawn in black for its smooth round ends, then tinted to the design's
+      // grays. The filled part keeps the track's round start and ends square.
+      renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::Black);
+      renderer.tintGray(x0, barY, barW, thickness, TRACK_LEVEL);
+      if (fillW > 0) {
+        renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, false, true, false, Color::Black);
+        renderer.tintGray(x0, barY, fillW, thickness, FILL_LEVEL);
+      }
+    } else
+#endif
+        if (overlayTrack) {
+      if (grayPass) {
+        // Light gray from the fill's end; the bar's round end stays round.
+        if (fillW < barW) {
+          renderer.fillRoundedOverlayGray(x0 + fillW, barY, barW - fillW, thickness, radius, fillW == 0, true,
+                                          /*dark=*/false);
+        }
+      } else {
+        renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::Black);
+      }
+    } else {
+      // B/W without a gray pass (text anti-aliasing off, pages with images):
+      // the bar is never dithered, so the track is a thin black line through
+      // the middle and the filled part is solid.
+      const int line = std::max(1, thickness / 4);
+      renderer.fillRect(x0, barY + (thickness - line) / 2, barW, line, true);
+      if (fillW > 0) {
+        renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, false, true, false, Color::Black);
+      }
+    }
+    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras &&
+        extras->chapterMarks) {
+      // No segment narrower than the bar is thick: a short first or last
+      // chapter would otherwise cut into the round ends, and close marks into
+      // slivers. Marks are drawn in physical pixels so every one is as wide.
+      // In a gray pass a gap clears the planes (black), so it stays paper.
+      int px = x0, py = barY, pw = barW, ph = thickness;
+      renderer.physicalRect(px, py, pw, ph);
+      const int minSegment = ph;
+      const GfxRenderer::PhysicalScope physical(renderer);
+      int lastEdge = px;
+      for (const uint16_t mark : *extras->chapterMarks) {
+        const int gapX = px + pw * mark / 1000 - MARK_PX / 2;
+        if (gapX - lastEdge < minSegment || px + pw - (gapX + MARK_PX) < minSegment) continue;
+        renderer.fillRect(gapX, py, MARK_PX, ph, grayPass);
+        lastEdge = gapX + MARK_PX;
+      }
+    }
+  };
+  if (overlayTrack && grayPass) {
+    drawProgress();  // the gray pass adds nothing else
+    return;
+  }
+
   // Left: battery, its percentage, clock. Items that are off leave no gap.
   int left = x0;
   if (sb.showBattery) {
@@ -284,53 +354,7 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     if (w <= titleWidth) drawText(renderer, x, top, shown.c_str());  // even "…" may not fit
   }
 
-  if (!bar) return;
-  size_t progress;
-  if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
-    progress = static_cast<size_t>(bookProgress);
-  } else {
-    progress = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) * 100 : 0;
-  }
-  const int barW = x1 - x0;
-  const int fillW = barW * static_cast<int>(std::min<size_t>(progress, 100)) / 100;
-  const int radius = thickness / 2;
-#if CROSSPOINT_GRAY_UI
-  if (renderer.isGrayFrame()) {
-    // Drawn in black for its smooth round ends, then tinted to the design's
-    // grays. The filled part keeps the track's round start and ends square.
-    renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::Black);
-    renderer.tintGray(x0, barY, barW, thickness, TRACK_LEVEL);
-    if (fillW > 0) {
-      renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, false, true, false, Color::Black);
-      renderer.tintGray(x0, barY, fillW, thickness, FILL_LEVEL);
-    }
-  } else
-#endif
-  {
-    // B/W pages (text anti-aliasing off, or pages with images): a 50% checker
-    // reads far lighter than the design's fill on the glass, so fill solid.
-    renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::LightGray);
-    if (fillW > 0) {
-      renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, false, true, false, Color::Black);
-    }
-  }
-  if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras &&
-      extras->chapterMarks) {
-    // No segment narrower than the bar is thick: a short first or last
-    // chapter would otherwise cut into the round ends, and close marks into
-    // slivers. Marks are drawn in physical pixels so every one is as wide.
-    int px = x0, py = barY, pw = barW, ph = thickness;
-    renderer.physicalRect(px, py, pw, ph);
-    const int minSegment = ph;
-    const GfxRenderer::PhysicalScope physical(renderer);
-    int lastEdge = px;
-    for (const uint16_t mark : *extras->chapterMarks) {
-      const int gapX = px + pw * mark / 1000 - MARK_PX / 2;
-      if (gapX - lastEdge < minSegment || px + pw - (gapX + MARK_PX) < minSegment) continue;
-      renderer.fillRect(gapX, py, MARK_PX, ph, false);
-      lastEdge = gapX + MARK_PX;
-    }
-  }
+  drawProgress();
 }
 
 int KaftTheme::headerStatusRowStrip() const { return HEADER_STRIP; }

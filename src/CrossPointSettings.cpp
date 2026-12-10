@@ -429,7 +429,7 @@ int CrossPointSettings::getReaderFontId(const uint8_t pointSize) const {
   // in the page render loop) so rendering is correct even before it has run.
   const uint8_t pt =
       snapToNearestPointSize(BUILTIN_READER_POINT_SIZES, std::size(BUILTIN_READER_POINT_SIZES), pointSize);
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if CROSSPOINT_ALLO_ONLY_UI
   // Metalio's built-in reader font is Allo, loaded as a TTF face per size (no
   // Noto ids exist here). ensureLoaded() has bound it before rendering.
   if (sdFontIdResolver) return sdFontIdResolver(sdFontResolverCtx, "", pt);

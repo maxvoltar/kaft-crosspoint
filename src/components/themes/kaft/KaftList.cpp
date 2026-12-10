@@ -20,8 +20,8 @@
 namespace {
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
-constexpr int VALUE_LEVEL = 10;    // #5c5b59
-constexpr int DIVIDER_LEVEL = 3;   // #b8b6b2
+constexpr int VALUE_LEVEL = KaftShade::DARK;     // text/secondary
+constexpr int DIVIDER_LEVEL = KaftShade::LIGHT;  // border/subtle
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 constexpr int ROW = 56;       // single-line row, without its divider
@@ -149,11 +149,13 @@ void coverFill(const GfxRenderer& r, const int x, const int y, const int w, cons
 }  // namespace
 
 void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int level) {
-  // In panel pixels, with the height in whole design pixels (2 panel px each):
-  // a 1 design px line would otherwise round to 1 or 2 rows by position.
-  const int designH = std::max(1, static_cast<int>(lroundf(h * r.uiScale() / 2)));
+  // In panel pixels, with the height in whole design pixels (2 panel px each
+  // on the 4 Plus): a 1 design px line would otherwise round to 1 or 2 rows
+  // by position.
+  const float panelPerDesign = 2.0f * r.uiScale() / KAFT_REFERENCE_UI_SCALE;
+  const int designH = std::max(1, static_cast<int>(lroundf(h * r.uiScale() / panelPerDesign)));
   r.physicalRect(x, y, w, h);
-  h = designH * 2;
+  h = std::max(1, static_cast<int>(lroundf(designH * panelPerDesign)));
   const GfxRenderer::PhysicalScope physical(r);
 #if CROSSPOINT_GRAY_UI
   if (r.isGrayFrame()) {

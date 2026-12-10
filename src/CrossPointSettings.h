@@ -116,7 +116,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Font family options (built-in fonts only; SD card fonts use sdFontFamilyName)
   enum FONT_FAMILY { NOTOSANS = 0, FONT_FAMILY_COUNT };
   // Name of the built-in family: Metalio builds ship Allo in its place.
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if CROSSPOINT_ALLO_ONLY_UI
   static constexpr StrId BUILTIN_FONT_NAME = StrId::STR_ALLO_FONT;
 #else
   static constexpr StrId BUILTIN_FONT_NAME = StrId::STR_NOTO_SANS;

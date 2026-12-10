@@ -2367,7 +2367,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
       page->renderImages(renderer, fontId, orientedMarginLeft, orientedMarginTop);
     }
     // A4 replaces the whole frame with its gray planes, including the status bar.
-    if (absoluteImageGrayscale || BoardConfig::isEegoA4()) renderStatusBar();
+    if (absoluteImageGrayscale || BoardConfig::isEegoA4() || statusBarOverlayTrack) renderStatusBar();
   };
 
 #if CROSSPOINT_GRAY_UI
@@ -2375,9 +2375,13 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   // status bar get the UI's gray levels instead of the B/W base plus overlay
   // below. Images add their two grayscale planes to the same frame. In night
   // mode pages with images keep the overlay path.
+  // Four-tone panels (X4 Pro) keep their own faster text path below and use a
+  // gray frame only under an open sheet: the sheet's gray frame then shows page
+  // and sheet together, and the bare page never flashes up.
   const size_t imagePlaneBytes =
       static_cast<size_t>(renderer.getDisplayWidthBytes()) * static_cast<size_t>(renderer.getDisplayHeight());
-  bool grayPage = needsTextGrayscale && (!page->hasImages() || !display.isInverted());
+  bool grayPage = renderer.hasGray16Panel() ? needsTextGrayscale && (!page->hasImages() || !display.isInverted())
+                                            : sheetOpen && !page->hasImages();
   if (grayPage && pageHasImages) {
 #ifdef BOARD_HAS_PSRAM
     if (!grayPlanes || grayPlaneCapacity < imagePlaneBytes) {
@@ -2436,6 +2440,15 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     renderer.clearScreen();
   }
 
+#if CROSSPOINT_GRAY_UI
+  // Kaft's bar: black in the B/W pass, its track lightened by the gray pass.
+  struct TrackFlag {
+    bool& flag;
+    ~TrackFlag() { flag = false; }
+  } trackFlag{statusBarOverlayTrack};
+  statusBarOverlayTrack = UITheme::getInstance().isKaft() && !renderer.hasGray16Panel() && needsTextGrayscale &&
+                          grayscale.supported() && !absoluteImageGrayscale && !BoardConfig::isEegoA4();
+#endif
   [[maybe_unused]] const bool drewClippingHighlights =
       drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
   page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
@@ -2836,6 +2849,7 @@ void EpubReaderActivity::renderStatusBar() const {
   }
 
   BaseTheme::StatusBarExtras extras;
+  extras.overlayGrayTrack = statusBarOverlayTrack;
   if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
     if (SETTINGS.statusBarChapterMarks != 0) {
       if (!chapterMarksLoaded) loadChapterMarks();
@@ -3255,10 +3269,9 @@ void EpubReaderActivity::applyTextSettingLive() {
 
 // One step through the point sizes the active family ships, clamped at both ends.
 void EpubReaderActivity::stepFontSize(const int direction) {
-  const auto sizes = readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName);
+  const auto sizes = readerSizeSteps(readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName));
   if (sizes.empty()) return;
-  const uint8_t cur = snapToNearestPointSize(sizes, SETTINGS.fontPointSize);
-  const int idx = static_cast<int>(std::find(sizes.begin(), sizes.end(), cur) - sizes.begin());
+  const int idx = readerSizeStepIndex(sizes, SETTINGS.fontPointSize);
   const int next = std::clamp(idx + direction, 0, static_cast<int>(sizes.size()) - 1);
   if (next == idx && sizes[next] == SETTINGS.fontPointSize) return;
   SETTINGS.fontPointSize = sizes[next];
@@ -3354,7 +3367,8 @@ void EpubReaderActivity::commitSliderDraft() {
   sliderDirty = false;
   const Overlay current = overlay;
   if (current == Overlay::FontSize) {
-    const auto sizes = readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName);
+    const auto sizes =
+        readerSizeSteps(readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName));
     if (!sizes.empty()) {
       const int last = static_cast<int>(sizes.size()) - 1;
       const int idx = std::clamp((sliderDraft * last + 500) / 1000, 0, last);
@@ -4157,17 +4171,18 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::FontSize: {
       back(StrId::STR_READER_MENU_FONT_SIZE);
-      const auto sizes = readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName);
+      // Kaft labels real points; the stored size keeps its 150 DPI unit.
+      const auto sizes =
+          readerSizeSteps(readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName));
       if (sizes.empty()) break;
       const int last = static_cast<int>(sizes.size()) - 1;
-      const uint8_t cur = snapToNearestPointSize(sizes, SETTINGS.fontPointSize);
-      const int idx = static_cast<int>(std::find(sizes.begin(), sizes.end(), cur) - sizes.begin());
-      sheet.titleValue = std::to_string(cur) + "pt";
+      const int idx = readerSizeStepIndex(sizes, SETTINGS.fontPointSize);
+      sheet.titleValue = std::to_string(readerSizeLabel(SETTINGS.fontPointSize)) + "pt";
       auto& slider = sheet.add(Kind::Slider, ID_SIZE_MINUS);
       slider.id2 = ID_SIZE_PLUS;
       slider.id3 = ID_SIZE_TRACK;
-      slider.label = std::to_string(sizes.front()) + "pt";
-      slider.value = std::to_string(sizes.back()) + "pt";
+      slider.label = std::to_string(readerSizeLabel(sizes.front())) + "pt";
+      slider.value = std::to_string(readerSizeLabel(sizes.back())) + "pt";
       slider.level = last > 0 ? idx * 1000 / last : 0;
       break;
     }
@@ -4350,7 +4365,12 @@ void EpubReaderActivity::renderOverlay() {
 #if CROSSPOINT_GRAY_UI
   // The page under the sheet stays as the framebuffer has it; only what is
   // drawn from here on has its levels recorded.
-  if (!overlayGrayFrame) overlayGrayFrame = renderer.beginGrayFrame();
+  if (!overlayGrayFrame) {
+    overlayGrayFrame = renderer.beginGrayFrame();
+    // A four-tone page has its bar all black, its track grayed only by the
+    // page's own gray pass: draw it again so the frame records its grays.
+    if (overlayGrayFrame && !renderer.hasGray16Panel()) renderStatusBar();
+  }
 #endif
   ReaderToolbarUi::Sheet& sheet = toolbarUi->sheet();
   sheet.clear();
