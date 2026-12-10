@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 
 #include "CrossPointSettings.h"
 #include "OpdsServerStore.h"
@@ -121,6 +122,10 @@ ExtraEntries extraEntries(const GfxRenderer& renderer, const bool pluginsOn, con
     e.transferOpds = hasOpdsServers;
     return e;
   }
+#ifdef SIMULATOR
+  // Screenshot helper: without a tab bar nothing opens Plugins; show the Settings row so its screens can be captured.
+  if (getenv("KAFT_SIM_PLUGINS_ROW")) e.settingsPlugins = pluginsOn;
+#endif
   e.homePlugins = pluginsOn;
   e.homeOpds = !pluginsOn && hasOpdsServers;
   e.transferOpds = !e.homeOpds;

@@ -24,6 +24,9 @@
 #include <Memory.h>
 #include <TrustedTime.h>
 #include <WiFi.h>
+#ifdef SIMULATOR
+#include <esp_heap_caps.h>  // the device gets it through other headers
+#endif
 #include <esp_system.h>
 
 #include <algorithm>
