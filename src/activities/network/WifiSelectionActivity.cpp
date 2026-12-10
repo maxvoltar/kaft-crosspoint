@@ -934,6 +934,12 @@ void WifiSelectionActivity::render(RenderLock&&) {
       break;
   }
 
+#if CROSSPOINT_GRAY_UI_4TONE
+  // The network list's view moved since the last frame: a scroll step.
+  const int shownTop = state == WifiSelectionState::NETWORK_LIST ? listNav.top : -1;
+  if (shownTop >= 0 && lastShownTop_ >= 0 && shownTop != lastShownTop_) renderer.markScrollFrame();
+  lastShownTop_ = shownTop;
+#endif
   renderer.displayBuffer();
 }
 

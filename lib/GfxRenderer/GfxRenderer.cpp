@@ -952,6 +952,14 @@ bool GfxRenderer::smallGray4Change() const {
 }
 #endif
 
+#if CROSSPOINT_GRAY_UI_4TONE
+bool GfxRenderer::scrollSettleDue(const unsigned long now) const {
+  // Tune here: how long after the last scroll step the clean-up frame comes.
+  static constexpr unsigned long kScrollSettleMs = 1200;
+  return scrollGhost_ && !settleFrame_ && now - lastScrollFrameMs_ >= kScrollSettleMs;
+}
+#endif
+
 bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) const {
   // grayImage_ (panel pixels / 2 bytes) holds the saved framebuffer and both
   // gray planes: 3 x 1/8 byte per pixel.
@@ -963,8 +971,24 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   // for a new screen, the overlay path for a small change on the same one.
   bool direct = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Direct).supported();
 #if CROSSPOINT_GRAY_UI_4TONE
-  // Every frame shown records its rows, a clean (non-fast) one included.
-  if (direct && smallGray4Change() && refreshMode == HalDisplay::FAST_REFRESH) direct = false;
+  // A scroll mark belongs to this frame only, whichever way it is shown.
+  const bool scroll = scrollFrame_.exchange(false);
+  if (direct) {
+    const bool hadFrame = grayRowHashValid_;
+    // Every frame shown records its rows, a clean (non-fast) one included.
+    const bool small = smallGray4Change();
+    if (settleFrame_.exchange(false)) {
+      // Clean up after scrolling: one Direct frame.
+    } else if (refreshMode == HalDisplay::FAST_REFRESH && (small || (scroll && hadFrame))) {
+      direct = false;
+    }
+    if (direct) {
+      scrollGhost_ = false;
+    } else if (scroll) {
+      scrollGhost_ = true;
+      lastScrollFrameMs_ = millis();
+    }
+  }
 #endif
   uint8_t* const saved = grayImage_;
   uint8_t* const lsb = saved + frameBufferSize;

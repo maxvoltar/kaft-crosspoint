@@ -672,7 +672,10 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   `smallGray4Change`) uses the panel's Direct gray waveform: clean, one full
   flash. A smaller change uses the overlay path (differential B/W base, then
   a gray pass) with no flash; after a Direct frame the SDK driver continues
-  from its B/W base (`resumeAfterDirectGray`). Covers are dithered between the four
+  from its B/W base (`resumeAfterDirectGray`). Scroll steps are marked
+  (`markScrollFrame`) and take the overlay path once a frame is recorded; one
+  Direct frame follows about 1.2 s after the last step (`scrollSettleDue`).
+  Covers are dithered between the four
   tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
   anti-aliased path, except while the reader menu sheet is open: then the page
   is drawn into the sheet's gray frame, so a setting change does not flash.

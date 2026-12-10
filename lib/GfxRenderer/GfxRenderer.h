@@ -19,6 +19,7 @@ class SdCardFont;
 class TtfEpdFont;
 
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -181,6 +182,13 @@ class GfxRenderer {
   mutable uint32_t* grayRowHash_ = nullptr;
   mutable bool grayRowHashValid_ = false;
   bool smallGray4Change() const;
+  // Scroll steps (markScrollFrame) take the overlay path even when most rows
+  // changed; a Direct frame (markSettleFrame, or any new screen) clears the
+  // ghost they may leave.
+  mutable std::atomic<bool> scrollFrame_{false};
+  mutable std::atomic<bool> settleFrame_{false};
+  mutable std::atomic<bool> scrollGhost_{false};
+  mutable std::atomic<unsigned long> lastScrollFrameMs_{0};
 #endif
   // grayInk_ saved with storeBwBuffer() (PSRAM, allocated on first use).
   uint8_t* grayInkStore_ = nullptr;
@@ -210,7 +218,12 @@ class GfxRenderer {
   void grayArcEdge(int radius, int innerRadius, int cx, int cy, int xDir, int yDir, int ink) const;
 #endif
 #if CROSSPOINT_GRAY_UI_4TONE
-  void forgetGray4Frame() const { grayRowHashValid_ = false; }
+  void forgetGray4Frame() const {
+    grayRowHashValid_ = false;
+    scrollFrame_ = false;
+    scrollGhost_ = false;
+    settleFrame_ = false;
+  }
 #else
   void forgetGray4Frame() const {}
 #endif
@@ -362,6 +375,19 @@ class GfxRenderer {
   // Always returns logical UI units, independent of the render task's PhysicalScope.
   void tapToLogical(float nx, float ny, int& outX, int& outY) const;
   void displayBuffer(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
+  // Four-tone panels (X4 Pro): the next fast frame is a scroll step. It takes
+  // the no-flash overlay path however many rows moved (Direct still when no
+  // earlier frame is recorded); markSettleFrame() then asks for one clean
+  // Direct frame once scrolling has stopped (scrollSettleDue). No-ops elsewhere.
+#if CROSSPOINT_GRAY_UI_4TONE
+  void markScrollFrame() const { scrollFrame_ = true; }
+  bool scrollSettleDue(unsigned long now) const;
+  void markSettleFrame() const { settleFrame_ = true; }
+#else
+  void markScrollFrame() const {}
+  bool scrollSettleDue(unsigned long) const { return false; }
+  void markSettleFrame() const {}
+#endif
   // One-shot: the next displayBuffer(), displayBufferAsync(), or
   // displayGrayscaleBase() call uses `mode`
   // instead of what its caller asked for, then the override clears itself.

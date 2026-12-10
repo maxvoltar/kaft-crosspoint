@@ -311,6 +311,16 @@ void UiListActivity::render(RenderLock&&) {
   }
   drawFooter();
   NavTabBar::draw(renderer, navTab());
+#if CROSSPOINT_GRAY_UI_4TONE
+  // Same list, moved view: a scroll step. Another tab or another list is not.
+  const void* const navShown = &activeNav();
+  const int top = activeNav().top;
+  const int count = listCount();
+  if (navShown == lastNav_ && count == lastCount_ && top != lastTop_) renderer.markScrollFrame();
+  lastNav_ = navShown;
+  lastTop_ = top;
+  lastCount_ = count;
+#endif
   renderer.displayBuffer(cleanNextRefresh ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   cleanNextRefresh = false;
 }

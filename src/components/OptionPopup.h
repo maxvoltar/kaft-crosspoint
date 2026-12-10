@@ -300,6 +300,7 @@ class OptionPopup {
     }
     const int scroll = std::clamp(pendingScroll.exchange(0), -count, count);
     firstOption = std::clamp(firstOption + scroll, 0, count - visibleCount);
+    if (scroll != 0) renderer.markScrollFrame();  // a scroll step on four-tone panels
     visibleOptions = visibleCount;
     for (int row = 0; row < visibleCount; ++row) {
       const int index = firstOption + row;
@@ -371,6 +372,7 @@ class OptionPopup {
     if (follow) firstOption = fui::listTopIndexFor(selected, firstOption, visibleCount, count);
     const int scroll = std::clamp(pendingScroll.exchange(0), -count, count);
     firstOption = std::clamp(firstOption + scroll, 0, count - visibleCount);
+    if (scroll != 0) renderer.markScrollFrame();  // a scroll step on four-tone panels
     firstShown = firstOption;
     visibleOptions = visibleCount;
     spec.first = firstOption;

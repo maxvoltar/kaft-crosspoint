@@ -139,6 +139,15 @@ void ActivityManager::loop() {
     return;
   }
 
+#if CROSSPOINT_GRAY_UI_4TONE
+  // Once scrolling has stopped, one clean frame clears what the no-flash
+  // scroll steps left behind.
+  if (currentActivity && renderer.scrollSettleDue(millis())) {
+    renderer.markSettleFrame();
+    requestUpdate();
+  }
+#endif
+
   // Radio shutdown can defer a screen change after the outgoing activity has released its resources.
   if (currentActivity && pendingAction == PendingAction::None) {
     if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {

@@ -30,6 +30,14 @@ class UiListActivity : public Activity, protected UiAppHost {
  protected:
   // Set before the first frame to draw it with a clean (half) refresh, e.g. after leaving a book.
   bool cleanNextRefresh = false;
+#if CROSSPOINT_GRAY_UI_4TONE
+  // The list last drawn and its view: when the same list's view moved (a swipe
+  // or paging with the buttons), the frame is a scroll step
+  // (GfxRenderer::markScrollFrame). Tabs each have their own list.
+  const void* lastNav_ = nullptr;
+  int lastTop_ = -1;
+  int lastCount_ = -1;
+#endif
   // Base-owned row action; subclass-registered actions start at ACTION_USER.
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
   static constexpr freeink::ui::ActionId ACTION_SWIPE_DELETE = 2;

@@ -50,6 +50,14 @@ Kaft gray is a tone the X4 Pro can show.
   - After a Direct frame, the driver keeps that frame's black-and-white base
     (`resumeAfterDirectGray` in the SDK's `Uc8179Driver.cpp`), so the next
     overlay frame continues from it instead of a full clear.
+  - A scroll step moves most rows, so by row count it would take Direct. Lists
+    mark their scroll steps instead (`GfxRenderer::markScrollFrame`, when the
+    view of the same list moved: the shared list, the Wi-Fi list, option
+    sheets), and those take the overlay path, so scrolling does not flash.
+    About 1.2 s after the last step (`kScrollSettleMs`), `ActivityManager::loop`
+    asks for one Direct frame, which flashes once to clear what the overlay
+    steps left on the panel. kaft.md's "a scroll step is one fast refresh"
+    holds for the steps; the clean-up frame comes after them.
 - **UI is never dithered.** Book covers are the exception: on a four-tone panel
   they are dithered between the four tones (`recordBitmapGray`), so they keep
   their shading.
