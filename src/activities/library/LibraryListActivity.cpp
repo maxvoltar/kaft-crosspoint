@@ -160,6 +160,7 @@ void LibraryListActivity::onEnter() {
                              index.header().metadataEnabled != readMetadata;
   if (rebuildNeeded) {
     index.close();
+    GUI.releaseReadingShelf();  // books changed, so covers kept from the last visit may be old
     statusline::show(renderer, tr(STR_STATUS_FINDING_BOOKS));
     rebuildIndex();
     statusline::clear();
@@ -200,7 +201,6 @@ void LibraryListActivity::loop() {
 
 void LibraryListActivity::onExit() {
   index.close();
-  GUI.releaseReadingShelf();
   Activity::onExit();
 }
 
@@ -257,6 +257,13 @@ const RecentBook* LibraryListActivity::storeBook(const int entry) const {
 }
 
 void LibraryListActivity::resolvePinned() {
+  // Kaft's shelves pin nothing (pinnedCount), and the lookup opens every recent
+  // book and scans the index, which delays each return to the Library.
+  if (kaftShelves()) {
+    pinnedTotal = 0;
+    overlapCount = 0;
+    return;
+  }
   const auto& books = RECENT_BOOKS.getBooks();
   pinnedTotal = static_cast<uint8_t>(std::min<size_t>(books.size(), RecentBooksStore::MAX_RECENT_BOOKS));
   for (int i = 0; i < pinnedTotal; i++) pinnedAscRows[i] = 0xFFFF;
@@ -1596,7 +1603,10 @@ void LibraryListActivity::makeShelfCovers() {
     }
     if (coverBmpPath != book.coverBmpPath) RECENT_BOOKS.updateBook(book.path, book.title, book.author, coverBmpPath);
   }
-  if (shown) statusline::clear();
+  if (shown) {
+    GUI.releaseReadingShelf();  // a cover just made may replace one still in memory
+    statusline::clear();
+  }
 }
 
 // The carousel runs from the most recent book (left) to the oldest; it stops at

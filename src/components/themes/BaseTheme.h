@@ -541,7 +541,7 @@ class BaseTheme {
   virtual bool hasReadingShelf() const { return false; }
   // Cover thumb height (logical px) the shelf draws; the Library makes thumbs of this size.
   virtual int readingShelfThumbHeight(const GfxRenderer&) const { return 0; }
-  // Frees what the shelf keeps in memory between redraws.
+  // Drops what the shelf keeps in memory, for when cover files may have changed.
   virtual void releaseReadingShelf() const {}
   virtual void drawReadingShelf(GfxRenderer&, Rect /*area*/, const ReadingShelfSpec&,
                                 ReadingShelfLayout& layout) const {
