@@ -133,6 +133,14 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   thumbs at the front cover's size (`makeShelfCovers`, before the index
   opens). Search, manual rebuild and the online icon are not on the Kaft
   Library; OPDS stays a row on Add books.
+  For quick page turns, the stack keeps the gray copies of up to seven cover
+  thumbs in PSRAM (about 220 KB each) and draws each in one pass
+  (`shelfCover` in `KaftLibrary.cpp`, `GfxRenderer::drawGrayImage`);
+  `releaseReadingShelf` frees them when the Library closes. A thumb without
+  a gray copy is drawn from the card each time.
+- A gray frame the panel fails to draw is drawn again
+  (`GfxRenderer::displayGrayFrame`). Without this the black-and-white
+  fallback showed every gray as solid black over a half-finished refresh.
 - Book covers in lists (Figma 107:11622, "List Item" with a Cover): Unread
   and Finished rows show a 32 x 48 cover in place of the book icon, radius 4,
   a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px

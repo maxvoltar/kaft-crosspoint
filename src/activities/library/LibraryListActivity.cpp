@@ -200,6 +200,7 @@ void LibraryListActivity::loop() {
 
 void LibraryListActivity::onExit() {
   index.close();
+  GUI.releaseReadingShelf();
   Activity::onExit();
 }
 

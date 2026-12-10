@@ -151,6 +151,7 @@ class KaftTheme : public BaseTheme {
                            SegmentedHeaderLayout& layout) const override;
   bool hasReadingShelf() const override { return true; }
   int readingShelfThumbHeight(const GfxRenderer& renderer) const override;
+  void releaseReadingShelf() const override;
   void drawReadingShelf(GfxRenderer& renderer, Rect area, const ReadingShelfSpec& spec,
                         ReadingShelfLayout& layout) const override;
   bool hasRowList() const override { return true; }

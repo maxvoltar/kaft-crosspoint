@@ -5,6 +5,12 @@
 #include <HalGPIO.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <Logging.h>
+#include <Memory.h>
+
+#if CROSSPOINT_GRAY_UI_FULL_TONE
+#include <esp_heap_caps.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -53,7 +59,82 @@ const CoverLuts& coverLuts() {
   static const CoverLuts luts;
   return luts;
 }
+
+#if CROSSPOINT_GRAY_UI_FULL_TONE
+// The shelf's covers, kept in PSRAM while the Library is open. A page turn
+// shows mostly the same books, and reading them from the card again is slow.
+// One byte per pixel, about 220 KB each; the shelf shows at most five.
+struct ShelfCover {
+  std::string path;
+  uint8_t* gray = nullptr;  // 8-bit luminance, top row first
+  int width = 0;            // pixels
+  int height = 0;
+  int logicalWidth = 0;  // size on screen when not scaled down
+  int logicalHeight = 0;
+  uint32_t lastUse = 0;
+};
+constexpr int SHELF_CACHE_SLOTS = 7;  // the five shown, plus one step back each way
+ShelfCover shelfCache[SHELF_CACHE_SLOTS];
+uint32_t shelfUse = 0;
+
+void dropShelfCover(ShelfCover& slot) {
+  heap_caps_free(slot.gray);
+  slot = ShelfCover();
+}
+
+// The thumb's gray copy, from memory or read from the card into the slot used
+// longest ago. nullptr when there is none (the caller draws the file itself).
+const ShelfCover* shelfCover(const GfxRenderer& renderer, const std::string& path) {
+  ShelfCover* oldest = &shelfCache[0];
+  for (ShelfCover& slot : shelfCache) {
+    if (slot.gray && slot.path == path) {
+      slot.lastUse = ++shelfUse;
+      return &slot;
+    }
+    if (slot.lastUse < oldest->lastUse) oldest = &slot;
+  }
+  const unsigned long start = millis();
+  HalFile file;
+  if (!Storage.openFileForRead("LIB", path, file)) return nullptr;
+  Bitmap thumb(file);
+  if (thumb.parseHeaders() != BmpReaderError::Ok) return nullptr;
+  // The gray copy is stored after the 1-bit picture.
+  Bitmap gray(file, false, false, thumb.dataEnd());
+  if (gray.parseHeaders() != BmpReaderError::Ok || gray.getBpp() != 8 || gray.getWidth() != thumb.getWidth() ||
+      gray.getHeight() != thumb.getHeight()) {
+    return nullptr;
+  }
+  const int width = gray.getWidth();
+  const int height = gray.getHeight();
+  dropShelfCover(*oldest);
+  auto* pixels =
+      static_cast<uint8_t*>(heap_caps_malloc(static_cast<size_t>(width) * height, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  auto row = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(gray.getRowBytes()));
+  if (!pixels || !row) {
+    LOG_ERR("LIB", "OOM: shelf cover %dx%d", width, height);
+    heap_caps_free(pixels);
+    return nullptr;
+  }
+  for (int y = 0; y < height; ++y) {
+    if (gray.readRowGray(y, pixels + static_cast<size_t>(y) * width, row.get()) != BmpReaderError::Ok) {
+      LOG_ERR("LIB", "shelf cover read failed: %s", path.c_str());
+      heap_caps_free(pixels);
+      return nullptr;
+    }
+  }
+  *oldest = ShelfCover{path,   pixels, width, height, renderer.bitmapWidth(thumb), renderer.bitmapHeight(thumb),
+                       ++shelfUse};
+  LOG_DBG("LIB", "shelf cover read: %lu ms", millis() - start);
+  return oldest;
+}
+#endif
 }  // namespace
+
+void KaftTheme::releaseReadingShelf() const {
+#if CROSSPOINT_GRAY_UI_FULL_TONE
+  for (ShelfCover& slot : shelfCache) dropShelfCover(slot);
+#endif
+}
 
 const uint8_t* kaftCoverToneLut() { return coverLuts().lut[0]; }
 
@@ -155,40 +236,61 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   // frame hugs the art. `h` aligns it in the box (-1 left, 0 centre, 1 right),
   // `bottom` sits it on the box's bottom edge, else it is centred. A book
   // without a thumb (not made yet, or no cover) gets the placeholder box.
+  // `fade` picks the tone curve: 0 the front cover, 1 and 2 the neighbours.
   const int thumbHeight = readingShelfThumbHeight(renderer);
-  const auto drawCover = [&](const RecentBook& book, const Rect& box, const int h, const bool bottom) {
+  const auto drawCover = [&](const RecentBook& book, const Rect& box, const int h, const bool bottom,
+                             const int fade) {
+    // Where art of this size goes in the box. Down only: drawBitmap does not enlarge.
+    const auto place = [&](const int bw, const int bh) {
+      int w = bw;
+      int ht = bh;
+      if (w > box.width) {
+        ht = ht * box.width / w;
+        w = box.width;
+      }
+      if (ht > box.height) {
+        w = w * box.height / ht;
+        ht = box.height;
+      }
+      const int x = h < 0 ? box.x : h > 0 ? box.x + box.width - w : box.x + (box.width - w) / 2;
+      const int y = bottom ? box.y + box.height - ht : box.y + (box.height - ht) / 2;
+      return Rect(x, y, w, ht);
+    };
+    const auto tone = [&](const Rect& art) {
+#if CROSSPOINT_GRAY_UI
+      renderer.remapGray(art.x, art.y, art.width, art.height, coverLuts().lut[fade]);
+#endif
+      return art;
+    };
     if (!book.coverBmpPath.empty()) {
       const std::string thumb = UITheme::getCoverThumbPath(book.coverBmpPath, thumbHeight);
+#if CROSSPOINT_GRAY_UI_FULL_TONE
+      if (renderer.isGrayFrame()) {
+        if (const ShelfCover* cover = shelfCover(renderer, thumb)) {
+          const Rect art = place(cover->logicalWidth, cover->logicalHeight);
+          renderer.drawGrayImage(cover->gray, cover->width, cover->height, art.x, art.y, art.width, art.height,
+                                 coverLuts().lut[fade]);
+          return art;
+        }
+      }
+#endif
       HalFile file;
       if (Storage.openFileForRead("LIB", thumb, file)) {
         Bitmap bitmap(file);
         const int bw = bitmap.parseHeaders() == BmpReaderError::Ok ? renderer.bitmapWidth(bitmap) : 0;
         const int bh = bw > 0 ? renderer.bitmapHeight(bitmap) : 0;
         if (bw > 0 && bh > 0) {
-          // Down only: drawBitmap does not enlarge.
-          int w = bw;
-          int ht = bh;
-          if (w > box.width) {
-            ht = ht * box.width / w;
-            w = box.width;
-          }
-          if (ht > box.height) {
-            w = w * box.height / ht;
-            ht = box.height;
-          }
-          const int x = h < 0 ? box.x : h > 0 ? box.x + box.width - w : box.x + (box.width - w) / 2;
-          const int y = bottom ? box.y + box.height - ht : box.y + (box.height - ht) / 2;
-          const Rect art(x, y, w, ht);
+          const Rect art = place(bw, bh);
           const bool drawn = renderer.drawBitmap(bitmap, art.x, art.y, art.width, art.height);
           file.close();
-          if (drawn) return art;
+          if (drawn) return tone(art);
         } else {
           file.close();
         }
       }
     }
     drawCoverPlaceholder(renderer, box);
-    return box;
+    return tone(box);
   };
 
   // Neighbours behind the front, scaled from the design: 162x243 at +53,+16
@@ -209,10 +311,7 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
     const int dx = D(renderer, b.dx) * scale / 1000;
     const int x = onRight ? frontX + dx : frontX + coverW - dx - w;
     const Rect box(x, frontY + D(renderer, b.dy) * scale / 1000, w, D(renderer, b.h) * scale / 1000);
-    const Rect art = drawCover(*book, box, onRight ? 1 : -1, false);
-#if CROSSPOINT_GRAY_UI
-    renderer.remapGray(art.x, art.y, art.width, art.height, coverLuts().lut[i + 1]);
-#endif
+    const Rect art = drawCover(*book, box, onRight ? 1 : -1, false, i + 1);
     renderer.maskRoundedRectOutsideCorners(art.x, art.y, art.width, art.height, radius);
   };
   for (int i = 1; i >= 0; --i) {
@@ -220,10 +319,7 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
     if (i < spec.leftCount) drawNeighbour(spec.left[i], i, false);
   }
   // The front sits on the bar's gap, centred.
-  const Rect front = drawCover(*spec.front, Rect(frontX, frontY, coverW, coverH), 0, true);
-#if CROSSPOINT_GRAY_UI
-  renderer.remapGray(front.x, front.y, front.width, front.height, coverLuts().lut[0]);
-#endif
+  const Rect front = drawCover(*spec.front, Rect(frontX, frontY, coverW, coverH), 0, true, 0);
   renderer.maskRoundedRectOutsideCorners(front.x, front.y, front.width, front.height, radius);
   layout.front = front;
 
