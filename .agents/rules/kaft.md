@@ -114,7 +114,8 @@ change. Read the entry for the area you are changing. In short:
   3.13).
 - Desktop preview:
   `pio run -e simulator_metalio_eink4_plus -t run_simulator`. It shows layout
-  but not gray frames, refresh speed or touch feel.
+  and gray frames (an even 16-level ramp), but not refresh speed or touch
+  feel.
 - Flash a connected device: `pio run -e metalio_eink4_plus -t upload`. Only
   flash when the human asks you to.
 - Hardware testing is the human's job. A build that compiles is not a

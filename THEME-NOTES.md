@@ -221,7 +221,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   The panel has 3 square tiles (sleep device, invert colors, Bluetooth; the
   Bluetooth tile only when compiled in): refresh, orientation and the touch
   reader controls tile of the generic sheet are left out on Kaft.
-  The veil needs a gray frame, so the simulator (none) shows no veil. Sleep now
+  The veil needs a gray frame. Sleep now
   goes through `enterDeepSleep` / `ActivityManager::goToSleep` from main's loop.
 - Minimum touch height: every tappable button or control is at least 40
   design px tall (80 physical, 53 logical). One metric,
@@ -580,6 +580,15 @@ CROSSPOINT_SIM_WINDOW_SCALE=0.75 ~/.local/bin/pio run -e simulator_metalio_eink4
 - Click to tap. Esc is Back, Return is Confirm, H is the Home key.
 - Books go in `fs_/books/`. `fs_/` is the pretend memory card; delete
   `fs_/.crosspoint/` to reset settings and caches.
-- The simulator version is pinned in `platformio.simulator.ini`. If an update
-  from the main project stops the preview from building, move that pin to a
-  newer commit of https://github.com/crosspoint-reader/crosspoint-simulator.
+- Gray screens show in gray, as on the device: 16 even levels, so the glass
+  looks a little different. Refresh speed and touch feel do not show.
+- Screenshots are exact panel pixels (684 x 1216, the right way up) at any
+  window size, as BMP files:
+  `CROSSPOINT_SIM_INPUT_SCRIPT='3000:SHOT:./shots/home.bmp;3500:QUIT'`
+  before the command above. Make the folder first.
+- The simulator is Kaft's copy,
+  https://github.com/maxvoltar/crosspoint-simulator (branch `kaft-gray16`):
+  CrossPoint's simulator plus 16-level gray frames, panel-pixel screenshots
+  and a JPEG scale fix. It is pinned to a commit in
+  `platformio.simulator.ini`. When CrossPoint's simulator moves on, merge it
+  into that branch, push, and move the pin.
