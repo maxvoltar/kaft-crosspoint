@@ -21,6 +21,10 @@ struct ThemedRowOptions {
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit
 };
 
+// Whole rows of height `pitch` covered by a swipe of `travel` pixels, at least
+// one and at most the `pageRows` on screen.
+int rowsForSwipeTravel(int travel, int pitch, int pageRows);
+
 // Sizes the rows of `props` for the theme's designed rows. Returns false, and
 // leaves `props` alone, when the theme has no row list.
 bool prepareThemedRowList(const GfxRenderer& renderer, freeink::ui::ListProps& props);

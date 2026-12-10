@@ -12,6 +12,11 @@
 
 namespace fui = freeink::ui;
 
+int rowsForSwipeTravel(const int travel, const int pitch, const int pageRows) {
+  const int page = std::max(1, pageRows);
+  return pitch > 0 ? std::clamp((travel + pitch / 2) / pitch, 1, page) : page;
+}
+
 bool prepareThemedRowList(const GfxRenderer& renderer, fui::ListProps& props) {
   if (!GUI.hasRowList()) return false;
   // The theme's row is the minimum height; it grows rows with descriptions.

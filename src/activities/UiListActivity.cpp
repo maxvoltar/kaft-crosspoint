@@ -195,13 +195,12 @@ void UiListActivity::loop() {
   navigateButtons();
 }
 
-int UiListActivity::rowsForSwipe(const int travel) {
+int UiListActivity::swipeRows(const int travel) {
   const int pageRows = std::max(1, activeNav().inputPageRows());
   // Rows can differ in height; the page's average is close enough.
   int pitch = rowPitch_.load();
   if (pitch <= 0) pitch = listHeight_.load() / pageRows;
-  if (pitch <= 0) return pageRows;
-  return std::clamp((travel + pitch / 2) / pitch, 1, pageRows);
+  return rowsForSwipeTravel(travel, pitch, pageRows);
 }
 
 void UiListActivity::navigateButtons() {

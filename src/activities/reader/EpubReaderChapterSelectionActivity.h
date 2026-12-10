@@ -42,7 +42,6 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   // The Figma list runs to the bottom edge of the frame: the row that does not
   // fit is clipped (UiListActivity default would leave a blank strip instead).
   bool themedPartialRow() const override { return true; }
-  int swipeRows(const int travel) override { return rowsForSwipe(travel); }
 
  public:
   explicit EpubReaderChapterSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,

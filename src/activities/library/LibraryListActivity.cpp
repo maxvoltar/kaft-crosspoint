@@ -34,6 +34,7 @@
 #include "components/UITheme.h"
 #include "components/icons/headerIcons.h"
 #include "components/StatusLine.h"
+#include "components/ThemedRowList.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
 #include "fontIds.h"
@@ -1150,9 +1151,9 @@ int LibraryListActivity::swipeRows(const int travel) {
   if (columns > 0 && pitch > 0) {
     // Rounded up: the last row of the library may be a short one.
     const int pageRows = std::max(1, (activeNav().inputPageRows() + columns - 1) / columns);
-    return std::clamp((travel + pitch / 2) / pitch, 1, pageRows) * columns;
+    return rowsForSwipeTravel(travel, pitch, pageRows) * columns;
   }
-  return kaftShelves() ? rowsForSwipe(travel) : UiTabListActivity::swipeRows(travel);
+  return UiTabListActivity::swipeRows(travel);
 }
 
 // Button moves pull the viewport just far enough to show the selected row. A

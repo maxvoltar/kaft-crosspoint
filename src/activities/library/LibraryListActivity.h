@@ -54,7 +54,7 @@ class LibraryListActivity final : public UiTabListActivity {
   BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const override;
   uint8_t rowSubtitleLines() const override { return 1; }
   bool themedPartialRow() const override { return true; }
-  // Kaft shelves follow the finger; the grid moves by whole rows of covers.
+  // The grid moves by whole rows of covers.
   int swipeRows(int travel) override;
 #if FREEINK_CAP_TOUCH
   bool canSwipeDelete(int index) const override {

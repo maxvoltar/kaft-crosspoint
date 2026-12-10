@@ -72,11 +72,9 @@ class UiListActivity : public Activity, protected UiAppHost {
   // The button-navigation tail of loop(): press steps the selection, hold
   // jumps by page. UiTabListActivity replaces it with the ring walk.
   virtual void navigateButtons();
-  // Rows a vertical swipe of `travel` pixels scrolls. Default: a page. A
-  // full-screen list returns rowsForSwipe(travel) so it follows the finger.
-  virtual int swipeRows(int travel) { return activeNav().inputPageRows(); }
-  // Whole rows covered by `travel`, at least one and at most a page.
-  int rowsForSwipe(int travel);
+  // Rows a vertical swipe of `travel` pixels scrolls: the whole rows the
+  // finger moved over, at least one and at most a page.
+  virtual int swipeRows(int travel);
   // First hook in loop(); return true when the pass is consumed (popups, extra
   // buttons, gestures). Runs before the base button handling.
   virtual bool handleCustomInput() { return false; }

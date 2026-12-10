@@ -179,10 +179,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   fallback showed every gray as solid black over a half-finished refresh.
 - Scrolling full-screen lists (owner's call: only sheets that cover part of
   the screen turn pages). A swipe scrolls as far as the finger moved, in whole
-  rows, at least one and at most a screenful (`UiListActivity::rowsForSwipe`,
-  turned on by overriding `swipeRows`); the grid moves by rows of covers. One
-  fast refresh per swipe. The side buttons move the highlight and the list
-  follows. So far: Unread, Finished and the chapter picker.
+  rows, at least one and at most a screenful (`UiListActivity::swipeRows`,
+  `rowsForSwipeTravel`; the Wi-Fi list calls the latter itself); the grid
+  moves by rows of covers. One fast refresh per swipe. The side buttons move
+  the highlight and the list follows.
 - Book covers in lists (Figma 107:11622, "List Item" with a Cover): Unread
   and Finished rows show a 32 x 48 cover in place of the book icon, radius 4,
   a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px
