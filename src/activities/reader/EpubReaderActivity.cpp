@@ -69,6 +69,7 @@
 #include "components/MaskIcon.h"
 #include "clippings/ClippingText.h"
 #include "clippings/ClippingsManager.h"
+#include "components/StatusMessage.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "sync/SyncEngine.h"
@@ -250,12 +251,25 @@ ClipSelectionActivity::Selection lookupReturnSelectionFor(const ClippingResult& 
 
 }  // namespace
 
+namespace {
+// The build messages go with the page they were waiting for; notes set elsewhere stay.
+void clearBuildMessage() {
+  const char* text = statusline::text();
+  if (text && (strcmp(text, tr(STR_STATUS_PREPARING_CHAPTER)) == 0 || strcmp(text, tr(STR_STATUS_OPENING_BOOK)) == 0)) {
+    statusline::clear();
+  }
+}
+}  // namespace
+
 EpubReaderActivity::~EpubReaderActivity() {
   ImageBlock::setExtractor(nullptr, nullptr);
   // ActivityManager destroys activities with its RenderLock already held;
   // taking another here self-deadlocks (renderingMutex is non-recursive).
   settleOverlayRefresh();
   discardOverlayPage();  // free the overlay's page snapshot if one is held
+  dropBuildPageSnapshot();
+  statusline::clearReaderSlot();  // the next screen's status line goes back to the header
+  clearBuildMessage();
   // A radio still stopped for this book's build may start again in the next one.
   if (radioReleasedForBuild.load()) bleturner::afterPaint();
 
@@ -287,7 +301,7 @@ bool EpubReaderActivity::loadBook() {
   const bool uncached = !Storage.exists((loadedEpub->getCachePath() + "/book.bin").c_str());
   if (uncached) {
     disableFastInitialRefresh();
-    GUI.drawPopup(renderer, tr(STR_INDEXING));
+    statusline::show(renderer, tr(STR_STATUS_OPENING_BOOK), statusline::Tone::Working, statusline::Where::Reader);
   }
 
   bool loaded;
@@ -436,11 +450,101 @@ bool EpubReaderActivity::buildTickHeapGate() {
   return !buildHeapPaused;
 }
 
-void EpubReaderActivity::showBuildPopup(GfxRenderer& renderer, int& pagesUntilFullRefresh) {
+// A build that runs past BUILD_POPUP_DEADLINE_MS says so in the status line. The build lent the
+// framebuffer and got it back white, so the page drawn before it is put back first: the message
+// then changes only its own strip. Without that copy nothing is shown rather than a blank page.
+void EpubReaderActivity::showBuildPopup() {
   if (!buildPopupPending || !renderer.hasFrameBuffer()) return;
-  GUI.drawPopup(renderer, tr(STR_INDEXING));
-  pagesUntilFullRefresh = 1;
   buildPopupPending = false;
+  if (!UITheme::getInstance().isKaft()) {
+    GUI.drawPopup(renderer, tr(STR_INDEXING));
+    pagesUntilFullRefresh = 1;  // other themes wipe the pill with a full refresh, as before
+    return;
+  }
+  if (!buildPageSnapshot) return;
+  memcpy(renderer.getFrameBuffer(), buildPageSnapshot, renderer.getBufferSize());
+  dropBuildPageSnapshot();
+  statusline::show(renderer, tr(STR_STATUS_PREPARING_CHAPTER), statusline::Tone::Working,
+                   statusline::Where::Reader);
+}
+
+void EpubReaderActivity::takeBuildPageSnapshot() {
+  dropBuildPageSnapshot();
+  if (!UITheme::getInstance().isKaft() || !renderer.hasFrameBuffer()) return;
+  // 104 KB on the E-Ink 4 Plus, in PSRAM: the build needs the internal heap.
+  buildPageSnapshot = static_cast<uint8_t*>(heap_caps_malloc(renderer.getBufferSize(), MALLOC_CAP_SPIRAM));
+  if (buildPageSnapshot) {
+    memcpy(buildPageSnapshot, renderer.getFrameBuffer(), renderer.getBufferSize());
+  } else {
+    LOG_ERR("ERS", "No PSRAM for the build page copy: no message if the build runs long");
+  }
+}
+
+void EpubReaderActivity::dropBuildPageSnapshot() {
+  heap_caps_free(buildPageSnapshot);
+  buildPageSnapshot = nullptr;
+}
+
+
+// The status line's place on a book page: the top margin above the first text line when a UI
+// font fits there, else the status bar's title lane, else the bottom edge of the glass.
+void EpubReaderActivity::updateStatusLineSlot(const int marginTop, const int marginLeft, const int marginRight) {
+  int t, r, b, l;
+  renderer.getOrientedViewableTRBL(&t, &r, &b, &l);
+  const int width = renderer.getScreenWidth() - marginLeft - marginRight;
+  const int space = marginTop - t;  // from the glass's top edge to the first text line
+  for (const int font : {UI_10_FONT_ID, SMALL_FONT_ID}) {
+    // Ascender plus a quarter for descenders, and 1 logical px clear above and below.
+    const int needed = renderer.getTextHeight(font) * 5 / 4 + 2;
+    if (space >= needed) {
+      statusLineInTitle = false;
+      statusline::setReaderSlot({Rect(marginLeft, t, width, space), font});
+      return;
+    }
+  }
+  statusLineInTitle = true;
+  const Rect lane = statusline::readerTitleLane();
+  if (lane.width > 0) {
+    statusline::setReaderSlot({lane, UI_10_FONT_ID});
+  } else {
+    const int h = renderer.getLineHeight(SMALL_FONT_ID);
+    statusline::setReaderSlot({Rect(marginLeft, renderer.getScreenHeight() - b - h, width, h), SMALL_FONT_ID});
+  }
+}
+
+const char* EpubReaderActivity::readerNote(const bleturner::LinkNote link, statusline::Tone& tone) const {
+  tone = statusline::Tone::Note;
+  if (const char* text = statusline::text()) {
+    tone = statusline::tone();
+    return text;
+  }
+  if (showFontDamagedMessage) return tr(STR_STATUS_FONT_DAMAGED);
+  if (showDictionaryMessage) return tr(STR_STATUS_NO_DICTIONARY);
+  // A saved or removed highlight shows on the page itself.
+  if (showClippingMessage && clippingMessage != StrId::STR_CLIPPING_SAVED &&
+      clippingMessage != StrId::STR_CLIPPING_REMOVED) {
+    return I18N.get(clippingMessage);
+  }
+  if (syncSaveErrorTime != 0 && millis() - syncSaveErrorTime < ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
+    return tr(STR_STATUS_PLACE_NOT_SAVED);
+  }
+  switch (link) {
+    case bleturner::LinkNote::Connecting:
+      tone = statusline::Tone::Working;
+      return tr(STR_BT_CONNECTING);
+    case bleturner::LinkNote::Connected: {
+      static char connected[64];
+      const auto peer = bleturner::linked();
+      snprintf(connected, sizeof(connected), tr(STR_BT_CONNECTED_TO), peer.name[0] != '\0' ? peer.name : peer.addr);
+      return connected;
+    }
+    case bleturner::LinkNote::LowMemory:
+      return tr(STR_BT_LOW_MEMORY);
+    case bleturner::LinkNote::None:
+      return nullptr;
+    default:
+      return tr(STR_BT_FAILED);
+  }
 }
 
 // Debounced state of every button. Covers the frame between a raw release and its debounced
@@ -852,18 +956,15 @@ void EpubReaderActivity::loop() {
       ReaderUtils::detectTouchPageTurn(renderer, mappedInput, ReaderUtils::isRtlBookLanguage(epub->getLanguage()));
 
   if (showBookmarkMessage && (millis() - bookmarkMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
-    showBookmarkMessage = false;
-    requestUpdate();
+    showBookmarkMessage = false;  // the note leaves with the next page turn, no refresh of its own
   }
 
   if (showDictionaryMessage && (millis() - dictionaryMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
-    showDictionaryMessage = false;
-    requestUpdate();
+    showDictionaryMessage = false;  // the note leaves with the next page turn, no refresh of its own
   }
 
   if (showFontDamagedMessage && (millis() - fontDamagedMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
-    showFontDamagedMessage = false;
-    requestUpdate();
+    showFontDamagedMessage = false;  // the note leaves with the next page turn, no refresh of its own
   }
 
   // The toolbar reader menu owns all input while shown, ahead of the automatic page turn
@@ -929,8 +1030,7 @@ void EpubReaderActivity::loop() {
   }
 
   if (showClippingMessage && (millis() - clippingMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
-    showClippingMessage = false;
-    requestUpdate();
+    showClippingMessage = false;  // the note leaves with the next page turn, no refresh of its own
   }
 
   // While the end-of-book suggestion menu is up it owns Confirm/Back/navigation, so it
@@ -1643,8 +1743,9 @@ void EpubReaderActivity::beginLoanTimeSync() {
       finish();
       return;
     }
-    GUI.drawPopup(renderer, tr(STR_SYNCING_TIME));
+    statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK), statusline::Tone::Working, statusline::Where::Reader);
     const bool synced = trustedtime::syncNow(5000);
+    statusline::clear();
     WiFi.disconnect(false);
     delay(30);
     if (!synced) {
@@ -1731,17 +1832,24 @@ void EpubReaderActivity::renderBook() {
   // An open overlay gets a fresh snapshot after the new page is rendered.
   discardOverlayPage();
 
-  const auto showPendingSyncSaveError = [this]() {
-    if (!pendingSyncSaveError) return;
+  // "Couldn't save your place" goes in this page's status line slot.
+  if (pendingSyncSaveError) {
     pendingSyncSaveError = false;
-    GUI.drawPopup(renderer, tr(STR_SAVE_PROGRESS_FAILED));
-  };
+    syncSaveErrorTime = std::max(1UL, millis());
+  }
 
   const auto showBuildError = [this](const char* message = nullptr) {
     renderer.clearScreen();
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    GUI.drawPopup(renderer, message ? message : tr(STR_INDEX_FAILED));
+    clearBuildMessage();
+    dropBuildPageSnapshot();
+    if (UITheme::getInstance().isKaft()) {
+      drawStatusMessage(renderer, statusMessageArea(renderer, false), message ? message : tr(STR_INDEX_FAILED), nullptr);
+      renderer.displayBuffer();
+    } else {
+      GUI.drawPopup(renderer, message ? message : tr(STR_INDEX_FAILED));
+    }
     automaticPageTurnActive = false;
   };
 
@@ -1780,6 +1888,7 @@ void EpubReaderActivity::renderBook() {
 
   const uint16_t viewportWidth = renderer.getScreenWidth() - orientedMarginLeft - orientedMarginRight;
   const uint16_t viewportHeight = renderer.getScreenHeight() - orientedMarginTop - orientedMarginBottom;
+  updateStatusLineSlot(orientedMarginTop, orientedMarginLeft, orientedMarginRight);
   buildViewportWidth = viewportWidth;
   buildViewportHeight = viewportHeight;
 
@@ -1813,11 +1922,11 @@ void EpubReaderActivity::renderBook() {
 
       const bool needsFullBuild = pendingPercentJump;
       if (needsFullBuild) {
-        GUI.drawPopup(renderer, tr(STR_INDEXING));
-        pagesUntilFullRefresh = 1;
-        const auto popupFn = [this]() {
-          if (renderer.hasFrameBuffer()) GUI.drawPopup(renderer, tr(STR_INDEXING));
-        };
+        statusline::show(renderer, tr(STR_STATUS_PREPARING_CHAPTER), statusline::Tone::Working,
+                         statusline::Where::Reader);
+        if (!UITheme::getInstance().isKaft()) pagesUntilFullRefresh = 1;
+        // Nothing to repaint mid-build: the framebuffer comes back white from each loan.
+        const auto popupFn = []() {};
         if (!makeRoomForChapterBuild()) {
           section.reset();
           showBuildError(tr(STR_BT_BUILD_REFUSED));
@@ -1854,10 +1963,12 @@ void EpubReaderActivity::renderBook() {
                                              target > BUILD_POPUP_PAGE_THRESHOLD);
           }
           if (showPopup) {
-            GUI.drawPopup(renderer, tr(STR_INDEXING));
-            pagesUntilFullRefresh = 1;
+            statusline::show(renderer, tr(STR_STATUS_PREPARING_CHAPTER), statusline::Tone::Working,
+                             statusline::Where::Reader);
+            if (!UITheme::getInstance().isKaft()) pagesUntilFullRefresh = 1;
           }
           buildPopupPending = !showPopup;
+          if (buildPopupPending) takeBuildPageSnapshot();
           // Section (re)builds are the heap-hungriest path (per-word
           // allocations for the whole section). Under TTF heap pressure, shed
           // every rebuildable font cache first — dropped glyphs re-fault on
@@ -1881,7 +1992,7 @@ void EpubReaderActivity::renderBook() {
           bool started;
           {
             GfxRenderer::FrameBufferLoan loan(renderer);
-            started = section->startBuild(renderSpec, [this] { showBuildPopup(renderer, pagesUntilFullRefresh); });
+            started = section->startBuild(renderSpec, [this] { showBuildPopup(); });
           }
           if (!started) {
             LOG_ERR("ERS", "Failed to start section build");
@@ -1895,7 +2006,7 @@ void EpubReaderActivity::renderBook() {
                   : offsetJump.has_value() ? !section->buildReachedVisibleTextOffset(*offsetJump)
                                            : static_cast<int>(section->pageCount) <= target)) {
             if (buildPopupPending && millis() - buildStartMs >= BUILD_POPUP_DEADLINE_MS) {
-              showBuildPopup(renderer, pagesUntilFullRefresh);
+              showBuildPopup();
             }
             // The render lock is held for the whole build, so the main loop
             // cannot power the EEGO A4 panel down; left powered it fuzzes.
@@ -1909,6 +2020,7 @@ void EpubReaderActivity::renderBook() {
             }
           }
           buildPopupPending = false;
+          dropBuildPageSnapshot();
         }
       }
     } else {
@@ -1959,8 +2071,9 @@ void EpubReaderActivity::renderBook() {
     return;
   }
   if (section->isPartial() && section->currentPage >= static_cast<int>(section->pageCount)) {
-    GUI.drawPopup(renderer, tr(STR_INDEXING));
-    pagesUntilFullRefresh = 1;
+    statusline::show(renderer, tr(STR_STATUS_PREPARING_CHAPTER), statusline::Tone::Working,
+                     statusline::Where::Reader);
+    if (!UITheme::getInstance().isKaft()) pagesUntilFullRefresh = 1;
   }
   while (section->isPartial() && section->currentPage >= static_cast<int>(section->pageCount)) {
     if (!section->isBuilding() && !section->startBuild(renderSpec)) {
@@ -1988,6 +2101,7 @@ void EpubReaderActivity::renderBook() {
       }
     }
   }
+  clearBuildMessage();  // the page it waited for replaces it in this frame
 
   if (!section->isBuilding() && section->pageCount > 0 &&
       section->currentPage >= static_cast<int>(section->pageCount)) {
@@ -2005,7 +2119,6 @@ void EpubReaderActivity::renderBook() {
     renderer.displayBuffer();
     pageBufferStale = false;
     automaticPageTurnActive = false;
-    showPendingSyncSaveError();
     return;
   }
 
@@ -2015,7 +2128,6 @@ void EpubReaderActivity::renderBook() {
     renderStatusBar();
     renderer.displayBuffer();
     automaticPageTurnActive = false;
-    showPendingSyncSaveError();
     return;
   }
 
@@ -2036,11 +2148,9 @@ void EpubReaderActivity::renderBook() {
         renderer.clearScreen();
         renderer.drawCenteredText(UI_12_FONT_ID, 300, tr(STR_PAGE_LOAD_ERROR), true, EpdFontFamily::BOLD);
         renderer.displayBuffer();
-        showPendingSyncSaveError();
         return;
       }
       requestUpdate();
-      showPendingSyncSaveError();
       return;
     }
     pageLoadRetryCount = 0;
@@ -2069,32 +2179,16 @@ void EpubReaderActivity::renderBook() {
     }
   }
 
-  showPendingSyncSaveError();
-
   if (pendingScreenshot) {
     pendingScreenshot = false;
     ScreenshotUtil::takeScreenshot(renderer);
   }
 
-  if (showBookmarkMessage) {
-    GUI.drawPopup(renderer, bookmarkRemoved ? tr(STR_BOOKMARK_REMOVED) : tr(STR_BOOKMARK_ADDED));
-  }
-
-  if (showDictionaryMessage) {
-    GUI.drawPopup(renderer, tr(STR_DICT_NO_DICT_SET));
-  }
-
-  // Glyphs of a damaged .cpfont draw as blanks; say why, once per loaded font.
+  // Glyphs of a damaged .cpfont draw as blanks; say why, once per loaded font. Found while this
+  // page drew, so the note shows from the next page on.
   if (SdCardFont::takeCorruptGlyphNotice()) {
     showFontDamagedMessage = true;
     fontDamagedMessageTime = millis();
-  }
-  if (showFontDamagedMessage) {
-    GUI.drawPopup(renderer, tr(STR_FONT_DAMAGED));
-  }
-
-  if (showClippingMessage) {
-    GUI.drawPopup(renderer, I18N.get(clippingMessage));
   }
 
   pageBufferStale = false;  // the page is back in the framebuffer
@@ -2119,7 +2213,8 @@ void EpubReaderActivity::onEndOfBookRendered() {
   automaticPageTurnActive = false;
   if (pendingSyncSaveError) {
     pendingSyncSaveError = false;
-    GUI.drawPopup(renderer, tr(STR_SAVE_PROGRESS_FAILED));
+    statusline::show(renderer, tr(STR_STATUS_PLACE_NOT_SAVED), statusline::Tone::Note, statusline::Where::Reader);
+    statusline::set(tr(STR_STATUS_PLACE_NOT_SAVED), statusline::Tone::Note, statusline::NOTE_MS);  // then let it go
   }
 }
 
@@ -2663,16 +2758,15 @@ void EpubReaderActivity::renderStatusBar() const {
   int textYOffset = 0;
   const auto sb = SETTINGS.statusBarSpec();
 
-  const auto note = linkNoteTitle.draw(sb.showsTitle(), bleturner::linkNote());
-  if (note == bleturner::LinkNote::Connected) {
-    const auto peer = bleturner::linked();
-    char connected[64];
-    snprintf(connected, sizeof(connected), tr(STR_BT_CONNECTED_TO), peer.name[0] != '\0' ? peer.name : peer.addr);
-    title = connected;
-  } else if (note == bleturner::LinkNote::LowMemory) {
-    title = tr(STR_BT_LOW_MEMORY);
-  } else if (note != bleturner::LinkNote::None) {
-    title = note == bleturner::LinkNote::Connecting ? tr(STR_BT_CONNECTING) : tr(STR_BT_FAILED);
+  // The status line message (build, note, Bluetooth link) has its own slot; in the title lane it
+  // takes the title's place.
+  statusline::Tone noteTone;
+  const char* note = readerNote(linkNoteTitle.draw(true, bleturner::linkNote()), noteTone);
+  const bool kaft = UITheme::getInstance().isKaft();
+  if (note && !kaft) {
+    title = note;  // other themes: the note stands in for the title, as the Bluetooth note did
+  } else if (note && statusLineInTitle) {
+    // Drawn below, in the lane the bar leaves for its title.
   } else if (automaticPageTurnActive) {
     title = tr(STR_AUTO_TURN_ENABLED) + std::to_string(60 * 1000 / pageTurnDuration);
     const uint8_t statusBarHeight = UITheme::getInstance().getStatusBarHeight();
@@ -2705,6 +2799,14 @@ void EpubReaderActivity::renderStatusBar() const {
   }
   GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true, currentPageBookmarked,
                     section ? section->isBuilding() : false, &extras);
+  if (!note || !kaft) return;
+  statusline::Slot slot = statusline::readerSlot();  // set by updateStatusLineSlot
+  if (statusLineInTitle && statusline::readerTitleLane().width > 0) {
+    slot = {statusline::readerTitleLane(), UI_10_FONT_ID};  // the lane this bar just left
+    statusline::setReaderSlot(slot);
+  }
+  statusline::drawText(renderer, slot.rect, slot.fontId, note, noteTone);
+  statusline::markDrawn();
 }
 
 bool EpubReaderActivity::loadSpineEnds() const {

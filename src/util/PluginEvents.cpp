@@ -15,6 +15,8 @@
 #include "BookCacheUtils.h"
 #include "PluginHttp.h"
 #include "PluginLocations.h"
+#include "activities/ActivityManager.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "network/ProtectedPaths.h"
 
@@ -442,7 +444,11 @@ bool deliverLine(const DrainManifest& mf, const std::string& lineText, std::stri
   if (status < 200 || status >= 300) return false;
 
   if (renderer && !handler->toast.empty()) {
-    GUI.drawPopup(*renderer, drainSubstituted(handler->toast, token, config, meta, vars, ts, id).c_str());
+    // Painted now and left on the panel until the next redraw, as the pill was; no message is kept.
+    const std::string toast = drainSubstituted(handler->toast, token, config, meta, vars, ts, id);
+    statusline::show(*renderer, toast.c_str(), statusline::Tone::Note,
+                     activityManager.isReaderActivity() ? statusline::Where::Reader : statusline::Where::Header);
+    statusline::clear();
   }
   return true;
 }

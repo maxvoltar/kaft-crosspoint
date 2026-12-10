@@ -52,6 +52,27 @@ control does not help someone read, it should not be there.**
   Reading options live in the reader menu and the control panel, not in
   Settings. Do not add them back there.
 
+### Waiting states
+
+Every visible "please wait" costs a refresh. Kaft has no "Loading" box; use
+the status line (`src/components/StatusLine.h`), described in
+`THEME-NOTES.md` ("Status line") and `docs/proposals/waiting-states.md`.
+
+- Show nothing for waits under 1 second, unless the work is known to be long.
+- One fixed spot: the centre of the header status row on main UI screens (in
+  place of the clock), the top margin above the first text line in the reader.
+  Never a box over the content.
+- Counts when the length is known ("Making covers · 3 of 10").
+- Instant actions confirm on the thing itself (the bookmark corner, the row),
+  with no message.
+- Copy talks about the reader's own things ("Finding your books", "Preparing
+  this chapter"), never "Loading" or "Indexing". Sentence case, short (about 20
+  characters), no ellipsis, no full stop.
+- Draw a message into the frame that is being drawn anyway (`statusline::set`);
+  paint it on its own (`statusline::show`) only for work that blocks.
+- Show a full screen only when the person must act (choose, type) or on errors.
+- Do not add `drawPopup` calls for Kaft.
+
 ### How design work flows
 
 1. A person designs the screen in Figma first. Frames are 342 x 608 design

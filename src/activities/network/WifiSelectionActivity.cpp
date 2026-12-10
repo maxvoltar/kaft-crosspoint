@@ -15,6 +15,7 @@
 #include "WifiCredentialStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/MaskIcon.h"  // designToLogical
+#include "components/StatusLine.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -36,8 +37,28 @@ UIIcon signalIcon(const int32_t rssi) {
 }  // namespace
 
 WifiSelectionActivity::WifiSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                             const bool autoConnect)
-    : Activity("WifiSelection", renderer, mappedInput), UiAppHost(renderer), allowAutoConnect(autoConnect) {}
+                                             const bool autoConnect, const bool statusOverReader)
+    : Activity("WifiSelection", renderer, mappedInput),
+      UiAppHost(renderer),
+      allowAutoConnect(autoConnect),
+      statusOverReader(statusOverReader) {}
+
+// Shows or clears the quiet-phase status line when the phase changes. Runs in loop(), so the
+// render lock is ours to take (render() must not).
+void WifiSelectionActivity::updateStatusLine() {
+  QuietStatus wanted = QuietStatus::None;
+  if (quietPhase()) wanted = state == WifiSelectionState::SCANNING ? QuietStatus::Finding : QuietStatus::Connecting;
+  if (wanted == shownStatus) return;
+  shownStatus = wanted;
+  RenderLock lock(*this);
+  if (wanted == QuietStatus::None) {
+    statusline::clear();
+    return;
+  }
+  const char* text = wanted == QuietStatus::Finding ? tr(STR_STATUS_FINDING_WIFI) : tr(STR_STATUS_CONNECTING_WIFI);
+  statusline::show(renderer, text, statusline::Tone::Working,
+                   statusOverReader ? statusline::Where::Reader : statusline::Where::Header);
+}
 
 void WifiSelectionActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<WifiSelectionActivity*>(user);
@@ -657,6 +678,8 @@ void WifiSelectionActivity::checkConnectionStatus() {
 }
 
 void WifiSelectionActivity::loop() {
+  updateStatusLine();
+
   // Check scan progress
   if (state == WifiSelectionState::SCANNING) {
     if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
@@ -837,6 +860,10 @@ std::string WifiSelectionActivity::getSignalStrengthIndicator(const int32_t rssi
 }
 
 void WifiSelectionActivity::render(RenderLock&&) {
+  // Auto-connect: no screen. Return before clearScreen() so the framebuffer, and the panel, keep
+  // the previous screen for the status line to paint over.
+  if (quietPhase()) return;
+
   // Don't render if we're in a keyboard-entry state - we're just transitioning
   // from the keyboard subactivity back to the main activity
   if (state == WifiSelectionState::PASSWORD_ENTRY || state == WifiSelectionState::HIDDEN_SSID_ENTRY) {
@@ -1069,6 +1096,8 @@ void WifiSelectionActivity::renderConnectionFailed(const Rect* screen, const The
 }
 
 void WifiSelectionActivity::onComplete(const bool connected) {
+  shownStatus = QuietStatus::None;
+  statusline::clear();
   ActivityResult result;
   result.isCancelled = !connected;
   if (connected) {

@@ -18,6 +18,7 @@
 #include "CrossPointSettings.h"
 #include "KaftTheme.h"
 #include "components/MaskIcon.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "components/icons/controlCenterIcons.h"
 #include "components/icons/statusBarIcons.h"
@@ -259,6 +260,12 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     right -= w + ITEM_GAP;
   }
 
+  // The reader's status line falls back to this lane when its top margin is too small.
+  if (paddingBottom == 0) {
+    statusline::setReaderTitleLane(sb.textLaneVisible(halClock.isAvailable()) && right - left > ITEM_GAP
+                                       ? Rect(left, rowY, right - left, ROW)
+                                       : Rect{});
+  }
   // Title: against an empty side; centred on the bar when both sides match.
   const int titleWidth = right - left;
   if (!title.empty() && titleWidth > ITEM_GAP) {
@@ -330,6 +337,42 @@ int KaftTheme::headerStatusRowStrip() const { return HEADER_STRIP; }
 // header back arrow reaches it from Settings, Transfer and Files.
 int KaftTheme::navBarHeight(const GfxRenderer&) const { return 0; }
 
+namespace {
+// Width of an icon's glyph at its design size (drawIcon's measure, without drawing).
+int iconWidth(const MaskArt& art) {
+  const InkBox box = inkBox(art);
+  const auto scaled = [](const int v) { return (v * ICON_BOX + STATUS_ICON_SRC / 2) / STATUS_ICON_SRC; };
+  return scaled(box.right + 1) - scaled(box.left);
+}
+
+// The header status row's status line slot, as last drawn (statusLineSlot before any header).
+Rect lastStatusLineSlot;
+
+// Centre strip of the header status row: as wide as fits evenly between the battery (with "100%")
+// and the widest set of radio icons, so the text never moves when an icon comes or goes.
+Rect headerStatusLineSlot(const GfxRenderer& renderer, const int x0, const int x1, const int rowY) {
+  int left = x0 + iconWidth(icon_battery100);
+  if (SETTINGS.hideBatteryPercentage != CrossPointSettings::HIDE_BATTERY_PERCENTAGE::HIDE_ALWAYS) {
+    left += ICON_GAP + textWidth(renderer, "100%");
+  }
+  int right = x1 - iconWidth(icon_wifi66) - ITEM_GAP - iconWidth(icon_cc_moon) - ITEM_GAP;
+  if (bleturner::status().compiledIn) right -= iconWidth(icon_bluetooth) + ITEM_GAP;
+  const int centre = (x0 + x1) / 2;
+  const int half = std::max(0, std::min(centre - left, right - centre) - ITEM_GAP);
+  return Rect(centre - half, rowY, 2 * half, ROW);
+}
+}  // namespace
+
+Rect KaftTheme::statusLineSlot(const GfxRenderer& renderer) const {
+  if (lastStatusLineSlot.width > 0) return lastStatusLineSlot;
+  int t, r, b, l;
+  renderer.getOrientedViewableTRBL(&t, &r, &b, &l);
+  const int rowY = BoardConfig::ACTIVE.headerOffsetY + HEADER_PAD;
+  return headerStatusLineSlot(renderer, l + HEADER_PAD, renderer.getScreenWidth() - r - HEADER_PAD, rowY);
+}
+
+int KaftTheme::statusLineFont() const { return FONT; }
+
 void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::ui::Rect& band) const {
   const int corner = BoardConfig::ACTIVE.cornerRadius;
   int t, r, b, l;
@@ -349,10 +392,17 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
     drawText(renderer, left + ICON_GAP, top, text);
   }
 
-  char clock[10];
-  if (SETTINGS.clockShowInHeader && halClock.isAvailable() &&
-      halClock.formatTime(clock, sizeof(clock), SETTINGS.clockFormat == 1)) {
-    drawText(renderer, band.x + (band.width - textWidth(renderer, clock)) / 2, top, clock);
+  // A status line message (components/StatusLine.h) takes the clock's place while it lasts.
+  lastStatusLineSlot = headerStatusLineSlot(renderer, x0, x1, rowY);
+  if (const char* message = statusline::text()) {
+    statusline::drawText(renderer, lastStatusLineSlot, FONT, message, statusline::tone());
+    statusline::markDrawn();
+  } else {
+    char clock[10];
+    if (SETTINGS.clockShowInHeader && halClock.isAvailable() &&
+        halClock.formatTime(clock, sizeof(clock), SETTINGS.clockFormat == 1)) {
+      drawText(renderer, band.x + (band.width - textWidth(renderer, clock)) / 2, top, clock);
+    }
   }
 
   // From the right edge: night mode (only while on), Bluetooth (page turner),

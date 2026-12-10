@@ -8,6 +8,7 @@
 
 #include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 
 namespace {
@@ -64,6 +65,7 @@ void DictionaryWordSelectActivity::performLookup() {
       RenderLock lock;
       popup = Popup::None;
       page.reset();
+      statusline::clear();
     }
     if (SETTINGS.vocabularyHistoryEnabled &&
         !VocabularyStore::append(vocabulary, lookupText, headword, definition, dict.definitionsAreHtml())) {
@@ -137,6 +139,7 @@ void DictionaryWordSelectActivity::loop() {
   }
   if (popup == Popup::NotFound || popup == Popup::Error) {
     if (millis() - popupTime >= POPUP_DURATION_MS) {
+      statusline::clear();
       result.isCancelled = popup == Popup::Error;
       finish();
     }
@@ -153,7 +156,10 @@ void DictionaryWordSelectActivity::render(RenderLock&&) {
   if (page) page->render(renderer, fontId, marginLeft, marginTop);
 
   if (popup != Popup::None) {
-    GUI.drawPopup(renderer, I18N.get(popupMsg));
+    const bool busy = popup == Popup::Busy;
+    // The book page is on screen: the reader's slot, not the header row.
+    statusline::show(renderer, busy ? tr(STR_STATUS_LOOKING_UP) : I18N.get(popupMsg),
+                     busy ? statusline::Tone::Working : statusline::Tone::Note, statusline::Where::Reader);
     return;
   }
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);

@@ -22,7 +22,6 @@ class OpdsSettingsActivity final : public UiListActivity {
   int serverIndex;
   OpdsServer editServer;
   bool isNewServer = false;
-  bool showSaveError = false;
 
   static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER;
 

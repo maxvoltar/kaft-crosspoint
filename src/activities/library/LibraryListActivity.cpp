@@ -33,6 +33,7 @@
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/icons/headerIcons.h"
+#include "components/StatusLine.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
 #include "fontIds.h"
@@ -159,8 +160,9 @@ void LibraryListActivity::onEnter() {
                              index.header().metadataEnabled != readMetadata;
   if (rebuildNeeded) {
     index.close();
-    GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
+    statusline::show(renderer, tr(STR_STATUS_FINDING_BOOKS));
     rebuildIndex();
+    statusline::clear();
     if (!index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot open library index");
   }
   degraded = index.isOpen() && index.ranksDegraded();
@@ -426,9 +428,10 @@ void LibraryListActivity::swipeDelete(const int entry) {
 // the filter) around it.
 void LibraryListActivity::promptRebuildIndex() {
   RenderLock lock(*this);
-  GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
+  statusline::show(renderer, tr(STR_STATUS_FINDING_BOOKS));
   index.close();
   rebuildIndex();
+  statusline::clear();
   if (!index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot open library index");
   resetAfterRebuild();
   requestUpdate(true);
@@ -518,8 +521,9 @@ void LibraryListActivity::promptDeleteBookByPath(const std::string& path, const 
         if (!removeBookFile(path)) LOG_ERR("LIB", "cannot delete %s", path.c_str());
         RECENT_BOOKS.removeByPath(path);  // saves on removal
         READ_STATE.markUnread(path);      // a deleted book is no longer finished
-        GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
+        statusline::show(renderer, tr(STR_STATUS_FINDING_BOOKS));
         rebuildIndex();
+        statusline::clear();
       }
       if (!index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot reopen library index");
       if (!result.isCancelled) {
@@ -1523,11 +1527,23 @@ void LibraryListActivity::makeShelfCovers() {
   const int height = GUI.readingShelfThumbHeight(renderer);
   if (height <= 0) return;
   const int pixels = UITheme::coverThumbPixels(height);
-  bool popupShown = false;
-  const auto showPopup = [&] {
-    if (popupShown) return;
-    popupShown = true;
-    GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+  // Covers still to make, for the "n of N" count. Slight over-count is possible: a thumb that
+  // exists under another name is only found while making.
+  int total = 0;
+  for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
+    if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path)) continue;
+    if (!book.coverBmpPath.empty() && Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str())) {
+      continue;
+    }
+    total++;
+  }
+  int made = 0;
+  bool shown = false;
+  const auto showProgress = [&] {
+    char line[48];
+    snprintf(line, sizeof(line), tr(STR_STATUS_COUNT), tr(STR_STATUS_MAKING_COVERS), ++made, std::max(made, total));
+    statusline::show(renderer, line);
+    shown = true;
   };
   // Books whose cover could not be made this session (at most the 10 recents),
   // so a book without a usable cover is not parsed again on every visit.
@@ -1552,7 +1568,7 @@ void LibraryListActivity::makeShelfCovers() {
       }
       coverBmpPath = epub->getThumbBmpPath();
       if (!Storage.exists(epub->getThumbBmpPath(pixels).c_str())) {
-        showPopup();
+        showProgress();
         const bool ok = epub->load(false, true) ? epub->generateThumbBmp(pixels)
                                                 : epub->generateThumbBmpFromSource(pixels);
         if (!ok) {
@@ -1568,7 +1584,7 @@ void LibraryListActivity::makeShelfCovers() {
       }
       coverBmpPath = xtc->getThumbBmpPath();
       if (!Storage.exists(xtc->getThumbBmpPath(pixels).c_str())) {
-        showPopup();
+        showProgress();
         if (!xtc->load() || !xtc->generateThumbBmp(pixels)) {
           fail(book.path);
           continue;
@@ -1579,6 +1595,7 @@ void LibraryListActivity::makeShelfCovers() {
     }
     if (coverBmpPath != book.coverBmpPath) RECENT_BOOKS.updateBook(book.path, book.title, book.author, coverBmpPath);
   }
+  if (shown) statusline::clear();
 }
 
 // The carousel runs from the most recent book (left) to the oldest; it stops at

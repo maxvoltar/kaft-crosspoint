@@ -36,6 +36,7 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
 #include "components/MaskIcon.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
@@ -574,12 +575,12 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         // Blocking, like the Library screen's own rebuild: the walk needs the
         // card to itself, so the render task stays locked out.
         RenderLock lock;
-        GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
+        statusline::show(renderer, tr(STR_STATUS_FINDING_BOOKS));
         library::BuildStats stats;
         const bool ok = library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0);
         if (!ok) LOG_ERR("SET", "library index build failed");
-        GUI.drawPopup(renderer, ok ? tr(STR_LIBRARY_REBUILD_DONE) : tr(STR_LIBRARY_REBUILD_FAILED));
-        delay(1000);
+        statusline::set(ok ? tr(STR_LIBRARY_REBUILD_DONE) : tr(STR_LIBRARY_REBUILD_FAILED), statusline::Tone::Note,
+                        statusline::NOTE_MS);
         requestUpdate();
         break;
       }

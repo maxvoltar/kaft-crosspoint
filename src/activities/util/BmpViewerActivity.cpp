@@ -14,6 +14,7 @@
 
 #include "CrossPointSettings.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
@@ -177,8 +178,9 @@ void BmpViewerActivity::onEnter() {
 
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
-  Rect popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-  GUI.fillPopupProgress(renderer, popupRect, 20);  // Initial 20% progress
+  // The decode has no real progress to count; the image replaces the line when it shows.
+  statusline::show(renderer, tr(STR_STATUS_OPENING_IMAGE));
+  statusline::clear();
   if (FsHelpers::hasPngExtension(filePath) || FsHelpers::hasJpgExtension(filePath)) {
     renderer.clearScreen();
     if (!renderImage()) {
@@ -231,8 +233,6 @@ void BmpViewerActivity::onEnter() {
 
       const auto labels = mappedInput.mapLabels(tr(STR_BACK), canSetSleepCover() ? tr(STR_SET_SLEEP_COVER) : "",
                                                 (hasPrevious ? "<" : ""), (hasNext ? ">" : ""));
-
-      GUI.fillPopupProgress(renderer, popupRect, 50);
 
       renderer.clearScreen();
       if (!renderer.drawBitmap(bitmap, x, y, pageWidth, pageHeight, 0, 0)) {
@@ -308,6 +308,7 @@ void BmpViewerActivity::onEnter() {
 
 void BmpViewerActivity::onExit() {
   Activity::onExit();
+  statusline::clear();
   renderer.clearScreen();
   renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 }
@@ -402,7 +403,7 @@ bool BmpViewerActivity::saveJpegSleepCover() {
 }
 
 void BmpViewerActivity::doSetSleepCover() {
-  GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+  statusline::show(renderer, tr(STR_STATUS_ONE_MOMENT));
 
   const bool jpeg = FsHelpers::hasJpgExtension(filePath);
   const bool transparentMode = !jpeg && overlaySleepMode();
@@ -445,12 +446,13 @@ void BmpViewerActivity::doSetSleepCover() {
     sleepImageChanged(destination);
     if (!transparentMode) SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM;
     SETTINGS.saveToFile();
-    GUI.drawPopup(renderer, tr(STR_DONE));
+    statusline::show(renderer, tr(STR_DONE), statusline::Tone::Note);
   } else {
-    GUI.drawPopup(renderer, tr(STR_FAILED_LOWER));
+    statusline::show(renderer, tr(STR_FAILED_LOWER), statusline::Tone::Note);
   }
 
   delay(1000);
+  statusline::clear();
   onEnter();
 }
 

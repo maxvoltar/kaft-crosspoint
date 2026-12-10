@@ -8,6 +8,7 @@
 #include "KOReaderSyncClient.h"
 #include "ProgressMapper.h"
 #include "activities/Activity.h"
+#include "components/StatusLine.h"
 #include "components/UiAppHost.h"
 
 /**
@@ -31,6 +32,8 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return state == CONNECTING || state == SYNCING || state == UPLOADING; }
+  // The working and done states draw no screen: a status line goes over the book page.
+  bool wantsGrayFrame() const override { return !isQuietState(); }
 
  private:
   enum State {
@@ -79,6 +82,16 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   // Reuses the KOReader WiFi connect/drain/return flow without a server: flush
   // plugged-outbox events instead of syncing progress.
   bool pluginEventsOnly = false;
+
+  // Connecting, Syncing and Synced are one-line status messages over the screen below, not screens.
+  bool isQuietState() const {
+    return state == WIFI_SELECTION || state == CONNECTING || state == SYNCING || state == UPLOADING ||
+           state == UPLOAD_COMPLETE || state == SYNC_COMPLETE;
+  }
+  // True once the user has acted on a full screen (progress found / upload prompt): the message
+  // then goes in the header row of that screen instead of the reader's slot.
+  bool statusInHeader = false;
+  void showStatus(State next, const char* text, statusline::Tone tone);
 
   void onWifiSelectionComplete(bool success);
   void performSync();

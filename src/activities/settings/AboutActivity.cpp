@@ -15,6 +15,7 @@
 #include "MappedInputManager.h"
 #include "activities/RenderLock.h"
 #include "components/RowPages.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -188,11 +189,11 @@ void AboutActivity::onEnter() {
   snprintf(buf, sizeof(buf), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   rowValues_[ITEM_MAC] = buf;
 
-  // The used-space scan walks the whole FAT (seconds on a large card): answer the press with "Loading" first.
-  // onEnter runs without the render lock; take it for the popup.
+  // The used-space scan walks the whole FAT (seconds on a large card): answer the press with a status line first.
+  // onEnter runs without the render lock; take it for the line.
   {
     RenderLock lock;
-    GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+    statusline::show(renderer, tr(STR_STATUS_CHECKING_STORAGE));
   }
   // The firmware does not boot without a card, so About always has one.
   const uint64_t sdTotal = Storage.sdTotalBytes();
@@ -204,6 +205,7 @@ void AboutActivity::onEnter() {
   } else {
     rowValues_[ITEM_SD_USED] = rowValues_[ITEM_SD_FREE] = "Error.";
   }
+  statusline::clear();  // the first render brings the clock back
 }
 
 void AboutActivity::buildScreen(UiScreen& screen) {

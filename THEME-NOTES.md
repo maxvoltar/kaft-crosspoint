@@ -492,6 +492,72 @@ File browser rows (Figma "SD card", "Examples"): icons per kind in the secondary
 for epub/xtc/txt/md, image, font for .ttf/.otf, any other file; `assets/kaft/icons/file-*.svg`) and
 the extension in label/medium. Other themes keep `UITheme::getFileIcon`.
 
+### Status line (waiting states, step 1)
+
+The black "Loading" pill from CrossPoint is gone on Kaft. A short message
+shows in one quiet spot instead (proposal: `docs/proposals/waiting-states.md`,
+patterns B and E).
+
+- One component: `src/components/StatusLine.{h,cpp}` (`statusline::`). `set()`
+  keeps a message for the next redraw (no refresh of its own); `show()` paints
+  it now for work that blocks the main loop (clears the strip, draws, one fast
+  refresh: on the E-Ink 4 Plus only the changed pixels move). Two tones:
+  Working (secondary gray #5c5b59) and Note (primary). A note set with
+  `NOTE_MS` (3 s) clears itself; on main UI screens the main loop then redraws
+  so the clock comes back (`expiredSinceDrawn` in `src/main.cpp`).
+- Main UI: the message replaces the clock in the centre of the header status
+  row (`KaftTheme::drawHeaderStatusRow`, `statusLineSlot` in
+  `src/components/themes/kaft/KaftStatusBar.cpp`). The slot is as wide as fits
+  evenly between the battery with "100%" and the widest set of radio icons;
+  longer text is cut with "…".
+- Reader: above the first text line, in the top margin, without moving the
+  text (`updateStatusLineSlot` and the end of `renderStatusBar` in
+  `EpubReaderActivity.cpp`). UI 10 if it fits, else the small UI font. On the
+  4 Plus the top margin is the 2 px glass inset plus the screen margin
+  setting (5 to 40 logical px), so at the smallest margins neither font fits
+  and the message takes the status bar's title lane (recorded by
+  `KaftTheme::drawStatusBar`), or, with no status bar text row, a strip at the
+  bottom edge. Notes in the reader are drawn into the page's own frame and
+  leave with the next page turn, never with a refresh of their own.
+- Chapter builds: "Preparing this chapter" at once when the build is known to
+  be long, else after 1 s. The build lends the framebuffer and gets it back
+  white, so the page is copied to PSRAM first (`takeBuildPageSnapshot`, 104 KB,
+  freed after the build) and put back before the line is painted. The forced
+  full refresh after the build message is gone.
+- Bluetooth: "Connecting Bluetooth" and the other link notes use the same
+  reader slot (`readerNote`), whether or not the status bar shows a title.
+  The string lost its "…": the status line uses no ellipsis.
+- Wi-Fi: with a saved network, `WifiSelectionActivity` draws no screen while it
+  finds and joins it; "Finding Wi-Fi" / "Connecting to Wi-Fi" goes over the
+  screen below (`quietPhase`, `updateStatusLine`). The list, password, save
+  prompt and errors are full screens as before. KOReader sync shows "Syncing"
+  then "Synced" over the book page; the progress choice, upload prompt and
+  failures stay full screens.
+- Gone without a replacement: the bookmark toast (the folded corner shows),
+  "Going to sleep" (the sleep screen shows), the clippings list's clear and
+  pill, "Clipping saved" and "Clipping removed" (the highlight shows or goes).
+- Restarts show "One moment" in the status line (`showRestartNote` in
+  `src/main.cpp`).
+- `drawPopup` stays only as a fallback: for the plain `BaseTheme` (boards
+  without PSRAM) inside `statusline::show` and two reader spots
+  (`showBuildPopup`, `showBuildError`), and in `statusline::show` when the
+  theme returns no slot (does not happen on Kaft).
+- Other themes (boards without PSRAM) keep the pill where `show()` is called
+  and the full refresh after a build pill; reader notes and the Bluetooth note
+  take the status bar title there. They lose the bookmark toast, "Going to
+  sleep", the Wi-Fi connecting screen and the sync step screens like Kaft, and
+  `set()` notes (Settings library refresh, OPDS save errors) show nothing.
+- Copy: "One moment" (restarts, setting a sleep cover) is the one generic
+  message; nothing more specific is true there.
+- Unused strings left in `english.yaml` (`STR_LOADING_POPUP`,
+  `STR_BOOKMARK_ADDED`, ...) stay for CrossPoint merges; the generator reports
+  them as unused.
+- A failed chapter build shows a Kaft status message screen
+  (`drawStatusMessage`) instead of a pill.
+- `GfxRenderer::grayLevelsCurrent()` tells the status line whether the panel
+  still holds the recorded gray levels, so a painted strip keeps the rest of
+  the screen's grays.
+
 ## Tools this needs
 
 - PlatformIO Core 6.2 or newer (the commands below expect it at

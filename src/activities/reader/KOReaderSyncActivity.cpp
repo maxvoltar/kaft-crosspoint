@@ -20,6 +20,7 @@
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"  // list icons for the compare rows
 #include "fontIds.h"
@@ -94,13 +95,19 @@ bool KOReaderSyncActivity::smartSyncEnabled() const {
 
 void KOReaderSyncActivity::markAutoReturn() { autoReturnAt = millis() + AUTO_RETURN_DELAY_MS; }
 
+// Moves to `next` and paints the message now (the work that follows blocks the main loop). The
+// render lock is taken here, never inside render().
+void KOReaderSyncActivity::showStatus(const State next, const char* text, const statusline::Tone tone) {
+  RenderLock lock(*this);
+  state = next;
+  statusline::show(renderer, text, tone, statusInHeader ? statusline::Where::Header : statusline::Where::Reader);
+}
+
+// Done: "Synced" for a moment, then back to the reader. (Leaving restarts the firmware, so the
+// note cannot outlive this activity; the short delay is what shows it.)
 void KOReaderSyncActivity::completeAlreadySynced() {
-  {
-    RenderLock lock(*this);
-    state = SYNC_COMPLETE;
-  }
+  showStatus(SYNC_COMPLETE, tr(STR_STATUS_SYNCED), statusline::Tone::Note);
   markAutoReturn();
-  requestUpdate(true);
 }
 
 void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
@@ -118,25 +125,13 @@ void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
   WiFi.setSleep(false);
   LOG_DBG("KOSync", "WiFi sleep disabled for sync");
 
-  if (pluginEventsOnly) {
-    {
-      RenderLock lock(*this);
-      state = SYNCING;
-      statusMessage = tr(STR_SYNC_PROGRESS);
-    }
-    requestUpdate(true);
+  showStatus(SYNCING, tr(STR_STATUS_SYNCING), statusline::Tone::Working);
 
+  if (pluginEventsOnly) {
     pluginevents::drain(&renderer);
     completeAlreadySynced();
     return;
   }
-
-  {
-    RenderLock lock(*this);
-    state = SYNCING;
-    statusMessage = tr(STR_CALC_HASH);
-  }
-  requestUpdate(true);
 
   // KOSync requests from CrossPoint do not include a client timestamp.
   performSync();
@@ -144,13 +139,7 @@ void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
 
 void KOReaderSyncActivity::performSync() {
   WifiPowerSaveGuard psGuard;
-  // One status line covers the whole exchange: rendering is locked on C3 while it runs.
-  {
-    RenderLock lock(*this);
-    statusMessage = KOREADER_STORE.getSyncClippings() ? tr(STR_SYNCING_CLIPPINGS) : tr(STR_FETCH_PROGRESS);
-  }
-  requestUpdateAndWait();
-
+  // The "Syncing" status line (shown by the caller) covers the whole exchange.
   syncEngine::Pull pull;
   {
 #if defined(CONFIG_IDF_TARGET_ESP32C3) && CONFIG_IDF_TARGET_ESP32C3
@@ -287,12 +276,15 @@ void KOReaderSyncActivity::performSync() {
 }
 
 void KOReaderSyncActivity::performUpload() {
-  {
+  if (state == SYNCING) {
+    // Smart sync: "Syncing" is already on the panel.
     RenderLock lock(*this);
     state = UPLOADING;
-    statusMessage = tr(STR_UPLOAD_PROGRESS);
+  } else {
+    // From a full screen the user acted on: the message goes in that screen's header row.
+    statusInHeader = true;
+    showStatus(UPLOADING, tr(STR_STATUS_SYNCING), statusline::Tone::Working);
   }
-  requestUpdateAndWait();
 
   // The Epub is released before the sync network calls and is only reloaded on the
   // remote-progress path (performSync). When uploading from NO_REMOTE_PROGRESS the
@@ -326,12 +318,7 @@ void KOReaderSyncActivity::performUpload() {
     return;
   }
 
-  {
-    RenderLock lock(*this);
-    state = UPLOAD_COMPLETE;
-  }
-  markAutoReturn();
-  requestUpdate(true);
+  completeAlreadySynced();
 }
 
 void KOReaderSyncActivity::onEnter() {
@@ -361,7 +348,8 @@ void KOReaderSyncActivity::onEnter() {
 
   // Launch WiFi selection subactivity
   LOG_DBG("KOSync", "Launching WifiSelectionActivity...");
-  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
+  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, /*autoConnect=*/true,
+                                                                 /*statusOverReader=*/true),
                          [this](const ActivityResult& result) { onWifiSelectionComplete(!result.isCancelled); });
 }
 
@@ -550,6 +538,11 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
 }
 
 void KOReaderSyncActivity::render(RenderLock&&) {
+  // Syncing and Synced are status lines: draw nothing, so the screen below stays on the panel.
+  // Return before clearScreen() for the same reason.
+  if (isQuietState()) return;
+  statusline::clear();  // a full screen (choice, failure): the header row shows the clock again
+
   renderer.clearScreen();
 
   Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -570,12 +563,6 @@ void KOReaderSyncActivity::render(RenderLock&&) {
     return;
   }
 
-  if (state == SYNCING || state == UPLOADING) {
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top, statusMessage.c_str(), true, EpdFontFamily::BOLD);
-    renderer.displayBuffer();
-    return;
-  }
-
   if (state == SHOWING_RESULT) {
     // Comparison rows + option selection render through the FreeInkApp
     // (themed rows, tap-flash); the header above shows "Progress Found".
@@ -592,17 +579,6 @@ void KOReaderSyncActivity::render(RenderLock&&) {
     renderUi();
 
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_UPLOAD), "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer();
-    return;
-  }
-
-  if (state == UPLOAD_COMPLETE || state == SYNC_COMPLETE) {
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top,
-                              state == UPLOAD_COMPLETE ? tr(STR_UPLOAD_SUCCESS) : tr(STR_ALREADY_SYNCED), true,
-                              EpdFontFamily::BOLD);
-
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_DONE), "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;

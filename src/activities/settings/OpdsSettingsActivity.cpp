@@ -9,6 +9,7 @@
 #include "OpdsServerStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/RowPages.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -46,8 +47,6 @@ void OpdsSettingsActivity::onEnter() {
   bindRowPager(pages_, ACTION_PAGE);
 
   isNewServer = (serverIndex < 0);
-  showSaveError = false;
-
   if (!isNewServer) {
     // Edit flow: copy the selected server into local editable state.
     // Changes are persisted field-by-field through saveServer().
@@ -92,8 +91,8 @@ bool OpdsSettingsActivity::saveServer() {
     }
   }
 
-  showSaveError = !success;
-  if (showSaveError) {
+  if (!success) {
+    statusline::set(tr(STR_ERROR_GENERAL_FAILURE), statusline::Tone::Note, statusline::NOTE_MS);
     requestUpdate();
   }
 
@@ -176,7 +175,7 @@ void OpdsSettingsActivity::handleSelection(const int selected) {
     // Delete flow is only available for existing servers.
     if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
       LOG_ERR("OPS", "Failed to remove OPDS server at index %d", serverIndex);
-      showSaveError = true;
+      statusline::set(tr(STR_ERROR_GENERAL_FAILURE), statusline::Tone::Note, statusline::NOTE_MS);
       requestUpdate();
       return;
     }
@@ -263,7 +262,4 @@ const char* OpdsSettingsActivity::headerTitle() const {
 
 void OpdsSettingsActivity::drawFooter() {
   UiListActivity::drawFooter();
-  if (showSaveError) {
-    GUI.drawPopup(renderer, tr(STR_ERROR_GENERAL_FAILURE));
-  }
 }

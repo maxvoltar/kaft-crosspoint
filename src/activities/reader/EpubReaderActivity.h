@@ -21,6 +21,7 @@
 #include "ReaderActivity.h"
 #include "ReaderToolbarUi.h"
 #include "components/OptionPopup.h"
+#include "components/StatusLine.h"
 
 class EpubReaderActivity final : public ReaderActivity {
 #ifdef BOARD_HAS_PSRAM
@@ -48,6 +49,7 @@ class EpubReaderActivity final : public ReaderActivity {
   float pendingSpineProgress = 0.0f;
   bool pendingScreenshot = false;
   bool pendingSyncSaveError = false;
+  unsigned long syncSaveErrorTime = 0UL;  // when "Couldn't save your place" was shown
   uint8_t pageLoadRetryCount = 0;
   static constexpr uint8_t MAX_PAGE_LOAD_RETRIES = 3;
   bool automaticPageTurnActive = false;
@@ -206,15 +208,26 @@ class EpubReaderActivity final : public ReaderActivity {
   static constexpr uint32_t BUILD_ROOM_WAIT_MS = 5000;
   static constexpr uint32_t BUILD_ROOM_STEP_MS = 50;
   bool inputOverPage() const override { return overlay != Overlay::None || ReaderActivity::inputOverPage(); }
-  // "Connecting Bluetooth…" or "Bluetooth failed" in place of the status bar title.
+  // "Connecting Bluetooth…" or "Bluetooth failed" in the status line slot.
   mutable LinkNoteTitle linkNoteTitle;
+  // Status line (components/StatusLine.h): true when no font fits in the top margin and messages
+  // take the status bar's title slot instead.
+  bool statusLineInTitle = false;
+  void updateStatusLineSlot(int marginTop, int marginLeft, int marginRight);
+  // The message the page shows in the status line slot, if any (build, note, Bluetooth link).
+  const char* readerNote(bleturner::LinkNote link, statusline::Tone& tone) const;
+  // The page drawn before a chapter build (PSRAM), so a message shown during the build can be
+  // painted over it: the build lends the framebuffer and returns it white.
+  uint8_t* buildPageSnapshot = nullptr;
+  void takeBuildPageSnapshot();
+  void dropBuildPageSnapshot();
   static constexpr size_t RENDER_MIN_FREE_HEAP = 24 * 1024;
   static constexpr int PARTIAL_REBUILD_START_MARGIN = 15;
   static constexpr int BUILD_POPUP_PAGE_THRESHOLD = 20;
   static constexpr size_t BUILD_POPUP_BYTE_THRESHOLD = 96 * 1024;
   static constexpr unsigned long BUILD_POPUP_DEADLINE_MS = 1000;
   bool buildPopupPending = false;
-  void showBuildPopup(GfxRenderer& renderer, int& pagesUntilFullRefresh);
+  void showBuildPopup();
   bool applyDeferredReposition();
   void clearDeferredReposition();
   void rememberCurrentContentOffset();

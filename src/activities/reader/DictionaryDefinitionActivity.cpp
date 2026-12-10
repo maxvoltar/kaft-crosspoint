@@ -19,6 +19,7 @@
 #include "HapticFeedback.h"
 #include "ReaderUtils.h"
 #include "components/HeaderBackTapTarget.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "util/DictHtmlPages.h"
 #include "util/HtmlToPlainText.h"
@@ -152,6 +153,7 @@ bool DictionaryDefinitionActivity::prepareDefinition(Definition& next, const boo
 
 void DictionaryDefinitionActivity::onExit() {
   Activity::onExit();
+  statusline::clear();
   if (auto* fcm = renderer.getFontCacheManager()) {
     fcm->releaseSdFontCaches();
   }
@@ -400,6 +402,7 @@ void DictionaryDefinitionActivity::navigateDefinition(const bool back) {
 
   RenderLock lock;
   messageVisible = false;
+  statusline::clear();
   const bool styled = !content.pages.empty();
   // Keep only navigation metadata while inflating and laying out another entry.
   content.releasePayload();
@@ -602,6 +605,7 @@ void DictionaryDefinitionActivity::loop() {
     RenderLock lock(RenderLock::Mode::Try);
     if (lock.ownsLock()) {
       messageVisible = false;
+      statusline::clear();
       requestUpdate();
     }
   }
@@ -736,7 +740,9 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
                                             (currentPage + 1 < totalPages ? ">" : ""));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   if (messageVisible) {
-    GUI.drawPopup(renderer, I18N.get(message));
+    const bool busy = message == StrId::STR_DICT_LOOKING_UP;
+    statusline::show(renderer, busy ? tr(STR_STATUS_LOOKING_UP) : I18N.get(message),
+                     busy ? statusline::Tone::Working : statusline::Tone::Note);
     return;
   }
   renderer.displayBuffer();

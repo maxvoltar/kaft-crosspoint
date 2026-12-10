@@ -53,6 +53,7 @@
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "components/icons/hiResIcons.h"
 #include "UiFontIds.h"
@@ -187,6 +188,13 @@ static void armSilentReboot(const uint32_t target) {
   silentRebootMagic = SILENT_REBOOT_MAGIC;
 }
 
+// The panel keeps the old screen until the restarted firmware paints (~2-3 s): a status line says
+// a tap now will not land.
+static void showRestartNote() {
+  statusline::show(renderer, tr(STR_STATUS_ONE_MOMENT), statusline::Tone::Working,
+                   activityManager.isReaderActivity() ? statusline::Where::Reader : statusline::Where::Header);
+}
+
 // Returns instead of rebooting when sleep supersedes the reboot; callers keep
 // running in that case.
 static void silentRestartTo(const uint32_t target, const char* targetName) {
@@ -198,7 +206,7 @@ static void silentRestartTo(const uint32_t target, const char* targetName) {
   // through to the new activity. On Home, Select on the default
   // selectorIndex=0 opens the most-recent book, looking like a trampoline back
   // to the reader they just exited.
-  GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+  showRestartNote();
   delay(50);
   ESP.restart();
 }
@@ -219,7 +227,7 @@ void silentRestartToJoinNetwork() {
 #endif
   armSilentReboot(SILENT_REBOOT_TARGET_JOIN_NETWORK);
   LOG_DBG("MAIN", "Silent restart (target=join-network)");
-  GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+  showRestartNote();
   delay(50);
   ESP.restart();
 }
@@ -228,7 +236,7 @@ void restartToHomeAfterStorageHandoff() {
   if (deepSleepInProgress) return;  // sleeping supersedes the storage handoff reboot
   armSilentReboot(SILENT_REBOOT_TARGET_HOME);
   LOG_DBG("MAIN", "Restart after storage handoff (target=home)");
-  GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+  showRestartNote();
   delay(50);
   handoffUsbOtgToSerialJtag();
   ESP.restart();
@@ -1303,6 +1311,11 @@ void loop() {
   // load); the reader's status bar picks the charging state up on the next
   // page turn instead.
   if (gpio.wasUsbStateChanged() && !activityManager.isReaderActivity()) {
+    activityManager.requestUpdate();
+  }
+  // A status line note ran out: redraw so the clock comes back. The reader drops its notes with the
+  // next page turn instead, for the reason above.
+  if (statusline::expiredSinceDrawn() && !activityManager.isReaderActivity()) {
     activityManager.requestUpdate();
   }
 

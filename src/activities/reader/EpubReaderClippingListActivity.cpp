@@ -28,7 +28,6 @@ EpubReaderClippingListActivity::EpubReaderClippingListActivity(GfxRenderer& rend
 
 void EpubReaderClippingListActivity::onEnter() {
   UiListActivity::onEnter();
-  initialListRender = true;
   rebuildRows();
 }
 
@@ -207,10 +206,5 @@ void EpubReaderClippingListActivity::buildScreen(UiScreen& screen) {
 
 void EpubReaderClippingListActivity::render(RenderLock&& lock) {
   if (confirmPopup.processRender(renderer, mappedInput)) return;
-  if (initialListRender && listCount() > 0) {
-    renderer.clearScreen();
-    GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-  }
-  initialListRender = false;
   UiListActivity::render(std::move(lock));
 }

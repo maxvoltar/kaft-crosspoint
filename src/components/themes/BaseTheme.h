@@ -345,6 +345,10 @@ class BaseTheme {
   // its strip height here; applyHeaderStatus then leaves battery and clock to
   // drawHeaderStatusRow, which every header calls after drawing the band.
   virtual int headerStatusRowStrip() const { return 0; }
+  // Status line (components/StatusLine.h): the strip in the header status row where a short
+  // message replaces the clock, and its font. An empty rect: the theme has none (pill fallback).
+  virtual Rect statusLineSlot(const GfxRenderer&) const { return Rect{}; }
+  virtual int statusLineFont() const { return 0; }
   // Logical pixels of the bottom tab bar (NavTabBar), 0 = the theme has none.
   virtual int navBarHeight(const GfxRenderer&) const { return 0; }
   virtual void drawHeaderStatusRow(const GfxRenderer&, const freeink::ui::Rect&) const {}

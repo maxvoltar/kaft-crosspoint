@@ -92,6 +92,17 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   // Whether we are attempting to auto-connect or auto-scan saved networks.
   bool autoConnecting = false;
 
+  // Auto-connecting draws no screen of its own: a status line goes over what is on the panel
+  // (the reader's page when statusOverReader, else the header row). A full screen only comes
+  // when the user has to act or something failed.
+  const bool statusOverReader;
+  enum class QuietStatus : uint8_t { None, Finding, Connecting };
+  QuietStatus shownStatus = QuietStatus::None;
+  bool quietPhase() const {
+    return autoConnecting && (state == WifiSelectionState::AUTO_CONNECTING || state == WifiSelectionState::SCANNING);
+  }
+  void updateStatusLine();
+
   // True from the Confirm press that stops auto-connect until that button is released.
   bool manualNetworkListRequested = false;
 
@@ -147,10 +158,14 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   void onComplete(bool connected);
 
  public:
-  explicit WifiSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool autoConnect = true);
+  // statusOverReader: the screen below is a book page, so auto-connect status goes in the reader's slot.
+  explicit WifiSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool autoConnect = true,
+                                 bool statusOverReader = false);
   void onEnter() override;
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return true; }
+  // The quiet auto-connect phase draws nothing, so the screen below must stay as it is.
+  bool wantsGrayFrame() const override { return !quietPhase(); }
 };

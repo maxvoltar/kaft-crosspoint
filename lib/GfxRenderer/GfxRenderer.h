@@ -615,6 +615,9 @@ class GfxRenderer {
     grayFrameActive_ = false;
   }
   bool isGrayFrame() const { return grayFrameActive_; }
+  // The recorded levels still describe the framebuffer (see grayInkCurrent_): a gray frame begun
+  // now keeps them, so a strip painted over the screen leaves the rest of it as it is.
+  bool grayLevelsCurrent() const { return grayInkCurrent_; }
   // Show a still picture in the panel's 16 levels, placed as drawBitmap()
   // places it, in one clean frame of the panel's own table (smooth levels; a
   // still does not mind that they pass through black). The levels come from
@@ -626,6 +629,7 @@ class GfxRenderer {
                            float cropY = 0) const;
 #else
   static bool isGrayFrame() { return false; }
+  static bool grayLevelsCurrent() { return false; }
 #endif
 
   // Grayscale functions
