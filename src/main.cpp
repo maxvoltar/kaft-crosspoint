@@ -707,6 +707,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertUiFont(UI_SMALL_FONT_ID, smallFontFamily);
   renderer.insertUiFont(UI_VALUE_FONT_ID, ui10FontFamily);
   renderer.insertUiFont(UI_HEADING_FONT_ID, ui10FontFamily);
+  renderer.insertUiFont(UI_TILE_FONT_ID, smallFontFamily);
   renderer.insertUiFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertUiFont(SMALL_FONT_ID, smallFontFamily);
 
