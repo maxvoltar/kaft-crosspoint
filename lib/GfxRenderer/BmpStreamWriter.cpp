@@ -116,6 +116,7 @@ bool BmpStreamWriter::begin(Print& output, const int width, const int height, co
 
 bool BmpStreamWriter::writeRow(const uint8_t* grayRow, const int y) {
   if (!output || !grayRow || y < 0 || y >= height) return false;
+  if (copy && !copyFailed && !copy->writeRow(grayRow, y)) copyFailed = true;
   memset(packedRow.get(), 0, bytesPerRow);
 
   if (gray8) {

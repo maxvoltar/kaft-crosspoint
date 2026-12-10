@@ -240,7 +240,9 @@ int bmpDrawCallback(JPEGDRAW* pDraw) {
 // Internal implementation with configurable target size and bit depth
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& bmpOut, int targetWidth,
                                                      int targetHeight, bool oneBit, bool crop, bool originalThresholds,
-                                                     bool gray8Requested, const bool reducedDecode) {
+                                                     bool gray8Requested, const bool reducedDecode, Print* grayOut,
+                                                     bool* grayWritten) {
+  if (grayWritten) *grayWritten = false;
   // 8-bit output is used only for the gray copies stored after covers and thumbnails, on gray-UI builds.
   const bool gray8 = CROSSPOINT_GRAY_UI && gray8Requested;
   LOG_DBG("JPG", "Converting JPEG to %s BMP (target: %dx%d)", oneBit ? "1-bit" : "2-bit", targetWidth, targetHeight);
@@ -317,6 +319,7 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& b
   LOG_DBG("JPG", "Scaling source %dx%d (decode grid %dx%d) -> %dx%d (target %dx%d)", srcWidth, srcHeight, scaleSrcWidth,
           scaleSrcHeight, outWidth, outHeight, targetWidth, targetHeight);
 
+  BmpStreamWriter grayCopy;
   BmpConvertCtx ctx = {};
   ctx.srcWidth = scaleSrcWidth;
   ctx.srcHeight = scaleSrcHeight;
@@ -331,6 +334,9 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& b
   ctx.error = false;
 
   if (!ctx.output.begin(bmpOut, outWidth, outHeight, oneBit, originalThresholds, gray8)) return false;
+  if (CROSSPOINT_GRAY_UI && grayOut && grayCopy.begin(*grayOut, outWidth, outHeight, false, false, true)) {
+    ctx.output.copyRowsTo(grayCopy);
+  }
   if (!smoothUpscale && !ctx.scaler.begin(scaleSrcWidth, scaleSrcHeight, ctx.output)) return false;
 
   // MCU row buffer: MAX_MCU_HEIGHT rows × decoded srcWidth columns of grayscale
@@ -371,6 +377,7 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& b
     return false;
   }
 
+  if (grayWritten) *grayWritten = ctx.output.copyComplete();
   LOG_DBG("JPG", "Successfully converted JPEG to BMP");
   return true;
 }
@@ -385,8 +392,9 @@ bool JpegToBmpConverter::jpegFileToBmpStream(HalFile& jpegFile, Print& bmpOut, b
 
 // Convert to 1-bit BMP (black and white only, no grays) for fast home screen rendering
 bool JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(HalFile& jpegFile, Print& bmpOut, int targetMaxWidth,
-                                                         int targetMaxHeight) {
-  return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, false, false, true);
+                                                         int targetMaxHeight, Print* grayOut, bool* grayWritten) {
+  return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, false, false, true,
+                                     grayOut, grayWritten);
 }
 
 // The 8-bit grayscale twin of jpegFileToBmpStream: same size and crop

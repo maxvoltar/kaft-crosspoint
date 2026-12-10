@@ -275,7 +275,8 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
 
 bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                    bool oneBit, bool crop, bool originalThresholds,
-                                                   bool gray8Requested) {
+                                                   bool gray8Requested, Print* grayOut, bool* grayWritten) {
+  if (grayWritten) *grayWritten = false;
   // 8-bit output is used only for the gray copies stored after covers and thumbnails, on gray-UI builds.
   const bool gray8 = CROSSPOINT_GRAY_UI && gray8Requested;
   LOG_DBG("PNG", "Converting PNG to %s BMP (target: %dx%d)", oneBit ? "1-bit" : "2-bit", targetWidth, targetHeight);
@@ -450,6 +451,10 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpO
 
   BmpStreamWriter output;
   if (!output.begin(bmpOut, outWidth, outHeight, oneBit, originalThresholds, gray8)) return false;
+  BmpStreamWriter grayCopy;
+  if (CROSSPOINT_GRAY_UI && grayOut && grayCopy.begin(*grayOut, outWidth, outHeight, false, false, true)) {
+    output.copyRowsTo(grayCopy);
+  }
 
   GrayRowScaler scaler;
   if (!scaler.begin(width, height, output)) return false;
@@ -482,6 +487,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpO
   }
 
   if (success) {
+    if (grayWritten) *grayWritten = output.copyComplete();
     LOG_DBG("PNG", "Successfully converted PNG to BMP");
   }
   return success;
@@ -495,8 +501,9 @@ bool PngToBmpConverter::pngFileToBmpStream(HalFile& pngFile, Print& bmpOut, bool
 }
 
 bool PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(HalFile& pngFile, Print& bmpOut, int targetMaxWidth,
-                                                       int targetMaxHeight) {
-  return pngFileToBmpStreamInternal(pngFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true);
+                                                       int targetMaxHeight, Print* grayOut, bool* grayWritten) {
+  return pngFileToBmpStreamInternal(pngFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, false, false, grayOut,
+                                    grayWritten);
 }
 
 // The 8-bit grayscale twin of pngFileToBmpStream: same size and crop

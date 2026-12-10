@@ -86,7 +86,7 @@ constexpr library::SortOrder orderForTab(const int tab, const uint8_t descending
 
 using Cover = BaseTheme::ListRowSpec::Cover;
 
-// Books that get cover thumbs, as makeShelfCovers: EPUB and XTC.
+// Books that get cover thumbs: EPUB and XTC.
 bool hasCoverThumb(const std::string& book) {
   return (FsHelpers::hasReflowableBookExtension(book) && !Txt::isTxtOrMd(book)) || FsHelpers::hasXtcExtension(book);
 }
@@ -150,8 +150,6 @@ void LibraryListActivity::onEnter() {
   // Recent is backed by the resident store. Prune before opening the index so
   // its persistence write never overlaps the long-lived index reader.
   if (RECENT_BOOKS.pruneMissing()) RECENT_BOOKS.saveToFile();
-  // Before the index opens, for the same reason: thumbs are written to the card.
-  if (kaftShelves()) makeShelfCovers();
 
   // Rebuild when the index is missing, invalid, or was built with the other
   // metadata mode. Otherwise entering the screen stays instant.
@@ -171,7 +169,10 @@ void LibraryListActivity::onEnter() {
     LOG_ERR("LIB", "index was built without duplicate detection");
   }
   resolvePinned();
-  if (kaftShelves()) refreshReading();
+  if (kaftShelves()) {
+    refreshReading();
+    startShelfCovers();
+  }
 
   // Entered while Confirm was still held (typical when launched from the home
   // menu): ignore its release, or we would open whatever sits at row 0.
@@ -184,24 +185,35 @@ void LibraryListActivity::requestUpdate(const bool immediate) {
   UiTabListActivity::requestUpdate(immediate);
 }
 
-// Missing list covers are made only on a quiet pass: no frame waiting, no
-// popup, no button or finger down. One per pass, so input between books
-// stays live.
+// Missing covers are made only on a quiet pass: no frame waiting, no popup,
+// no button or finger down. One per pass, so input between books stays live.
 void LibraryListActivity::loop() {
   int x = 0;
   int y = 0;
-  if (coverWork && !updateRequested && !optionPopup.isActive() && !gpio.wasAnyPressed() && !gpio.wasAnyReleased() &&
-      !gpio.wasTouchActivity() && !mappedInput.isScreenTouchHeld(x, y) && !mappedInput.hasRemoteClick() &&
-      !gpio.rawInputActive()) {
-    makeNextListCover();
+  if ((coverWork || shelfCoverWork) && !updateRequested && !optionPopup.isActive() && !gpio.wasAnyPressed() &&
+      !gpio.wasAnyReleased() && !gpio.wasTouchActivity() && !mappedInput.isScreenTouchHeld(x, y) &&
+      !mappedInput.hasRemoteClick() && !gpio.rawInputActive()) {
+    if (coverWork) {
+      makeNextListCover();
+    } else {
+      makeNextShelfCover();
+    }
     return;
   }
   UiTabListActivity::loop();
 }
 
 void LibraryListActivity::onExit() {
+  if (shelfRedraw) statusline::clear();  // the covers' message stays behind
+  shelfRedraw = false;
   index.close();
   Activity::onExit();
+}
+
+// close() frees the in-memory index, which the render task may be reading.
+void LibraryListActivity::closeIndex() {
+  RenderLock lock(*this);
+  index.close();
 }
 
 bool LibraryListActivity::rebuildIndex() {
@@ -328,7 +340,7 @@ void LibraryListActivity::openSelectedBook() {
 // hold a file open at a time, and the reader is about to open files of its own.
 void LibraryListActivity::openBookByPath(const std::string& path) {
   app.clearTapFlash();
-  index.close();
+  closeIndex();
   onSelectBook(path);
 }
 
@@ -462,7 +474,7 @@ void LibraryListActivity::resetAfterRebuild() {
 
 void LibraryListActivity::promptRemoveRecentBook(const std::string& path, const std::string& title) {
   const bool reopenIndex = index.isOpen();
-  index.close();
+  closeIndex();
   auto confirmation =
       makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_REMOVE_FROM_RECENTS), title);
   if (!confirmation) {
@@ -508,7 +520,7 @@ void LibraryListActivity::promptDeleteBook(const int entry) {
 
 void LibraryListActivity::promptDeleteBookByPath(const std::string& path, const std::string& title) {
   // The dialog and the delete both want the card; reopen when we resume.
-  index.close();
+  closeIndex();
   auto confirmation =
       makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_ITEM_CONFIRM), title);
   if (!confirmation) {
@@ -1529,84 +1541,100 @@ void LibraryListActivity::refreshReading() {
 
 // Kaft has no Home screen to make cover thumbs, so the shelf makes them for
 // every Reading book (at most the 10 recents; the carousel can show any),
-// once each, behind a popup.
-// One book parser lives at a time; both exceed the stack budget.
-void LibraryListActivity::makeShelfCovers() {
+// once each. Until then the shelf shows its placeholder.
+std::vector<std::string> LibraryListActivity::failedShelfCovers;
+
+bool LibraryListActivity::shelfCoverMissing(const RecentBook& book) const {
+  if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path) || !hasCoverThumb(book.path)) return false;
+  if (std::find(failedShelfCovers.begin(), failedShelfCovers.end(), book.path) != failedShelfCovers.end()) return false;
   const int height = GUI.readingShelfThumbHeight(renderer);
-  if (height <= 0) return;
-  const int pixels = UITheme::coverThumbPixels(height);
-  // Covers still to make, for the "n of N" count. Slight over-count is possible: a thumb that
-  // exists under another name is only found while making.
-  int total = 0;
-  for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
-    if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path)) continue;
-    if (!book.coverBmpPath.empty() && Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str())) {
-      continue;
+  return book.coverBmpPath.empty() || !Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str());
+}
+
+const RecentBook* LibraryListActivity::nextShelfCover(bool& shown) const {
+  const auto& books = RECENT_BOOKS.getBooks();
+  // The front, then its neighbours; the shelf shows two on each side.
+  constexpr int SHOWN_SIDE = 2;
+  for (int distance = 0; distance < readingCount; ++distance) {
+    for (const int at : {readingFront + distance, readingFront - distance}) {
+      if (at < 0 || at >= readingCount || readingIdx[at] >= books.size()) continue;
+      const RecentBook& book = books[readingIdx[at]];
+      if (!shelfCoverMissing(book)) continue;
+      shown = readingTab() && distance <= SHOWN_SIDE;
+      return &book;
     }
-    total++;
   }
-  int made = 0;
+  return nullptr;
+}
+
+// Called before the first frame, so the status line goes into it. No count:
+// updating it would cost a refresh per cover.
+void LibraryListActivity::startShelfCovers() {
+  if (GUI.readingShelfThumbHeight(renderer) <= 0) return;
   bool shown = false;
-  const auto showProgress = [&] {
-    char line[48];
-    snprintf(line, sizeof(line), tr(STR_STATUS_COUNT), tr(STR_STATUS_MAKING_COVERS), ++made, std::max(made, total));
-    statusline::show(renderer, line);
-    shown = true;
-  };
-  // Books whose cover could not be made this session (at most the 10 recents),
-  // so a book without a usable cover is not parsed again on every visit.
-  static std::vector<std::string> failed;
-  const auto fail = [&](const std::string& path) {
-    if (failed.size() < RecentBooksStore::MAX_RECENT_BOOKS) failed.push_back(path);
-  };
-  // Copies: updateBook below changes the store's list.
-  const std::vector<RecentBook> books = RECENT_BOOKS.getBooks();
-  for (const RecentBook& book : books) {
-    if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path)) continue;
-    if (std::find(failed.begin(), failed.end(), book.path) != failed.end()) continue;
-    if (!book.coverBmpPath.empty() && Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str())) {
-      continue;
-    }
-    std::string coverBmpPath;
-    if (FsHelpers::hasReflowableBookExtension(book.path) && !Txt::isTxtOrMd(book.path)) {
-      auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-      if (!epub) {
-        LOG_ERR("LIB", "OOM: cover EPUB");
-        continue;
-      }
-      coverBmpPath = epub->getThumbBmpPath();
-      if (!Storage.exists(epub->getThumbBmpPath(pixels).c_str())) {
-        showProgress();
-        const bool ok = epub->load(false, true) ? epub->generateThumbBmp(pixels)
-                                                : epub->generateThumbBmpFromSource(pixels);
-        if (!ok) {
-          fail(book.path);
-          continue;
-        }
-      }
-    } else if (FsHelpers::hasXtcExtension(book.path)) {
-      auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-      if (!xtc) {
-        LOG_ERR("LIB", "OOM: cover XTC");
-        continue;
-      }
-      coverBmpPath = xtc->getThumbBmpPath();
-      if (!Storage.exists(xtc->getThumbBmpPath(pixels).c_str())) {
-        showProgress();
-        if (!xtc->load() || !xtc->generateThumbBmp(pixels)) {
-          fail(book.path);
-          continue;
-        }
-      }
-    } else {
-      continue;
-    }
-    if (coverBmpPath != book.coverBmpPath) RECENT_BOOKS.updateBook(book.path, book.title, book.author, coverBmpPath);
-  }
+  shelfCoverWork = nextShelfCover(shown) != nullptr;
   if (shown) {
+    statusline::set(tr(STR_STATUS_MAKING_COVERS));
+    shelfRedraw = true;
+  }
+}
+
+// One book per call, under the render lock: the render task reads the card and
+// the recent books. One book parser lives at a time; both exceed the stack
+// budget.
+void LibraryListActivity::makeNextShelfCover() {
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  bool shown = false;
+  const RecentBook* next = nextShelfCover(shown);
+  // The shown covers are done: one redraw brings them all in.
+  if (shelfRedraw && !shown) {
+    shelfRedraw = false;
     GUI.releaseReadingShelf();  // a cover just made may replace one still in memory
     statusline::clear();
+    lock.unlock();
+    requestUpdate();
+    return;
   }
+  if (!next) {
+    shelfCoverWork = false;
+    return;
+  }
+
+  // A copy: updateBook below changes the store's list.
+  const RecentBook book = *next;
+  const int pixels = UITheme::coverThumbPixels(GUI.readingShelfThumbHeight(renderer));
+  const unsigned long start = millis();
+  std::string coverBmpPath;
+  bool made = false;
+  if (FsHelpers::hasXtcExtension(book.path)) {
+    const auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
+    if (xtc) {
+      coverBmpPath = xtc->getThumbBmpPath();
+      made = Storage.exists(xtc->getThumbBmpPath(pixels).c_str()) || (xtc->load() && xtc->generateThumbBmp(pixels));
+    }
+  } else {
+    const auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
+    if (epub) {
+      coverBmpPath = epub->getThumbBmpPath();
+      made = Storage.exists(epub->getThumbBmpPath(pixels).c_str()) ||
+             (epub->load(false, true) ? epub->generateThumbBmp(pixels) : epub->generateThumbBmpFromSource(pixels));
+    }
+  }
+  LOG_INF("LIB", "shelf cover %d px: %lu ms (%s)", pixels, millis() - start, book.path.c_str());
+  if (made && coverBmpPath != book.coverBmpPath) {
+    RECENT_BOOKS.updateBook(book.path, book.title, book.author, coverBmpPath);
+  }
+  // A book still missing its cover (failed, or out of memory) is skipped from
+  // now on, or this would try it forever.
+  const auto& books = RECENT_BOOKS.getBooks();
+  const auto it = std::find_if(books.begin(), books.end(), [&](const RecentBook& b) { return b.path == book.path; });
+  if (it != books.end() && shelfCoverMissing(*it)) {
+    if (failedShelfCovers.size() >= RecentBooksStore::MAX_RECENT_BOOKS)
+      failedShelfCovers.erase(failedShelfCovers.begin());
+    failedShelfCovers.push_back(book.path);
+  }
+  shelfRedraw = shelfRedraw || (shown && made);
 }
 
 // The carousel runs from the most recent book (left) to the oldest; it stops at

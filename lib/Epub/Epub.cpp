@@ -6,6 +6,7 @@
 #include <GifLimitedWriter.h>
 #include <GifToBmpConverter.h>
 #include <HalDisplay.h>
+#include <HalMemory.h>
 #include <HalStorage.h>
 #include <JpegToBmpConverter.h>
 #include <Logging.h>
@@ -1025,6 +1026,34 @@ static void markThumbWithoutGray(const std::string& path) {
 static bool thumbUpToDate(const std::string& path) { return Storage.exists(path.c_str()); }
 #endif
 
+#if CROSSPOINT_GRAY_UI_FULL_TONE
+namespace {
+// Holds the thumbnail's gray copy while the same decode writes the 1-bit
+// picture to the card; it is appended after. In PSRAM, for that one cover:
+// room for art twice as wide as the thumb is tall (1 byte a pixel plus the
+// BMP header). Without it, or for wider art, the cover is decoded again.
+class GrayThumbBuffer final : public Print {
+ public:
+  explicit GrayThumbBuffer(const int height)
+      : capacity(2 * static_cast<size_t>(height) * height + 2048), data(HalMemory::allocatePsram(capacity)) {}
+  Print* target() { return data ? this : nullptr; }
+  size_t write(const uint8_t value) override { return write(&value, 1); }
+  size_t write(const uint8_t* bytes, const size_t count) override {
+    if (!data || count > capacity - used) return 0;
+    memcpy(data.get() + used, bytes, count);
+    used += count;
+    return count;
+  }
+  bool appendTo(HalFile& file) const { return file.write(data.get(), used) == used; }
+
+ private:
+  size_t capacity;
+  HalMemory::PsramBuffer data;
+  size_t used = 0;
+};
+}  // namespace
+#endif
+
 bool Epub::generateThumbBmp(int height) const {
   // Already generated, return true
   if (thumbUpToDate(getThumbBmpPath(height))) {
@@ -1108,14 +1137,20 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
     // Generate 1-bit BMP for fast home screen rendering (no gray passes needed)
     int THUMB_TARGET_WIDTH = height * 0.6;
     int THUMB_TARGET_HEIGHT = height;
-    const bool success = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(coverJpg, thumbBmp, THUMB_TARGET_WIDTH,
-                                                                             THUMB_TARGET_HEIGHT);
 #if CROSSPOINT_GRAY_UI_FULL_TONE
+    GrayThumbBuffer grayThumb(height);
+    bool grayDone = false;
+    const bool success = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(
+        coverJpg, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT, grayThumb.target(), &grayDone);
     // The 8-bit gray copy goes straight after the 1-bit pixels, in the same file.
-    if (success && !(coverJpg.seek(0) && JpegToBmpConverter::jpegFileToGray8BmpStreamWithSize(
-                                             coverJpg, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT))) {
+    if (success && !(grayDone ? grayThumb.appendTo(thumbBmp)
+                              : coverJpg.seek(0) && JpegToBmpConverter::jpegFileToGray8BmpStreamWithSize(
+                                                        coverJpg, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT))) {
       markThumbWithoutGray(getThumbBmpPath(height));
     }
+#else
+    const bool success = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(coverJpg, thumbBmp, THUMB_TARGET_WIDTH,
+                                                                             THUMB_TARGET_HEIGHT);
 #endif
     // Explicitly close() files before calling Storage.remove()
     coverJpg.close();
@@ -1144,13 +1179,19 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
     }
     int THUMB_TARGET_WIDTH = height * 0.6;
     int THUMB_TARGET_HEIGHT = height;
-    const bool success =
-        PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(coverPng, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT);
 #if CROSSPOINT_GRAY_UI_FULL_TONE
-    if (success && !(coverPng.seek(0) && PngToBmpConverter::pngFileToGray8BmpStreamWithSize(
-                                             coverPng, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT))) {
+    GrayThumbBuffer grayThumb(height);
+    bool grayDone = false;
+    const bool success = PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(
+        coverPng, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT, grayThumb.target(), &grayDone);
+    if (success && !(grayDone ? grayThumb.appendTo(thumbBmp)
+                              : coverPng.seek(0) && PngToBmpConverter::pngFileToGray8BmpStreamWithSize(
+                                                        coverPng, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT))) {
       markThumbWithoutGray(getThumbBmpPath(height));
     }
+#else
+    const bool success =
+        PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(coverPng, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT);
 #endif
     // Explicitly close() files before calling Storage.remove()
     coverPng.close();
