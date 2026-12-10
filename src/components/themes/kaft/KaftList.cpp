@@ -38,7 +38,8 @@ constexpr int COVER_H = 48;
 constexpr int COVER_RADIUS = 4;
 constexpr int COVER_ICON = 18;    // placeholder icon
 constexpr int COVER_LEVEL = KaftShade::PLACEHOLDER;  // surface/placeholder
-constexpr int ON_PLATE_ICON_LEVEL = KaftShade::ON_PLACEHOLDER;  // a row icon on the cover or highlight plate
+constexpr int ICON_LEVEL = KaftShade::SECONDARY;        // icon/secondary: row and cover placeholder icons
+constexpr int HIGHLIGHT_ICON_LEVEL = KaftShade::INK;  // icon/primary: row icons on the highlight
 
 const MaskArt* iconArt(const UIIcon icon) {
   switch (icon) {
@@ -118,10 +119,10 @@ bool ownColors(const UIIcon icon) {
 }
 
 void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y,
-                 const int size, const bool onPlate) {
+                 const int size, const bool highlighted) {
   if (!ownColors(icon) && art.ink) {
     drawMaskIcon(r, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true,
-                 onPlate ? ON_PLATE_ICON_LEVEL : MASK_SECONDARY_LEVEL);
+                 highlighted ? HIGHLIGHT_ICON_LEVEL : ICON_LEVEL);
     return;
   }
   drawMaskArt(r, art, KAFT_ICON_SRC, x, y, size, true);
@@ -242,7 +243,7 @@ void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListR
     const int size = D(r, COVER_ICON);
     const MaskArt& icon = cover == Cover::Pending ? icon_k_time : icon_k_image;
     drawMaskIcon(r, icon.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, box.x + (box.width - size) / 2,
-                 box.y + (box.height - size) / 2, size, size, true, ON_PLATE_ICON_LEVEL);
+                 box.y + (box.height - size) / 2, size, size, true, ICON_LEVEL);
   }
 }
 
@@ -325,7 +326,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     kaftBookCover(r, Rect(row.x + pad, row.y + (body - h) / 2, D(r, COVER_W), h), spec.cover, spec.coverPath);
   }
 
-  // Icon, #92908d. A row with a description aligns it to the title line.
+  // Icon. A row with a description aligns it to the title line.
   const MaskArt* art = cover ? nullptr : iconArt(spec.icon);
   if (art) {
     const int size = D(r, ICON);
