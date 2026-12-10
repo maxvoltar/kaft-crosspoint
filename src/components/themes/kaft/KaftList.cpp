@@ -11,7 +11,7 @@
 #include "components/MaskIcon.h"
 #include "components/icons/kaftIcons.h"
 #include "UiFontIds.h"
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO
 #include "components/icons/buttonDeviceArt.h"
 #endif
 #include "KaftReaderMenu.h"
@@ -406,39 +406,74 @@ void KaftTheme::drawWideButton(const GfxRenderer& r, const Rect& rect, const cha
   r.drawText(UI_SMALL_FONT_ID, rect.x + (rect.width - w) / 2, rect.y + (rect.height - h) / 2, label, !pressed, BOLD);
 }
 
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
-// Button mapping (Figma "Button mapping"): the device drawing (123.4 x 205.6 design px) with a badge by
-// each button, centred in `area`, then the 1 design px divider above the rows at the bottom of `area`.
-// The drawing scales to fill the area (within the width); the badges keep their size and stay at the
-// same gap from the art, at the same fraction of its height, so they follow the buttons.
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO
+namespace {
+// One badge by a button: on the art's right or left, its centre at a fraction of the art's height.
+struct DeviceBadge {
+  const MaskArt* art;
+  bool right;
+  float fraction;
+};
+// Figma "Button mapping": the device drawing at its natural size in design px, its gap to the area
+// edge, the badge gaps to the art, and the badges.
+struct DeviceArt {
+  const uint8_t* mask;
+  int maskW, maskH;
+  float artW, artH;
+  float padY;
+  float leftGap, rightGap;
+  DeviceBadge badges[4];
+};
+#if FREEINK_DEVICE_X4PRO
+// 293:9695 in 338:59534: 1 power (top right), 2 left key, 3 right key, 4 home (left of the button).
+constexpr DeviceArt kDeviceArt = {kButtonDeviceX4ProMask, BUTTON_DEVICE_X4_PRO_W, BUTTON_DEVICE_X4_PRO_H,
+                                  131.5f, 204.8f, 41.7f, 7.9f, 8.6f,
+                                  {{&icon_k_deviceBadge1, true, 0.117f},
+                                   {&icon_k_deviceBadge3, true, 0.297f},
+                                   {&icon_k_deviceBadge2, false, 0.297f},
+                                   {&icon_k_deviceBadge4, false, 0.937f}}};
+#else
+// 293:9696: 1 shortcut, 2 volume, 3 power (right side), 4 home (left of the button).
+constexpr DeviceArt kDeviceArt = {kButtonDeviceMask, BUTTON_DEVICE_W, BUTTON_DEVICE_H,
+                                  123.4f, 205.6f, 41.7f, 9.5f, 7.1f,
+                                  {{&icon_k_deviceBadge1, true, 0.235f},
+                                   {&icon_k_deviceBadge2, true, 0.459f},
+                                   {&icon_k_deviceBadge3, true, 0.658f},
+                                   {&icon_k_deviceBadge4, false, 0.930f}}};
+#endif
+}  // namespace
+
+// Button mapping: the device drawing with a badge by each button, centred in `area`, then the 1 design
+// px divider above the rows at the bottom of `area`. The drawing scales to fill the area (within the
+// width); the badges keep their size and gap to the art, at the same fraction of its height, so they
+// follow the buttons.
 void KaftTheme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
+  const DeviceArt& d = kDeviceArt;
   const float k = static_cast<float>(D(r, 1000)) / 1000.0f;  // logical px per design px
   const auto L = [k](const float px) { return static_cast<int>(lroundf(px * k)); };
-  constexpr float ART_W = 123.4f, ART_H = 205.6f;
-  constexpr float PAD_Y = 41.7f;        // art to the area edge at the design's natural size
-  constexpr float LEFT_EXTRA = 33.5f;   // badge 4: width plus gap, left of the art
-  constexpr float RIGHT_EXTRA = 31.1f;  // badges 1 to 3: gap plus width, right of the art
+  constexpr float BADGE = ICON;
   constexpr float SIDE_PAD = 16.0f;
+  const float leftExtra = BADGE + d.leftGap;
+  const float rightExtra = d.rightGap + BADGE;
   kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), DIVIDER_LEVEL);
   const float availH = static_cast<float>(area.height - D(r, 1));
-  float f = (availH / k - 2 * PAD_Y) / ART_H;
-  const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - LEFT_EXTRA - RIGHT_EXTRA) / ART_W;
+  float f = (availH / k - 2 * d.padY) / d.artH;
+  const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - leftExtra - rightExtra) / d.artW;
   if (fWidth < f) f = fWidth;
   if (f <= 0.2f) return;
-  const int artW = L(ART_W * f);
-  const int artH = L(ART_H * f);
-  const int blockW = artW + L(LEFT_EXTRA + RIGHT_EXTRA);
-  const int artX = area.x + (area.width - blockW) / 2 + L(LEFT_EXTRA);
+  const int artW = L(d.artW * f);
+  const int artH = L(d.artH * f);
+  const int blockW = artW + L(leftExtra + rightExtra);
+  const int artX = area.x + (area.width - blockW) / 2 + L(leftExtra);
   const int artY = area.y + (static_cast<int>(availH) - artH) / 2;
-  drawMaskIcon(r, kButtonDeviceMask, BUTTON_DEVICE_W, BUTTON_DEVICE_H, true, artX, artY, artW, artH);
+  drawMaskIcon(r, d.mask, d.maskW, d.maskH, true, artX, artY, artW, artH);
   const int size = D(r, ICON);
-  const auto badgeY = [&](const float fraction) { return artY + static_cast<int>(lroundf(fraction * artH)) - size / 2; };
-  const int rightX = artX + artW + L(7.1f);
-  drawMaskArt(r, icon_k_deviceBadge1, KAFT_ICON_SRC, rightX, badgeY(0.235f), size);
-  drawMaskArt(r, icon_k_deviceBadge2, KAFT_ICON_SRC, rightX, badgeY(0.459f), size);
-  drawMaskArt(r, icon_k_deviceBadge3, KAFT_ICON_SRC, rightX, badgeY(0.658f), size);
-  drawMaskArt(r, icon_k_deviceBadge4, KAFT_ICON_SRC, artX - L(9.5f) - size, badgeY(0.930f), size);
+  for (const DeviceBadge& b : d.badges) {
+    const int x = b.right ? artX + artW + L(d.rightGap) : artX - L(d.leftGap) - size;
+    const int y = artY + static_cast<int>(lroundf(b.fraction * artH)) - size / 2;
+    drawMaskArt(r, *b.art, KAFT_ICON_SRC, x, y, size);
+  }
 }
 #else
-void KaftTheme::drawButtonDevice(const GfxRenderer&, const Rect&) const {}  // the art is for the 4 Plus only
+void KaftTheme::drawButtonDevice(const GfxRenderer&, const Rect&) const {}  // art for the 4 Plus and X4 Pro only
 #endif

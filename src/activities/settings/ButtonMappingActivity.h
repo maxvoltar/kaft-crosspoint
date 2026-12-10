@@ -14,7 +14,8 @@ class ButtonMappingActivity final : public UiListActivity {
   static int buttonCount();
 
  private:
-  enum class Button : uint8_t { Shortcut, Volume, Power, Home };
+  // Left and Right are the X4 Pro's two side keys: one setting, shown per key.
+  enum class Button : uint8_t { Shortcut, Volume, Power, Home, Left, Right };
   static constexpr int MAX_ROWS = 4;
 
   freeink::ui::ListItem rows_[MAX_ROWS]{};

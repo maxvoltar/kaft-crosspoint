@@ -101,8 +101,6 @@ Add `-t upload` to flash. Never run two builds at the same time.
   the device.
 - **Glass size.** 4.26" is the Xteink X4 family's size, not confirmed for the
   X4 Pro. At 4.3" the density is 217 and the scale stays 1.1.
-- **Button mapping art** is Plus-only; on the X4 Pro the area above the rows is
-  empty.
 - **Release**: an `x4pro` release build, the updater looking for an X4 Pro file
   (`src/network/OtaUpdater.cpp`), the release workflow and the README.
 - **Other PSRAM boards** get Kaft too, but only the Plus and the X4 Pro have a

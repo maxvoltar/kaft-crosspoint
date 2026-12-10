@@ -1,5 +1,7 @@
 #include "ButtonOptionsActivity.h"
 
+#include <BoardConfig.h>
+
 #include <Memory.h>
 
 #include <memory>
@@ -97,7 +99,8 @@ const char* ButtonOptionsActivity::headerTitle() const {
     case Kind::Home:
       return tr(STR_BTN_HOME);
     case Kind::Volume:
-      return tr(STR_VOLUME_BUTTONS);
+      // The X4 Pro's pair is its left and right keys, not volume keys.
+      return BoardConfig::isX4Pro() ? tr(STR_SIDE_BUTTONS) : tr(STR_VOLUME_BUTTONS);
     case Kind::Power:
       return tr(STR_POWER_BUTTON);
   }

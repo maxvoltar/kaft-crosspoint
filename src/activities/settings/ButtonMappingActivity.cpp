@@ -70,19 +70,51 @@ StrId volumeValue() {
       return StrId::STR_VOLUME_PREV_NEXT;
   }
 }
+
+// One side key of a pair (X4 Pro: the left key is up, the right key down): its page turn in the
+// reader for the current layout, then its direction in menus.
+StrId sideKeyValue(const bool upper) {
+  bool next;
+  switch (SETTINGS.sideButtonLayout) {
+    case CrossPointSettings::SIDE_BUTTONS_DISABLED:
+      return upper ? StrId::STR_SIDE_KEY_UP : StrId::STR_SIDE_KEY_DOWN;
+    case CrossPointSettings::NEXT_PREV:
+      next = upper;
+      break;
+    case CrossPointSettings::NEXT_NEXT:
+      next = true;
+      break;
+    case CrossPointSettings::PREV_PREV:
+      next = false;
+      break;
+    default:
+      next = !upper;
+      break;
+  }
+  if (upper) return next ? StrId::STR_SIDE_KEY_NEXT_UP : StrId::STR_SIDE_KEY_PREV_UP;
+  return next ? StrId::STR_SIDE_KEY_NEXT_DOWN : StrId::STR_SIDE_KEY_PREV_DOWN;
+}
 }  // namespace
 
 ButtonMappingActivity::ButtonMappingActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : UiListActivity("ButtonMapping", renderer, mappedInput) {
-  // The numbers follow the device drawing: 1 shortcut, 2 volume, 3 power, 4 home.
-  if (BoardConfig::isMetalioEInk4Plus()) buttons_[rowCount_++] = Button::Shortcut;
-  buttons_[rowCount_++] = Button::Volume;
-  buttons_[rowCount_++] = Button::Power;
+  // The numbers follow the device drawing. 4 Plus: 1 shortcut, 2 volume, 3 power, 4 home.
+  // X4 Pro: 1 power, 2 left, 3 right, 4 home.
+  if (BoardConfig::isX4Pro()) {
+    buttons_[rowCount_++] = Button::Power;
+    buttons_[rowCount_++] = Button::Left;
+    buttons_[rowCount_++] = Button::Right;
+  } else {
+    if (BoardConfig::isMetalioEInk4Plus()) buttons_[rowCount_++] = Button::Shortcut;
+    buttons_[rowCount_++] = Button::Volume;
+    buttons_[rowCount_++] = Button::Power;
+  }
   if (BoardConfig::hasHomeKey()) buttons_[rowCount_++] = Button::Home;
 }
 
 int ButtonMappingActivity::buttonCount() {
-  return (BoardConfig::isMetalioEInk4Plus() ? 1 : 0) + 2 + (BoardConfig::hasHomeKey() ? 1 : 0);
+  const int keys = BoardConfig::isX4Pro() ? 3 : (BoardConfig::isMetalioEInk4Plus() ? 1 : 0) + 2;
+  return keys + (BoardConfig::hasHomeKey() ? 1 : 0);
 }
 
 UIIcon ButtonMappingActivity::badge(const Button button) {
@@ -90,8 +122,11 @@ UIIcon ButtonMappingActivity::badge(const Button button) {
     case Button::Shortcut:
       return UIIcon::Badge1;
     case Button::Volume:
+    case Button::Left:
       return UIIcon::Badge2;
     case Button::Power:
+      return BoardConfig::isX4Pro() ? UIIcon::Badge1 : UIIcon::Badge3;
+    case Button::Right:
       return UIIcon::Badge3;
     case Button::Home:
       return UIIcon::Badge4;
@@ -122,6 +157,14 @@ void ButtonMappingActivity::rebuildRows() {
         item.label = tr(STR_BTN_HOME);
         values_[i] = gestureActions(home_button::FIELDS);
         break;
+      case Button::Left:
+        item.label = tr(STR_BTN_LEFT);
+        values_[i] = I18N.get(sideKeyValue(true));
+        break;
+      case Button::Right:
+        item.label = tr(STR_BTN_RIGHT);
+        values_[i] = I18N.get(sideKeyValue(false));
+        break;
     }
     item.value = values_[i].c_str();
   }
@@ -140,6 +183,8 @@ void ButtonMappingActivity::activateIndex(const int index) {
       activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::Home);
       break;
     case Button::Volume:
+    case Button::Left:
+    case Button::Right:
       activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::Volume);
       break;
     case Button::Power:
@@ -162,7 +207,7 @@ void ButtonMappingActivity::buildScreen(UiScreen& screen) {
       fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                   static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
   // The rows sit at the bottom as in the design; the drawing and its divider take the space above them.
-  if (GUI.hasRowList() && BoardConfig::isMetalioEInk4Plus()) {
+  if (GUI.hasRowList() && (BoardConfig::isMetalioEInk4Plus() || BoardConfig::isX4Pro())) {
     // The last row has no line under it, so it is one divider shorter.
     const int rows = rowCount_ * GUI.rowListMinHeight(renderer) - designToLogical(renderer, 1);
     const int art = screen.body().height - rows;

@@ -454,13 +454,18 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 
 ### Button mapping (Settings > Controls)
 
-Figma "Button mapping" (node 308:68959, Metalio 4 Plus frame only; the device art is compiled in for that board only). Code:
+Figma "Button mapping" (node 308:68959; per-device screens 338:59519 Metalio 4 Plus and 338:59534
+Xteink X4 Pro, device art in the "Devices" component 293:9696 / 293:9695). Code:
 `ButtonMappingActivity` (`src/activities/settings/`). A device drawing with a
 numbered badge by each button, then one row per button: 1 Shortcut,
 2 Volume (the shared Side buttons layout), 3 Power, 4 Home. Shortcut, Power and Home list every action
 that is set (tap, double tap, hold; short click, double click for Power; "Ignore" is skipped), comma
 separated, first word capitalised and the rest lower case, cut with "…" when too long. The
-design's Home row shows "3"; it is built as 4 to match the badge on the drawing.
+design's Home row shows "3"; it is built as 4 to match the badge on the drawing. On the X4 Pro the rows
+follow its drawing: 1 Power, 2 Left, 3 Right, 4 Home. Left and Right are the one side-key setting shown
+per key (left is up, right is down): each shows its page turn and menu direction ("Previous, up",
+"Next, down"; "Up" / "Down" when the reader ignores the keys) and both open the same "Side buttons"
+screen. Power stays a setting, as on the 4 Plus.
 Other themes get the rows without art. Rows open `ButtonOptionsActivity` (one class, `Kind` Shortcut / Home / Volume / Power): Kaft list rows
 (bold title, current value at the right, optional description) in the reader menu's style; a row with
 choices opens `ButtonChoiceActivity`, a full screen of radio rows (checked on the current value, a tap
@@ -476,7 +481,8 @@ the layout only changes page turning in the reader, so "Disabled" shows as "Up/d
 The drawing scales to the free space and the badges keep their size, at the same gap and the same
 fraction of the drawing's height, so they follow the buttons; a 1 design px divider sits above the rows.
 A tap on the header back button vibrates (`MappedInputManager::wasHeaderBackTap`, checked in
-`ActivityManager::loop`). Art: `assets/kaft/icons/button-device.svg`,
+`ActivityManager::loop`). Art: `assets/kaft/icons/button-device.svg` (4 Plus) and
+`button-device-x4pro.svg`, each with its badge positions in `KaftList.cpp` (`kDeviceArt`),
 `badge-*.svg`, `device-badge-*.svg` (Figma exports, node ids in the design),
 generated into `buttonDeviceArt.h` and `kaftIcons.h` by `make_screen_art.py`.
 Theme hook `BaseTheme::drawButtonDevice` (Kaft: `KaftList.cpp`) draws the art at
