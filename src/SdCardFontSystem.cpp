@@ -153,7 +153,7 @@ constexpr UiFontSize kUiFontSizes[] = {
     {UI_12_FONT_ID, scaledFontPointSize(12)},
 };
 
-// Allo faces at a fixed Medium weight (drawn with the Bold style; Regular stays
+// Allo faces at a fixed weight each (drawn with the Bold style; Regular stays
 // at wght 400, see TtfEpdFont::resolveFaces). Each needs
 // its own FreeType faces, since a variable font's weight is fixed per face.
 struct UiMediumFace {
@@ -168,8 +168,9 @@ constexpr UiMediumFace kUiMediumFaces[] = {
     {UI_SMALL_FONT_ID, 14, 500, 0},
     {UI_VALUE_FONT_ID, 15, 500, 1},
     {UI_HEADING_FONT_ID, 16, 600, 1},
+    {UI_TILE_FONT_ID, 14, 700, 0},
 };
-static_assert(std::size(kUiMediumFaces) == 5, "SdCardFontSystem::uiMediumTtf_ holds one font per face");
+static_assert(std::size(kUiMediumFaces) == 6, "SdCardFontSystem::uiMediumTtf_ holds one font per face");
 
 // The Metalio E-Ink 4 Plus has no raster UI faces, so Allo is its only UI font:
 // every path that would restore the built-ins rebuilds Allo instead.

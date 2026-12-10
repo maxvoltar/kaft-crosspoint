@@ -377,6 +377,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   shared Allo data, glyph cache budget 32 KB per style, in PSRAM). Row values
   on the sheets are Allo Medium 15 px in the secondary gray
   (`UI_VALUE_FONT_ID`), the same as Settings rows; labels stay SemiBold.
+  Tile labels are 14 px at the weight of a list row's label (wght 700,
+  `UI_TILE_FONT_ID`, one more FreeType face), the owner's choice; they were
+  Medium (500).
   With a sheet open, a live re-layout pushes page and sheet in one refresh
   (with text smoothing off, or pictures in night mode, the page shows first).
   Go to % is a sheet with a slider; Chapters is a full screen whose X closes

@@ -25,6 +25,11 @@
 // built-in UI 10 family.
 #define UI_HEADING_FONT_ID (1263682136)
 
+// Reader menu tile label (14 px): Allo with its Bold style at wght 700, the
+// weight of a list row's label (UI 10 Bold). Without a vector UI font it draws
+// the built-in small UI family.
+#define UI_TILE_FONT_ID (1263682137)
+
 static_assert(UI_SMALL_FONT_ID != UI_CAPTION_FONT_ID && UI_SMALL_FONT_ID != UI_KEY_FONT_ID,
               "UI font id collision");
 static_assert(UI_VALUE_FONT_ID != UI_CAPTION_FONT_ID && UI_VALUE_FONT_ID != UI_KEY_FONT_ID &&
@@ -32,5 +37,9 @@ static_assert(UI_VALUE_FONT_ID != UI_CAPTION_FONT_ID && UI_VALUE_FONT_ID != UI_K
               "UI font id collision");
 static_assert(UI_HEADING_FONT_ID != UI_CAPTION_FONT_ID && UI_HEADING_FONT_ID != UI_KEY_FONT_ID &&
                   UI_HEADING_FONT_ID != UI_SMALL_FONT_ID && UI_HEADING_FONT_ID != UI_VALUE_FONT_ID,
+              "UI font id collision");
+static_assert(UI_TILE_FONT_ID != UI_CAPTION_FONT_ID && UI_TILE_FONT_ID != UI_KEY_FONT_ID &&
+                  UI_TILE_FONT_ID != UI_SMALL_FONT_ID && UI_TILE_FONT_ID != UI_VALUE_FONT_ID &&
+                  UI_TILE_FONT_ID != UI_HEADING_FONT_ID,
               "UI font id collision");
 static_assert(UI_SMALL_FONT_ID != 0, "Font ID collision with sentinel");

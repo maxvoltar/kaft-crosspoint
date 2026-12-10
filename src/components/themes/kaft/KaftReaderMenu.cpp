@@ -21,6 +21,7 @@ constexpr int VALUE_FONT = UI_VALUE_FONT_ID;  // 15/20 Medium (Bold style) row v
 constexpr int TITLE_FONT = UI_12_FONT_ID;   // 18/24 SemiBold sub-header
 constexpr int HEADER_VALUE_FONT = UI_HEADING_FONT_ID;  // 16/21 SemiBold, the sub-header's value (Figma heading)
 constexpr int SMALL = UI_SMALL_FONT_ID;     // Allo 14 px: Medium (Bold style) labels, Regular tile sub-lines
+constexpr int TILE_FONT = UI_TILE_FONT_ID;  // Allo 14 px at the list rows' label weight (Bold style)
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr auto REGULAR = EpdFontFamily::REGULAR;
 
@@ -194,7 +195,7 @@ void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, co
   const int radius = kaftReaderPx(r, PLATE_RADIUS);
   kaftPlate(r, rc, radius, true, true, false);
   const int textW = rc.width - 2 * kaftReaderPx(r, 8);
-  const TileLines labelLines = tileLabelLines(r, SMALL, label, textW, BOLD);
+  const TileLines labelLines = tileLabelLines(r, TILE_FONT, label, textW, BOLD);
   const bool hasSub = sub && *sub;
   const TileLines subLines = hasSub ? wrapLines(r, SMALL, sub, textW, REGULAR) : TileLines{};
   const int subCount = hasSub ? 1 : 0;
@@ -207,7 +208,7 @@ void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, co
   y += iconSize + gap;
   for (int i = 0; i < labelLines.count; ++i) {
     const char* line = labelLines.line[i];
-    r.drawText(SMALL, rc.x + (rc.width - r.getTextWidth(SMALL, line, BOLD)) / 2, y, line, true, BOLD);
+    r.drawText(TILE_FONT, rc.x + (rc.width - r.getTextWidth(TILE_FONT, line, BOLD)) / 2, y, line, true, BOLD);
     y += lh;
   }
   if (hasSub) {
