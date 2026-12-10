@@ -5,6 +5,7 @@
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
+#include <HalFrontlight.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -411,7 +412,25 @@ void SettingsActivity::activateIndex(const int index) {
   requestUpdate();
 }
 
+void SettingsActivity::drawChrome() {
+  if (group != SettingsGroup::AutoWarmth) {
+    UiListActivity::drawChrome();
+    return;
+  }
+  const uint8_t warmth = Frontlight.warmth();
+  shownWarmth_ = warmth;
+  char value[8];
+  snprintf(value, sizeof(value), "%u%%", warmth);
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  GUI.drawValueHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                      headerTitle(), value);
+}
+
 bool SettingsActivity::handleCustomInput() {
+  if (group == SettingsGroup::AutoWarmth) {
+    const uint8_t warmth = Frontlight.warmth();
+    if (shownWarmth_.exchange(warmth) != warmth) requestUpdate();
+  }
   return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
 }
 

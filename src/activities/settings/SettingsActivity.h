@@ -2,6 +2,7 @@
 #include <I18n.h>
 #include <VectorFontSupport.h>
 
+#include <atomic>
 #include <functional>
 #include <span>
 #include <string>
@@ -220,6 +221,9 @@ class SettingsActivity final : public UiListActivity {
 
   RowPages pages_;
 
+  // Warmth in the Auto warmth header; the schedule can move it while the screen is open.
+  std::atomic<uint8_t> shownWarmth_{0};
+
   // Choice made on a radio list, applied when it returns (-1 = none).
   int pendingChoice_ = -1;
   std::vector<std::string> fontChoices_;
@@ -245,6 +249,7 @@ class SettingsActivity final : public UiListActivity {
   void activateIndex(int index) override;
   bool handleCustomInput() override;
   const char* headerTitle() const override;
+  void drawChrome() override;
   void drawFooter() override;
 
  public:

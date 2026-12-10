@@ -28,8 +28,8 @@ void tick();
 // Settings changed: forget any manual override and apply the schedule on the next tick.
 void reset();
 
-// The auto warmth settings changed (on/off, hours, levels): reset, and when it was switched off,
-// return the light to the saved warmth.
+// The auto warmth settings changed (on/off, hours, levels): reset and apply at once; when it was
+// switched off, return the light to the saved warmth.
 void onSettingsChanged();
 
 // "6pm" or "18:00", following the clock format setting.

@@ -132,6 +132,7 @@ class KaftTheme : public BaseTheme {
   // Figma "Header" (KaftHeader.cpp) and "List Item" (KaftList.cpp).
   void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
                   bool backButton = true) const override;
+  void drawValueHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* value) const override;
   bool hasBreadcrumbHeader() const override { return true; }
   void drawBreadcrumbHeader(const GfxRenderer& renderer, Rect rect, const char* root, const char* path,
                             BreadcrumbLayout& layout) const override;

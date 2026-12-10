@@ -12,6 +12,7 @@
 #include <string>
 
 #include "KaftTheme.h"
+#include "UiFontIds.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
@@ -24,6 +25,7 @@ constexpr int TITLE_FONT = UI_12_FONT_ID;
 constexpr int PILL_FONT = UI_10_FONT_ID;  // Medium 14 as bold, like the status bar
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr int DIVIDER_LEVEL = 3;  // #b8b6b2
+constexpr int VALUE_LEVEL = 10;   // #5c5b59
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 constexpr int CONTENT = 40;  // design px
@@ -141,6 +143,21 @@ void KaftTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
     return;
   }
   drawTitleRow(renderer, drawBand(*this, renderer, rect), title, subtitle, backButton, 0);
+}
+
+// The reader sub-header's value style (16 SemiBold, secondary gray), ending 16
+// design px from the edge like the row values below it.
+void KaftTheme::drawValueHeader(const GfxRenderer& r, Rect rect, const char* title, const char* value) const {
+  const Band band = drawBand(*this, r, rect);
+  const int w = r.getTextWidth(UI_HEADING_FONT_ID, value, BOLD);
+  const int h = r.getLineHeight(UI_HEADING_FONT_ID);
+  const int x = band.x1 - D(r, 8) - w;
+  const int y = band.top + (band.height - h) / 2;
+  r.drawText(UI_HEADING_FONT_ID, x, y, value, true, BOLD);
+#if CROSSPOINT_GRAY_UI
+  if (r.isGrayFrame()) r.tintGray(x, y, w, h, VALUE_LEVEL);
+#endif
+  drawTitleRow(r, band, title, nullptr, true, band.x1 - x + D(r, 8));
 }
 
 // Figma "Library" header: title row with action icons, then a segmented filter

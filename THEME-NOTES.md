@@ -466,6 +466,10 @@ one. Turning auto warmth off restores the saved warmth (`frontlightWarmth`,
 file. Six new keys: `autoWarmthEnabled`, `autoWarmthDayLevel`, `autoWarmthStartHour`,
 `autoWarmthPeakHour`, `autoWarmthPeakLevel`, `autoWarmthResetHour` (missing keys load their
 defaults, so no settings version change).
+The screen's header shows the live warmth ("40%") at the right of the title, in the reader
+sub-header's value style (`BaseTheme::drawValueHeader`, `KaftHeader.cpp`). It redraws when the
+warmth changes while open; `onSettingsChanged` applies the schedule at once so a changed setting
+needs one redraw.
 
 Sub-screens without a Figma frame (designed in the same language, for the owner to review):
 - Single choices are `ButtonChoiceActivity` radio screens: Language (every language in its own

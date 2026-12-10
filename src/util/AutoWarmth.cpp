@@ -93,6 +93,7 @@ void onSettingsChanged() {
 #if FREEINK_CAP_WARMLIGHT
   if (!SETTINGS.autoWarmthEnabled && Frontlight.present()) Frontlight.setWarmth(SETTINGS.frontlightWarmth);
 #endif
+  tick();  // apply now, so the next frame shows the new warmth
 }
 
 void tick() {
