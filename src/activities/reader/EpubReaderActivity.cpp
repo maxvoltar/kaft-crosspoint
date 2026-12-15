@@ -4806,12 +4806,13 @@ void EpubReaderActivity::handleOverlayInput() {
     closeOverlayToPage();
     return;
   }
-  if (routed.routed) return;  // a touch frame the chrome consumed
-
+  // Back, including the left-edge swipe: also before the routed return, for the
+  // same reason.
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     menuBack();
     return;
   }
+  if (routed.routed) return;  // a touch frame the chrome consumed
 
   // Buttons: Up/Down move the cursor; Confirm activates it. The first press
   // only shows the cursor. Left/Right step a pager, else move the cursor.
