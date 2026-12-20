@@ -118,8 +118,8 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
   const Rect& sheet = layout.sheet;
 
 #if CROSSPOINT_GRAY_UI
-  // Everything above the sheet, status bar included, gets a 30% veil.
-  if (veil && renderer.isGrayFrame()) renderer.veilGray(0, 0, W, sheet.y, 300);
+  // Everything above the sheet, status bar included, is dimmed with black dots.
+  if (veil) renderer.veilDots(0, 0, W, sheet.y, 4);
 #else
   (void)veil;
 #endif

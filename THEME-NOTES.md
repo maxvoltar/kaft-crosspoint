@@ -359,10 +359,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   during it, the SDK turns black pixels straight into the light gray behind
   them (`pullBlackToGray` in `EpdiyDriver.cpp`, see `docs/gray16-tuning.md`).
   The warmth button toggles 0% and the last warm value. Everything below the
-  panel gets a light black veil on the first frame (`GfxRenderer::veilGray`, gray
-  frames only, not repeatable: later frames keep it). Experiment: 20% in code
-  for the design's 10%, because the panel draws level 3 with half the flash of
-  level 2 and the two look about the same (`kGrayUiLevels`). Icons:
+  panel is dimmed with sparse black dots, one panel pixel in 8
+  (`GfxRenderer::veilDots`, the owner's dot-pattern test of 20 Dec: pure black
+  and white, so no gray pass for the dim; it was a 20% `veilGray`). Icons:
   `controlCenterIcons.h`, made by `scripts/make_screen_art.py`.
   The panel has 3 square tiles (sleep device, invert colors, Bluetooth; the
   Bluetooth tile only when compiled in): refresh, orientation and the touch
@@ -376,7 +375,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   The label sits on the fill, and tinting also lightens what is under the text, so the fill under the
   label is drawn darker first (`disabledTrack`). Icons: the warmth button is now the sun (`warmth.svg`
   was the thermometer), `auto-warmth.svg` is new (`icon_cc_autoWarmth`).
-  The veil needs a gray frame. Sleep now
+  Sleep now
   goes through `enterDeepSleep` / `ActivityManager::goToSleep` from main's loop.
 - Minimum touch height: every tappable button or control is at least 40
   design px tall (80 physical, 53 logical). One metric,
@@ -397,8 +396,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   design px tall (310x40, label centred). There is no Cancel row: tap outside
   the sheet, press Back, or swipe down to dismiss. A swipe down scrolls back
   a page when the list is scrolled down, and closes the sheet when it is at
-  the top (`OptionPopup::handleInput`). The 30% veil above the
-  sheet is applied once per show and again only when the host cleared the page
+  the top (`OptionPopup::handleInput`). The dim above the sheet
+  (`veilDots`, one pixel in 4; also the reader menu's `kaftReaderVeil`) is applied once per show and again only when the host cleared the page
   (`GfxRenderer::clearCount`). Fonts: Allo 18 bold title, 12 gray subtitle, 15
   body, 15 bold pills (Medium is drawn Bold). Delete and Forget options get a
   trash icon before the label, matched by their translated label. The Wi-Fi save and forget prompts use this

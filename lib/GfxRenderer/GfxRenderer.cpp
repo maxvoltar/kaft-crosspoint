@@ -2544,6 +2544,42 @@ void GfxRenderer::veilGray(int x, int y, int width, int height, const int permil
   }
 }
 
+void GfxRenderer::veilDots(int x, int y, int width, int height, const int oneIn) const {
+  if (uiScaleActive_) {
+    const PhysicalScope off(*this);
+    spRect(x, y, width, height);
+    veilDots(x, y, width, height, oneIn);
+    return;
+  }
+  if (!frameBuffer || _stripActive) return;
+  const int lx0 = std::max({x, clipLeft_, 0});
+  const int ly0 = std::max({y, clipTop_, 0});
+  const int lx1 = std::min({x + width, clipRight_, getScreenWidth()});
+  const int ly1 = std::min({y + height, clipBottom_, getScreenHeight()});
+  if (lx0 >= lx1 || ly0 >= ly1) return;
+  int ax, ay, bx, by;
+  rotateCoordinates(orientation, lx0, ly0, &ax, &ay, panelWidth, panelHeight);
+  rotateCoordinates(orientation, lx1 - 1, ly1 - 1, &bx, &by, panelWidth, panelHeight);
+  const int px0 = std::max(std::min(ax, bx), 0);
+  const int px1 = std::min(std::max(ax, bx) + 1, static_cast<int>(panelWidth));
+  const int py0 = std::max(std::min(ay, by), 0);
+  const int py1 = std::min(std::max(ay, by) + 1, static_cast<int>(panelHeight));
+  // Dots every 4th pixel of a row, each dotted row shifted by 2: an even
+  // diamond grid. One in 4 dots every row, one in 8 every other row.
+  const int rowStep = oneIn >= 8 ? 2 : 1;
+  for (int py = py0; py < py1; ++py) {
+    if (py % rowStep != 0) continue;
+    const int shift = ((py / rowStep) & 1) * 2;
+    int px = px0 + ((shift - px0) % 4 + 4) % 4;
+    uint8_t* fbRow = frameBuffer + static_cast<size_t>(py) * panelWidthBytes;
+    uint8_t* inkRow = grayFrameActive_ ? grayInk_ + static_cast<size_t>(py) * panelWidth : nullptr;
+    for (; px < px1; px += 4) {
+      fbRow[px >> 3] &= static_cast<uint8_t>(~(0x80u >> (px & 7)));  // clear bit = black
+      if (inkRow) inkRow[px] = GRAY_FOLLOWS_FB;
+    }
+  }
+}
+
 void GfxRenderer::remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
