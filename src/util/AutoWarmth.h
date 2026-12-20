@@ -4,6 +4,9 @@
 
 // Auto warmth: the frontlight warmth follows the local clock (Settings > Display > Auto warmth).
 //
+// With "Night mode at night" (autoWarmthNightMode), night mode comes on at the peak hour and goes off
+// at the reset hour. Turned off by hand at night, it stays off until the next night.
+//
 // Day: from the reset hour until the start hour, the day level. Evening: from the start hour the
 // warmth rises in a straight line to the peak level at the peak hour. Night: the peak level until
 // the reset hour. Hours may wrap past midnight.
@@ -22,8 +25,9 @@ int target();
 // Warmth to start the light with at boot or wake: the schedule's, else the saved one.
 uint8_t bootWarmth(uint8_t saved);
 
-// Call from the main loop; does work about once a minute.
-void tick();
+// Call from the main loop; does work about once a minute. True when it turned night mode on or
+// off, so the screen needs a redraw.
+bool tick();
 
 // Settings changed: forget any manual override and apply the schedule on the next tick.
 void reset();

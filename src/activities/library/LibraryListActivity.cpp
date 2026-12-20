@@ -21,6 +21,7 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
+#include "HiddenBooksStore.h"
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "activities/ActivityManager.h"
@@ -1499,8 +1500,9 @@ bool LibraryListActivity::filterActive() const {
   return !query.empty() || (kaftShelves() && activeTabIndex != READING_TAB);
 }
 
-// Unread: indexed, not in the recent list, not finished. Finished: finished.
+// Unread: indexed, not in the recent list, not finished. Finished: finished. Hidden books are on neither.
 bool LibraryListActivity::onShelf(const std::string& path) const {
+  if (HIDDEN_BOOKS.isHidden(path)) return false;
   const bool finished = READ_STATE.isFinished(path);
   if (activeTabIndex == FINISHED_TAB) return finished;
   if (finished) return false;
@@ -1517,7 +1519,9 @@ void LibraryListActivity::refreshReading() {
   readingCount = 0;
   for (size_t i = 0; i < books.size() && readingCount < RecentBooksStore::MAX_RECENT_BOOKS; i++) {
     const RecentBook& book = books[i];
-    if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path)) continue;
+    if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path) || HIDDEN_BOOKS.isHidden(book.path)) {
+      continue;
+    }
     readingIdx[readingCount++] = static_cast<uint8_t>(i);
   }
   if (readingFront >= readingCount) readingFront = 0;
@@ -1549,7 +1553,8 @@ void LibraryListActivity::refreshReading() {
 std::vector<std::string> LibraryListActivity::failedShelfCovers;
 
 bool LibraryListActivity::shelfCoverMissing(const RecentBook& book) const {
-  if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path) || !bookthumbs::hasCoverThumb(book.path)) {
+  if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path) || HIDDEN_BOOKS.isHidden(book.path) ||
+      !bookthumbs::hasCoverThumb(book.path)) {
     return false;
   }
   if (std::find(failedShelfCovers.begin(), failedShelfCovers.end(), book.path) != failedShelfCovers.end()) return false;
@@ -1692,15 +1697,15 @@ void LibraryListActivity::openFrontBookSheet() {
   showBookSheet(path, title, author);
 }
 
-// The book sheet: read state, details, removal. The read-state option names the
+// The book sheet: read state, hiding, details, removal. The read-state option names the
 // opposite of the book's state, so Finished offers Mark as unread.
 void LibraryListActivity::showBookSheet(const std::string& path, const std::string& title,
                                         const std::string& author) {
   const bool finished = READ_STATE.isFinished(path);
-  const char* options[] = {finished ? tr(STR_MARK_UNREAD) : tr(STR_MARK_FINISHED), tr(STR_BOOK_DETAILS),
-                           tr(STR_REMOVE_FROM_DEVICE)};
+  const char* options[] = {finished ? tr(STR_MARK_UNREAD) : tr(STR_MARK_FINISHED), tr(STR_HIDE_FROM_LIBRARY),
+                           tr(STR_BOOK_DETAILS), tr(STR_REMOVE_FROM_DEVICE)};
   app.clearTapFlash();
-  optionPopup.show(title.c_str(), author.c_str(), options, 3, 0,
+  optionPopup.show(title.c_str(), author.c_str(), options, 4, 0,
                    [this, path, title, author, finished](const int choice) {
                      swallowHeldReleases();
                      switch (choice) {
@@ -1715,9 +1720,14 @@ void LibraryListActivity::showBookSheet(const std::string& path, const std::stri
                          requestUpdate(true);
                          break;
                        case 1:
-                         openBookDetails(title, author, path);
+                         HIDDEN_BOOKS.hide(path);
+                         resetAfterRebuild();
+                         requestUpdate(true);
                          break;
                        case 2:
+                         openBookDetails(title, author, path);
+                         break;
+                       case 3:
                          promptDeleteBookByPath(path, title);
                          break;
                        default:

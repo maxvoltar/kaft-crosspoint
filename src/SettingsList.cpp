@@ -275,6 +275,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                           "autoWarmthPeakLevel"));
   emit(SettingInfo::Value(StrId::STR_AUTO_WARMTH_RESET, &CrossPointSettings::autoWarmthResetHour, {0, 23, 1},
                           "autoWarmthResetHour"));
+  emit(SettingInfo::Toggle(StrId::STR_NIGHT_MODE_AT_NIGHT, &CrossPointSettings::autoWarmthNightMode,
+                           "autoWarmthNightMode"));
 #endif
   emit(SettingInfo::Toggle(StrId::STR_FRONTLIGHT, &CrossPointSettings::frontlightOn, "frontlightOn",
                            StrId::STR_FRONTLIGHT));

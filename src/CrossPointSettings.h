@@ -462,6 +462,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t autoWarmthPeakHour = 22;    // the peak level is reached
   uint8_t autoWarmthPeakLevel = 100;  // held until the reset time
   uint8_t autoWarmthResetHour = 6;    // back to the day level
+  uint8_t autoWarmthNightMode = 0;    // night mode on from the peak until the reset time
   // Restore the saved on/off state after a normal boot or wake. Brightness and
   // warmth are always remembered even when this is disabled.
   uint8_t frontlightRestoreOnWake = 1;

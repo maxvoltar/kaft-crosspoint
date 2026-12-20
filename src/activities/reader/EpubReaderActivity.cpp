@@ -63,6 +63,7 @@
 #include "ReaderLineSpacing.h"
 #include "ReaderToolbarUi.h"
 #include "ReaderUtils.h"
+#include "HiddenBooksStore.h"
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "TapTargetsActivity.h"
@@ -234,6 +235,7 @@ void moveFinishedBookToReadFolder(const std::string& srcPath, const std::string&
 
   RECENT_BOOKS.updatePath(srcPath, dstPath, oldCachePath, cacheMoved ? newCachePath : oldCachePath);
   READ_STATE.updatePath(srcPath, dstPath);
+  HIDDEN_BOOKS.updatePath(srcPath, dstPath);
   syncEngine::sleepBookMoved(srcPath, dstPath);
   if (APP_STATE.openEpubPath == srcPath) {
     APP_STATE.openEpubPath = dstPath;
