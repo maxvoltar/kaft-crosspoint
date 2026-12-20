@@ -67,6 +67,8 @@ class ReaderActivity : public Activity {
   /** True while a toolbar, panel or menu over the page owns the device keys: a remote turn is refused. */
   virtual bool inputOverPage() const { return endOfBookMenuActive(); }
   bool handleEndOfBookMenu(bool suppressConfirmRelease = false);
+  // Kaft: makes one missing end screen cover on a quiet pass (no input). True when it took the pass.
+  bool makeEndOfBookCover();
   bool handleEndOfBookPageTurn(bool prevTriggered, bool nextTriggered);
   void clearEndOfBookOptionsIfNeeded();
   void disableFastInitialRefresh();

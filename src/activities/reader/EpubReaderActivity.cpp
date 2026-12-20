@@ -75,6 +75,7 @@
 #include "clippings/ClippingsManager.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
+#include "components/themes/kaft/KaftReaderMenu.h"
 #include "fontIds.h"
 #include "sync/SyncEngine.h"
 #include "util/BookmarkUtil.h"
@@ -1049,7 +1050,7 @@ void EpubReaderActivity::loop() {
   // -- a hold there must not drop a bookmark onto the suggestion screen or paint the
   // dictionary word picker over it. Anything the menu does not handle (long-press Back to
   // the file browser, say) still falls through to the regular handlers.
-  if (handleEndOfBookMenu()) {
+  if (handleEndOfBookMenu() || makeEndOfBookCover()) {
     return;
   }
   const bool endOfBookMenuOpen = endOfBookMenuActive();
@@ -4561,8 +4562,12 @@ void EpubReaderActivity::activateMenuId(const int id) {
       runMenuLeaf(MA::SELECT_CHAPTER);
       return;
     case ID_GO_TO_PERCENT:
-      if (!mappedInput.hasTouch() || renderer.getScreenWidth() > renderer.getScreenHeight()) {
-        // The keypad needs touch and is too tall for landscape: use the slider screen.
+      if (!mappedInput.hasTouch() ||
+          (renderer.getScreenWidth() > renderer.getScreenHeight() &&
+           kaftReaderNumberFieldHeight(renderer) + kaftReaderKeypadHeight(renderer) >
+               ReaderToolbarUi::rowBudget(renderer, false))) {
+        // The keypad needs touch, and on small screens it doesn't fit a landscape sheet
+        // (Figma 556:19140 is a large screen): use the slider screen.
         runMenuLeaf(EpubReaderMenuActivity::MenuAction::GO_TO_PERCENT);
         return;
       }

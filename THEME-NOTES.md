@@ -280,8 +280,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   lazy thumbs as the list, at the grid's size. The activity keeps the list
   machinery (selection, taps, long press for the book sheet, swipes) and
   `LibraryListActivity::alignGridRow` keeps a whole row at the top.
-  Button focus shows the list's plate around
-  the cell (not in the design).
+  Button focus draws a 2 px dark ring 3 px outside the cover, radius 6
+  (Figma 556:22319).
 - Library header (other themes' segmented header):
   `BaseTheme::hasSegmentedHeader` / `drawSegmentedHeader`
   (Kaft in `KaftHeader.cpp`). The theme draws the title (or the quoted search
@@ -497,9 +497,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   backspace (only with digits) removes one, the clear icon (`assets/kaft/icons/clear.svg`)
   empties the field, Confirm does nothing while it is empty. A tapped digit or backspace key is drawn
   inverted in the frame that shows the new number, like the keyboard, and released after
-  600 ms without taps (`goToPercentFlash`, `kaftReaderKeypad`'s `pressed`). The sheet is for touch boards in
-  portrait, checked at runtime when it opens: a board without touch, and landscape (the keypad is
-  too tall for it, until it has a design), use the slider screen
+  600 ms without taps (`goToPercentFlash`, `kaftReaderKeypad`'s `pressed`). The sheet is for touch boards,
+  checked at runtime when it opens: a board without touch uses the slider screen, and so does
+  landscape when the field and keypad don't fit the landscape sheet (small screens like the Plus
+  and X4 Pro). Larger screens get the keypad in landscape too (Figma 556:19140, same keypad, wider)
   (`EpubReaderPercentSelectionActivity`). The button cursor skips both blocks. Chapters is a full screen whose X closes
   the menu and returns to the book. Its entry holding the current page (the
   same `currentTocIndex` as the Navigation row) shows "You are here" in the
@@ -531,8 +532,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
     "On to the next one!" (`drawEmptyState`, `EmptyIcon::Finished`), up to three of the next books in the
     folder as 2:3 covers with their name under them (a dashed slot for a missing one), and the Library's
     bottom band with one "Home" button. With no next book the mark is centred and only Home shows; the
-    screen now always has the menu on Kaft (`menuActive`). A tap on a cover opens that book. Covers are
-    placeholders: nothing makes a thumb at this size on the end screen. Landscape shows only the message
+    screen now always has the menu on Kaft (`menuActive`). A tap on a cover opens that book. Covers use
+    the Library grid's thumbs (same size, `util/BookThumbs`, shared with `LibraryListActivity`): the screen
+    shows first with gray for any missing one and "Making covers" in the status line, then
+    `ReaderActivity::makeEndOfBookCover` makes one per quiet loop pass and the screen redraws once. Landscape shows only the message
     and Home. Authors are not shown (the folder scan only has file names).
   - Sync progress found (`KOReaderSyncActivity::drawKaftResult`, `kaftSyncBlock` in `KaftList.cpp`): two
     blocks (remote, titled with the other device's name when it sent one, then local), each with an icon

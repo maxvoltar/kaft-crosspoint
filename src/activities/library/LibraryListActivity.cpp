@@ -12,7 +12,6 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <Utf8.h>
-#include <Txt.h>
 #include <Xtc.h>
 
 #include <algorithm>
@@ -38,6 +37,7 @@
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
 #include "fontIds.h"
+#include "util/BookThumbs.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookProgress.h"
 
@@ -86,40 +86,6 @@ constexpr library::SortOrder orderForTab(const int tab, const uint8_t descending
 }
 
 using Cover = BaseTheme::ListRowSpec::Cover;
-
-// Books that get cover thumbs: EPUB and XTC.
-bool hasCoverThumb(const std::string& book) {
-  return (FsHelpers::hasReflowableBookExtension(book) && !Txt::isTxtOrMd(book)) || FsHelpers::hasXtcExtension(book);
-}
-
-// The list thumb of `book`, named by the book's own cache folder; empty when
-// the book has none.
-std::string listThumbPath(const std::string& book, const int pixels) {
-  if (FsHelpers::hasXtcExtension(book)) {
-    const auto xtc = makeUniqueNoThrow<Xtc>(book, "/.crosspoint");
-    return xtc ? xtc->getThumbBmpPath(pixels) : std::string();
-  }
-  if (!hasCoverThumb(book)) return {};
-  const auto epub = makeUniqueNoThrow<Epub>(book, "/.crosspoint");
-  return epub ? epub->getThumbBmpPath(pixels) : std::string();
-}
-
-// Makes the list thumb of `book`. One book parser lives at a time; both
-// exceed the stack budget. NoMemory is worth another try later; Failed is not.
-enum class ThumbResult : uint8_t { Made, Failed, NoMemory };
-ThumbResult makeListThumb(const std::string& book, const int pixels) {
-  bool made = false;
-  if (FsHelpers::hasXtcExtension(book)) {
-    const auto xtc = makeUniqueNoThrow<Xtc>(book, "/.crosspoint");
-    if (!xtc) return ThumbResult::NoMemory;
-    made = xtc->load() && xtc->generateThumbBmp(pixels);
-  } else {
-    const auto epub = makeUniqueNoThrow<Epub>(book, "/.crosspoint");
-    if (!epub) return ThumbResult::NoMemory;
-    made = epub->load(false, true) ? epub->generateThumbBmp(pixels) : epub->generateThumbBmpFromSource(pixels);
-  }
-  return made ? ThumbResult::Made : ThumbResult::Failed;
-}
 
 const char* tabLabelFor(const int tab) {
   if (tab == TITLE_TAB) return tr(STR_LIBRARY_TAB_TITLE);
@@ -1097,7 +1063,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
       const auto slot = static_cast<size_t>(rows);
       WinCover& cover = winCovers[slot];
       cover.thumb.clear();
-      if (!groupsCollapsed && pathForRow(entry, cover.book)) cover.thumb = listThumbPath(cover.book, coverPixels);
+      if (!groupsCollapsed && pathForRow(entry, cover.book)) cover.thumb = bookthumbs::thumbPath(cover.book, coverPixels);
       cover.state = Cover::Missing;
       if (!cover.thumb.empty()) cover.state = Storage.exists(cover.thumb.c_str()) ? Cover::Art : Cover::Pending;
       coverWork = coverWork || cover.state == Cover::Pending;
@@ -1248,18 +1214,13 @@ void LibraryListActivity::makeNextListCover() {
     WinCover& cover = winCovers[static_cast<size_t>(slot)];
     if (cover.state != Cover::Pending) continue;
     const unsigned long start = millis();
-    const ThumbResult result = makeListThumb(cover.book, pixels);
+    bookthumbs::Result result;
+    const bool onCard = bookthumbs::makeOrMark(cover.book, cover.thumb, pixels, &result);
     LOG_INF("LIB", "list cover %d px: %lu ms (%s)", pixels, millis() - start, cover.book.c_str());
-    if (result == ThumbResult::Failed && !Storage.exists(cover.thumb.c_str())) {
-      // A book that fails early has no cache folder yet.
-      Storage.ensureDirectoryExists(cover.thumb.substr(0, cover.thumb.rfind('/')).c_str());
-      HalFile marker;
-      if (Storage.openFileForWrite("LIB", cover.thumb, marker)) marker.close();
-    }
-    cover.state = result == ThumbResult::Made ? Cover::Art : Cover::Missing;
+    cover.state = result == bookthumbs::Result::Made ? Cover::Art : Cover::Missing;
     // Redraw only for a thumb now on the card: one that could not be written
     // would be Pending again on that redraw, and redraw again.
-    coversMade = coversMade || Storage.exists(cover.thumb.c_str());
+    coversMade = coversMade || onCard;
     return;
   }
   coverWork = false;
@@ -1588,7 +1549,9 @@ void LibraryListActivity::refreshReading() {
 std::vector<std::string> LibraryListActivity::failedShelfCovers;
 
 bool LibraryListActivity::shelfCoverMissing(const RecentBook& book) const {
-  if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path) || !hasCoverThumb(book.path)) return false;
+  if (RecentBooksStore::isMissing(book) || READ_STATE.isFinished(book.path) || !bookthumbs::hasCoverThumb(book.path)) {
+    return false;
+  }
   if (std::find(failedShelfCovers.begin(), failedShelfCovers.end(), book.path) != failedShelfCovers.end()) return false;
   const int height = GUI.readingShelfThumbHeight(renderer);
   return book.coverBmpPath.empty() || !Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str());

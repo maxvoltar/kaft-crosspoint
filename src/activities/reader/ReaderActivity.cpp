@@ -2,6 +2,7 @@
 
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
+#include <HalGPIO.h>
 #include <HalStorage.h>
 #include <KOReaderCredentialStore.h>
 #include <KOReaderDocumentId.h>
@@ -233,6 +234,28 @@ bool ReaderActivity::handleEndOfBookMenu(const bool suppressConfirmRelease) {
   return false;
 }
 
+// One book per pass, like the Library's covers: input between books stays live, and the
+// screen redraws once when the last is made.
+bool ReaderActivity::makeEndOfBookCover() {
+  if (!isAtEndOfBook() || !endOfBookOptionsReady.load(std::memory_order_acquire) ||
+      !endOfBookOptions->coverWorkPending()) {
+    return false;
+  }
+  int x = 0;
+  int y = 0;
+  if (gpio.wasAnyPressed() || gpio.wasAnyReleased() || gpio.wasTouchActivity() ||
+      mappedInput.isScreenTouchHeld(x, y) || mappedInput.hasRemoteClick() || gpio.rawInputActive()) {
+    return false;
+  }
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return false;
+  if (endOfBookOptions->makeNextCover()) {
+    lock.unlock();
+    requestUpdate();
+  }
+  return true;
+}
+
 bool ReaderActivity::handleEndOfBookPageTurn(const bool prevTriggered, const bool nextTriggered) {
   if (!isAtEndOfBook()) return false;
 
@@ -252,6 +275,7 @@ void ReaderActivity::loop() {
   rememberBookOnceRendered();
   clearEndOfBookOptionsIfNeeded();
   if (handleEndOfBookMenu()) return;
+  if (makeEndOfBookCover()) return;
   if (handleFormatInput()) return;
   if (handleBackNavigation()) return;
 
