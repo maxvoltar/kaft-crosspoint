@@ -1730,34 +1730,60 @@ void LibraryListActivity::openFrontBookSheet() {
 }
 
 // The book sheet: read state, details, removal. The read-state option names the
-// opposite of the book's state, so Finished offers Mark as unread.
+// opposite of the book's state, so Finished offers Mark as unread. A book on the
+// Reading shelf offers both: finished, or back to Unread.
 void LibraryListActivity::showBookSheet(const std::string& path, const std::string& title,
                                         const std::string& author) {
+  enum class Action { Finished, Unread, Details, Remove };
   const bool finished = READ_STATE.isFinished(path);
-  const char* options[] = {finished ? tr(STR_MARK_UNREAD) : tr(STR_MARK_FINISHED), tr(STR_BOOK_DETAILS),
-                           tr(STR_REMOVE_FROM_DEVICE)};
+  bool reading = false;
+  for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
+    if (book.path == path) {
+      reading = !finished;
+      break;
+    }
+  }
+  const char* options[4];
+  Action actions[4];
+  int count = 0;
+  if (finished) {
+    options[count] = tr(STR_MARK_UNREAD);
+    actions[count++] = Action::Unread;
+  } else {
+    options[count] = tr(STR_MARK_FINISHED);
+    actions[count++] = Action::Finished;
+    if (reading) {
+      options[count] = tr(STR_MARK_UNREAD);
+      actions[count++] = Action::Unread;
+    }
+  }
+  options[count] = tr(STR_BOOK_DETAILS);
+  actions[count++] = Action::Details;
+  options[count] = tr(STR_REMOVE_FROM_DEVICE);
+  actions[count++] = Action::Remove;
   app.clearTapFlash();
-  optionPopup.show(title.c_str(), author.c_str(), options, 3, 0,
-                   [this, path, title, author, finished](const int choice) {
+  optionPopup.show(title.c_str(), author.c_str(), options, count, 0,
+                   [this, path, title, author, actions, count](const int choice) {
                      swallowHeldReleases();
-                     switch (choice) {
-                       case 0:
-                         if (finished) {
-                           READ_STATE.markUnread(path);
-                           RECENT_BOOKS.removeByPath(path);
-                         } else {
-                           READ_STATE.markFinished(path);
-                         }
+                     if (choice < 0 || choice >= count) return;
+                     switch (actions[choice]) {
+                       case Action::Unread:
+                         // Back on the Unread tab; the place in the book is kept.
+                         READ_STATE.markUnread(path);
+                         RECENT_BOOKS.removeByPath(path);
                          resetAfterRebuild();
                          requestUpdate(true);
                          break;
-                       case 1:
+                       case Action::Finished:
+                         READ_STATE.markFinished(path);
+                         resetAfterRebuild();
+                         requestUpdate(true);
+                         break;
+                       case Action::Details:
                          openBookDetails(title, author, path);
                          break;
-                       case 2:
+                       case Action::Remove:
                          promptDeleteBookByPath(path, title);
-                         break;
-                       default:
                          break;
                      }
                    });
