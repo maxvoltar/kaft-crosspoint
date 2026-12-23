@@ -86,14 +86,19 @@ void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const in
 
 // The same, disabled: the fill in fill/track gray, label and value in text/primary on both sides of it.
 void disabledTrack(const GfxRenderer& r, const Rect& tr, const char* label, const int percent) {
+  const int fill = tr.width * std::clamp(percent, 0, 100) / 100;
+  grayBlock(r, tr.x, tr.y, fill, tr.height, DISABLED_FILL_LEVEL);
+#if CROSSPOINT_GRAY_UI_4TONE
+  // One-pass frames show this dark gray as black: paper text over the fill.
+  trackText(r, tr, label, percent);
+#else
   char value[8];
   snprintf(value, sizeof(value), "%d%%", percent);
   const int pad = D(r, 12);
   const int valueX = tr.x + tr.width - pad - r.getTextWidth(FONT, value, BOLD);
-  const int fill = tr.width * std::clamp(percent, 0, 100) / 100;
-  grayBlock(r, tr.x, tr.y, fill, tr.height, DISABLED_FILL_LEVEL);
   textAt(r, tr.x + pad, tr, label, true);
   textAt(r, valueX, tr, value, true);
+#endif
 }
 
 // A tile label of up to two lines: the break falls after the first word.

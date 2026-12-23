@@ -16,6 +16,9 @@ constexpr int TERTIARY = 5;      // text/tertiary, icon/tertiary
 constexpr int SECONDARY = 10;    // text/secondary, icon/secondary
 constexpr int STRONG = 15;       // fill/strong
 constexpr int INK = 15;          // text/primary
+// Veil over the screen behind a sheet, permille. The design's 30% would take
+// light gray to dark, which one-pass frames show as black, hiding labels on it.
+constexpr int SHEET_VEIL = 200;
 #else
 constexpr int PAPER = 0;         // surface/default
 constexpr int PLACEHOLDER = 1;   // surface/placeholder, #d0cec9
@@ -25,5 +28,6 @@ constexpr int TERTIARY = 6;      // text/tertiary, icon/tertiary, #92908d
 constexpr int SECONDARY = 10;    // text/secondary, icon/secondary, #5c5b59
 constexpr int STRONG = 13;       // fill/strong: level 10 reads too light on the glass
 constexpr int INK = 15;          // text/primary
+constexpr int SHEET_VEIL = 300;  // permille, over the screen behind a sheet
 #endif
 }  // namespace KaftShade

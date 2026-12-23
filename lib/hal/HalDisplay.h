@@ -80,6 +80,7 @@ class HalDisplay {
   const char* panelName() const { return einkDisplay.getPanelName(); }
   // True while book pages are presented; panels with a reading waveform use it.
   void setReaderRefresh(bool reading) { einkDisplay.setReaderRefresh(reading); }
+  void setUiOnePassGray(bool onePass) { einkDisplay.setUiOnePassGray(onePass); }
   // True asks text-overlay gray passes for every gray level (image pages).
   void setOverlayFullTone(bool fullTone) { einkDisplay.setOverlayFullTone(fullTone); }
   bool displayRetainedGrayscaleOverlay(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool restore) {

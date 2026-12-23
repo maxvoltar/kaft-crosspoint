@@ -45,8 +45,9 @@ control does not help someone read, it should not be there.**
 - **Real type.** Text uses TrueType: the built-in Allo typeface or any `.ttf`
   or `.otf` on the memory card, including variable fonts. Do not add bitmap
   fonts or `.cpfont` paths for Kaft features.
-- **Grays, not dither.** The panel has 16 gray levels. Icons, covers and text
-  edges use flat gray tones, never dither patterns.
+- **Flat UI tones, not dither.** Icons, fills and text edges use the panel's
+  native tones: 16 levels on the Metalio and up to four on the X4 Pro. Cover art may
+  dither between the X4 Pro's four tones to preserve image detail.
 - **Quiet, designed moments.** Boot, sleep and error screens are designed
   screens. Sleep shows the book cover first and does background work after.
 - **Sentence case everywhere.** UI strings, titles, buttons and docs:
@@ -80,7 +81,8 @@ the status line (`src/components/StatusLine.h`), described in
 ### How design work flows
 
 1. A person designs the screen in Figma first. Frames are 342 x 608 design
-   px; one design px is two panel px (the panel is 684 x 1216).
+   px; one design px is two Metalio panel px. Kaft converts that reference size
+   through each board's pixel-density scale for the X4 Pro.
 2. The agent builds exactly what the design shows: sizes, spacing, type,
    grays, icons. Read the Figma node (sizes, variables, a screenshot) rather
    than guessing from a description.
@@ -137,13 +139,14 @@ change. Read the entry for the area you are changing. In short:
 
 ### How to verify
 
-- Build: `pio run -e metalio_eink4_plus` (needs PlatformIO 6.2+ on Python
-  3.13).
+- Build: `pio run -e metalio_eink4_plus` or, with its own PlatformIO core
+  directory, `PLATFORMIO_CORE_DIR=~/.platformio-x4pro pio run -e x4pro`.
+  Both need PlatformIO 6.2+ on Python 3.13. Never run the two builds at once.
 - Desktop preview:
   `pio run -e simulator_metalio_eink4_plus -t run_simulator`. It shows layout
   and gray frames (an even 16-level ramp), but not refresh speed or touch
   feel.
-- Flash a connected device: `pio run -e metalio_eink4_plus -t upload`. Only
+- Flash a connected device by adding `-t upload` to its build command. Only
   flash when the human asks you to.
 - Hardware testing is the human's job. A build that compiles is not a
   finished change. Tell the human what to check on the device.

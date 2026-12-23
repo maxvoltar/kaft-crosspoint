@@ -176,15 +176,15 @@ class GfxRenderer {
   // invertScreen(), a B/W display and region writes outside a gray frame.
   mutable bool grayInkCurrent_ = false;
 #if CROSSPOINT_GRAY_UI_4TONE
-  // One checksum per panel row of the last four-tone frame shown (levels and
-  // framebuffer), to tell a small change on the same screen from a new screen
-  // (displayGray4Frame). Invalid after any other kind of panel update.
-  mutable uint32_t* grayRowHash_ = nullptr;
-  mutable bool grayRowHashValid_ = false;
-  bool smallGray4Change() const;
-  // Scroll steps (markScrollFrame) take the overlay path even when most rows
-  // changed; a Direct frame (markSettleFrame, or any new screen) clears the
-  // ghost they may leave.
+  // The two gray plane buffers retain the last frame's absolute four-tone
+  // encoding between paints, to count the pixels the next frame changes.
+  mutable bool gray4FrameValid_ = false;
+  // Pixels turned from black or dark gray to white or light gray since the
+  // last Direct frame: the one-pass path leaves a faint ghost of each.
+  mutable uint32_t ghostDebt_ = 0;
+  // Scroll steps (markScrollFrame) take a no-flash path however much changed;
+  // a Direct frame (markSettleFrame, or any new screen) clears the ghost they
+  // may leave.
   mutable std::atomic<bool> scrollFrame_{false};
   mutable std::atomic<bool> settleFrame_{false};
   mutable std::atomic<bool> scrollGhost_{false};
@@ -197,10 +197,21 @@ class GfxRenderer {
   bool displayGrayFrame(HalDisplay::RefreshMode refreshMode, bool asyncOk = false) const;
   // Compose rows [y0, y1) of grayImage_ across the full line width.
   void composeGrayImageRows(int y0, int y1) const;
-  // The same frame on a four-tone panel (X4 Pro): each level goes to the
-  // nearest tone, flat: a Direct frame for a new screen, the B/W base plus gray
-  // pass for a small change.
+  // The same frame on a four-tone panel (X4 Pro), in GfxRendererGray4.cpp
+  // with writeGray4Planes and cleanGray4ToWhite: each level goes to the
+  // nearest tone, flat. Most frames take one pass; a new screen, or one past
+  // the ghost limit (ghostDebt_), takes a Direct frame. Without a one-pass
+  // waveform, a small change takes the B/W base plus a gray pass.
   bool displayGray4Frame(HalDisplay::RefreshMode refreshMode) const;
+  // How the frame being built differs from the one the gray planes held.
+  struct Gray4Change {
+    uint32_t changed = 0;    // pixels
+    uint32_t lightened = 0;  // pixels from black or dark gray to white or light gray
+  };
+  // Write the frame's four tones into the gray planes in the absolute encoding
+  // (gray4AbsoluteLsb, gray4AbsoluteMsb), comparing each byte with what the
+  // planes held first when change is given.
+  void writeGray4Planes(Gray4Change* change) const;
   // A 16-level panel, or a four-tone one that takes a gray pass.
   bool grayFrameSupported() const;
   // Record the 8-bit gray copy stored after a thumbnail's 1-bit bitmap, if any.
@@ -208,6 +219,11 @@ class GfxRenderer {
                         int cropPixY) const;
   // Ink of panel pixel (px, py) as drawn so far.
   uint8_t grayUnder(int px, int py) const;
+#if CROSSPOINT_GRAY_UI_4TONE
+  // grayRectPixels(): the panel bounds (x0, y0, x1, y1) of a rect wholly on
+  // screen, and of its part inside the clip (empty when none is).
+  bool grayRectBounds(int x, int y, int width, int height, int bounds[4], int clipped[4]) const;
+#endif
   // Blend ink `target` over logical pixel (x, y) at coverage / 256.
   void grayBlend(int x, int y, int target, int coverage) const;
   void recordGlyphInk(const uint8_t* bitmap, int width, int height, const glyphBitmap::Frame& physical, bool twoBit,
@@ -223,7 +239,8 @@ class GfxRenderer {
 #endif
 #if CROSSPOINT_GRAY_UI_4TONE
   void forgetGray4Frame() const {
-    grayRowHashValid_ = false;
+    gray4FrameValid_ = false;
+    ghostDebt_ = 0;
     scrollFrame_ = false;
     scrollGhost_ = false;
     settleFrame_ = false;
@@ -382,10 +399,10 @@ class GfxRenderer {
   // Always returns logical UI units, independent of the render task's PhysicalScope.
   void tapToLogical(float nx, float ny, int& outX, int& outY) const;
   void displayBuffer(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
-  // Four-tone panels (X4 Pro): the next fast frame is a scroll step. It takes
-  // the no-flash overlay path however many rows moved (Direct still when no
-  // earlier frame is recorded); markSettleFrame() then asks for one clean
-  // Direct frame once scrolling has stopped (scrollSettleDue). No-ops elsewhere.
+  // Four-tone panels (X4 Pro): the next fast frame is a scroll step. It never
+  // flashes (Direct still when no earlier frame is recorded). Where it leaves
+  // enough ghost, markSettleFrame() asks for one Direct frame once scrolling
+  // has stopped (scrollSettleDue). No-ops elsewhere.
 #if CROSSPOINT_GRAY_UI_4TONE
   void markScrollFrame() const { scrollFrame_ = true; }
   bool scrollSettleDue(unsigned long now) const;
@@ -521,6 +538,16 @@ class GfxRenderer {
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15
   // black, paper included) with lut[level]: fades, tone curves.
   void remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const;
+#if CROSSPOINT_GRAY_UI_4TONE
+  // For the X4 Pro's list cover cache (KaftList.cpp).
+  // In a gray frame, the panel pixels in a rect wholly on screen; 0 otherwise.
+  // copyGrayRect() keeps that many levels from a rect also inside the clip,
+  // and pasteGrayRect() puts them back in a rect of the same size, anywhere
+  // on screen, clipped.
+  size_t grayRectPixels(int x, int y, int width, int height) const;
+  bool copyGrayRect(int x, int y, int width, int height, uint8_t* levels) const;
+  bool pasteGrayRect(int x, int y, int width, int height, const uint8_t* levels) const;
+#endif
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the
@@ -703,6 +730,11 @@ class GfxRenderer {
   static bool isGrayFrame() { return false; }
   static bool grayLevelsCurrent() { return false; }
 #endif
+  // Clear the panel to white with the four-tone Direct waveform (X4 Pro). It
+  // lifts the charge one-pass UI frames leave, which the B/W clean does not.
+  // False, with nothing shown, where there is no such waveform. Keeps the
+  // framebuffer.
+  bool cleanGray4ToWhite() const;
 
   // Grayscale functions
   void setRenderMode(RenderMode mode);

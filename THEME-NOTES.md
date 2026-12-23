@@ -6,8 +6,11 @@ its own theme ("Kaft", which started as a copy of Lyra). Not for upstream.
 [README.md](README.md) is the introduction; this file is for whoever works on
 the code.
 
-Built for the 4 Plus or better: features may assume PSRAM, the 16-level gray
-UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
+Built for the Metalio E-Ink 4 Plus; the Xteink X4 Pro is an experimental
+second device (see [X4PRO-NOTES.md](X4PRO-NOTES.md)). Features may assume PSRAM
+and `.ttf` fonts, but use each board's pixel-density scale and gray
+capabilities. The Metalio has 16 gray levels; the X4 Pro has four tones. Only
+`.ttf`/`.otf` fonts are used.
 
 ## What this branch adds
 
@@ -33,10 +36,17 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Fewer refreshes and shorter waits (trials, see
   `docs/proposals/performance-audit.md`): opening a book with text smoothing on
   (`ReaderActivity::create`) and returning to the Library
-  (`ActivityManager::goHome`) use no clean flash; letting go of a light slider
-  does not either (`FrontlightPanelActivity::loop`); the Plus build no longer
-  waits 250 ms for USB serial at start, and the SDK reads touch once the
-  controller has settled instead of blocking 300 ms.
+  (`ActivityManager::goHome`) use no clean flash (on the X4 Pro, opening a
+  book clears to white once instead: `cleanGray4ToWhite`); letting go of a light slider
+  does not either (`FrontlightPanelActivity::loop`); the Plus and X4 Pro builds
+  no longer wait 250 ms for USB serial at start, and the SDK reads touch once the
+  controller has settled instead of blocking 300 ms. On the X4 Pro only, for
+  now, a light slider redraws only when its value changes
+  (`kSliderRedrawOnChange` in `FrontlightPanelActivity.cpp`), the UI fonts keep
+  their glyph caches between screens (`TtfEpdFont::setKeepResident`), even
+  under memory pressure, and book covers in the library list and grid are kept
+  in PSRAM once drawn (`RowCover` in `KaftList.cpp`). None of the three has
+  been tested on the Metalio.
 - UI font size, 75–125% (Settings > Display > UI font size):
   `uiFontScale` in `src/CrossPointSettings.h`, applied in
   `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPointSize`).
@@ -397,7 +407,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   design px tall (310x40, label centred). There is no Cancel row: tap outside
   the sheet, press Back, or swipe down to dismiss. A swipe down scrolls back
   a page when the list is scrolled down, and closes the sheet when it is at
-  the top (`OptionPopup::handleInput`). The 30% veil above the
+  the top (`OptionPopup::handleInput`). The 30% veil (20% on the X4 Pro) above the
   sheet is applied once per show and again only when the host cleared the page
   (`GfxRenderer::clearCount`). Fonts: Allo 18 bold title, 12 gray subtitle, 15
   body, 15 bold pills (Medium is drawn Bold). Delete and Forget options get a
@@ -966,23 +976,22 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   collection has both sets as modes, "16 grays (Metalio)" and "4 grays (X4
   Pro)"; the UI tokens alias it. The "4 grays" mode shows the tokens' X4 Pro
   values. The panel itself rounds any other level (text edges, covers, veils)
-  as 0-2 white, 3-7 light, 8-12 dark, 13-15 black (`displayGray4Frame`), so
+  as 0-2 white, 3-7 light, 8-12 dark, 13-15 black (`gray4Tone`), so
   levels 1 and 2 show as white on the X4 Pro. Night frames in Figma set
   "4 shades" to its warm Dark mode.
 - Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
   (text edges included) goes to the nearest tone, flat (`displayGray4Frame` in
-  `lib/GfxRenderer/GfxRenderer.cpp`). A new screen or a change in more than
-  25% of panel rows (`kDirectChangedRowsPercent`, per-row checksums in
-  `smallGray4Change`) uses the panel's Direct gray waveform: clean, one full
-  flash. A smaller change uses the overlay path (differential B/W base, then
-  a gray pass) with no flash; after a Direct frame the SDK driver continues
-  from its B/W base (`resumeAfterDirectGray`). Scroll steps are marked
-  (`markScrollFrame`) and take the overlay path once a frame is recorded; one
-  Direct frame follows about 1.2 s after the last step (`scrollSettleDue`).
-  Covers are dithered between the four
-  tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
-  anti-aliased path, except while the reader menu sheet is open: then the page
-  is drawn into the sheet's gray frame, so a setting change does not flash.
+  `lib/GfxRenderer/GfxRendererGray4.cpp`, apart from the 16-level code). Most
+  frames take the panel's one-pass waveform with one light gray and no flash; a gray pixel that stays gray is
+  held, not driven again. Once enough black or dark gray pixels have turned
+  light since the last clean (`kGhostDebtPercent`), the next frame is a Direct frame: all four
+  tones, one full flash. Scroll steps never flash; one Direct frame follows
+  about 1.2 s after the last step when needed (`scrollSettleDue`). Opening an
+  EPUB book clears the panel to white first (`cleanGray4ToWhite`). Covers are
+  dithered between the four tones (`recordBitmapGray`); UI never is. Book
+  pages keep CrossPoint's own anti-aliased path, except while the reader menu
+  sheet is open: then the page is drawn into the sheet's gray frame, so a
+  setting change does not flash. `X4PRO-NOTES.md` has the details.
 - Header: the bezel covers the top 9 panel rows, so the X4 Pro's
   `headerOffsetY` is 7 (SDK `BoardConfig.h`).
 - Touch: the pressed state waits 400 ms on the X4 Pro (`MappedInputManager.h`).
@@ -1114,6 +1123,8 @@ CROSSPOINT_SIM_WINDOW_SCALE=0.75 ~/.local/bin/pio run -e simulator_metalio_eink4
 
 - The window shows the 4 Plus screen (684 x 1216). `CROSSPOINT_SIM_WINDOW_SCALE`
   sets its size: 0.75 fits a laptop screen, 1 is full size.
+- There is no X4 Pro simulator target. Check its 480 x 800 layout, four tones,
+  refresh behavior and touch timing on the device.
 - Click to tap. Esc is Back, Return is Confirm, H is the Home key.
 - Books go in `fs_/books/`. `fs_/` is the pretend memory card; delete
   `fs_/.crosspoint/` to reset settings and caches.

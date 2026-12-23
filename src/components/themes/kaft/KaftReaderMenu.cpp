@@ -182,7 +182,7 @@ int kaftReaderPx(const GfxRenderer& r, const int px) { return designToLogical(r,
 
 void kaftReaderVeil(const GfxRenderer& r, const int bottom) {
 #if CROSSPOINT_GRAY_UI
-  if (r.isGrayFrame() && bottom > 0) r.veilGray(0, 0, r.getScreenWidth(), bottom, 300);
+  if (r.isGrayFrame() && bottom > 0) r.veilGray(0, 0, r.getScreenWidth(), bottom, KaftShade::SHEET_VEIL);
 #else
   (void)r;
   (void)bottom;

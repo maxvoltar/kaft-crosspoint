@@ -16,6 +16,9 @@ class ReaderActivity : public Activity {
   std::string bookPath;
   int pagesUntilFullRefresh = 0;
   bool forcedRefreshPending = false;
+  // The first page clears the panel to white with the gray waveform first
+  // (GfxRenderer::cleanGray4ToWhite), then shows without a flash of its own.
+  bool whiteCleanPending = false;
 
   std::unique_ptr<EndOfBookOptions> endOfBookOptions;
   std::atomic<bool> endOfBookOptionsReady{false};

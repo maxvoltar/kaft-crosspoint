@@ -45,16 +45,12 @@ constexpr int SLASH_LEVEL = KaftShade::TERTIARY;  // text/tertiary
 constexpr int TRACK_LEVEL = KaftShade::TRACK;  // fill/track
 constexpr int FILL_LEVEL = KaftShade::STRONG;    // fill/strong
 
-#if CROSSPOINT_GRAY_UI_4TONE
-// The X4 Pro's light tone is too faint for these small icons: dark gray there.
-constexpr MaskArt kWifiOff = {nullptr, nullptr, icon_wifiOff.gray};
-constexpr MaskArt kWifiUnlinked = {nullptr, nullptr, icon_wifi00.gray};
-constexpr MaskArt kBluetoothOff = {nullptr, nullptr, icon_bluetoothOff.gray};
-#else
+// Light gray on every board. Dark gray reads better on the X4 Pro, but its
+// one-pass frames show that as black, and then Bluetooth off looks connected
+// and Wi-Fi without a link looks like full signal.
 constexpr const MaskArt& kWifiOff = icon_wifiOff;
 constexpr const MaskArt& kWifiUnlinked = icon_wifi00;
 constexpr const MaskArt& kBluetoothOff = icon_bluetoothOff;
-#endif
 
 // Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }

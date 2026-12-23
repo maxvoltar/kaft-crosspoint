@@ -15,8 +15,8 @@ wins. In short:
 - Build exactly what the Figma design shows. No extra features or settings.
   Ask the designer when the design is unclear.
 - Sheets turn pages, full-screen lists scroll. Touch targets at least 40
-  design px. Sentence case everywhere. TrueType fonts only. Flat grays, no
-  dither.
+  design px. Sentence case everywhere. TrueType fonts only. UI tones are flat,
+  with no dither.
 - Kaft work targets the `theme` branch, not `develop`.
 - A build is not a finished change: a human tests it on the device.
 - [THEME-NOTES.md](THEME-NOTES.md) maps every Kaft change to its code.

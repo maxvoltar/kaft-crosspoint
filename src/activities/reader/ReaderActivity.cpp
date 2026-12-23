@@ -41,12 +41,19 @@ std::unique_ptr<ReaderActivity> ReaderActivity::create(GfxRenderer& renderer, Ma
     activity = makeUniqueNoThrow<XtcReaderActivity>(renderer, mappedInput, std::move(path), allowFastInitialRefresh);
   } else {
     bool fast = allowFastInitialRefresh;
+    bool whiteClean = false;
 #if CROSSPOINT_GRAY_UI
     // Kaft's anti-aliased pages are gray frames, as the screen before them is:
-    // the first one needs no clean flash.
-    fast = fast || (UITheme::getInstance().isKaft() && SETTINGS.textAntiAliasing);
+    // the first one needs no clean flash. On a four-tone panel (X4 Pro) the
+    // UI's one-pass frames leave ghosts that the B/W clean does not lift, so
+    // the first page starts from a white gray-waveform clean instead.
+    if (UITheme::getInstance().isKaft()) {
+      whiteClean = CROSSPOINT_GRAY_UI_4TONE;
+      fast = fast || SETTINGS.textAntiAliasing || whiteClean;
+    }
 #endif
     activity = makeUniqueNoThrow<EpubReaderActivity>(renderer, mappedInput, std::move(path), fast);
+    if (activity) activity->whiteCleanPending = whiteClean;
   }
 
   if (!activity) {

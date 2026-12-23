@@ -2354,6 +2354,12 @@ void EpubReaderActivity::rememberCurrentContentOffset() {
 void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int orientedMarginTop,
                                         const int orientedMarginRight, const int orientedMarginBottom,
                                         const int orientedMarginLeft, const bool sheetOpen) {
+  if (whiteCleanPending) {
+    whiteCleanPending = false;
+    // Without the white clean, the first page takes the reader's own clean
+    // refresh (pagesUntilFullRefresh).
+    if (!renderer.cleanGray4ToWhite()) pagesUntilFullRefresh = 1;
+  }
   const ReaderUtils::ReaderRefreshScope readerRefresh;
   const auto t0 = millis();
   const int fontId = SETTINGS.getReaderFontId();

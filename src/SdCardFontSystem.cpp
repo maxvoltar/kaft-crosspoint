@@ -1095,6 +1095,10 @@ bool SdCardFontSystem::buildUiTtf(GfxRenderer& renderer) {
     }
     if (!ok) return false;
     font->setGlyphLoadFailureFlag(&uiTtfFailed_);
+#if CROSSPOINT_GRAY_UI_4TONE
+    // PSRAM arenas: keep UI glyphs warm across screens. X4 Pro only for now.
+    font->setKeepResident(true);
+#endif
     if (!font->build(" ") || uiTtfFailed()) return false;
     uiTtf_[i] = std::move(font);
   }
@@ -1135,6 +1139,9 @@ void SdCardFontSystem::buildUiMediumTtf(GfxRenderer& renderer, const size_t inde
       static_cast<uint8_t>(10.0f * face.designPx / 15.0f * BoardConfig::DEFAULT_DEVICE.uiScale + 0.5f);
   if (!font->load(scaledUiPointSize(points), /*twoBit=*/true, kGlyphCacheBytes, kMaxGlyphs)) return;
   font->setGlyphLoadFailureFlag(&uiTtfFailed_);
+#if CROSSPOINT_GRAY_UI_4TONE
+  font->setKeepResident(true);  // as the UI faces (buildUiTtf)
+#endif
   if (!font->build(" ") || uiTtfFailed()) return;
   uiMediumTtf_[index] = std::move(font);
   renderer.removeFont(face.fontId);
