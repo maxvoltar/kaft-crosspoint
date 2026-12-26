@@ -138,10 +138,11 @@ class MappedInputManager {
   bool wasBackGesture() const;
   // A tap on the header back button alone (not the edge swipe).
   bool wasHeaderBackTap() const;
-  // Home-key boards use a short Home-key tap to exit; their bottom-edge swipe
-  // is intentionally unused. Other boards retain the bottom-edge Home gesture.
-  // The reader menu remains on its existing top-edge gesture and middle tap.
+  // A swipe up from the bottom edge, on every touch board, or a Home-key press
+  // set to Home on boards that have the key.
   bool wasHomeGesture() const;
+  // The swipe alone, for screens where it does more than the Home key.
+  bool wasHomeSwipe() const;
   // Configured one-frame action, independent of the gesture that triggered it.
   HomeButtonAction homeButtonAction() const { return homeAction; }
   void resetHomeButtonInput() const {

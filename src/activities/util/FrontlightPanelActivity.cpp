@@ -299,6 +299,8 @@ void FrontlightPanelActivity::openAutoWarmthSettings() {
 }
 
 bool FrontlightPanelActivity::handleHomeGesture() {
+  // The Home key only closes the panel; the swipe goes home from any screen under it.
+  if (mappedInput.wasHomeSwipe() && !activityManager.resetHomeBelow()) return false;
   close();
   return true;
 }

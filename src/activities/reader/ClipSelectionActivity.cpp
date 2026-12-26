@@ -452,6 +452,8 @@ void ClipSelectionActivity::cancel() {
 }
 
 bool ClipSelectionActivity::handleHomeGesture() {
+  // The swipe goes home, unless the finger was dragging the selection.
+  if (mappedInput.wasHomeSwipe()) return touchDragSelecting;
   cancel();
   return true;
 }

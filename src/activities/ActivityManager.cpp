@@ -152,12 +152,14 @@ void ActivityManager::loop() {
 
   // Radio shutdown can defer a screen change after the outgoing activity has released its resources.
   if (currentActivity && pendingAction == PendingAction::None) {
-    if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {
+    if (mappedInput.wasHomeGesture()) {
       if (currentActivity->handleHomeGesture()) {
         return;
       }
-      goHome();
-      return;
+      if (!currentActivity->isHomeActivity()) {
+        goHome();
+        return;
+      }
     }
 
     // Tap-first control-center entry: a tap on the status-bar band of the
@@ -481,6 +483,12 @@ void ActivityManager::popActivity() {
 }
 
 bool ActivityManager::preventAutoSleep() const { return currentActivity && currentActivity->preventAutoSleep(); }
+
+bool ActivityManager::resetHomeBelow() {
+  if (stackActivities.empty() || !stackActivities.back()->isHomeActivity()) return false;
+  stackActivities.back()->handleHomeGesture();
+  return true;
+}
 
 bool ActivityManager::requiresExclusiveStorageLoop() const {
   return currentActivity && currentActivity->requiresExclusiveStorageLoop();

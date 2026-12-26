@@ -39,6 +39,7 @@ class LibraryListActivity final : public UiTabListActivity {
   NavTabBar::Tab navTab() const override { return NavTabBar::Tab::Library; }
   // Kaft: this screen is the home screen, so the home gesture leaves it alone.
   bool isHomeActivity() const override;
+  bool handleHomeGesture() override;
   void setCleanInitialRefresh(bool clean) { cleanNextRefresh = clean; }
   void onExit() override;
   void loop() override;

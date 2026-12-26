@@ -377,6 +377,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and white, and on the 4 Plus the owner saw light grays go missing, ghosted text and
   patches of deeper black after it. The windowed gray refresh still uses DU; nothing
   in Kaft calls it.
+- Edge swipes (owner, 26 Dec: "on all devices, swiping down from the top should always bring up the
+  control panel, swiping up from the bottom return home"): `ActivityManager::loop` checks both before the
+  screen sees the swipe, so they win over scrolling and over a sheet's pages. A swipe counts when it starts in
+  the outer 14% of the height (`EDGE_SWIPE_TOP_BOTTOM_FRAC` in the SDK). The home swipe
+  (`MappedInputManager::wasHomeSwipe`) also works on boards with a Home key, next to the key. In the Library
+  it closes an open sheet or series; on a shelf it scrolls. Dragging a text selection is not a
+  swipe home. USB drive mode has neither: the computer owns the card.
 - Control panel (Figma "Frontlight panel"): a theme hook
   (`BaseTheme::hasControlCenter`, `layoutControlCenter`, `drawControlCenter`),
   so only Kaft draws it (`kaft/KaftControlCenter.cpp`); other themes keep the

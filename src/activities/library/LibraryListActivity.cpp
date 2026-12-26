@@ -1834,6 +1834,17 @@ bool LibraryListActivity::kaftShelves() const { return GUI.hasLibraryHeader(); }
 
 bool LibraryListActivity::isHomeActivity() const { return kaftShelves(); }
 
+// The swipe closes an open sheet or series. On the shelf itself it scrolls like any other swipe.
+bool LibraryListActivity::handleHomeGesture() {
+  if (!kaftShelves() || !mappedInput.wasHomeSwipe()) return false;
+  if (!optionPopup.isActive() && openSeries == 0) return false;
+  RenderLock lock(*this);
+  optionPopup.dismiss();
+  if (openSeries != 0) closeSeries();
+  requestUpdate();
+  return true;
+}
+
 bool LibraryListActivity::readingTab() const { return kaftShelves() && activeTabIndex == READING_TAB; }
 
 bool LibraryListActivity::filterActive() const {
