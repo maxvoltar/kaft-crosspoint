@@ -686,7 +686,10 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           // The restart below would cut off the time request the join just sent, so wait for the time here.
           const bool joined = WiFi.status() == WL_CONNECTED;
           if (joined && halClock.isAvailable()) {
-            bool clockSet = trustedtime::takeSynced() && halClock.setUtc(time(nullptr));
+            bool clockSet = false;
+#ifndef SIMULATOR  // its HalClock has no setUtc
+            clockSet = trustedtime::takeSynced() && halClock.setUtc(time(nullptr));
+#endif
             if (!clockSet) {
               {
                 RenderLock lock;
