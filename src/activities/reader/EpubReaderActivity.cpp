@@ -277,6 +277,7 @@ EpubReaderActivity::~EpubReaderActivity() {
   settleOverlayRefresh();
   discardOverlayPage();  // free the overlay's page snapshot if one is held
   dropBuildPageSnapshot();
+  dropOpeningScreen();
   statusline::clearReaderSlot();  // the next screen's status line goes back to the header
   clearBuildMessage();
   // A radio still stopped for this book's build may start again in the next one.
@@ -310,6 +311,10 @@ bool EpubReaderActivity::loadBook() {
   const bool uncached = !Storage.exists((loadedEpub->getCachePath() + "/book.bin").c_str());
   if (uncached) {
     disableFastInitialRefresh();
+    RenderLock lock;
+    // The load lends the framebuffer; "Preparing this chapter" may follow over the same screen.
+    statusline::keepScreen(renderer);
+    openingScreenKept = true;
     statusline::show(renderer, tr(STR_STATUS_OPENING_BOOK), statusline::Tone::Working, statusline::Where::Reader);
   }
 
@@ -497,6 +502,11 @@ void EpubReaderActivity::dropBuildPageSnapshot() {
   buildPageSnapshot = nullptr;
 }
 
+void EpubReaderActivity::dropOpeningScreen() {
+  if (!openingScreenKept) return;
+  openingScreenKept = false;
+  statusline::dropScreen();
+}
 
 // The status line's place on a book page: the top margin above the first text line when a UI
 // font fits there, else the status bar's title lane, else the bottom edge of the glass.
@@ -1578,6 +1588,7 @@ bool EpubReaderActivity::launchKOReaderSync(const bool fromMenu) {
     // The sync lends the framebuffer away; its status lines need this screen back (StatusLine.h).
     RenderLock lock;
     statusline::keepScreen(renderer);
+    openingScreenKept = false;  // the copy is the sync's now
   }
 
   // Without a KOReader server the sync activity only brings the device online
@@ -1903,6 +1914,8 @@ void EpubReaderActivity::renderBook() {
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     clearBuildMessage();
     dropBuildPageSnapshot();
+    dropOpeningScreen();
+    statusline::bookPageDrawn();  // no header row on this screen either
     if (UITheme::getInstance().isKaft()) {
       // Figma 484:32202: no header; "Failed to index" with "Invalid book" under it (a custom message is the title).
       drawMessageScreen(renderer, MessageIcon::Error, message ? message : tr(STR_FAILED_TO_INDEX),
@@ -2164,6 +2177,7 @@ void EpubReaderActivity::renderBook() {
     }
   }
   clearBuildMessage();  // the page it waited for replaces it in this frame
+  dropOpeningScreen();
 
   if (!section->isBuilding() && section->pageCount > 0 &&
       section->currentPage >= static_cast<int>(section->pageCount)) {
@@ -2272,6 +2286,7 @@ void EpubReaderActivity::renderBook() {
 }
 
 void EpubReaderActivity::onEndOfBookRendered() {
+  dropOpeningScreen();
   automaticPageTurnActive = false;
   // Home reads this position as a finished book (100%).
   if (epub && !lastSavedAtEnd && !saveProgress(currentSpineIndex, 0, 0)) {
@@ -2880,6 +2895,7 @@ bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
 }
 
 void EpubReaderActivity::renderStatusBar() const {
+  statusline::bookPageDrawn();  // every page draw ends here; a menu header drawn over it says so itself
   const int currentPage = section ? section->currentPage + 1 : 1;
   const float pageCount = section ? section->estimatedTotalPages() : 1;
   const float sectionChapterProg = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) : 0;
@@ -3631,6 +3647,7 @@ void EpubReaderActivity::closeOverlayToPage() {
       // the differential to keep diffing against the last pushed frame.
       renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
       overlayPageStored = false;
+      statusline::bookPageDrawn();
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       return;
     }
@@ -4463,6 +4480,7 @@ void EpubReaderActivity::renderOverlay() {
   buildMenuSheet(sheet, bookPercentFor(chapterPosition()));
   // A sheet that got shorter (Spacing page flip) must not leave the cursor past its last item.
   if (sheet.cursor >= sheet.count) sheet.cursor = sheet.count - 1;
+  if (sheet.overPage) statusline::bookPageDrawn();  // the restored page has no menu header any more
   toolbarUi->render();
 }
 
@@ -4514,6 +4532,7 @@ void EpubReaderActivity::runMenuLeaf(EpubReaderMenuActivity::MenuAction action) 
     settleOverlayRefresh();
     renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
     overlayPageStored = false;
+    statusline::bookPageDrawn();
   } else {
     discardOverlayPage();
   }

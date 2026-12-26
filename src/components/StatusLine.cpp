@@ -22,6 +22,8 @@ Tone currentTone = Tone::Working;
 uint32_t until = 0;  // millis() when a held note ends; 0 = held until clear()
 Slot currentReaderSlot;
 Rect titleLane;
+bool headerOnScreen = false;
+GfxRenderer::Orientation headerOrientation = GfxRenderer::Orientation::Portrait;
 uint8_t* keptScreen = nullptr;
 uint32_t keptLoans = 0;  // frameBufferLoanCount() when the copy last matched the framebuffer
 
@@ -79,6 +81,12 @@ void dropScreen() {
   keptScreen = nullptr;
 }
 
+void headerRowDrawn(const GfxRenderer& renderer) {
+  headerOnScreen = true;
+  headerOrientation = renderer.getOrientation();
+}
+void bookPageDrawn() { headerOnScreen = false; }
+
 void setReaderSlot(const Slot& slot) { currentReaderSlot = slot; }
 void clearReaderSlot() { currentReaderSlot = Slot(); }  // Slot{} fails on Apple clang
 const Slot& readerSlot() { return currentReaderSlot; }
@@ -113,7 +121,7 @@ void show(GfxRenderer& renderer, const char* text, const Tone tone, const Where 
   }
 
   Slot slot;
-  if (where == Where::Reader && currentReaderSlot.fontId != 0) {
+  if (where == Where::Reader && !headerOnScreen && currentReaderSlot.fontId != 0) {
     slot = currentReaderSlot;
   } else {
     slot.rect = GUI.statusLineSlot(renderer);
@@ -129,8 +137,12 @@ void show(GfxRenderer& renderer, const char* text, const Tone tone, const Where 
   // them; otherwise this frame goes out in black and white, as the pill did.
   const bool ownGrayFrame = !renderer.isGrayFrame() && renderer.grayLevelsCurrent() && renderer.beginGrayFrame();
 #endif
+  // A book opening in landscape has already turned the renderer; the header row it covers has not turned.
+  const GfxRenderer::Orientation orientation = renderer.getOrientation();
+  if (headerOnScreen) renderer.setOrientation(headerOrientation);
   renderer.fillRect(slot.rect.x, slot.rect.y, slot.rect.width, slot.rect.height, false);
   drawText(renderer, slot.rect, slot.fontId, text, tone);
+  renderer.setOrientation(orientation);
   markDrawn();
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 #if CROSSPOINT_GRAY_UI

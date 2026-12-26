@@ -933,6 +933,11 @@ patterns B and E).
   `KaftTheme::drawStatusBar`), or, with no status bar text row, a strip at the
   bottom edge. Notes in the reader are drawn into the page's own frame and
   leave with the next page turn, never with a refresh of their own.
+- `show()` in the reader goes by what is on the screen: while that still has a
+  header status row (the Library a book opens from, the reader menu or its
+  chapter list), the message takes the clock's place there, in that screen's
+  orientation (`headerRowDrawn`, `bookPageDrawn`). A first open (no cache yet) also keeps a
+  copy of the screen under it, because loading the book lends the framebuffer.
 - Chapter builds: "Preparing this chapter" at once when the build is known to
   be long, else after 1 s. The build lends the framebuffer and gets it back
   white, so the page is copied to PSRAM first (`takeBuildPageSnapshot`, 104 KB,

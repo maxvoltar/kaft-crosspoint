@@ -227,6 +227,8 @@ class EpubReaderActivity final : public ReaderActivity {
   // The page drawn before a chapter build (PSRAM), so a message shown during the build can be
   // painted over it: the build lends the framebuffer and returns it white.
   uint8_t* buildPageSnapshot = nullptr;
+  bool openingScreenKept = false;  // statusline::keepScreen holds the screen this book opened from
+  void dropOpeningScreen();
   void takeBuildPageSnapshot();
   void dropBuildPageSnapshot();
   static constexpr size_t RENDER_MIN_FREE_HEAP = 24 * 1024;

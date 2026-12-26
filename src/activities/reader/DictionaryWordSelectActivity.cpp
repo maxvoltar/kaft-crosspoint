@@ -154,6 +154,7 @@ void DictionaryWordSelectActivity::render(RenderLock&&) {
   if (page) page->render(renderer, fontId, marginLeft, marginTop);
   scope.endScanAndPrewarm();
   if (page) page->render(renderer, fontId, marginLeft, marginTop);
+  statusline::bookPageDrawn();
 
   if (popup != Popup::None) {
     const bool busy = popup == Popup::Busy;

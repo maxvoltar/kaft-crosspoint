@@ -433,6 +433,7 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
 
   // A status line message (components/StatusLine.h) takes the clock's place while it lasts.
   lastStatusLineSlot = headerStatusLineSlot(renderer, x0, x1, rowY);
+  statusline::headerRowDrawn(renderer);
   if (const char* message = statusline::text()) {
     statusline::drawText(renderer, lastStatusLineSlot, FONT, message, statusline::tone());
     statusline::markDrawn();

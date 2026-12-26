@@ -65,6 +65,7 @@ the status line (`src/components/StatusLine.h`), described in
 - Show nothing for waits under 1 second, unless the work is known to be long.
 - One fixed spot: the centre of the header status row on main UI screens (in
   place of the clock), the top margin above the first text line in the reader.
+  While a book opens over a screen with a status row, the clock's place.
   Never a box over the content.
 - Counts when the length is known ("Making covers · 3 of 10").
 - Instant actions confirm on the thing itself (the bookmark corner, the row),
