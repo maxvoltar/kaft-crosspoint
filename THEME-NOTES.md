@@ -1076,7 +1076,8 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
 - Sleep clock (`src/util/SleepClock.cpp`, the Plus and the X4 Pro): the Clock sleep
   screen, hours above minutes, the same design as Kaft for KOReader's
   `ui/kaft/clockdigits.lua` (outlines, rounded corners and the 32/556 margin
-  are a straight port). On the X4 Pro the digits' edge pixels take the panel's two grays by how much of
+  are a straight port), with strokes 10% thicker (`STROKE`, owner's pick, 26 Dec).
+  On the X4 Pro the digits' edge pixels take the panel's two grays by how much of
   them the digit covers (`DigitRows`), so each update is a black-and-white
   refresh, then a short gray pass. KOReader's Book cover in the digits is left
   out on the X4 Pro (owner's call, 21 Dec). The device sleeps

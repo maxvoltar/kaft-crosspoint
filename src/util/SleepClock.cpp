@@ -68,9 +68,10 @@ State state;
 #endif
 
 // --- The digits --------------------------------------------------------------------------------
-// The same shapes as Kaft for KOReader's clockdigits.lua: strokes one unit thick on a grid three
-// units wide. In the design a digit is seven units tall; any other height stretches the line a
-// stroke follows, while its thickness and its round corners stay the same.
+// The same shapes as Kaft for KOReader's clockdigits.lua, on a grid three units wide, with
+// strokes STROKE units thick (KOReader: 1). In the design a digit is seven units tall; any other
+// height stretches the line a stroke follows, while its thickness and its round corners stay the
+// same.
 
 struct Corner {
   float x, y, r;  // r: corner radius in units
@@ -82,6 +83,8 @@ struct Pt {
 
 constexpr float S = 0.25f, L = 1.0f;  // corner radii: small and large
 constexpr float kPi = 3.14159265f;
+constexpr float STROKE = 1.1f;
+constexpr float IN_L = STROKE, IN_R = 3 - STROKE;  // the inner edges of the left and right strokes
 
 // The waist of 3 and 8 as three curves: how deep, how far along
 constexpr float WAIST[3][8] = {
@@ -108,9 +111,9 @@ void waist(Outline& points, float x, float side, float from, float to) {
 // Outlines of a digit h units tall.
 std::vector<Outline> outlines(int digit, float h) {
   // Where a point on the stroke's line ends up
-  const auto line = [h](float y) { return 0.5f + (y - 0.5f) * (h - 1) / 6; };
-  const float top = 1, bottom = h - 1;
-  const float up = line(3.5f) - 0.5f, down = line(3.5f) + 0.5f;  // the bar in the middle
+  const auto line = [h](float y) { return STROKE / 2 + (y - 0.5f) * (h - STROKE) / 6; };
+  const float top = STROKE, bottom = h - STROKE;
+  const float up = line(3.5f) - STROKE / 2, down = line(3.5f) + STROKE / 2;  // the bar in the middle
   const float high = line(2), low = line(5);                     // where hooks end
   // A slanted stroke from (x1, y1) to (x2, y2): the height of its right (+) and left (-) edge at x
   struct Slant {
@@ -120,100 +123,101 @@ std::vector<Outline> outlines(int digit, float h) {
   };
   const auto slant = [](float x1, float y1, float x2, float y2) {
     const float slope = (y2 - y1) / (x2 - x1);
-    return Slant{x1, y1, slope, 0.5f * std::sqrt(1 + slope * slope)};
+    return Slant{x1, y1, slope, STROKE / 2 * std::sqrt(1 + slope * slope)};
   };
 
   switch (digit) {
     case 0:
-      return {{{0, 0, L}, {3, 0, L}, {3, h, L}, {0, h, L}}, {{1, top, S}, {2, top, S}, {2, bottom, S}, {1, bottom, S}}};
+      return {{{0, 0, L}, {3, 0, L}, {3, h, L}, {0, h, L}},
+              {{IN_L, top, S}, {IN_R, top, S}, {IN_R, bottom, S}, {IN_L, bottom, S}}};
     case 1:
       return {{{0, 0, S},
-               {2, 0, 0.5f},
-               {2, bottom, S},
+               {1.5f + STROKE / 2, 0, 0.5f},
+               {1.5f + STROKE / 2, bottom, S},
                {3, bottom, S},
                {3, h, S},
                {0, h, S},
                {0, bottom, S},
-               {1, bottom, S},
-               {1, top, S},
+               {1.5f - STROKE / 2, bottom, S},
+               {1.5f - STROKE / 2, top, S},
                {0, top, S}}};
     case 2: {
-      const Slant s = slant(2.5f, line(3), 0.5f, line(4.5f));
+      const Slant s = slant(3 - STROKE / 2, line(3), STROKE / 2, line(4.5f));
       return {{{0, 0, L},
                {3, 0, L},
                {3, s.outer(3), L},
-               {1, s.outer(1), S},
-               {1, bottom, S},
+               {IN_L, s.outer(IN_L), S},
+               {IN_L, bottom, S},
                {3, bottom, S},
                {3, h, S},
                {0, h, 0.5f},
                {0, s.inner(0), L},
-               {2, s.inner(2), S},
-               {2, top, S},
-               {1, top, S},
-               {1, high, S},
+               {IN_R, s.inner(IN_R), S},
+               {IN_R, top, S},
+               {IN_L, top, S},
+               {IN_L, high, S},
                {0, high, S}}};
     }
     case 3: {
       Outline points = {{0, 0, L}, {3, 0, L}};
       waist(points, 3, 1, up, down);
-      for (const Corner& p :
-           {Corner{3, h, L}, Corner{0, h, L}, Corner{0, low, S}, Corner{1, low, S}, Corner{1, bottom, S},
-            Corner{2, bottom, S}, Corner{2, down, S}, Corner{1, down, S}, Corner{1, up, S}, Corner{2, up, S},
-            Corner{2, top, S}, Corner{1, top, S}, Corner{1, high, S}, Corner{0, high, S}}) {
+      for (const Corner& p : {Corner{3, h, L}, Corner{0, h, L}, Corner{0, low, S}, Corner{IN_L, low, S},
+                              Corner{IN_L, bottom, S}, Corner{IN_R, bottom, S}, Corner{IN_R, down, S},
+                              Corner{IN_L, down, S}, Corner{IN_L, up, S}, Corner{IN_R, up, S}, Corner{IN_R, top, S},
+                              Corner{IN_L, top, S}, Corner{IN_L, high, S}, Corner{0, high, S}}) {
         points.push_back(p);
       }
       return {points};
     }
     case 4:
       return {{{0, 0, S},
-               {1, 0, S},
-               {1, up, S},
-               {2, up, S},
-               {2, 0, S},
+               {IN_L, 0, S},
+               {IN_L, up, S},
+               {IN_R, up, S},
+               {IN_R, 0, S},
                {3, 0, S},
                {3, h, S},
-               {2, h, S},
-               {2, down, S},
+               {IN_R, h, S},
+               {IN_R, down, S},
                {0, down, 0.5f}}};
     case 5:
       return {{{0, 0, 0.5f},
                {3, 0, S},
                {3, top, S},
-               {1, top, S},
-               {1, up, S},
+               {IN_L, top, S},
+               {IN_L, up, S},
                {3, up, L},
                {3, h, L},
                {0, h, L},
                {0, low, S},
-               {1, low, S},
-               {1, bottom, S},
-               {2, bottom, S},
-               {2, down, S},
+               {IN_L, low, S},
+               {IN_L, bottom, S},
+               {IN_R, bottom, S},
+               {IN_R, down, S},
                {0, down, 0.5f}}};
     case 6:
       return {{{0, 0, L},
                {3, 0, L},
                {3, high, S},
-               {2, high, S},
-               {2, top, S},
-               {1, top, S},
-               {1, up, S},
+               {IN_R, high, S},
+               {IN_R, top, S},
+               {IN_L, top, S},
+               {IN_L, up, S},
                {3, up, L},
                {3, h, L},
                {0, h, L}},
-              {{1, down, S}, {2, down, S}, {2, bottom, S}, {1, bottom, S}}};
+              {{IN_L, down, S}, {IN_R, down, S}, {IN_R, bottom, S}, {IN_L, bottom, S}}};
     case 7: {
-      const Slant s = slant(2.5f, line(2), 1, line(5.5f));
+      const Slant s = slant(3 - STROKE / 2, line(2), 1, line(5.5f));
       return {{{0, 0, S},
                {3, 0, 0.5f},
                {3, s.outer(3), L},
-               {1.5f, s.outer(1.5f), S},
-               {1.5f, h, S},
-               {0.5f, h, S},
-               {0.5f, s.inner(0.5f), L},
-               {2, s.inner(2), S},
-               {2, top, S},
+               {1 + STROKE / 2, s.outer(1 + STROKE / 2), S},
+               {1 + STROKE / 2, h, S},
+               {1 - STROKE / 2, h, S},
+               {1 - STROKE / 2, s.inner(1 - STROKE / 2), L},
+               {IN_R, s.inner(IN_R), S},
+               {IN_R, top, S},
                {0, top, S}}};
     }
     case 8: {
@@ -223,8 +227,8 @@ std::vector<Outline> outlines(int digit, float h) {
       points.push_back({0, h, L});
       waist(points, 0, -1, down, up);
       return {points,
-              {{1, top, S}, {2, top, S}, {2, up, S}, {1, up, S}},
-              {{1, down, S}, {2, down, S}, {2, bottom, S}, {1, bottom, S}}};
+              {{IN_L, top, S}, {IN_R, top, S}, {IN_R, up, S}, {IN_L, up, S}},
+              {{IN_L, down, S}, {IN_R, down, S}, {IN_R, bottom, S}, {IN_L, bottom, S}}};
     }
     default:
       return {{{0, 0, L},
@@ -232,12 +236,12 @@ std::vector<Outline> outlines(int digit, float h) {
                {3, h, L},
                {0, h, L},
                {0, low, S},
-               {1, low, S},
-               {1, bottom, S},
-               {2, bottom, S},
-               {2, down, S},
+               {IN_L, low, S},
+               {IN_L, bottom, S},
+               {IN_R, bottom, S},
+               {IN_R, down, S},
                {0, down, L}},
-              {{1, top, S}, {2, top, S}, {2, up, S}, {1, up, S}}};
+              {{IN_L, top, S}, {IN_R, top, S}, {IN_R, up, S}, {IN_L, up, S}}};
   }
 }
 
