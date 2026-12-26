@@ -72,6 +72,7 @@
 #include "util/PluginEvents.h"
 #include "util/ScreenInsets.h"
 #include "util/ScreenshotUtil.h"
+#include "util/SleepClock.h"
 #include "util/SlideSwitch.h"
 #include "util/TaskWatchdog.h"
 #include "util/Timezones.h"
@@ -674,6 +675,7 @@ void enterDeepSleep(bool fromTimeout = false) {
   display.deepSleep();
   Storage.prepareForDeepSleep();
   LOG_DBG("MAIN", "Entering deep sleep");
+  sleepclock::armWake();
 
   powerManager.startDeepSleep(gpio, wakeOnHeldButton);
 }
@@ -748,6 +750,8 @@ void setupDisplayAndFonts(bool seamless = false) {
 
 void setup() {
   BoardConfig::holdPowerRails();
+  // The sleep clock's minute wake redraws the time and sleeps again before the rest of setup.
+  sleepclock::wakeIfDue();
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
   // A deep-sleep wake is the power-off fallback (the Plus's only deep sleep),
   // woken by the expander's INT, which any key or the accelerometer can pull.
@@ -908,6 +912,7 @@ void setup() {
           !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected())) {
         LOG_DBG("MAIN", "Power-button wake not held for %lu ms, sleeping", WAKE_HOLD_MS);
         Storage.prepareForDeepSleep();
+        sleepclock::armWake();
         powerManager.startDeepSleep(gpio);
       }
       break;
@@ -937,6 +942,9 @@ void setup() {
     default:
       break;
   }
+
+  // Accepted: whatever the sleep screen showed, the sleep clock stops here.
+  sleepclock::stop();
 
   // Restore the light only after accepting the wake, so rejected wakes stay dark.
   // Brightness and warmth are always restored. A normal wake starts with the

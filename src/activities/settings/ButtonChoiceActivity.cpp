@@ -64,6 +64,7 @@ void ButtonChoiceActivity::buildScreen(UiScreen& screen) {
   for (int i = 0; i < total; ++i) {
     items_[i].label = labels[i].c_str();
     if (i < static_cast<int>(values.size())) items_[i].value = values[i].c_str();
+    if (i < static_cast<int>(subtitles.size()) && !subtitles[i].empty()) items_[i].subtitle = subtitles[i].c_str();
     items_[i].actionValue = static_cast<int16_t>(i);
     items_[i].enabled = !unavailable(i);
     if (i == unavailableFrom) items_[i].sectionHeading = I18N.get(unavailableHeading);

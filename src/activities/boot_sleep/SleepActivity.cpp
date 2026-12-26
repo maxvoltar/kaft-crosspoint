@@ -31,6 +31,7 @@
 #include "activities/boot_sleep/StatusScreen.h"
 #include "images/ScreenArt.h"
 #include "images/MoonIcon.h"
+#include "util/SleepClock.h"
 
 namespace {
 // Metalio: B/W sleep images use the full 0xF7 waveform instead of HALF (two
@@ -709,6 +710,7 @@ void SleepActivity::onEnter() {
   Activity::onEnter();
   // A choice Kaft doesn't offer can still arrive from the web settings page.
   if (UITheme::getInstance().isKaft()) SETTINGS.useKaftSleepScreens();
+  sleepclock::stop();  // drawn again below if Clock is chosen
 
   const bool renderQuickResume =
       SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME ||
@@ -776,6 +778,8 @@ void SleepActivity::onEnter() {
       } else {
         return renderCustomSleepScreen();
       }
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::CLOCK):
+      return renderClockSleepScreen();
     default:
       return renderDefaultSleepScreen();
   }
@@ -1169,6 +1173,11 @@ void SleepActivity::renderCoverSleepScreen() const {
   }
 
   return (this->*renderNoCoverSleepScreen)();
+}
+
+// Kaft's sleep clock. The device wakes every minute to redraw it (util/SleepClock.h).
+void SleepActivity::renderClockSleepScreen() const {
+  if (!sleepclock::drawForSleep(renderer)) renderDefaultSleepScreen();
 }
 
 void SleepActivity::renderLastScreenSleepScreen() const {

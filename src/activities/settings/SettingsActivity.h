@@ -234,9 +234,9 @@ class SettingsActivity final : public UiListActivity {
   void rebuildSettings();
   void rebuildRowItems();
   void activateSetting(int index);
-  // `defaultIndex` marks that row with "Default" (-1 = none).
+  // `defaultIndex` marks that row with "Default" (-1 = none). `subtitles`: a smaller line under a row.
   void openChoice(StrId title, std::vector<StrId> labels, int current, std::function<void(int)> apply,
-                  int defaultIndex = -1);
+                  int defaultIndex = -1, std::vector<std::string> subtitles = {});
   void openGroup(SettingsGroup target);
   void applyUiFont(int choice);
   void applyUiFontScale(int choice);

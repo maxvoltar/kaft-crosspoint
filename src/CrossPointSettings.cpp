@@ -20,6 +20,7 @@
 #include "fontIds.h"
 #include "util/ParagraphIndentMigration.h"
 #include "util/PluginLocations.h"
+#include "util/SleepClock.h"
 
 namespace {
 
@@ -434,6 +435,9 @@ void CrossPointSettings::useKaftSleepScreens() {
   switch (sleepScreen) {
     case CUSTOM:
     case QUICK_RESUME:
+      break;
+    case CLOCK:
+      if (!sleepclock::supported()) sleepScreen = COVER;
       break;
     case TRANSPARENT_CUSTOM:
       sleepScreen = CUSTOM;

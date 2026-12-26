@@ -33,6 +33,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     QUICK_RESUME = 6,
     TRANSPARENT_CUSTOM = 7,
     COVER_TRANSPARENT = 8,
+    CLOCK = 9,  // Kaft: hours above minutes, redrawn every minute where the device can wake (SleepClock.h)
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };
@@ -269,6 +270,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sleepScreenCoverMode = FIT;
   // Sleep screen cover filter
   uint8_t sleepScreenCoverFilter = NO_FILTER;
+  // Kaft sleep clock: white digits on black.
+  uint8_t sleepClockDark = 0;
   // Status bar settings
   // Page numbers in the status bar: 0 hidden, 1 chapter, PAGE_NUMBERS_BOOK book.
   static constexpr uint8_t PAGE_NUMBERS_BOOK = 2;
@@ -522,8 +525,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // offering a size nothing renders at. Both fields are persisted in one write.
   void clearSdFontFamily();
 
-  // Kaft offers three sleep screens: book cover, your own picture, or the page as it is. Other
-  // saved choices move to the nearest of these, and the cover filter is off.
+  // Kaft offers three sleep screens: book cover, your own picture, or the page as it is, and a
+  // clock where the device can wake (SleepClock.h). Other saved choices move to the nearest of
+  // these, and the cover filter is off.
   void useKaftSleepScreens();
 
   // Resolved status-bar composition. Consumers read the spec; only settings

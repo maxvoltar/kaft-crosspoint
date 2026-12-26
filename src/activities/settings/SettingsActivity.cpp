@@ -50,6 +50,7 @@
 #include "util/BookCacheUtils.h"
 #include "util/PluginEvents.h"
 #include "util/ScreenInsets.h"
+#include "util/SleepClock.h"
 
 namespace {
 // Shown for "no UI font chosen" while the bundled Allo font is in use.
@@ -119,18 +120,25 @@ bool isAutoWarmthLevel(const SettingInfo& s) {
   return s.valuePtr == &CrossPointSettings::autoWarmthDayLevel || s.valuePtr == &CrossPointSettings::autoWarmthPeakLevel;
 }
 
-// Kaft's sleep screen labels, indexed by SLEEP_SCREEN_MODE. Only Book cover, Your own picture
-// and Leave the page are offered (kaftSleepScreenChoices); the others never stay saved on Kaft.
+// Kaft's sleep screen labels, indexed by SLEEP_SCREEN_MODE. Only Book cover, Clock, Your own
+// picture and Leave the page are offered (kaftSleepScreenChoices); the others never stay saved on Kaft.
 std::vector<StrId> kaftSleepScreenLabels() {
   std::vector<StrId> labels(CrossPointSettings::SLEEP_SCREEN_MODE_COUNT, StrId::STR_SLEEP_BOOK_COVER);
+  labels[CrossPointSettings::CLOCK] = StrId::STR_SLEEP_CLOCK;
   labels[CrossPointSettings::CUSTOM] = StrId::STR_SLEEP_OWN_PICTURE;
   labels[CrossPointSettings::TRANSPARENT_CUSTOM] = StrId::STR_SLEEP_OWN_PICTURE;
   labels[CrossPointSettings::QUICK_RESUME] = StrId::STR_SLEEP_LEAVE_PAGE;
   return labels;
 }
 
-constexpr uint8_t kaftSleepScreenChoices[] = {CrossPointSettings::COVER, CrossPointSettings::CUSTOM,
-                                              CrossPointSettings::QUICK_RESUME};
+// The clock only where the device wakes itself to redraw it (util/SleepClock.h).
+std::vector<uint8_t> kaftSleepScreenChoices() {
+  std::vector<uint8_t> choices = {CrossPointSettings::COVER};
+  if (sleepclock::supported()) choices.push_back(CrossPointSettings::CLOCK);
+  choices.push_back(CrossPointSettings::CUSTOM);
+  choices.push_back(CrossPointSettings::QUICK_RESUME);
+  return choices;
+}
 
 bool isCoverSleepScreen() {
   return SETTINGS.sleepScreen == CrossPointSettings::COVER || SETTINGS.sleepScreen == CrossPointSettings::COVER_CUSTOM ||
@@ -305,7 +313,10 @@ void SettingsActivity::rebuildSettings() {
               settings.back().staticEnumValues = {};
               settings.back().enumValues = kaftSleepScreenLabels();
             }
-            if (SETTINGS.sleepScreen != CrossPointSettings::QUICK_RESUME) {
+            if (SETTINGS.sleepScreen == CrossPointSettings::CLOCK) {
+              // Light or dark, as in Kaft for KOReader (which also offers the cover inside the digits).
+              takeAny(&CrossPointSettings::sleepClockDark);
+            } else if (SETTINGS.sleepScreen != CrossPointSettings::QUICK_RESUME) {
               take(&CrossPointSettings::sleepScreenCoverMode, StrId::STR_PICTURE_SIZE);
               if (!settings.empty() && settings.back().valuePtr == &CrossPointSettings::sleepScreenCoverMode) {
                 settings.back().enumValues = {StrId::STR_PICTURE_SHOW_ALL, StrId::STR_PICTURE_FILL};
@@ -492,7 +503,8 @@ bool SettingsActivity::handleCustomInput() {
 
 // A full-screen radio list; `apply` runs when a choice is made, then the rows rebuild.
 void SettingsActivity::openChoice(const StrId title, std::vector<StrId> labels, const int current,
-                                  std::function<void(int)> apply, const int defaultIndex) {
+                                  std::function<void(int)> apply, const int defaultIndex,
+                                  std::vector<std::string> subtitles) {
   std::vector<std::string> values;
   if (defaultIndex >= 0 && defaultIndex < static_cast<int>(labels.size())) {
     values.resize(labels.size());
@@ -505,6 +517,7 @@ void SettingsActivity::openChoice(const StrId title, std::vector<StrId> labels, 
     return;
   }
   activity->setValues(std::move(values));
+  activity->setSubtitles(std::move(subtitles));
   startActivityForResult(std::move(activity), [this](const ActivityResult&) {
     SETTINGS.saveToFile();
     rebuildSettings();
@@ -546,16 +559,23 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
   }
 
   if (sleepScreenChanged && UITheme::getInstance().isKaft()) {
+    const std::vector<uint8_t> choices = kaftSleepScreenChoices();
     std::vector<StrId> labels;
+    std::vector<std::string> subtitles;
     int current = 0;
-    for (size_t i = 0; i < std::size(kaftSleepScreenChoices); ++i) {
-      labels.push_back(kaftSleepScreenLabels()[kaftSleepScreenChoices[i]]);
-      if (SETTINGS.sleepScreen == kaftSleepScreenChoices[i]) current = static_cast<int>(i);
+    for (size_t i = 0; i < choices.size(); ++i) {
+      labels.push_back(kaftSleepScreenLabels()[choices[i]]);
+      // The clock wakes the device every minute.
+      subtitles.emplace_back(choices[i] == CrossPointSettings::CLOCK ? tr(STR_SLEEP_CLOCK_BATTERY) : "");
+      if (SETTINGS.sleepScreen == choices[i]) current = static_cast<int>(i);
     }
-    openChoice(setting.nameId, std::move(labels), current, [this](const int idx) {
-      SETTINGS.sleepScreen = kaftSleepScreenChoices[idx];
-      syncQuickResumeTimeoutForSleepScreen(/*sleepScreenChanged=*/true, /*quickResumeTimeoutChanged=*/false);
-    });
+    openChoice(
+        setting.nameId, std::move(labels), current,
+        [this, choices](const int idx) {
+          SETTINGS.sleepScreen = choices[idx];
+          syncQuickResumeTimeoutForSleepScreen(/*sleepScreenChanged=*/true, /*quickResumeTimeoutChanged=*/false);
+        },
+        -1, std::move(subtitles));
     return;
   }
 

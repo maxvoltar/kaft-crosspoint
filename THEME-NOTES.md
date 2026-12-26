@@ -702,6 +702,9 @@ themes still list it at the end). Order:
   `useKaftSleepScreens` moves other saved choices (dark, light, blank, transparent, cover + custom) to Book
   cover or Your own picture and turns the cover filter off; Book cover with no book open shows the
   designed sleep screen, as Dark did. These sub-screens are `SettingsGroup` pages of `SettingsActivity`.
+  Where the device can wake itself (the X4 Pro; see "Sleep clock" below) Show also offers Clock, second,
+  with "Uses a little more battery" under it (`ButtonChoiceActivity::setSubtitles`). With Clock chosen,
+  the page shows Clock style, Light or Dark (`sleepClockDark`), instead of Picture size.
 - Controls: Button mapping ("N options", one per button), Haptic feedback ("On touch, low"), which
   opens Vibrate and Intensity.
 - Library: Use book metadata, Refresh library ("Tap to refresh"). Not on the device any more (still
@@ -1012,6 +1015,27 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
 - Touch: the pressed state waits 400 ms on the X4 Pro (`MappedInputManager.h`).
 - Font size sheet: real points, `readerSizeSteps` / `readerSizeLabel` in
   `src/ReaderFontSizes.cpp`. The stored size stays in the 150 DPI unit.
+- Sleep clock (`src/util/SleepClock.cpp`, the X4 Pro only): the Clock sleep
+  screen, hours above minutes, the same design as Kaft for KOReader's
+  `ui/kaft/clockdigits.lua` (outlines, rounded corners and the 32/556 margin
+  are a straight port). The Plus can't have it: it powers off instead of
+  sleeping. The digits' edge pixels take the panel's two grays by how much of
+  them the digit covers (`DigitRows`), so each update is a black-and-white
+  refresh, then a short gray pass. KOReader's Book cover in the digits is left
+  out on the X4 Pro (owner's call, 21 Dec). The device sleeps
+  with an ESP timer set for a second past the next minute (`armWake`). At boot,
+  before anything else, `wakeIfDue` handles a timer wake: it reads the RTC,
+  updates only the digits that changed (`showChanged`; a clean refresh of all
+  four once an hour, against ghosting) and sleeps again, without loading
+  settings, fonts or the card. The panel lost its memory, so the wake first
+  gives it the digits on the glass, with `cleanupGrayscaleWithFrameBuffer`:
+  the X4 Pro's panel drivers ignore `setGlassFrame`. Old gray pixels in a
+  changing digit are given as the opposite of their new color, so the update
+  drives them fully. Unchanged digits get no gray pass, or their grays would
+  get lighter every minute. The state lives in RTC
+  memory (`RTC_DATA_ATTR`): digits on the glass, style, 12-hour, orientation
+  and the time zone rule. A power key press during that redraw restarts into
+  a normal wake. The simulator draws the clock but does not wake.
 
 ## Tools this needs
 

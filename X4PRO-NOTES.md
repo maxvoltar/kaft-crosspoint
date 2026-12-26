@@ -99,6 +99,21 @@ Kaft gray is a tone the X4 Pro can show.
   (`MappedInputManager.h`).
 - The panel's SPI clock is 20 MHz (`displaySpiHz` in `BoardConfig.h`).
 
+## Sleep clock
+
+Only the X4 Pro has the Clock sleep screen: it sleeps (ESP32-S3 deep sleep,
+BM8563 clock) where the Plus powers off. Every minute an ESP timer wakes it;
+`sleepclock::wakeIfDue` (first thing in `setup()`) redraws the digits that
+changed with a fast black-and-white refresh and a short gray pass for smooth
+edges, then sleeps again without starting the rest of the firmware. Once an
+hour it takes a half refresh against ghosting. See "Sleep clock" in `THEME-NOTES.md`.
+
+To check on the device: how long a wake takes and what it costs a day, the
+timer's drift (the ESP's RC clock can be a few percent off; it aims a second
+past the minute), that the update after a reset leaves no ghost and does not
+flash the whole screen, that the edges of digits that did not change keep the
+same gray over an hour, and that the power key still wakes it normally.
+
 ## Building
 
 The X4 Pro uses a different platform version from the Plus. Build it in its own
