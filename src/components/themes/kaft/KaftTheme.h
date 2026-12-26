@@ -104,6 +104,12 @@ void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level);
 const uint8_t* kaftCoverToneLut();
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (KaftList.cpp).
 void kaftBookCover(const GfxRenderer& r, const Rect& box, BaseTheme::ListRowSpec::Cover cover, const char* coverPath);
+// The row's cover in `box`; for a series, its first books' covers stacked in it, each `step` design px
+// from the one behind it across and half as much again down.
+void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec& spec, int step);
+// A number in a black circle (a pill once it is wider), centred on cy, and its width.
+int kaftCountBadgeWidth(const GfxRenderer& r, int count);
+void kaftCountBadge(const GfxRenderer& r, int count, int x, int cy);
 // Sync result block: icon, title, description lines and a secondary button. Returns its height.
 int kaftSyncBlock(const GfxRenderer& r, const Rect& area, UIIcon icon, const char* title, const char* const* lines,
                   int lineCount, const char* buttonLabel, bool focused, Rect& button);
@@ -175,8 +181,8 @@ class KaftTheme : public BaseTheme {
   int listCoverThumbHeight(const GfxRenderer& renderer) const override;
   // Figma "Library - grid" (KaftLibrary.cpp).
   bool hasBookGrid() const override { return true; }
-  int bookGridPageSize(const GfxRenderer& renderer, const Rect& area) const override;
-  Rect bookGridCell(const GfxRenderer& renderer, const Rect& area, int slot) const override;
+  int bookGridPageSize(const GfxRenderer& renderer, const Rect& area, bool valueLine) const override;
+  Rect bookGridCell(const GfxRenderer& renderer, const Rect& area, int slot, bool valueLine) const override;
   int bookGridThumbHeight(const GfxRenderer& renderer, const Rect& area) const override;
   void drawBookGridCell(const GfxRenderer& renderer, const Rect& cell, const ListRowSpec& spec,
                         bool highlight) const override;

@@ -40,6 +40,7 @@ constexpr int DESC_MIN_ROW = 80;
 constexpr int HEADING_BAND = 32;  // section label above a row, then its divider
 constexpr int TOGGLE_W = 40;      // Figma "Toggle", as in the reader menu
 constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "List Item", Cover)
+constexpr int LIST_STACK_STEP = 4;  // a series' covers in that box, across (kaftRowCover)
 constexpr int COVER_H = 48;
 constexpr int COVER_RADIUS = 4;
 constexpr int COVER_ICON = 18;    // placeholder icon
@@ -175,7 +176,7 @@ void coverFill(const GfxRenderer& r, const int x, const int y, const int w, cons
 #if CROSSPOINT_GRAY_UI_4TONE
 // Covers as drawn (placeholder, art and tones), kept in PSRAM until reboot:
 // reading and decoding a thumb from the card each frame costs about 15 ms a
-// row. A list cover is about 10 KB; a larger box costs more, up to 16 boxes.
+// row. A list cover is about 10 KB; a larger box costs more, up to 32 boxes.
 // X4 Pro only for now: not yet tested on the Metalio.
 struct RowCover {
   std::string path;
@@ -188,7 +189,7 @@ struct RowCover {
   size_t pixels = 0;
   uint32_t lastUse = 0;
 };
-constexpr int ROW_COVER_SLOTS = 16;  // a screen of rows, plus a scroll step each way
+constexpr int ROW_COVER_SLOTS = 32;  // a screen of rows or a grid with a few series, plus a scroll step
 RowCover rowCovers[ROW_COVER_SLOTS];
 uint32_t rowCoverUse = 0;
 
@@ -336,6 +337,40 @@ void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListR
   }
 }
 
+void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec& spec, const int step) {
+  if (!spec.stacked) {
+    kaftBookCover(r, box, spec.cover, spec.coverPath);
+    return;
+  }
+  constexpr int BEHIND = BaseTheme::ListRowSpec::STACK_BEHIND;
+  const int across = D(r, step);
+  const int down = D(r, step * 3 / 2);
+  const int w = box.width - BEHIND * across;
+  const int h = box.height - BEHIND * down;
+  for (int k = BEHIND; k > 0; k--) {
+    const auto& cover = spec.behind[k - 1];
+    if (cover.cover == BaseTheme::ListRowSpec::Cover::None) continue;
+    kaftBookCover(r, Rect(box.x + (BEHIND - k) * across, box.y + (BEHIND - k) * down, w, h), cover.cover, cover.path);
+  }
+  kaftBookCover(r, Rect(box.x + BEHIND * across, box.y + BEHIND * down, w, h), spec.cover, spec.coverPath);
+}
+
+int kaftCountBadgeWidth(const GfxRenderer& r, const int count) {
+  char text[12];
+  snprintf(text, sizeof(text), "%d", count);
+  return std::max(D(r, 20), r.getTextWidth(UI_CAPTION_FONT_ID, text, BOLD) + D(r, 10));
+}
+
+void kaftCountBadge(const GfxRenderer& r, const int count, const int x, const int cy) {
+  char text[12];
+  snprintf(text, sizeof(text), "%d", count);
+  const int w = kaftCountBadgeWidth(r, count);
+  const int h = D(r, 20);
+  r.fillRoundedRect(x, cy - h / 2, w, h, h / 2, Color::Black);
+  r.drawText(UI_CAPTION_FONT_ID, x + (w - r.getTextWidth(UI_CAPTION_FONT_ID, text, BOLD)) / 2,
+             cy - r.getLineHeight(UI_CAPTION_FONT_ID) / 2, text, false, BOLD);
+}
+
 void drawFit(const GfxRenderer& r, const int x, const int y, const char* text, const int maxW,
              const EpdFontFamily::Style style) {
   if (maxW <= 0) return;
@@ -443,7 +478,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   const bool cover = spec.cover != ListRowSpec::Cover::None;
   if (cover) {
     const int h = D(r, COVER_H);
-    kaftBookCover(r, Rect(row.x + pad, row.y + (body - h) / 2, D(r, COVER_W), h), spec.cover, spec.coverPath);
+    kaftRowCover(r, Rect(row.x + pad, row.y + (body - h) / 2, D(r, COVER_W), h), spec, LIST_STACK_STEP);
   }
 
   // Icon. A row with a description aligns it to the title line.
@@ -471,6 +506,13 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   }
   // The description runs under the title and the value, up to any toggle or trailing icon.
   const int descriptionRight = textRight;
+  if (spec.count > 0) {
+    // In a 24 px box at the end of the title line, like a trailing icon.
+    const int w = kaftCountBadgeWidth(r, spec.count);
+    const int cy = twoLine ? row.y + pad + D(r, TITLE_BOX) / 2 : row.y + body / 2;
+    kaftCountBadge(r, spec.count, textRight - D(r, 2) - w, cy);
+    textRight -= std::max(D(r, ICON), w + D(r, 4)) + D(r, ICON_GAP);
+  }
   if (spec.value && spec.value[0]) {
     // Regular by default; Medium (label/medium) where the design asks for it.
     const int font = spec.valueMedium ? UI_VALUE_FONT_ID : FONT;

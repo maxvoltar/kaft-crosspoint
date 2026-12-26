@@ -398,4 +398,60 @@ std::string surnameKey(const std::string_view displayAuthor) {
   return key;
 }
 
+std::optional<TitleSeries> seriesInTitle(std::string_view title) {
+  const auto isDigit = [](const char c) { return c >= '0' && c <= '9'; };
+  const auto trimEnd = [](std::string_view& text) {
+    while (!text.empty() && text.back() == ' ') text.remove_suffix(1);
+  };
+  trimEnd(title);
+  if (title.empty()) return std::nullopt;
+  const char close = title.back();
+  if (close != ')' && close != ']') return std::nullopt;
+  title.remove_suffix(1);
+  const size_t open = title.find_last_of(close == ')' ? "()" : "[]");
+  if (open == std::string_view::npos || title[open] != (close == ')' ? '(' : '[')) return std::nullopt;
+  std::string_view text = title.substr(open + 1);
+
+  // The number at the end: "3" or "1.5".
+  size_t start = text.size();
+  while (start > 0 && (isDigit(text[start - 1]) || text[start - 1] == '.')) start--;
+  const std::string_view digits = text.substr(start);
+  const size_t dot = digits.find('.');
+  if (digits.empty() || digits.size() > 7 || !isDigit(digits.front()) || !isDigit(digits.back()) ||
+      (dot != std::string_view::npos && digits.find('.', dot + 1) != std::string_view::npos)) {
+    return std::nullopt;
+  }
+  text = text.substr(0, start);
+
+  // Before it "#", or the word Book.
+  if (!text.empty() && text.back() == '#') {
+    text.remove_suffix(1);
+  } else if (text.size() > 5 && (text.substr(text.size() - 5) == "Book " || text.substr(text.size() - 5) == "book ")) {
+    text.remove_suffix(5);
+  } else {
+    return std::nullopt;
+  }
+  // A space, with or without a comma, sets the name apart.
+  if (text.empty() || text.back() != ' ') return std::nullopt;
+  trimEnd(text);
+  if (!text.empty() && text.back() == ',') text.remove_suffix(1);
+  trimEnd(text);
+  while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
+  if (text.empty()) return std::nullopt;
+
+  float number = 0;
+  float place = 0;  // 0 before the dot, then 0.1, 0.01...
+  for (const char c : digits) {
+    if (c == '.') {
+      place = 0.1f;
+    } else if (place > 0) {
+      number += static_cast<float>(c - '0') * place;
+      place /= 10;
+    } else {
+      number = number * 10 + static_cast<float>(c - '0');
+    }
+  }
+  return TitleSeries{std::string(text), number};
+}
+
 }  // namespace library

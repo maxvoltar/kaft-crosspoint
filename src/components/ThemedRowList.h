@@ -16,6 +16,8 @@ struct ThemedRowOptions {
   std::function<bool(int index)> muted;           // row `index` in the secondary gray
   // Cover of row `index`; sets `path` to its thumb when it returns Art.
   std::function<BaseTheme::ListRowSpec::Cover(int index, const char*& path)> cover;
+  // Covers behind that one, and the count, of a row that stands for several books.
+  std::function<void(int index, BaseTheme::ListRowSpec& spec)> stack;
   bool lastDivider = true;                        // false: the last row has no line under it
   uint8_t subtitleLines = 2;                      // wrap limit of a row subtitle (1 truncates)
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit

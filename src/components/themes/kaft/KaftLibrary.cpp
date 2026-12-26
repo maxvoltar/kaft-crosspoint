@@ -297,7 +297,8 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
 
   // Text block height: title (up to two lines), author, progress caption.
   const auto titleLines = renderer.wrappedText(UI_12_FONT_ID, spec.front->title.c_str(), textW, 2, EpdFontFamily::BOLD);
-  const bool hasAuthor = !spec.front->author.empty();
+  const char* byline = spec.byline ? spec.byline : spec.front->author.c_str();
+  const bool hasAuthor = byline[0] != '\0';
   const bool hasCaption = spec.progressText && spec.progressText[0];
   int textH = static_cast<int>(titleLines.size()) * lineTitle;
   if (hasAuthor) textH += textGap + lineSmall;
@@ -443,7 +444,7 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   }
   if (hasAuthor) {
     y += textGap;
-    const std::string author = renderer.truncatedText(UI_10_FONT_ID, spec.front->author.c_str(), textW);
+    const std::string author = renderer.truncatedText(UI_10_FONT_ID, byline, textW);
     centred(UI_10_FONT_ID, y, author.c_str(), EpdFontFamily::REGULAR, true);
     y += lineSmall;
   }
@@ -458,9 +459,11 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
 // --- Grid view (Figma 338:60307) ----------------------------------------------
 // Unread and Finished as covers in three columns, 16 px apart and from the
 // edges; under each 2:3 cover the title (Semibold) and author, centred on one
-// line each. As many rows as fit make a page.
+// line each, and for a book in a series' own list a third line in gray (Figma
+// 594:96008). As many rows as fit make a page.
 namespace {
 constexpr int GRID_COLUMNS = 3;
+constexpr int GRID_STACK_STEP = 8;  // a series' covers, across (kaftRowCover)
 constexpr int GRID_PAD = 16;        // sides and top
 constexpr int GRID_GAP = 16;        // between cells, both ways
 constexpr int GRID_LABEL_GAP = 8;   // cover to title
@@ -471,21 +474,21 @@ int gridCellWidth(const GfxRenderer& r, const Rect& area) {
   return (area.width - 2 * D(r, GRID_PAD) - (GRID_COLUMNS - 1) * D(r, GRID_GAP)) / GRID_COLUMNS;
 }
 int gridCoverHeight(const int cellWidth) { return cellWidth * 3 / 2; }
-int gridCellHeight(const GfxRenderer& r, const int cellWidth) {
-  return gridCoverHeight(cellWidth) + D(r, GRID_LABEL_GAP + 2 * GRID_LINE);
+int gridCellHeight(const GfxRenderer& r, const int cellWidth, const bool valueLine) {
+  return gridCoverHeight(cellWidth) + D(r, GRID_LABEL_GAP + (valueLine ? 3 : 2) * GRID_LINE);
 }
 }  // namespace
 
-int KaftTheme::bookGridPageSize(const GfxRenderer& r, const Rect& area) const {
+int KaftTheme::bookGridPageSize(const GfxRenderer& r, const Rect& area, const bool valueLine) const {
   const int w = gridCellWidth(r, area);
   if (w <= 0) return 0;
-  const int rows = (area.height - D(r, GRID_PAD) + D(r, GRID_GAP)) / (gridCellHeight(r, w) + D(r, GRID_GAP));
+  const int rows = (area.height - D(r, GRID_PAD) + D(r, GRID_GAP)) / (gridCellHeight(r, w, valueLine) + D(r, GRID_GAP));
   return std::max(1, rows) * GRID_COLUMNS;
 }
 
-Rect KaftTheme::bookGridCell(const GfxRenderer& r, const Rect& area, const int slot) const {
+Rect KaftTheme::bookGridCell(const GfxRenderer& r, const Rect& area, const int slot, const bool valueLine) const {
   const int w = gridCellWidth(r, area);
-  const int h = gridCellHeight(r, w);
+  const int h = gridCellHeight(r, w, valueLine);
   const int col = slot % GRID_COLUMNS;
   const int row = slot / GRID_COLUMNS;
   return Rect(area.x + D(r, GRID_PAD) + col * (w + D(r, GRID_GAP)), area.y + D(r, GRID_PAD) + row * (h + D(r, GRID_GAP)),
@@ -500,7 +503,7 @@ int KaftTheme::bookGridThumbHeight(const GfxRenderer& r, const Rect& area) const
 void KaftTheme::drawBookGridCell(const GfxRenderer& r, const Rect& cell, const ListRowSpec& spec,
                                  const bool highlight) const {
   const int coverH = gridCoverHeight(cell.width);
-  kaftBookCover(r, Rect(cell.x, cell.y, cell.width, coverH), spec.cover, spec.coverPath);
+  kaftRowCover(r, Rect(cell.x, cell.y, cell.width, coverH), spec, GRID_STACK_STEP);
   if (highlight) {
     const int ring = D(r, GRID_FOCUS_RING);
     r.drawRoundedRect(cell.x - ring, cell.y - ring, cell.width + 2 * ring, coverH + 2 * ring, 2, D(r, 6), true);
@@ -516,6 +519,30 @@ void KaftTheme::drawBookGridCell(const GfxRenderer& r, const Rect& cell, const L
     }
     y += D(r, GRID_LINE);
   };
-  line(spec.title, EpdFontFamily::BOLD);
+  if (spec.count > 0) {
+    // A series: its name and how many books it holds, centred together.
+    const int badge = kaftCountBadgeWidth(r, spec.count);
+    const int gap = D(r, 8);
+    const std::string shown = r.truncatedText(UI_10_FONT_ID, spec.title, cell.width - badge - gap, EpdFontFamily::BOLD);
+    const int w = r.getTextWidth(UI_10_FONT_ID, shown.c_str(), EpdFontFamily::BOLD);
+    const int x = cell.x + (cell.width - w - gap - badge) / 2;
+    r.drawText(UI_10_FONT_ID, x, y + (D(r, GRID_LINE) - lineH) / 2, shown.c_str(), true, EpdFontFamily::BOLD);
+    kaftCountBadge(r, spec.count, x + w + gap, y + D(r, GRID_LINE) / 2);
+    y += D(r, GRID_LINE);
+  } else {
+    line(spec.title, EpdFontFamily::BOLD);
+  }
   line(spec.description, EpdFontFamily::REGULAR);
+  if (spec.value && spec.value[0]) {
+    // label/medium in text/secondary, as the list rows' values.
+    const std::string shown = r.truncatedText(UI_VALUE_FONT_ID, spec.value, cell.width, EpdFontFamily::BOLD);
+    const int w = r.getTextWidth(UI_VALUE_FONT_ID, shown.c_str(), EpdFontFamily::BOLD);
+    const int h = r.getLineHeight(UI_VALUE_FONT_ID);
+    const int x = cell.x + (cell.width - w) / 2;
+    const int ty = y + (D(r, GRID_LINE) - h) / 2;
+    r.drawText(UI_VALUE_FONT_ID, x, ty, shown.c_str(), true, EpdFontFamily::BOLD);
+#if CROSSPOINT_GRAY_UI
+    r.tintGray(x, ty, w, h, GRAY_TEXT_LEVEL);
+#endif
+  }
 }

@@ -27,6 +27,7 @@
 //     "Austen, Jane" and "Jane Austen" as two people is worse than the guess.
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -113,5 +114,13 @@ bool matchesQuery(std::string_view haystack, std::string_view needle);
 // this card and wrong for some others, which is a limit worth stating rather than
 // hiding: a single word name simply keys on itself.
 std::string surnameKey(std::string_view displayAuthor);
+
+// A series named only in the title, as stores often do: "Title (Series Book 3)",
+// "Title (Series, #3)", or the same in square brackets, at the very end.
+struct TitleSeries {
+  std::string series;
+  float number;
+};
+std::optional<TitleSeries> seriesInTitle(std::string_view title);
 
 }  // namespace library

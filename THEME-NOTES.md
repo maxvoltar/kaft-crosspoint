@@ -284,6 +284,28 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `LibraryListActivity::alignGridRow` keeps a whole row at the top.
   Button focus draws a 2 px dark ring 3 px outside the cover, radius 6
   (Figma 556:22319).
+- Book series (Figma 594:95017 list, 639:13960 grid, 594:95356 / 594:96008
+  a series' own list and grid, 107:11259 Reading): the index stores each
+  book's series and number (`calibre:series` or EPUB 3 `belongs-to-collection`,
+  else the end of the title, "(Series Book 3)" or "(Series, #3)", as
+  `library::seriesInTitle` reads it; name blob fields 3 and 4,
+  `LibraryIndexFile::readSeries`, CLIX format 3).
+  On Unread and Finished, the books of a series with more than one book on
+  the device become one entry under the series name
+  (`LibraryListActivity::groupShelfSeries`): the covers of its first three
+  books stacked, whatever shelf they are on (`kaftRowCover`,
+  `ListRowSpec::behind`), its first book's author, and a black badge with the
+  number of its books on this shelf (`kaftCountBadge`). Tap opens the series'
+  own list (`openSeriesFor`; `drawValueHeader` with "4 books"): every book of
+  it by number, with Finished, a percentage or Unread (`rowValueFor`; the
+  grid's third line, `valueLine`); Back returns. Holding a series does nothing.
+  Reading shows "Series 2 of 4 by Author" in place of the author
+  (`refreshReadingByline`, `ReadingShelfSpec::byline`).
+  The book sheet's Add to series (a new one, or one on the device and then one
+  of its free numbers) and Remove from series are kept by `BookSeriesStore`
+  (`/.crosspoint/series.json`), which goes before what the book says.
+  Hidden books stay out of their series. Series metadata needs "Use book
+  metadata" on; series named in the title or by hand do not.
 - Library header (other themes' segmented header):
   `BaseTheme::hasSegmentedHeader` / `drawSegmentedHeader`
   (Kaft in `KaftHeader.cpp`). The theme draws the title (or the quoted search

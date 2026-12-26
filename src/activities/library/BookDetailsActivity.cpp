@@ -3,13 +3,16 @@
 #include <Epub.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
+#include <LibraryText.h>
 #include <Memory.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 
+#include "BookSeriesStore.h"
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "components/ThemedRowList.h"
@@ -96,30 +99,44 @@ void BookDetailsActivity::collect() {
   const size_t slash = path.find_last_of('/');
   rows.push_back({tr(STR_BOOK_FILE_NAME), slash == std::string::npos ? path : path.substr(slash + 1)});
 
+  // The same series as in the Library: set by hand, else the book's own, else named in its title.
+  bool seriesAdded = false;
+  const auto addSeries = [&](std::string series, std::optional<float> number) {
+    seriesAdded = true;
+    if (const auto* set = BOOK_SERIES.find(path)) {
+      series = set->series;
+      number = set->number;
+    } else if (series.find_first_not_of(" \t\r\n") == std::string::npos) {
+      const auto named = library::seriesInTitle(title);
+      if (!named) return;
+      series = named->series;
+      number = named->number;
+    }
+    if (series.empty()) return;
+    rows.push_back({tr(STR_BOOK_SERIES), series});
+    if (!number || !std::isfinite(*number)) return;
+    // The book does not say how many books the series has, so only the position is shown.
+    char buf[16];
+    if (*number == std::floor(*number)) {
+      snprintf(buf, sizeof(buf), "%d", static_cast<int>(*number));
+    } else {
+      snprintf(buf, sizeof(buf), "%.1f", static_cast<double>(*number));
+    }
+    rows.push_back({tr(STR_BOOK_IN_SERIES), buf, true});
+  };
   if (endsWithIgnoreCase(path, ".epub")) {
     if (auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint")) {
       Epub::SyncMetadata meta;
       if (epub->loadSyncMetadata(meta)) {
         if (!meta.language.empty()) rows.push_back({tr(STR_LANGUAGE), languageLabel(meta.language)});
-        if (!meta.series.empty()) {
-          rows.push_back({tr(STR_BOOK_SERIES), meta.series});
-          if (meta.seriesIndex && std::isfinite(*meta.seriesIndex)) {
-            // The book does not say how many books the series has, so only the position is shown.
-            char buf[16];
-            const float index = *meta.seriesIndex;
-            if (index == std::floor(index)) {
-              snprintf(buf, sizeof(buf), "%d", static_cast<int>(index));
-            } else {
-              snprintf(buf, sizeof(buf), "%.1f", static_cast<double>(index));
-            }
-            rows.push_back({tr(STR_BOOK_IN_SERIES), buf, true});
-          }
-        }
+        addSeries(meta.series, meta.seriesIndex);
         if (!meta.isbn.empty()) rows.push_back({tr(STR_BOOK_ISBN), meta.isbn});
         if (!meta.asin.empty()) rows.push_back({tr(STR_BOOK_ASIN), meta.asin});
       }
     }
   }
+
+  if (!seriesAdded) addSeries({}, std::nullopt);
 
   items.assign(rows.size(), fui::ListItem{});
   for (size_t i = 0; i < rows.size(); ++i) {

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,12 +53,15 @@ class LibraryListActivity final : public UiTabListActivity {
   // Themed rows (BaseTheme::hasRowList): one-line authors.
   UIIcon rowIcon(int index) const override;
   BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const override;
+  void rowStack(int index, BaseTheme::ListRowSpec& spec) const override;
   uint8_t rowSubtitleLines() const override { return 1; }
+  // Kaft rows' values (a series' read states) are label/medium.
+  bool rowValueMedium(int /*index*/) const override { return kaftShelves(); }
   // The grid moves by whole rows of covers.
   int swipeRows(int travel) override;
 #if FREEINK_CAP_TOUCH
   bool canSwipeDelete(int index) const override {
-    return !groupsCollapsed && !gridView() && index >= 0 && index < listCount();
+    return !groupsCollapsed && !gridView() && !seriesEntry(index) && index >= 0 && index < listCount();
   }
   void swipeDelete(int index) override;
 #endif
@@ -217,6 +221,7 @@ class LibraryListActivity final : public UiTabListActivity {
   // Books across the grid and the distance between its rows, at the last build.
   std::atomic<int> gridColumns{0};  // 0: not the grid
   std::atomic<int> gridRowPitch{0};
+  bool gridValueLine = false;  // the cells of the last build have a third line
   void drawGrid(UiScreen& screen, const freeink::ui::ListProps& props, const freeink::ui::Rect& area);
   void makeNextListCover();
   struct WinCover {
@@ -224,6 +229,8 @@ class LibraryListActivity final : public UiTabListActivity {
     std::string thumb;  // empty: the book has no cover thumb
     BaseTheme::ListRowSpec::Cover state = BaseTheme::ListRowSpec::Cover::None;
   };
+  // Each window entry has STACK_COVERS slots; a single book uses the first.
+  static constexpr int STACK_COVERS = BaseTheme::ListRowSpec::STACK_BEHIND + 1;
   std::vector<WinCover> winCovers;
   int winCoverCount = 0;
   int winCoverPixels = 0;  // thumb size of this build's covers (list or grid)
@@ -280,11 +287,62 @@ class LibraryListActivity final : public UiTabListActivity {
   void cycleReading(int step);
   void openFrontBook();
   bool pathForRow(int entry, std::string& path);
+  bool pathForSortRow(uint16_t row, std::string& path);
   void openBookSheet(int entry);
   void openFrontBookSheet();
   void showBookSheet(const std::string& path, const std::string& title, const std::string& author);
   void openBookDetails(const std::string& title, const std::string& author, const std::string& path);
   void openFrontlight();
+
+  // --- Series (Figma 594:95017, 338:60307, 594:95356, 594:96008) --------------
+  // On Unread and Finished, the books of a series with more than one book on
+  // the device stand as one entry, under the series name; it opens the series'
+  // own list (every book of it, in order, with its read state).
+  //
+  // Every indexed book that is in a series and not hidden, by series and then in
+  // its order (by number, books without one last). Collected once per opened
+  // index and again when a book's series changes (12 bytes a book, fallible:
+  // without it, shelves show single books).
+  struct SeriesBook {
+    uint32_t hash;  // of the series name
+    float number;   // INFINITY: none
+    uint16_t row;   // in title order
+  };
+  std::unique_ptr<SeriesBook[]> seriesBooks;
+  uint16_t seriesBookCount = 0;
+  bool seriesCollected = false;
+  void collectSeries();
+  const SeriesBook* booksOfSeries(uint32_t hash, int& count) const;
+  bool readBookSeries(const library::ClixRecord& record, std::string& series, std::optional<float>& number);
+  int rowOfBook(const std::string& path);
+  std::string bookSeriesName(const std::string& path);
+  // The book sheet's Add to series and Remove from series.
+  void pickSeries(const std::string& path);
+  void nameNewSeries(const std::string& path);
+  void pickSeriesNumber(const std::string& path, const std::string& series);
+  void setBookSeries(const std::string& path, const std::string& series, float number);
+  void leaveSeries(const std::string& path);
+  // Per filtered entry, parallel to `filtered`: the series it stands for (0: a
+  // single book) and how many of its books are on this shelf.
+  std::unique_ptr<uint32_t[]> filteredSeries;
+  std::unique_ptr<uint16_t[]> filteredSeriesCount;
+  void groupShelfSeries();
+  void listSeriesBooks();
+  bool seriesEntry(int entry) const;
+  // The series whose own list is open (0: none), its name and "4 books".
+  uint32_t openSeries = 0;
+  std::string openSeriesName;
+  std::string openSeriesValue;
+  freeink::ui::ListNav shelfNav;  // where the shelf was, for coming back
+  void openSeriesFor(int entry);
+  void closeSeries();
+  // The text right of a row's title: a book's read state in a series' list.
+  bool rowValueFor(int entry, std::string& value);
+  std::vector<std::string> winValues;
+  // The Reading shelf's line under the title: "Series 2 of 4 by Author", for the front book.
+  std::string readingByline;
+  std::string readingBylinePath;
+  void refreshReadingByline(const std::string& path, const std::string& author);
   bool handleKaftInput();
   bool handleKaftButtons();
   void navigateKaftRows();

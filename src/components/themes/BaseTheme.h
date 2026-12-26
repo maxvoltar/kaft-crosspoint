@@ -583,6 +583,8 @@ class BaseTheme {
     int leftCount = 0;
     int progress = -1;                    // front book percent, -1 unknown
     const char* progressText = nullptr;   // caption under the author, or null
+    // In place of the front book's author: its series and the author, or null.
+    const char* byline = nullptr;
   };
   struct ReadingShelfLayout {
     Rect open;     // the whole shelf: a tap opens the front book...
@@ -652,15 +654,28 @@ class BaseTheme {
     enum class Cover : uint8_t { None, Pending, Missing, Art };
     Cover cover = Cover::None;
     const char* coverPath = nullptr;
+    // A series: the covers of its second and third book behind `cover` (None:
+    // the series has no such book), and how many books the row stands for.
+    static constexpr int STACK_BEHIND = 2;
+    struct StackCover {
+      Cover cover = Cover::None;
+      const char* path = nullptr;
+    };
+    bool stacked = false;
+    StackCover behind[STACK_BEHIND];
+    int count = 0;  // in a black badge by the title; 0 = none
   };
   // Height to make list cover thumbs at (as readingShelfThumbHeight); 0 = no covers.
   virtual int listCoverThumbHeight(const GfxRenderer&) const { return 0; }
   // Book grid (the Library's grid view): books per page in `area` (0 = no
   // grid), the cell of page slot `slot`, the thumb height its covers need,
-  // and one cell (ListRowSpec title, description = author, cover).
+  // and one cell (ListRowSpec title, description = author, cover). With
+  // `valueLine`, cells have a third line for the value (a book's read state).
   virtual bool hasBookGrid() const { return false; }
-  virtual int bookGridPageSize(const GfxRenderer&, const Rect& /*area*/) const { return 0; }
-  virtual Rect bookGridCell(const GfxRenderer&, const Rect& /*area*/, int /*slot*/) const { return Rect(); }
+  virtual int bookGridPageSize(const GfxRenderer&, const Rect& /*area*/, bool /*valueLine*/) const { return 0; }
+  virtual Rect bookGridCell(const GfxRenderer&, const Rect& /*area*/, int /*slot*/, bool /*valueLine*/) const {
+    return Rect();
+  }
   virtual int bookGridThumbHeight(const GfxRenderer&, const Rect& /*area*/) const { return 0; }
   virtual void drawBookGridCell(const GfxRenderer&, const Rect& /*cell*/, const ListRowSpec&, bool /*highlight*/) const {}
   virtual bool hasRowList() const { return false; }

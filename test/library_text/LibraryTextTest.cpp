@@ -327,3 +327,29 @@ TEST(LibraryPath, RootDoesNotGainASecondSeparator) {
 TEST(LibraryPath, NestedFolderGetsOneSeparator) {
   EXPECT_EQ(library::joinLibraryPath("/Books", "book.epub"), "/Books/book.epub");
 }
+
+// --- seriesInTitle -----------------------------------------------------------
+
+TEST(SeriesInTitle, ReadsTheNameAndNumberAtTheEnd) {
+  const std::pair<const char*, std::pair<const char*, float>> cases[] = {
+      {"Rising (Power of the Stars Book 3)", {"Power of the Stars", 3}},
+      {"Rising (Power of the Stars, Book 3)", {"Power of the Stars", 3}},
+      {"Rising (Power of the Stars, #3) ", {"Power of the Stars", 3}},
+      {"Rising [Power of the Stars #12]", {"Power of the Stars", 12}},
+      {"Rising (Special) [Stars book 1.5]", {"Stars", 1.5f}},
+  };
+  for (const auto& [title, expected] : cases) {
+    const auto found = library::seriesInTitle(title);
+    ASSERT_TRUE(found) << title;
+    EXPECT_EQ(found->series, expected.first) << title;
+    EXPECT_FLOAT_EQ(found->number, expected.second) << title;
+  }
+}
+
+TEST(SeriesInTitle, LeavesOtherTitlesAlone) {
+  for (const char* title : {"", ")", "Rising", "Rising (2019)", "Rising (Second Edition)", "Rising (Book 3)",
+                            "Rising (Stars Book 3) and more", "Rising (Stars Notebook 3)", "Rising (Stars Book 1.2.3)",
+                            "Rising (Stars Book 3]", "Rising (Stars #)"}) {
+    EXPECT_FALSE(library::seriesInTitle(title)) << title;
+  }
+}

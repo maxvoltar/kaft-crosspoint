@@ -12,8 +12,10 @@
 #include <Xtc.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <optional>
 
 #include "LibraryIndexFile.h"
 #include "LibraryText.h"
@@ -57,6 +59,11 @@ struct StagedEntry {
   // title on the other.
   uint8_t titleLen;
   char title[STAGE_NAME_BYTES];
+  // The series the book says it belongs to, and its number in it (4 bytes, or none).
+  uint8_t seriesLen;
+  char series[CLIX_SERIES_BYTES];
+  uint8_t seriesNumberLen;
+  float seriesNumber;
 };
 constexpr size_t STAGE_STRIDE = sizeof(StagedEntry);
 
@@ -305,6 +312,16 @@ struct WalkState {
 // because the two branches have different value categories.
 const std::string kNoTitle;
 
+// A series name without the spaces and line breaks around it.
+std::string trimSeries(const std::string& series) {
+  const auto space = [](const char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; };
+  size_t begin = 0;
+  size_t end = series.size();
+  while (begin < end && space(series[begin])) begin++;
+  while (end > begin && space(series[end - 1])) end--;
+  return series.substr(begin, end - begin);
+}
+
 int findPrior(WalkState& st, const uint64_t pathHash) {
   serviceBuilder(st.serviceUnits);
   if (st.priorCount == 0) return -1;
@@ -330,6 +347,8 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
   // and a name pulled out of one by pattern is a guess wearing a fact's clothes.
   std::string title = stemOf(name);
   std::string author;
+  std::string series;
+  std::optional<float> seriesNumber;
   bool titleFromBook = false;
   bool authorFromBook = false;
 
@@ -362,6 +381,10 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
       st.failed = true;
       return false;
     }
+    if (!st.previous->readSeries(priorRecord, series, seriesNumber) && st.previous->ioFailed()) {
+      st.failed = true;
+      return false;
+    }
     entry.record = priorRecord;
     authorFromBook = !author.empty();
     if (hasBookTitle) {
@@ -389,8 +412,16 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
         author = xtc.getAuthor();
       }
     } else {
+      // One pass over the package file gives the series as well as title and author.
       Epub epub(fullPath, CACHE_DIR);
-      loaded = epub.loadMetadata(bookTitle, author);
+      Epub::SyncMetadata metadata;
+      loaded = epub.loadSyncMetadata(metadata);
+      if (loaded) {
+        bookTitle = std::move(metadata.title);
+        author = std::move(metadata.author);
+        series = std::move(metadata.series);
+        if (metadata.seriesIndex && std::isfinite(*metadata.seriesIndex)) seriesNumber = metadata.seriesIndex;
+      }
     }
     if (loaded) {
       entry.record.metadataStatus = CLIX_METADATA_EXTRACTED;
@@ -457,6 +488,21 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
   const std::string displayAuthor = cleanPersonName(author);
   entry.authorLen = static_cast<uint8_t>(std::min(displayAuthor.size(), STAGE_AUTHOR_BYTES));
   memcpy(entry.author, displayAuthor.data(), entry.authorLen);
+
+  std::string cleanSeries = trimSeries(series);
+  if (cleanSeries.empty()) {
+    if (const auto named = seriesInTitle(title)) {
+      cleanSeries = named->series;
+      seriesNumber = named->number;
+    }
+  }
+  entry.seriesLen = static_cast<uint8_t>(
+      utf8SafeTruncateBuffer(cleanSeries.data(), static_cast<int>(std::min(cleanSeries.size(), CLIX_SERIES_BYTES))));
+  memcpy(entry.series, cleanSeries.data(), entry.seriesLen);
+  if (entry.seriesLen > 0 && seriesNumber) {
+    entry.seriesNumberLen = sizeof(float);
+    entry.seriesNumber = *seriesNumber;
+  }
 
   st.stageOut->write(&entry, STAGE_STRIDE);
   st.books++;
@@ -585,7 +631,7 @@ void walk(WalkState& st, HalFile& dir, const std::string& path, const int depth)
 // truth.
 uint32_t blobBytesFor(const StagedEntry& entry, const StagedEntry& canonical) {
   return sizeof(entry.pathHash) + entry.record.nameLen + 1u + canonical.authorLen + 1u + entry.titleLen + 1u +
-         entry.authorLen;
+         entry.authorLen + 1u + entry.seriesLen + 1u + entry.seriesNumberLen;
 }
 
 bool emitIndex(const char* folderStagePath, WalkState& st, const uint16_t* order, const uint16_t* resolvedFirstSeen,
@@ -1038,6 +1084,10 @@ bool emitIndex(const char* folderStagePath, WalkState& st, const uint16_t* order
     if (entry.titleLen > 0) put(entry.title, entry.titleLen);
     put(&entry.authorLen, 1);
     if (entry.authorLen > 0) put(entry.author, entry.authorLen);
+    put(&entry.seriesLen, 1);
+    if (entry.seriesLen > 0) put(entry.series, entry.seriesLen);
+    put(&entry.seriesNumberLen, 1);
+    if (entry.seriesNumberLen > 0) put(&entry.seriesNumber, entry.seriesNumberLen);
     blobWritten += blobBytesFor(entry, *chosen);
   }
   header.nameLen = blobWritten;

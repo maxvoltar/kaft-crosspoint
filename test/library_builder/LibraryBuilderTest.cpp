@@ -681,3 +681,56 @@ TEST_F(LibraryBuilderTest, SortAllocationFailureProducesValidDegradedIndex) {
   ASSERT_TRUE(index.open(INDEX));
   EXPECT_EQ(index.bookCount(), 513);
 }
+
+TEST_F(LibraryBuilderTest, StoresSeriesAndNumber) {
+  bookMetadata["/a.epub"] = {"Leviathan Wakes", "James S. A. Corey", true, "  The Expanse ", 1.0f};
+  bookMetadata["/b.epub"] = {"Babel-17", "Samuel R. Delany", true};
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(INDEX));
+  for (uint16_t ordinal = 0; ordinal < index.bookCount(); ordinal++) {
+    ClixRecord record{};
+    ASSERT_TRUE(index.readRecord(ordinal, record));
+    std::string path;
+    ASSERT_TRUE(index.readPath(record, path));
+    std::string series;
+    std::optional<float> number;
+    ASSERT_TRUE(index.readSeries(record, series, number));
+    if (path == "/a.epub") {
+      EXPECT_EQ(series, "The Expanse");
+      ASSERT_TRUE(number.has_value());
+      EXPECT_FLOAT_EQ(*number, 1.0f);
+    } else {
+      EXPECT_TRUE(series.empty());
+      EXPECT_FALSE(number.has_value());
+    }
+  }
+}
+
+TEST_F(LibraryBuilderTest, KeepsSeriesWhenMetadataIsReused) {
+  bookMetadata["/a.epub"] = {"Caliban's War", "James S. A. Corey", true, "The Expanse", 2.5f};
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  const auto parsedFirst = fake::parses;
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(fake::parses, parsedFirst);  // nothing changed, so nothing was parsed again
+
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(INDEX));
+  bool found = false;
+  for (uint16_t ordinal = 0; ordinal < index.bookCount(); ordinal++) {
+    ClixRecord record{};
+    ASSERT_TRUE(index.readRecord(ordinal, record));
+    std::string path;
+    ASSERT_TRUE(index.readPath(record, path));
+    if (path != "/a.epub") continue;
+    std::string series;
+    std::optional<float> number;
+    ASSERT_TRUE(index.readSeries(record, series, number));
+    EXPECT_EQ(series, "The Expanse");
+    ASSERT_TRUE(number.has_value());
+    EXPECT_FLOAT_EQ(*number, 2.5f);
+    found = true;
+  }
+  EXPECT_TRUE(found);
+}

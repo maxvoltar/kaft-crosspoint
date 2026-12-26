@@ -5,6 +5,7 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "LibraryText.h"
@@ -256,6 +257,20 @@ bool LibraryIndexFile::readTitle(const ClixRecord& record, std::string& out) {
 
 bool LibraryIndexFile::readSourceAuthor(const ClixRecord& record, std::string& out) {
   return readBlobField(record, 2, out);
+}
+
+bool LibraryIndexFile::readSeries(const ClixRecord& record, std::string& series, std::optional<float>& number) {
+  number.reset();
+  if (!readBlobField(record, 3, series)) return false;
+  if (series.empty()) return true;
+  std::string raw;
+  if (!readBlobField(record, 4, raw)) return false;
+  if (raw.size() == sizeof(float)) {
+    float value = 0;
+    memcpy(&value, raw.data(), sizeof(value));
+    if (std::isfinite(value)) number = value;
+  }
+  return true;
 }
 
 bool LibraryIndexFile::readPath(const ClixRecord& record, std::string& out) {

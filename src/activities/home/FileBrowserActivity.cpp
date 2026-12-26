@@ -13,6 +13,7 @@
 #include <iterator>
 #include <utility>
 
+#include "BookSeriesStore.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -586,6 +587,7 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
   RECENT_BOOKS.updatePath(oldPath, newPath, oldCachePath, newCachePath);
   READ_STATE.updatePath(oldPath, newPath);
   HIDDEN_BOOKS.updatePath(oldPath, newPath);
+  BOOK_SERIES.updatePath(oldPath, newPath);
   syncEngine::sleepBookMoved(oldPath, newPath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;
@@ -643,6 +645,7 @@ void moveBookState(const std::string& oldPath, const std::string& newPath) {
   RECENT_BOOKS.updatePath(oldPath, newPath, oldCachePath, cacheMoved ? newCachePath : oldCachePath);
   READ_STATE.updatePath(oldPath, newPath);
   HIDDEN_BOOKS.updatePath(oldPath, newPath);
+  BOOK_SERIES.updatePath(oldPath, newPath);
   syncEngine::sleepBookMoved(oldPath, newPath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;

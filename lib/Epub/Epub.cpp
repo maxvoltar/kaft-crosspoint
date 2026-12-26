@@ -809,6 +809,8 @@ bool Epub::loadSyncMetadata(SyncMetadata& metadata) {
   zip.close();
   if (!read) return false;
 
+  metadata.title = utf8ComposeNfc(parser.title);
+  metadata.author = utf8ComposeNfc(parser.author);
   metadata.isbn = std::move(parser.isbn);
   metadata.asin = std::move(parser.asin);
   metadata.series = std::move(parser.series);
