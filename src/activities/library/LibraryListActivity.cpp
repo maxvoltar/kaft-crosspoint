@@ -2,8 +2,8 @@
 
 #include <BoardConfig.h>
 #include <Epub.h>
-#include <FsHelpers.h>
 #include <FreeInkUIIcon.h>
+#include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -19,9 +19,9 @@
 
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
+#include "HiddenBooksStore.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
-#include "HiddenBooksStore.h"
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "activities/ActivityManager.h"
@@ -30,17 +30,17 @@
 #include "activities/util/FrontlightPanelActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/FocusVisibility.h"
+#include "components/StatusLine.h"
+#include "components/ThemedRowList.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/icons/headerIcons.h"
-#include "components/StatusLine.h"
-#include "components/ThemedRowList.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
 #include "fontIds.h"
-#include "util/BookThumbs.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookProgress.h"
+#include "util/BookThumbs.h"
 
 namespace fui = freeink::ui;
 
@@ -1064,7 +1064,8 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
       const auto slot = static_cast<size_t>(rows);
       WinCover& cover = winCovers[slot];
       cover.thumb.clear();
-      if (!groupsCollapsed && pathForRow(entry, cover.book)) cover.thumb = bookthumbs::thumbPath(cover.book, coverPixels);
+      if (!groupsCollapsed && pathForRow(entry, cover.book))
+        cover.thumb = bookthumbs::thumbPath(cover.book, coverPixels);
       cover.state = Cover::Missing;
       if (!cover.thumb.empty()) cover.state = Storage.exists(cover.thumb.c_str()) ? Cover::Art : Cover::Pending;
       coverWork = coverWork || cover.state == Cover::Pending;

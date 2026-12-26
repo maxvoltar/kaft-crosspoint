@@ -29,7 +29,7 @@ namespace freeink {
 // EpdiyDriver.cpp
 void epdiyGc16AreaNextFrame(int x, int y, int width, int height);
 void epdiyGlassGray16(const uint8_t* levels);
-}
+}  // namespace freeink
 #define SLEEP_CLOCK_COVER CROSSPOINT_GRAY_UI
 #endif
 #define SLEEP_CLOCK_WAKES 1
@@ -47,7 +47,7 @@ extern GfxRenderer renderer;  // main.cpp
 namespace sleepclock {
 namespace {
 
-constexpr uint32_t MAGIC = 0x4B434C32;  // "KCL2"
+constexpr uint32_t MAGIC = 0x4B434C33;  // "KCL3"
 
 // What is on the glass, for the wakes. Kept in RTC memory through deep sleep.
 struct State {
@@ -56,8 +56,9 @@ struct State {
   uint8_t dark;
   uint8_t twelveHour;
   uint8_t orientation;
-  uint8_t cover;  // the book's cover inside the digits (a copy of it is on the card)
-  int8_t fullHour;  // hour of the last full refresh: once an hour, against ghosting
+  uint8_t cover;      // the book's cover inside the digits (a copy of it is on the card)
+  uint8_t insets[4];  // Screen offset at bedtime, panel px: top, right, bottom, left
+  int8_t fullHour;    // hour of the last full refresh: once an hour, against ghosting
   char tz[48];
 };
 #if SLEEP_CLOCK_WAKES
@@ -321,19 +322,31 @@ std::vector<Edge> digitEdges(int digit, int w, int h) {
 
 // --- The screen --------------------------------------------------------------------------------
 
-// The design: 32 around and between the digits on a screen 556 wide.
+// The design: 32 around and between the digits on a screen 556 wide. The digits sit in the part
+// the case leaves visible (Screen offset); the paper still reaches the panel's edges.
 struct Layout {
-  int gap, digitW, digitH;
-  int x(int i) const { return gap + (i % 2) * (digitW + gap); }
-  int y(int i) const { return gap + (i / 2) * (digitH + gap); }
+  int left, top, gap, digitW, digitH;
+  int x(int i) const { return left + gap + (i % 2) * (digitW + gap); }
+  int y(int i) const { return top + gap + (i / 2) * (digitH + gap); }
 };
 
-Layout layoutFor(int w, int h) {
+Layout layoutFor(int w, int h, const uint8_t insets[4]) {
   Layout l;
+  l.top = insets[0];
+  l.left = insets[3];
+  w -= insets[1] + insets[3];
+  h -= insets[0] + insets[2];
   l.gap = static_cast<int>(std::lround(w * 32.0 / 556));
   l.digitW = (w - 3 * l.gap) / 2;
   l.digitH = (h - 3 * l.gap) / 2;
   return l;
+}
+
+// The Screen offset in the current orientation, in panel px. Call inside a PhysicalScope.
+void readInsets(const GfxRenderer& r, uint8_t insets[4]) {
+  int v[4];
+  r.getOrientedViewableTRBL(&v[0], &v[1], &v[2], &v[3]);
+  for (int i = 0; i < 4; ++i) insets[i] = static_cast<uint8_t>(std::clamp(v[i], 0, 255));
 }
 
 // The panel's four tones, darkest first.
@@ -727,8 +740,10 @@ void armTimer() {
 
 bool supported() { return KAFT_SLEEP_CLOCK && halClock.isAvailable(); }
 
-void digitsArea(const int screenWidth, const int screenHeight, int& x, int& y, int& width, int& height) {
-  const Layout l = layoutFor(screenWidth, screenHeight);
+void digitsArea(const GfxRenderer& r, int& x, int& y, int& width, int& height) {
+  uint8_t insets[4];
+  readInsets(r, insets);
+  const Layout l = layoutFor(r.getScreenWidth(), r.getScreenHeight(), insets);
   x = l.x(0);
   y = l.y(0);
   width = l.x(1) + l.digitW - x;
@@ -749,7 +764,8 @@ bool drawForSleep(const GfxRenderer& r, const bool withCover) {
   if (!supported() || !halClock.localTime(t)) return false;
 
   const GfxRenderer::PhysicalScope physical(r);
-  const Layout l = layoutFor(r.getScreenWidth(), r.getScreenHeight());
+  readInsets(r, state.insets);
+  const Layout l = layoutFor(r.getScreenWidth(), r.getScreenHeight(), state.insets);
   state.dark = SETTINGS.sleepClockDark ? 1 : 0;
   state.twelveHour = SETTINGS.clockFormat == 1 ? 1 : 0;
   state.orientation = static_cast<uint8_t>(r.getOrientation());
@@ -808,7 +824,7 @@ void wakeIfDue() {
   renderer.setOrientation(static_cast<GfxRenderer::Orientation>(state.orientation));
   // Panel pixels, as drawForSleep() drew them: begin() turns the UI scale on.
   const GfxRenderer::PhysicalScope physical(renderer);
-  const Layout l = layoutFor(renderer.getScreenWidth(), renderer.getScreenHeight());
+  const Layout l = layoutFor(renderer.getScreenWidth(), renderer.getScreenHeight(), state.insets);
 
   bool full = t.tm_hour != state.fullHour;
 #if SLEEP_CLOCK_COVER

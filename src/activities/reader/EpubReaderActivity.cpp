@@ -30,8 +30,8 @@
 #include <esp_system.h>
 
 #include <algorithm>
-#include <cctype>
 #include <array>
+#include <cctype>
 #include <functional>
 #include <iterator>
 #include <limits>
@@ -52,28 +52,28 @@
 #include "EpubReaderFootnoteSelectActivity.h"
 #include "EpubReaderPercentSelectionActivity.h"
 #include "EpubReaderUtils.h"
+#include "HiddenBooksStore.h"
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncActivity.h"
 #include "MappedInputManager.h"
 #include "ProgressMapper.h"
 #include "QrDisplayActivity.h"
 #include "QueuedTurns.h"
+#include "ReadStateStore.h"
 #include "ReaderActivity.h"
 #include "ReaderFontSizes.h"
 #include "ReaderLineSpacing.h"
 #include "ReaderToolbarUi.h"
 #include "ReaderUtils.h"
-#include "HiddenBooksStore.h"
-#include "ReadStateStore.h"
 #include "RecentBooksStore.h"
-#include "TapTargetsActivity.h"
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "TapTargetsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
-#include "components/MaskIcon.h"
 #include "clippings/ClippingText.h"
 #include "clippings/ClippingsManager.h"
+#include "components/MaskIcon.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
 #include "components/themes/kaft/KaftReaderMenu.h"
@@ -4570,10 +4570,9 @@ void EpubReaderActivity::activateMenuId(const int id) {
       runMenuLeaf(MA::SELECT_CHAPTER);
       return;
     case ID_GO_TO_PERCENT:
-      if (!mappedInput.hasTouch() ||
-          (renderer.getScreenWidth() > renderer.getScreenHeight() &&
-           kaftReaderNumberFieldHeight(renderer) + kaftReaderKeypadHeight(renderer) >
-               ReaderToolbarUi::rowBudget(renderer, false))) {
+      if (!mappedInput.hasTouch() || (renderer.getScreenWidth() > renderer.getScreenHeight() &&
+                                      kaftReaderNumberFieldHeight(renderer) + kaftReaderKeypadHeight(renderer) >
+                                          ReaderToolbarUi::rowBudget(renderer, false))) {
         // The keypad needs touch, and on small screens it doesn't fit a landscape sheet
         // (Figma 556:19140 is a large screen): use the slider screen.
         runMenuLeaf(EpubReaderMenuActivity::MenuAction::GO_TO_PERCENT);

@@ -14,9 +14,9 @@
 
 #include "CrossPointSettings.h"
 #include "KaftTheme.h"
+#include "UiFontIds.h"
 #include "components/MaskIcon.h"
 #include "components/icons/kaftIcons.h"
-#include "UiFontIds.h"
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO
 #include "components/icons/buttonDeviceArt.h"
 #endif

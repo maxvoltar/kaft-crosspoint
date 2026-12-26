@@ -5,9 +5,9 @@
 #include <algorithm>
 #include <string>
 
-#include "UiFontIds.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
+#include "UiFontIds.h"
 #include "components/KaftShade.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"

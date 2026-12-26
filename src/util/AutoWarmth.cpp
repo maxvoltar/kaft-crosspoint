@@ -3,9 +3,8 @@
 #include <Arduino.h>
 #include <HalClock.h>
 #include <HalFrontlight.h>
-#include <Logging.h>
-
 #include <I18n.h>
+#include <Logging.h>
 
 #include <cstdio>
 #include <ctime>

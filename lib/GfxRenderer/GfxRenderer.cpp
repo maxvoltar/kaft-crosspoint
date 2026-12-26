@@ -1190,8 +1190,8 @@ bool GfxRenderer::showGray16Image(const bool fast) const {
   return shown;
 }
 
-bool GfxRenderer::drawGray16Bitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight,
-                                   const float cropX, const float cropY, const bool mirrorEdges) const {
+bool GfxRenderer::drawGray16Bitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight, const float cropX,
+                                   const float cropY, const bool mirrorEdges) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
     spRect(x, y, maxWidth, maxHeight);

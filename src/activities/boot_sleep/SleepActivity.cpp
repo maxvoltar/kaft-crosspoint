@@ -26,11 +26,11 @@
 
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
+#include "activities/boot_sleep/StatusScreen.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "activities/boot_sleep/StatusScreen.h"
-#include "images/ScreenArt.h"
 #include "images/MoonIcon.h"
+#include "images/ScreenArt.h"
 #include "util/SleepClock.h"
 
 namespace {
@@ -1225,7 +1225,7 @@ bool SleepActivity::renderClockWithCover() const {
   {
     const GfxRenderer::PhysicalScope physical(renderer);
     int x, y, width, height;
-    sleepclock::digitsArea(renderer.getScreenWidth(), renderer.getScreenHeight(), x, y, width, height);
+    sleepclock::digitsArea(renderer, x, y, width, height);
     // Crop the cover to the box's shape, then scale it to the box.
     const float ratio = static_cast<float>(bitmap.getWidth()) / static_cast<float>(bitmap.getHeight());
     const float boxRatio = static_cast<float>(width) / static_cast<float>(height);

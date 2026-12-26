@@ -243,8 +243,8 @@ bool ReaderActivity::makeEndOfBookCover() {
   }
   int x = 0;
   int y = 0;
-  if (gpio.wasAnyPressed() || gpio.wasAnyReleased() || gpio.wasTouchActivity() ||
-      mappedInput.isScreenTouchHeld(x, y) || mappedInput.hasRemoteClick() || gpio.rawInputActive()) {
+  if (gpio.wasAnyPressed() || gpio.wasAnyReleased() || gpio.wasTouchActivity() || mappedInput.isScreenTouchHeld(x, y) ||
+      mappedInput.hasRemoteClick() || gpio.rawInputActive()) {
     return false;
   }
   RenderLock lock(RenderLock::Mode::Try);

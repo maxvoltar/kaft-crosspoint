@@ -6,12 +6,11 @@
 #include <HalClock.h>
 #include <HalDisplay.h>
 #include <HalFrontlight.h>
+#include <KOReaderCredentialStore.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <WiFi.h>
-
-#include <KOReaderCredentialStore.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -24,10 +23,9 @@
 #include "ButtonMappingActivity.h"
 #include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
-#include "KOReaderSettingsActivity.h"
 #include "HiddenBooksStore.h"
+#include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
-#include "activities/library/HiddenBooksActivity.h"
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
 #include "OpdsServerStore.h"
@@ -37,11 +35,12 @@
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
+#include "activities/library/HiddenBooksActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
-#include "components/ThemedRowList.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
+#include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"

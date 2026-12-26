@@ -21,8 +21,9 @@ bool supported();
 // True where the clock can show the book's cover inside the digits (16-level panels).
 bool coverSupported();
 
-// The box the four digits fill together, for a screen this size: the cover is scaled to fill it.
-void digitsArea(int screenWidth, int screenHeight, int& x, int& y, int& width, int& height);
+// The box the four digits fill together, inside the Screen offset: the cover is scaled to fill it.
+// Panel px: call inside a PhysicalScope.
+void digitsArea(const GfxRenderer& renderer, int& x, int& y, int& width, int& height);
 
 // Draws the clock for the time now and shows it. False when the time cannot be read; nothing is
 // drawn then. withCover: renderer.gray16Image() holds the cover, placed over digitsArea().

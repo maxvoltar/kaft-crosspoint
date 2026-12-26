@@ -608,11 +608,11 @@ class BaseTheme {
     File,
     SdCard,
     Image,
-    Error,       // x in a circle
+    Error,  // x in a circle
     Wifi,
     WifiFailed,  // wifi fan in a diamond with a gap
     Lock,
-    Sync,        // two arrows
+    Sync,  // two arrows
     Cloud,
     List,
     Plugins,     // 2x2 grid
