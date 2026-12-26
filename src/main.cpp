@@ -167,6 +167,7 @@ constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS_LIST = 4;
 constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_SETTINGS_LIST;
 constexpr uint32_t SILENT_REBOOT_LIGHT_ON = 1U << 0;
 constexpr uint32_t SILENT_REBOOT_SUPPRESS_POWER = 1U << 1;
+constexpr uint32_t SILENT_REBOOT_NETWORK_SAVED = 1U << 2;
 
 // How the device is coming back to life, resolved once at boot. Both resume
 // flows suppress the splash and leave the panel holding its pre-boot frame; a
@@ -203,9 +204,10 @@ static void idleDisplayWhileAwake() {
 // off leaves the light off while the saved "was on" preference is kept), so
 // carry the live state across the reboot instead of re-deriving it from
 // settings. Cleared with the magic in setup().
-static void armSilentReboot(const uint32_t target) {
+static void armSilentReboot(const uint32_t target, const uint32_t extraPayload = 0) {
   silentRebootTarget = target;
-  silentRebootPayload = Frontlight.isOn() ? SILENT_REBOOT_LIGHT_ON : 0;
+  silentRebootPayload = extraPayload;
+  if (Frontlight.isOn()) silentRebootPayload |= SILENT_REBOOT_LIGHT_ON;
   if (mappedInputManager.suppressPowerAfterRestart()) silentRebootPayload |= SILENT_REBOOT_SUPPRESS_POWER;
   silentRebootMagic = SILENT_REBOOT_MAGIC;
 }
@@ -219,9 +221,9 @@ static void showRestartNote() {
 
 // Returns instead of rebooting when sleep supersedes the reboot; callers keep
 // running in that case.
-static void silentRestartTo(const uint32_t target, const char* targetName) {
+static void silentRestartTo(const uint32_t target, const char* targetName, const uint32_t extraPayload = 0) {
   if (deepSleepInProgress) return;  // sleeping supersedes the heap-defrag reboot
-  armSilentReboot(target);
+  armSilentReboot(target, extraPayload);
   LOG_DBG("MAIN", "Silent restart (target=%s)", targetName);
   // E-ink retains the previous frame until the target's first paint lands
   // (~2-3s). Without an overlay, users don't see the reboot and fire input
@@ -237,7 +239,9 @@ void silentRestart() { silentRestartTo(SILENT_REBOOT_TARGET_HOME, "home"); }
 
 void silentRestartToReader() { silentRestartTo(SILENT_REBOOT_TARGET_READER, "reader"); }
 
-void silentRestartToSettings() { silentRestartTo(SILENT_REBOOT_TARGET_SETTINGS, "settings"); }
+void silentRestartToSettings(const bool networkSaved) {
+  silentRestartTo(SILENT_REBOOT_TARGET_SETTINGS, "settings", networkSaved ? SILENT_REBOOT_NETWORK_SAVED : 0);
+}
 
 void silentRestartToSettingsList() { silentRestartTo(SILENT_REBOOT_TARGET_SETTINGS_LIST, "settings-list"); }
 
@@ -789,6 +793,7 @@ void setup() {
       (isSilentReboot && silentRebootTarget <= SILENT_REBOOT_TARGET_MAX) ? silentRebootTarget : 0;
   const bool silentRebootLightOn = isSilentReboot && (silentRebootPayload & SILENT_REBOOT_LIGHT_ON) != 0;
   const bool suppressRestartPower = isSilentReboot && (silentRebootPayload & SILENT_REBOOT_SUPPRESS_POWER) != 0;
+  const bool networkSaved = isSilentReboot && (silentRebootPayload & SILENT_REBOOT_NETWORK_SAVED) != 0;
   silentRebootMagic = 0;
   silentRebootTarget = 0;
   silentRebootPayload = 0;
@@ -1046,6 +1051,7 @@ void setup() {
     activityManager.goToJoinNetwork();
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_SETTINGS) {
     // Back out of the WiFi rows and the user is where they left off, not on Home.
+    if (networkSaved) statusline::set(tr(STR_STATUS_NETWORK_SAVED), statusline::Tone::Note, statusline::NOTE_MS);
     activityManager.goToSettings(SettingsSection::Network);
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_SETTINGS_LIST) {
     activityManager.goToSettings();

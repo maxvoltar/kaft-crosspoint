@@ -36,6 +36,7 @@
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
+#include "WifiCredentialStore.h"
 #include "activities/library/HiddenBooksActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
@@ -683,7 +684,8 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         }
         startActivityForResult(std::move(activity), [this](const ActivityResult&) {
           // The restart below would cut off the time request the join just sent, so wait for the time here.
-          if (WiFi.status() == WL_CONNECTED && halClock.isAvailable() && !trustedtime::takeSynced()) {
+          const bool joined = WiFi.status() == WL_CONNECTED;
+          if (joined && halClock.isAvailable() && !trustedtime::takeSynced()) {
             {
               RenderLock lock;
               statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK));
@@ -701,7 +703,8 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           // Unlike the onExit() teardowns, this runs from the loop task with
           // no lock held; the restart popup paints straight to the panel.
           RenderLock lock;
-          silentRestartToSettings();
+          // Wi-Fi is off again after the restart, so tell the reader the join did work.
+          silentRestartToSettings(joined && WIFI_STORE.hasSavedCredential(WIFI_STORE.getLastConnectedSsid()));
         });
         break;
       }

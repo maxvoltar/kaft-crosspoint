@@ -849,7 +849,8 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   time in the background and the main loop writes the answer to the clock chip (`takeSynced`,
   `HalClock::setUtc`). The Plus was minutes off because one sync had to last forever. Settings > Wi-Fi
   restarts the reader right after the join, so there it waits for the time first ("Setting the clock" in
-  the status row, 8 s at most).
+  the status row, 8 s at most). Back on Connectivity with Wi-Fi off, the status row says "Network saved"
+  for 3 s (Tim's choice, 26/12/2026; no Figma frame).
 - Plus Wi-Fi memory: a start-up scratch table in epdiy held 17 KB of the internal RAM Wi-Fi needs. The
   Plus build replaces that function (`src/platform/S31WaveformTrim.cpp`, `test/test_waveform_trim.py`).
 - Clock > Sync clock now (Figma comment on "Clock synced"): with Wi-Fi already up, Kaft draws no screen.
