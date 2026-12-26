@@ -45,7 +45,9 @@ Level 0 holds three settings for the whole table:
 | third | 1 draws new ink while old ink clears, both ending together; 0 draws only after the clearing has ended |
 
 A pixel that changes is cleared to white and then driven to its new level. A
-gray pixel that does not change is not driven.
+gray pixel that does not change is not driven, except on the first reader page
+after a menu, sheet or the control panel: that one clears and redraws all its ink,
+so dimmed and covered text get the same weight.
 
 One exception, for a black pixel that turns into a gray. If that gray's `black`
 number is as high as or higher than the `black` number of level 15, the pixel

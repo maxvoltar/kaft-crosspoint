@@ -2617,6 +2617,13 @@ void GfxRenderer::veilGray(int x, int y, int width, int height, const int permil
   }
 }
 
+void GfxRenderer::uncoverPage() const {
+#if CROSSPOINT_GRAY_UI && !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
+  if (pageCovered_) display.redrawInkNextFrame();
+#endif
+  pageCovered_ = false;
+}
+
 void GfxRenderer::veilDots(int x, int y, int width, int height) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
@@ -2630,6 +2637,7 @@ void GfxRenderer::veilDots(int x, int y, int width, int height) const {
   const int lx1 = std::min({x + width, clipRight_, getScreenWidth()});
   const int ly1 = std::min({y + height, clipBottom_, getScreenHeight()});
   if (lx0 >= lx1 || ly0 >= ly1) return;
+  markPageCovered();
   int ax, ay, bx, by;
   rotateCoordinates(orientation, lx0, ly0, &ax, &ay, panelWidth, panelHeight);
   rotateCoordinates(orientation, lx1 - 1, ly1 - 1, &bx, &by, panelWidth, panelHeight);
