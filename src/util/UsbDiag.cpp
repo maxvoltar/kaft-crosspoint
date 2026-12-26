@@ -81,8 +81,22 @@ void usbdiag::tick() {
   append(line);
 }
 
+void usbdiag::dump() {
+  HalFile file = Storage.open(LOG_FILE, O_RDONLY);
+  logSerial.print("USBLOG_START\n");
+  uint8_t buf[64];  // small pieces: a full serial buffer drops what does not fit
+  int n = 0;
+  while (file && (n = file.read(buf, sizeof(buf))) > 0) {
+    logSerial.write(buf, n);
+    logSerial.flush();
+    delay(5);
+  }
+  logSerial.print("\nUSBLOG_END\n");
+}
+
 #else
 
 void usbdiag::tick() {}
+void usbdiag::dump() {}
 
 #endif
