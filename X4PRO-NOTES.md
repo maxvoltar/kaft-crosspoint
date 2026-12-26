@@ -101,8 +101,8 @@ Kaft gray is a tone the X4 Pro can show.
 
 ## Sleep clock
 
-Only the X4 Pro has the Clock sleep screen: it sleeps (ESP32-S3 deep sleep,
-BM8563 clock) where the Plus powers off. Every minute an ESP timer wakes it;
+The X4 Pro has the Clock sleep screen, as the Plus does, without the book
+cover in the digits. It uses ESP32-S3 deep sleep and the BM8563 clock. Every minute an ESP timer wakes it;
 `sleepclock::wakeIfDue` (first thing in `setup()`) redraws the digits that
 changed with a fast black-and-white refresh and a short gray pass for smooth
 edges, then sleeps again without starting the rest of the firmware. Once an

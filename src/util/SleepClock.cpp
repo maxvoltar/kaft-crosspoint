@@ -706,6 +706,10 @@ void armTimer() {
     struct tm t;
     localtime_r(&utc, &t);
     second = t.tm_sec;
+    // The minute can pass while the last one is drawn: wake at once for the new one.
+    uint8_t now[4];
+    digitsFor(t, state.twelveHour, now);
+    if (memcmp(now, state.shown, sizeof(now)) != 0) second = 60;
   }
   esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(60 - second + 1) * 1000000ULL);
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
@@ -761,7 +765,8 @@ bool coverSupported() {
 bool drawForSleep(const GfxRenderer& r, const bool withCover) {
   stop();
   struct tm t;
-  if (!supported() || !halClock.localTime(t)) return false;
+  // A clock that was never set has no time to show.
+  if (!supported() || !SETTINGS.clockHasBeenSynced || !halClock.localTime(t)) return false;
 
   const GfxRenderer::PhysicalScope physical(r);
   readInsets(r, state.insets);

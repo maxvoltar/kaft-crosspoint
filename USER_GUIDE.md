@@ -15,8 +15,12 @@ the screen:
 
 Unread and Finished show covers as a list or a grid: Settings > Library.
 
-Press and hold a book to mark it as finished or unread, see its details or
-remove it from the device.
+The books of a series stand together as one stack. The number next to the name
+says how many are on that shelf. Tap it to see every book of the series in order.
+
+Press and hold a book to mark it as finished or unread, add it to a series,
+hide it, see its details or remove it from the device. Hidden books are listed
+in Settings > Library > Hidden books.
 
 The icons at the top open the light controls, Add books and Settings.
 
@@ -62,12 +66,14 @@ files to a `fonts` folder on the memory card. Variable fonts work too. See
 Tap the sun to open the light controls for brightness and warmth. Auto warmth
 makes the light warmer in the evening on a schedule you set: Settings >
 Display > Auto warmth. It needs the clock, which is set when the device
-connects to Wi-Fi.
+connects to Wi-Fi, or by hand in Settings > System > Clock > Date and time.
 
 ## Sleep
 
 The device sleeps after a while without use, or when you press the power
-button. It shows the cover of your book while it sleeps. To show something else, go to Settings > Display > Sleep screen.
+button. It shows the cover of your book while it sleeps. In Settings >
+Display > Sleep screen you can choose a clock, your own picture or the page you
+were on instead. The clock uses a little more battery.
 
 ## Settings
 

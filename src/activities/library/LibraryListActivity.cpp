@@ -1019,6 +1019,7 @@ void LibraryListActivity::openSeriesFor(const int entry) {
   const uint32_t hash = filteredSeries[entry];
   if (!rowTextFor(entry, title, author)) return;
   app.clearTapFlash();
+  RenderLock lock(*this);  // the render task reads the list
   shelfNav = activeNav();
   openSeries = hash;
   openSeriesName = title;
@@ -1026,7 +1027,17 @@ void LibraryListActivity::openSeriesFor(const int entry) {
   auto& nav = activeNav();
   nav.selected = filteredCount > 0 ? 1 : 0;
   nav.top = 0;
+  lock.unlock();
   requestUpdate();
+}
+
+// The shelves again, after a book's read state, series or visibility changed.
+void LibraryListActivity::refreshShelves() {
+  {
+    RenderLock lock(*this);
+    resetAfterRebuild();
+  }
+  requestUpdate(true);
 }
 
 void LibraryListActivity::closeSeries() {
@@ -2037,8 +2048,11 @@ void LibraryListActivity::makeNextShelfCover() {
 void LibraryListActivity::cycleReading(const int step) {
   const int next = readingFront + step;
   if (next < 0 || next >= readingCount) return;
-  readingFront = static_cast<uint8_t>(next);
-  refreshReading();
+  {
+    RenderLock lock(*this);  // the render task draws these
+    readingFront = static_cast<uint8_t>(next);
+    refreshReading();
+  }
   requestUpdate();
 }
 
@@ -2135,13 +2149,11 @@ void LibraryListActivity::showBookSheet(const std::string& path, const std::stri
                          // Back on the Unread tab; the place in the book is kept.
                          READ_STATE.markUnread(path);
                          RECENT_BOOKS.removeByPath(path);
-                         resetAfterRebuild();
-                         requestUpdate(true);
+                         refreshShelves();
                          break;
                        case Action::Finished:
                          READ_STATE.markFinished(path);
-                         resetAfterRebuild();
-                         requestUpdate(true);
+                         refreshShelves();
                          break;
                        case Action::AddToSeries:
                          pickSeries(path);
@@ -2151,8 +2163,7 @@ void LibraryListActivity::showBookSheet(const std::string& path, const std::stri
                          break;
                        case Action::Hide:
                          HIDDEN_BOOKS.hide(path);
-                         resetAfterRebuild();
-                         requestUpdate(true);
+                         refreshShelves();
                          break;
                        case Action::Details:
                          openBookDetails(title, author, path);
@@ -2180,16 +2191,13 @@ std::string LibraryListActivity::bookSeriesName(const std::string& path) {
 
 void LibraryListActivity::setBookSeries(const std::string& path, const std::string& series, const float number) {
   BOOK_SERIES.set(path, series, number);
-  resetAfterRebuild();
-  requestUpdate(true);
+  refreshShelves();
 }
 
 // Taken out by hand: what the book itself says no longer counts either.
 void LibraryListActivity::leaveSeries(const std::string& path) {
-  BOOK_SERIES.clear(path);
-  if (!bookSeriesName(path).empty()) BOOK_SERIES.set(path, "", 0);
-  resetAfterRebuild();
-  requestUpdate(true);
+  BOOK_SERIES.set(path, "", 0);
+  refreshShelves();
 }
 
 // "Add to series": a new one, or one on the device.
@@ -2247,7 +2255,7 @@ void LibraryListActivity::pickSeriesNumber(const std::string& path, const std::s
   const SeriesBook* books = booksOfSeries(seriesHash(series), count);
   int last = count;
   for (int i = 0; i < count; i++) {
-    if (std::isfinite(books[i].number) && books[i].number < 1e6f) {
+    if (books[i].number > 0 && books[i].number < 1e6f) {
       last = std::max(last, static_cast<int>(books[i].number));
     }
   }
@@ -2423,6 +2431,7 @@ bool LibraryListActivity::handleKaftButtons() {
   if (openSeries != 0) {
     // Back (button, swipe or the header arrow) returns to the shelf; the series has no tabs.
     if (mappedInput.wasReleased(Button::Back)) {
+      RenderLock lock(*this);
       closeSeries();
       return true;
     }

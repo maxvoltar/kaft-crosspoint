@@ -68,7 +68,12 @@ Compared with CrossPoint, these are the biggest differences:
 - Reads EPUB and text books. XTC books are not supported.
 - Auto warmth: the light gets warmer in the evening on a schedule you set
   (Settings > Display > Auto warmth). Changing the warmth by hand pauses the
-  schedule until its next step. It needs the clock to have been set over Wi-Fi.
+  schedule until its next step. It needs the clock to have been set, over
+  Wi-Fi or by hand.
+- The books of a series stand together as one stack, and you can add books to a
+  series yourself or hide them from the Library.
+- The sleep screen can show a clock, with your book's cover in the digits on the
+  Metalio E-Ink 4 Plus.
 - New start, sleep and crash screens.
 - Made for the Metalio E-Ink 4 Plus, with support for the Xteink X4 Pro.
 - Its own version numbers, releases and updates.

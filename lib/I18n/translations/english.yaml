@@ -857,7 +857,6 @@ STR_SHOW_IN_LIBRARY: "Show in library"
 STR_HIDDEN_BOOKS: "Hidden books"
 STR_NO_HIDDEN_BOOKS: "No hidden books"
 STR_HIDDEN_BOOKS_EMPTY_BODY: "Press and hold a book to hide it"
-
 STR_SLEEP_CLOCK: "Clock"
 STR_SLEEP_CLOCK_BATTERY: "Uses a little more battery"
 STR_CLOCK_STYLE: "Clock style"

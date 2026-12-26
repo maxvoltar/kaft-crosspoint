@@ -101,13 +101,13 @@ void BookDetailsActivity::collect() {
 
   // The same series as in the Library: set by hand, else the book's own, else named in its title.
   bool seriesAdded = false;
-  const auto addSeries = [&](std::string series, std::optional<float> number) {
+  const auto addSeries = [&](std::string series, std::optional<float> number, const std::string& bookTitle) {
     seriesAdded = true;
     if (const auto* set = BOOK_SERIES.find(path)) {
       series = set->series;
       number = set->number;
     } else if (series.find_first_not_of(" \t\r\n") == std::string::npos) {
-      const auto named = library::seriesInTitle(title);
+      const auto named = library::seriesInTitle(bookTitle);
       if (!named) return;
       series = named->series;
       number = named->number;
@@ -129,14 +129,14 @@ void BookDetailsActivity::collect() {
       Epub::SyncMetadata meta;
       if (epub->loadSyncMetadata(meta)) {
         if (!meta.language.empty()) rows.push_back({tr(STR_LANGUAGE), languageLabel(meta.language)});
-        addSeries(meta.series, meta.seriesIndex);
+        addSeries(meta.series, meta.seriesIndex, meta.title);
         if (!meta.isbn.empty()) rows.push_back({tr(STR_BOOK_ISBN), meta.isbn});
         if (!meta.asin.empty()) rows.push_back({tr(STR_BOOK_ASIN), meta.asin});
       }
     }
   }
 
-  if (!seriesAdded) addSeries({}, std::nullopt);
+  if (!seriesAdded) addSeries({}, std::nullopt, {});
 
   items.assign(rows.size(), fui::ListItem{});
   for (size_t i = 0; i < rows.size(); ++i) {

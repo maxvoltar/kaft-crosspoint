@@ -490,7 +490,7 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
   memcpy(entry.author, displayAuthor.data(), entry.authorLen);
 
   std::string cleanSeries = trimSeries(series);
-  if (cleanSeries.empty()) {
+  if (cleanSeries.empty() && titleFromBook) {
     if (const auto named = seriesInTitle(title)) {
       cleanSeries = named->series;
       seriesNumber = named->number;

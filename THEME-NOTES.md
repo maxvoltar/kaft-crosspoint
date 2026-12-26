@@ -304,8 +304,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   The book sheet's Add to series (a new one, or one on the device and then one
   of its free numbers) and Remove from series are kept by `BookSeriesStore`
   (`/.crosspoint/series.json`), which goes before what the book says.
-  Hidden books stay out of their series. Series metadata needs "Use book
-  metadata" on; series named in the title or by hand do not.
+  Hidden books stay out of their series. Needs "Use book metadata" on, except
+  for a series set by hand; file names are not read for one.
 - Library header (other themes' segmented header):
   `BaseTheme::hasSegmentedHeader` / `drawSegmentedHeader`
   (Kaft in `KaftHeader.cpp`). The theme draws the title (or the quoted search
