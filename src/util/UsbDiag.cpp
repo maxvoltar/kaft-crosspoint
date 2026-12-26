@@ -31,14 +31,6 @@ bool readBytes(uint8_t addr, uint8_t reg, uint8_t* out, int count) {
   return true;
 }
 
-bool writeByte(uint8_t addr, uint8_t reg, uint8_t value) {
-  const freeink::I2cBusLock lock;
-  Wire.beginTransmission(addr);
-  Wire.write(reg);
-  Wire.write(value);
-  return Wire.endTransmission() == 0;
-}
-
 // Takes the USB data lines off the port, or puts them back. A running board pulls D+ up to 3.3 V even
 // with no cable; through the port's protection diodes that can put voltage on the power line, and a
 // USB-C source only switches its power on when that line is empty.
@@ -79,6 +71,15 @@ void usbdiag::tick() {
     pinMode(freeink::metalioplus::USB_SWITCH_GPIO, INPUT);
     snprintf(line, sizeof(line), "\n# start %s: reset %d\n", CROSSPOINT_VERSION, static_cast<int>(esp_reset_reason()));
     append(line);
+    // Read only: the charger's exact part is not confirmed, so nothing here writes to it.
+    uint8_t adc[8] = {};
+    uint8_t part = 0;
+    const bool adcOk = readBytes(CHARGER, 0x26, adc, sizeof(adc));
+    const bool partOk = readBytes(CHARGER, 0x38, &part, 1);
+    int n = snprintf(line, sizeof(line), "# charger 26:%s", adcOk ? "" : " no answer");
+    for (const uint8_t value : adc) n += snprintf(line + n, sizeof(line) - n, " %02X", value);
+    snprintf(line + n, sizeof(line) - n, ", 38: %02X%s\n", part, partOk ? "" : " no answer");
+    append(line);
   }
 
   uint8_t reg[REG_COUNT] = {};
@@ -88,13 +89,6 @@ void usbdiag::tick() {
   const int current = static_cast<int16_t>(cur[0] | (cur[1] << 8));
   const uint8_t status = reg[0x1E - FIRST_REG];
   const uint8_t fault = reg[0x1F - FIRST_REG];
-  // The port's voltage, as on the BQ25620 this charger's registers match: the last one-shot
-  // measurement (bits 14:2, 3.97 mV each), then start the next one.
-  uint8_t adc[2] = {};
-  const bool adcOk = readBytes(CHARGER, 0x2C, adc, 2) && writeByte(CHARGER, 0x26, 0xC0);
-  const unsigned adcRaw = adc[0] | (adc[1] << 8);
-  const unsigned portMv = ((adcRaw >> 2) & 0x1FFF) * 397 / 100;
-
   // The candidate fix: no power for 5 s takes the data lines off the port, power puts them back.
   const char* did = "";
   const bool power = !chargerOk || (fault & 0x80) == 0;  // an unread charger changes nothing for good
@@ -129,8 +123,8 @@ void usbdiag::tick() {
   int n = snprintf(line, sizeof(line), "%lus bolt %d, mac %d, switch %d, charger %s", now / 1000, shown, host, toSerial,
                    chargerOk ? "" : "no answer ");
   for (int i = 0; i < REG_COUNT; ++i) n += snprintf(line + n, sizeof(line) - n, "%02X ", reg[i]);
-  snprintf(line + n, sizeof(line) - n, "current %d%s, port %u mV (%04X%s), lines %d, cpu %lu%s\n", current,
-           gaugeOk ? "" : "?", portMv, adcRaw, adcOk ? "" : "?", linesOn,
+  snprintf(line + n, sizeof(line) - n, "current %d%s, lines %d, cpu %lu%s\n", current,
+           gaugeOk ? "" : "?", linesOn,
            static_cast<unsigned long>(getCpuFrequencyMhz()), did);
   append(line);
 }
