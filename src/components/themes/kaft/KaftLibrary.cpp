@@ -456,7 +456,7 @@ constexpr int GRID_PAD = 16;        // sides and top
 constexpr int GRID_GAP = 16;        // between cells, both ways
 constexpr int GRID_LABEL_GAP = 8;   // cover to title
 constexpr int GRID_LINE = 20;       // title and author lines
-constexpr int GRID_FOCUS_PAD = 8;   // focus plate around a cell (button navigation)
+constexpr int GRID_FOCUS_RING = 3;  // focus ring outside the cover (button navigation, Figma 556:22319)
 
 int gridCellWidth(const GfxRenderer& r, const Rect& area) {
   return (area.width - 2 * D(r, GRID_PAD) - (GRID_COLUMNS - 1) * D(r, GRID_GAP)) / GRID_COLUMNS;
@@ -490,13 +490,12 @@ int KaftTheme::bookGridThumbHeight(const GfxRenderer& r, const Rect& area) const
 
 void KaftTheme::drawBookGridCell(const GfxRenderer& r, const Rect& cell, const ListRowSpec& spec,
                                  const bool highlight) const {
-  if (highlight) {
-    const int pad = D(r, GRID_FOCUS_PAD);
-    kaftPlate(r, Rect(cell.x - pad, cell.y - pad, cell.width + 2 * pad, cell.height + 2 * pad), D(r, GRID_FOCUS_PAD),
-              true, true, false);
-  }
   const int coverH = gridCoverHeight(cell.width);
   kaftBookCover(r, Rect(cell.x, cell.y, cell.width, coverH), spec.cover, spec.coverPath);
+  if (highlight) {
+    const int ring = D(r, GRID_FOCUS_RING);
+    r.drawRoundedRect(cell.x - ring, cell.y - ring, cell.width + 2 * ring, coverH + 2 * ring, 2, D(r, 6), true);
+  }
   const int lineH = r.getLineHeight(UI_10_FONT_ID);
   int y = cell.y + coverH + D(r, GRID_LABEL_GAP);
   const auto line = [&](const char* text, const EpdFontFamily::Style style) {

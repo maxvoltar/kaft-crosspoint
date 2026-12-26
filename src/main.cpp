@@ -49,6 +49,7 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "OpdsTokenStore.h"
+#include "HiddenBooksStore.h"
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
@@ -873,6 +874,7 @@ void setup() {
   timezones::applyToClock();
   RECENT_BOOKS.loadFromFile();
   READ_STATE.loadFromFile();
+  HIDDEN_BOOKS.loadFromFile();
   I18N.setLanguage(static_cast<Language>(SETTINGS.language));
   KOREADER_STORE.loadFromFile();
   OPDS_STORE.loadFromFile();
@@ -1349,7 +1351,7 @@ void loop() {
 #else
   const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
 #endif
-  autowarmth::tick();  // about once a minute
+  if (autowarmth::tick()) activityManager.requestUpdate();  // about once a minute
 
   if (sleepTimeoutMs > 0 && millis() - lastActivityTime >= sleepTimeoutMs) {
     LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);

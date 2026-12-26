@@ -11,6 +11,7 @@
 #include <ctime>
 
 #include "CrossPointSettings.h"
+#include "CrossPointState.h"
 
 namespace autowarmth {
 namespace {
@@ -58,6 +59,26 @@ int levelAt(const int now, const Phase phase) {
   if (span <= 0) return peakLevel;
   return day + (peakLevel - day) * forward(start, now) / span;
 }
+// Night mode follows the night when asked to. Only the schedule's own change is undone in the morning,
+// and a night it already handled is left alone, so night mode turned off by hand stays off.
+bool applyNightMode(const Phase phase) {
+  const bool wanted = SETTINGS.autoWarmthEnabled && SETTINGS.autoWarmthNightMode && phase == NIGHT;
+  if (wanted && !APP_STATE.autoWarmthNightOn) {
+    APP_STATE.autoWarmthNightOn = true;
+    APP_STATE.saveToFile();
+    if (SETTINGS.screenInverted) return false;
+    SETTINGS.screenInverted = 1;
+  } else if (!wanted && phase != EVENING && APP_STATE.autoWarmthNightOn) {
+    APP_STATE.autoWarmthNightOn = false;
+    APP_STATE.saveToFile();
+    if (!SETTINGS.screenInverted) return false;
+    SETTINGS.screenInverted = 0;
+  } else {
+    return false;
+  }
+  SETTINGS.saveToFile();
+  return true;
+}
 }  // namespace
 
 bool available() {
@@ -96,19 +117,25 @@ void onSettingsChanged() {
   tick();  // apply now, so the next frame shows the new warmth
 }
 
-void tick() {
+bool tick() {
 #if FREEINK_CAP_WARMLIGHT
-  if (ticked && millis() - lastTick < TICK_MS) return;
+  if (ticked && millis() - lastTick < TICK_MS) return false;
   ticked = true;
   lastTick = millis();
-  if (!Frontlight.present()) return;
+  if (!Frontlight.present()) return false;
   int now = 0;
-  if (!SETTINGS.autoWarmthEnabled || !available() || !nowMinutes(now)) {
+  if (!available() || !nowMinutes(now)) {
     reset();
     ticked = true;
-    return;
+    return false;
   }
   const Phase phase = phaseAt(now);
+  const bool redraw = applyNightMode(SETTINGS.autoWarmthEnabled ? phase : DAY);
+  if (!SETTINGS.autoWarmthEnabled) {
+    reset();
+    ticked = true;
+    return redraw;
+  }
   const int live = Frontlight.warmth();
   // The warmth moved away from what the schedule set: the user changed it. Leave it until the phase changes.
   if (overridden == NONE && lastApplied >= 0 && live != lastApplied) {
@@ -116,13 +143,16 @@ void tick() {
     LOG_DBG("AWM", "manual warmth %d, schedule paused until the next phase", live);
   }
   if (overridden != NONE) {
-    if (phase == overridden) return;
+    if (phase == overridden) return redraw;
     overridden = NONE;
   }
   int level = levelAt(now, phase);
   level = level < 0 ? 0 : (level > 100 ? 100 : level);
   if (level != live) Frontlight.setWarmth(static_cast<uint8_t>(level));
   lastApplied = level;
+  return redraw;
+#else
+  return false;
 #endif
 }
 

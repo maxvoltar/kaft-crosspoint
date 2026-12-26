@@ -25,7 +25,9 @@
 #include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
 #include "KOReaderSettingsActivity.h"
+#include "HiddenBooksStore.h"
 #include "KeyboardLayoutsActivity.h"
+#include "activities/library/HiddenBooksActivity.h"
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
 #include "OpdsServerStore.h"
@@ -293,6 +295,7 @@ void SettingsActivity::rebuildSettings() {
           takeAny(&CrossPointSettings::autoWarmthPeakHour);
           takeAny(&CrossPointSettings::autoWarmthPeakLevel);
           takeAny(&CrossPointSettings::autoWarmthResetHour);
+          takeAny(&CrossPointSettings::autoWarmthNightMode);
           break;
         case SettingsGroup::SleepScreen:
           take(&CrossPointSettings::sleepScreen, StrId::STR_SHOW);
@@ -369,6 +372,7 @@ void SettingsActivity::rebuildSettings() {
       // takeRest() adds no undesigned rows on Kaft, so the list/grid choice is taken by name.
       take(&CrossPointSettings::libraryView);
       take(&CrossPointSettings::libraryUseMetadata);
+      addAction(StrId::STR_HIDDEN_BOOKS, SettingAction::HiddenBooks);
       addAction(StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);
       // No rows on Kaft (still saved and on the web page): the Library shelves ignore the two recent-list
       // options, and moving finished books to /read is hidden until the owner decides on it.
@@ -557,7 +561,10 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
 
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
     SETTINGS.*(setting.valuePtr) = !(SETTINGS.*(setting.valuePtr));
-    if (setting.valuePtr == &CrossPointSettings::autoWarmthEnabled) autowarmth::onSettingsChanged();
+    if (setting.valuePtr == &CrossPointSettings::autoWarmthEnabled ||
+        setting.valuePtr == &CrossPointSettings::autoWarmthNightMode) {
+      autowarmth::onSettingsChanged();
+    }
   } else if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     const uint8_t currentValue = SETTINGS.*(setting.valuePtr);
     const auto enumLabels = setting.enumLabels();
@@ -815,6 +822,13 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
                      pluginevents::refreshSubscriptions();
                    });
         return;
+      case SettingAction::HiddenBooks:
+        if (auto activity = makeUniqueNoThrow<HiddenBooksActivity>(renderer, mappedInput)) {
+          startActivityForResult(std::move(activity), resultHandler);
+        } else {
+          LOG_ERR("SETTINGS", "OOM: HiddenBooksActivity");
+        }
+        break;
       case SettingAction::KeyboardLayouts:
         if (auto activity = makeUniqueNoThrow<KeyboardLayoutsActivity>(renderer, mappedInput)) {
           startActivityForResult(std::move(activity), resultHandler);
@@ -1019,6 +1033,8 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       return std::to_string(SETTINGS.uiFontScale) + "%";
     case SettingAction::RefreshLibrary:
       return tr(STR_TAP_TO_REFRESH);
+    case SettingAction::HiddenBooks:
+      return std::to_string(HIDDEN_BOOKS.getBooks().size());
     case SettingAction::OpenScreenOffset: {
       const screeninsets::Insets in = screeninsets::current();
       char t[8], b[8], l[8], r[8];

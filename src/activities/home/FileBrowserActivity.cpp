@@ -18,6 +18,7 @@
 #include "CrossPointState.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
+#include "HiddenBooksStore.h"
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "activities/util/ConfirmationActivity.h"
@@ -584,6 +585,7 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
   sleepImageChanged(newPath.c_str());
   RECENT_BOOKS.updatePath(oldPath, newPath, oldCachePath, newCachePath);
   READ_STATE.updatePath(oldPath, newPath);
+  HIDDEN_BOOKS.updatePath(oldPath, newPath);
   syncEngine::sleepBookMoved(oldPath, newPath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;
@@ -640,6 +642,7 @@ void moveBookState(const std::string& oldPath, const std::string& newPath) {
   }
   RECENT_BOOKS.updatePath(oldPath, newPath, oldCachePath, cacheMoved ? newCachePath : oldCachePath);
   READ_STATE.updatePath(oldPath, newPath);
+  HIDDEN_BOOKS.updatePath(oldPath, newPath);
   syncEngine::sleepBookMoved(oldPath, newPath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;

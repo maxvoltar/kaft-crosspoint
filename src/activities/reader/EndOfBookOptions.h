@@ -21,6 +21,7 @@ class EndOfBookOptions : private UiAppHost {
   static constexpr size_t MAX_SUGGESTIONS = 3;
 
   explicit EndOfBookOptions(GfxRenderer& renderer);
+  ~EndOfBookOptions();
 
   // Scans the book's folder for suggestions; no-op when already loaded. Call ONLY from
   // the reader's render() (the render task, serialized by RenderLock) — the loaded flag
@@ -41,6 +42,13 @@ class EndOfBookOptions : private UiAppHost {
 
   // Draws the full end screen (plain title, or the suggestion menu) onto a cleared buffer.
   void render(GfxRenderer& renderer, const MappedInputManager& input);
+
+  // Kaft: the suggested books' missing cover thumbs, made after the screen shows. True while
+  // one is still to make.
+  bool coverWorkPending() const { return coverWork.load(std::memory_order_acquire); }
+  // Makes the next missing thumb, one book per call. Main task, under the render lock. True
+  // when the last one is done and the screen should redraw.
+  bool makeNextCover();
 
  private:
   // The UiAppHost base hosts the suggestion list (themed rows, touch routing);
@@ -73,6 +81,15 @@ class EndOfBookOptions : private UiAppHost {
   Rect kaftHits[MAX_ROWS];
   size_t kaftHitCount = 0;
   void buildRowItems();
+
+  // Kaft covers: per suggestion its thumb (the Library grid's size, so a book shown in the
+  // grid already has it) and whether it is there. Written in loadOnce() (render task) and
+  // by makeNextCover() under the render lock.
+  std::string thumbs[MAX_SUGGESTIONS];
+  BaseTheme::ListRowSpec::Cover coverStates[MAX_SUGGESTIONS]{};
+  int thumbPixels = 0;
+  std::atomic<bool> coverWork{false};
+  void findCovers();
 
   // Row index dispatched by onRowEvent during the current route() call; -1 otherwise.
   int tappedRow = -1;
