@@ -1,7 +1,7 @@
 name: Kaft build check
 
 # Build the Kaft firmware on every push to theme, so a change that breaks the
-# build shows up right away. It builds only the device Kaft ships for. The
+# build shows up right away. It builds both devices Kaft ships for. The
 # firmware is kept as a workflow artifact for a few days.
 #
 # ci.yml is CrossPoint's own check; it stays as upstream wrote it so CrossPoint
@@ -19,12 +19,15 @@ concurrency:
   group: kaft-ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  PIO_ENV: metalio_eink4_plus
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pio_env: [metalio_eink4_plus, x4pro]
+    env:
+      PIO_ENV: ${{ matrix.pio_env }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -55,8 +58,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: kaft-pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'scripts/patch_pioarduino_cache.py') }}
-          restore-keys: kaft-pio-${{ runner.os }}-
+          key: kaft-pio-${{ runner.os }}-${{ matrix.pio_env }}-${{ hashFiles('platformio.ini', 'scripts/patch_pioarduino_cache.py') }}
+          restore-keys: kaft-pio-${{ runner.os }}-${{ matrix.pio_env }}-
 
       - name: Pin pioarduino core inside the platform penv
         run: |
