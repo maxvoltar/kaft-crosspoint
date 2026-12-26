@@ -4,6 +4,7 @@ Open **Settings → Controls** to configure buttons and touch input. The availab
 options depend on the device.
 
 - **Button mapping** shows the device with a number on each button and one row per button: **Shortcut** (tap, double tap and long press actions; Metalio E-Ink 4 Plus), **Volume** (opens **Volume buttons**: **Side buttons**, written out in full, **Orient side buttons** and page turn long press), **Power** (opens **Power button**: **Short click** and **Double click**; holding the key to turn the device off is fixed and shown as a locked note) and **Home** (tap, double tap and long press actions).
+- **Swipe from the edges** works on every touch screen: down from the top opens the control panel, up from the bottom goes home, whatever the Home key is set to.
 - **Taps and gestures** contains **Touch controls while reading** and the page/menu gestures.
 - **Haptic feedback** (devices with a vibration motor) contains the haptic mode (On touch, On touch + page turn, Off) and, while it is on, **Haptic intensity**. It applies to taps everywhere; swipes never vibrate.
 

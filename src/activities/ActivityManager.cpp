@@ -286,6 +286,8 @@ void ActivityManager::loop() {
         if (panelClosed) requestedUpdate = false;  // left by the panel: it would draw the screen twice
         if (pendingAction == PendingAction::None) {
           if (panelClosed && currentActivity->restoreOverlay()) {
+            RenderLock flagLock;
+            redrawUnderSheet = false;  // no render follows to use it
             paintedVisit.store(screenVisit, std::memory_order_release);  // painted without the render task
           } else {
             requestUpdate();
