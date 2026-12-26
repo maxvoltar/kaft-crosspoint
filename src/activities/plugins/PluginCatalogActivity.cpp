@@ -1665,8 +1665,8 @@ void PluginCatalogActivity::activateIndex(const int index) {
   if (state == State::PLUGIN_PICKER) {
     if (index < 0 || index >= rowCount()) return;
     if (showPluginHubInstallRow && index == 0) {
-      static constexpr StrId OPTIONS[] = {StrId::STR_INSTALL, StrId::STR_HIDE, StrId::STR_CANCEL};
-      pluginHubPopup.show(StrId::STR_PLUGIN_HUB, OPTIONS, 3, 0, [this](const int selected) {
+      static constexpr StrId OPTIONS[] = {StrId::STR_INSTALL, StrId::STR_HIDE};
+      pluginHubPopup.show(StrId::STR_PLUGIN_HUB, OPTIONS, 2, 0, [this](const int selected) {
         if (selected == 0) {
           auto installer = makeUniqueNoThrow<PluginHubInstallActivity>(renderer, mappedInput, false);
           if (!installer) {

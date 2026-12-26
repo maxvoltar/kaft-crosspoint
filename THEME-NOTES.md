@@ -420,7 +420,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   value; the button cursor is a 2 px outline around a pill (hidden until a button is
   pressed). A finger press draws nothing: the outline cost a second refresh
   on every tap. Pills are 40
-  design px tall (310x40, label centred). There is no Cancel row: tap outside
+  design px tall (310x40, label centred). There is no Cancel row, also not in `ConfirmationActivity`,
+  Forget network and Plugin hub (Install / Hide): tap outside
   the sheet, press Back, or swipe down to dismiss. A swipe down scrolls back
   a page when the list is scrolled down, and closes the sheet when it is at
   the top (`OptionPopup::handleInput`). The dim above the sheet
@@ -429,7 +430,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   body, 15 bold pills (Medium is drawn Bold). Delete and Forget options get a
   trash icon before the label, matched by their translated label. The Wi-Fi save and forget prompts use this
   sheet too (title, network name as subtitle, question); closing it without a
-  choice counts as No / Cancel.
+  choice counts as No, or keeps the network.
 - The Metalio build has no Noto Sans. Its built-in reading font is Allo,
   loaded from the same flash bytes as the UI font (`loadBundledReaderTtf` in
   `src/SdCardFontSystem.cpp`) and shown as "Allo" in the font list. A font

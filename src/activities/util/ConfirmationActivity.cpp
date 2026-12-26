@@ -33,9 +33,11 @@ void ConfirmationActivity::onEnter() {
       cancelLabel.empty() ? I18N.get(StrId::STR_CANCEL) : cancelLabel.c_str(),
       confirmLabel.empty() ? I18N.get(StrId::STR_CONFIRM) : confirmLabel.c_str(),
   };
-  confirmPopup.show(heading.c_str(), body.c_str(), options, 2, -1, [this](int idx) {
+  // Themed sheets have no Cancel button: a tap outside, Back or a swipe down cancels.
+  const int first = GUI.hasOptionPicker() ? 1 : 0;
+  confirmPopup.show(heading.c_str(), body.c_str(), options + first, 2 - first, -1, [this, first](const int idx) {
     ActivityResult res;
-    res.isCancelled = (idx != 1);
+    res.isCancelled = (idx + first != 1);
     setResult(std::move(res));
     finish();
   });

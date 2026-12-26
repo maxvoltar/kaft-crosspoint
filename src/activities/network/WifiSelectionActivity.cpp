@@ -137,19 +137,19 @@ void WifiSelectionActivity::openSavePrompt() {
   requestUpdate();
 }
 
-// Forget prompt: "Forget" removes the saved password and rescans; "Cancel" and
-// Back only rescan.
+// Forget prompt: "Forget" removes the saved password and rescans; closing the
+// sheet only rescans (onPromptDismissed).
 void WifiSelectionActivity::openForgetPrompt() {
   {
     // render() reads the state and the popup on the render task.
     RenderLock lock(*this);
     state = WifiSelectionState::FORGET_PROMPT;
-    const char* options[] = {tr(STR_CANCEL), tr(STR_FORGET_BUTTON)};
+    const char* options[] = {tr(STR_FORGET_BUTTON)};
     promptPending = true;
-    prompt.showMessage(tr(STR_FORGET_NETWORK), selectedSSID.c_str(), tr(STR_FORGET_AND_REMOVE), options, 2,
-                       /*current=*/0, [this](const int choice) {
+    prompt.showMessage(tr(STR_FORGET_NETWORK), selectedSSID.c_str(), tr(STR_FORGET_AND_REMOVE), options, 1,
+                       /*current=*/-1, [this](int) {
                          promptPending = false;
-                         if (choice == 1) {
+                         {
                            RenderLock lock(*this);
                            WIFI_STORE.removeCredential(selectedSSID);
                            const auto network =
@@ -166,7 +166,7 @@ void WifiSelectionActivity::openForgetPrompt() {
 }
 
 // The popup closed without a choice (Back, a tap outside, a swipe away): the
-// same as "No" / "Cancel".
+// same as "No", or not forgetting the network.
 void WifiSelectionActivity::onPromptDismissed() {
   if (state == WifiSelectionState::SAVE_PROMPT) {
     onComplete(true);
