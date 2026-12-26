@@ -158,7 +158,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   set at the end of a book by both readers or from the book sheet); Unread =
   the rest. Unread and Finished are title-sorted index rows through the
   search-filter path. Long press opens the book sheet (Mark as finished or
-  unread, Book details, Remove from device). The shelf makes its own cover
+  unread, Book details, Remove from device); a Reading book offers both Mark
+  as finished and Mark as unread (unread drops it from `RecentBooksStore` and
+  keeps the place in the book). The shelf makes its own cover
   thumbs at the front cover's size, after the Library is on screen
   (`makeNextShelfCover`, one book per quiet loop pass, as list covers). The
   shelf shows its placeholder and "Making covers" in the status line until
