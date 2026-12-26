@@ -850,6 +850,8 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 - USB drive (`UsbDriveActivity::drawKaftMessage`, Figma 509:39182, 509:39270, 509:39413): message screens with
   the USB icon (`empty-usb.svg`, Figma usb 1:261), or the error icon when the drive fails. "USB drive
   connected" has a third line (`drawEmptyState`'s `lead`: 15 px, ink) between the title and the body.
+  Starting USB drive marks the library index as out of date (`markLibraryIndexDirty`), so the Library looks
+  for new, changed and removed books the next time it opens (right after the restart that ends USB drive).
 - Control panel without Bluetooth: the two other tiles stretch to fill the row; they keep the height.
 - Catalog errors (`CatalogActivity::buildStatusScreen`): one message screen for all catalog states: icon from
   `errorIconFor` (lock for credentials, cloud for feed and download failures, list for an empty catalog,
