@@ -493,9 +493,13 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
       ownsStatusLine = false;
     }
     // Kaft: the network name sits at the right of the header; other themes show it in a sub-header.
-    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight},
-                   isApMode ? tr(STR_HOTSPOT_MODE) : tr(STR_FILE_TRANSFER),
-                   kaft && state == WebServerActivityState::SERVER_RUNNING ? connectedSSID.c_str() : nullptr);
+    const Rect header{0, metrics.topPadding, pageWidth, metrics.headerHeight};
+    const char* title = isApMode ? tr(STR_HOTSPOT_MODE) : tr(STR_FILE_TRANSFER);
+    if (kaft && state == WebServerActivityState::SERVER_RUNNING) {
+      GUI.drawValueHeader(renderer, header, title, connectedSSID.c_str());
+    } else {
+      GUI.drawHeader(renderer, header, title);
+    }
 
     if (state == WebServerActivityState::SERVER_RUNNING && kaft) {
       renderServerRunningKaft();

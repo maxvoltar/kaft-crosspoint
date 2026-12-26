@@ -150,11 +150,16 @@ void KaftTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
 // design px from the edge like the row values below it.
 void KaftTheme::drawValueHeader(const GfxRenderer& r, Rect rect, const char* title, const char* value) const {
   const Band band = drawBand(*this, r, rect, 0, true, 8);
-  const int w = r.getTextWidth(UI_HEADING_FONT_ID, value, BOLD);
+  // A long value (a network name) is cut so the title stays whole, but keeps at least a third of the row.
+  const int titleX = gpio.hasTouch() ? band.x0 + D(r, 36) : band.x0;  // as drawBackBox
+  const int row = band.x1 - D(r, 8) - titleX;
+  const int room = std::max(row / 3, row - r.getTextWidth(TITLE_FONT, title, BOLD) - D(r, 8));
+  const std::string shown = r.truncatedText(UI_HEADING_FONT_ID, value, room, BOLD);
+  const int w = r.getTextWidth(UI_HEADING_FONT_ID, shown.c_str(), BOLD);
   const int h = r.getLineHeight(UI_HEADING_FONT_ID);
   const int x = band.x1 - D(r, 8) - w;
   const int y = band.top + (band.height - h) / 2;
-  r.drawText(UI_HEADING_FONT_ID, x, y, value, true, BOLD);
+  r.drawText(UI_HEADING_FONT_ID, x, y, shown.c_str(), true, BOLD);
 #if CROSSPOINT_GRAY_UI
   if (r.isGrayFrame()) r.tintGray(x, y, w, h, VALUE_LEVEL);
 #endif

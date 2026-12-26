@@ -326,6 +326,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
     "Connection failed" and the reason. With no networks (only the hidden-network row) the message
     "No networks found" fills the space and "Add hidden network..." sits alone at the bottom, with its
     divider above it (`onlyHiddenRow`, `bottomRowTop`). Scanning keeps its old text (no frame).
+    The network count in the header uses `drawValueHeader` (16 SemiBold, secondary gray, 16 px from the edge).
   - Wi-Fi password / Enter network name: only the titles changed ("Wi-Fi password", "Enter network name")
     and the SSID screen passes "SSID" to `KeyboardEntryActivity::setHeaderValue`. The field, clear button
     and hint line belong to the keyboard screen itself.
@@ -333,7 +334,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
     right of the header, a 278 design px QR code, the URL in bold, the ".local" URL, and a two-line help
     text. Hotspot: "Connect your device to this Wi-Fi network", the name and a small Wi-Fi QR code, then
     "Open this URL in your browser", the ".local" URL, the IP and a second small QR code. No sub-header and
-    no signal bars on Kaft. "Or http://" is capitalised.
+    no signal bars on Kaft. "Or http://" is capitalised. The header name uses `drawValueHeader`, which cuts
+    a long value with an ellipsis so the title stays whole.
   - Calibre wireless (`CalibreConnectActivity::renderRunningKaft`): list rows (network name with the IP
     address on the right, "Setup" with four lines 22 design px apart, "Status"), with the transfer
     progress under Status. The setup steps use "1." numbering and curly quotes.
