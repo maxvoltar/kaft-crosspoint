@@ -1141,6 +1141,14 @@ void loop() {
 
   renderer.setFadingFix(SETTINGS.fadingFix && CrossPointSettings::fadingFixSupported());
 
+#ifndef SIMULATOR  // its HalClock has no setUtc
+  // Every Wi-Fi join asks for the time (trustedtime::startSync): correct the RTC with the answer.
+  if (trustedtime::takeSynced() && halClock.setUtc(time(nullptr)) && !SETTINGS.clockHasBeenSynced) {
+    SETTINGS.clockHasBeenSynced = 1;
+    SETTINGS.saveToFile();
+  }
+#endif
+
   // The ROM console does not depend on Arduino USB CDC's connection state.
   if ((Serial || FREEINK_LOG_TRANSPORT == FREEINK_LOG_TRANSPORT_ROM_PRINTF) && millis() - lastMemPrint >= 10000) {
     const auto heap = HalMemory::getInternalHeap();

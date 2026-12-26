@@ -44,6 +44,10 @@ void startSync();
 // right now (e.g. progress-sync timestamps). Returns true when synced.
 bool syncNow(uint32_t timeoutMs);
 
+// True once after each SNTP answer. The main loop uses it to correct the RTC:
+// the sync callback runs on the network task, which should not wait on I2C.
+bool takeSynced();
+
 // Epoch seconds when the clock is trustworthy (a plausible present-day
 // value, restored or synced), else 0. Never earlier than a time already seen
 // this boot or restored from the floor, so a backward clock step cannot undo

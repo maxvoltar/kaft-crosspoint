@@ -789,6 +789,9 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   while it works, "Cache cleared" or "Couldn't clear cache" after (`SettingsActivity::confirmClearCache`,
   `clearAllBookCaches` in `util/BookCacheUtils.cpp`).
 
+- The clock is set on every Wi-Fi join, not only the first: `trustedtime::startSync()` asks for the
+  time in the background and the main loop writes the answer to the clock chip (`takeSynced`,
+  `HalClock::setUtc`). The Plus was minutes off because one sync had to last forever.
 - Clock > Sync clock now (Figma comment on "Clock synced"): with Wi-Fi already up, Kaft draws no screen.
   "Setting the clock" goes in the status row over the Clock screen while it syncs, then the screen
   closes and the row shows "Clock synced" for 3 s (`ClockSyncActivity`, `quiet`). No Wi-Fi and a failed

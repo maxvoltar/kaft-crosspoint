@@ -50,7 +50,8 @@ struct Preferences {
 constexpr int SNTP_SYNC_STATUS_COMPLETED = 1;
 inline bool esp_sntp_enabled() { return enabled; }
 inline int sntp_get_sync_status() { return completed ? SNTP_SYNC_STATUS_COMPLETED : 0; }
-inline void sntp_set_time_sync_notification_cb(void (*)(timeval*)) {}
+inline void (*syncCallback)(timeval*) = nullptr;
+inline void sntp_set_time_sync_notification_cb(void (*cb)(timeval*)) { syncCallback = cb; }
 ''',
 }
 
@@ -58,6 +59,7 @@ CHECK = r'''
 #include <TrustedTime.h>
 #include <Arduino.h>
 #include <Preferences.h>
+#include <esp_sntp.h>
 #include <cassert>
 #include <cstring>
 int main() {
@@ -139,6 +141,12 @@ int main() {
   enabled = false;
   trustedtime::startSync();
   assert(strcmp(getenv("TZ"), "UTC0") == 0);
+  // takeSynced(): true once after each SNTP answer.
+  trustedtime::init();
+  assert(!trustedtime::takeSynced());
+  syncCallback(nullptr);
+  assert(trustedtime::takeSynced());
+  assert(!trustedtime::takeSynced());
 }
 '''
 
