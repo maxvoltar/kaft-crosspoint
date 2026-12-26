@@ -127,24 +127,35 @@ void FrontlightPanelActivity::onExit() {
   Activity::onExit();
 }
 
+// X4 Pro: a slider redraws only when its value moves. A tap sends the same
+// value on press and release, and each extra frame there is slow.
+constexpr bool kSliderRedrawOnChange = CROSSPOINT_GRAY_UI_4TONE;
+
 void FrontlightPanelActivity::onBrightnessEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   if (event.dragPermille < 0) return;
-  self->brightness = std::max(MIN_BRIGHTNESS, percentFromPermille(event.dragPermille));
+  const uint8_t next = std::max(MIN_BRIGHTNESS, percentFromPermille(event.dragPermille));
+  const bool turnOn = !self->lightOn && !slideSwitchOwnsLight();
+  if (kSliderRedrawOnChange && next == self->brightness && !turnOn) return;
+  self->brightness = next;
   Frontlight.setBrightness(self->brightness);
-  if (!self->lightOn && !slideSwitchOwnsLight()) {
+  if (turnOn) {
     self->lightOn = true;
     self->lightOnChanged = true;
     Frontlight.setOn(true);
   }
+  if (kSliderRedrawOnChange) self->requestUpdate();
 }
 
 void FrontlightPanelActivity::onWarmthEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   if (event.dragPermille < 0) return;
-  self->warmth = percentFromPermille(event.dragPermille);
+  const uint8_t next = percentFromPermille(event.dragPermille);
+  if (kSliderRedrawOnChange && next == self->warmth) return;
+  self->warmth = next;
   if (self->warmth > 0) warmRestore = self->warmth;
   Frontlight.setWarmth(self->warmth);
+  if (kSliderRedrawOnChange) self->requestUpdate();
 }
 
 void FrontlightPanelActivity::onToggleEvent(const fui::ActionEvent&, void* user) {
@@ -295,7 +306,8 @@ bool FrontlightPanelActivity::handleHomeGesture() {
 void FrontlightPanelActivity::loop() {
   const auto touch = routeTouch(mappedInput, false, /*routeHeld=*/true);
   if (touch.routed) {
-    if (app.invalidated()) requestUpdate();
+    // With kSliderRedrawOnChange, slider handlers request their own redraw.
+    if (app.invalidated() && (!kSliderRedrawOnChange || touch.event.dragPermille < 0)) requestUpdate();
     if (touch) {
       if (touch.event.dragPermille >= 0) draggingSlider = true;
       return;
@@ -320,9 +332,10 @@ void FrontlightPanelActivity::loop() {
     if (!touch.snap.touchHeld) {
       draggingSlider = false;
       // Kaft stays on the fast path: a gray frame already clears each changed
-      // pixel, and the clean pass flashes the whole screen black.
+      // pixel, and the clean pass flashes the whole screen black. On the X4
+      // Pro the drag already drew the final value, so Kaft has nothing to redraw.
       cleanRefreshPending = !UITheme::getInstance().isKaft();
-      requestUpdate();
+      if (cleanRefreshPending || !kSliderRedrawOnChange) requestUpdate();
     }
     return;
   }

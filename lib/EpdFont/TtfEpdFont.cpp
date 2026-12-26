@@ -425,6 +425,7 @@ void TtfEpdFont::clearCache() {
 
 void TtfEpdFont::releaseResidentCaches() {
   if (evictionLocked_) return;  // mid-fault: this font's faces are live
+  if (keepResident_) return;
   for (ComplexShaper& shaper : shapers_) shaper.release();
   for (int i = 0; i < 4; ++i) {
     Face& f = faces_[i];

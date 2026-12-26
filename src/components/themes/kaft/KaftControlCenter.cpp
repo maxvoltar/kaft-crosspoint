@@ -39,18 +39,28 @@ void iconLevel(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const i
                true, level);
 }
 
-void textAt(const GfxRenderer& r, const int x, const Rect& rc, const char* text, const bool ink) {
-  r.drawText(FONT, x, rc.y + (rc.height - r.getLineHeight(FONT)) / 2, text, ink, BOLD);
+void textAt(const GfxRenderer& r, const int font, const int x, const Rect& rc, const char* text, const bool ink) {
+  r.drawText(font, x, rc.y + (rc.height - r.getLineHeight(font)) / 2, text, ink, BOLD);
+}
+
+constexpr int TRACK_PAD = 12;  // design px, both sides of a track
+
+// The label and value of a track in the tile size where they would touch at full size, which "Auto
+// warmth" does on the X4 Pro. Measured with the widest value, so a drag never changes the size.
+int trackFont(const GfxRenderer& r, const Rect& tr, const char* label) {
+  const int text = r.getTextWidth(FONT, label, BOLD) + r.getTextWidth(FONT, "100%", BOLD);
+  return text + D(r, 2 * TRACK_PAD + 8) > tr.width ? SMALL : FONT;
 }
 
 // Disabled warmth row (auto warmth on). Figma 269:61240: the track fill is fill/track (#acaaa7,
 // level 5), the minus and plus icon/tertiary, label and value text/primary.
 #if CROSSPOINT_GRAY_UI_4TONE
 constexpr int DISABLED_FILL_LEVEL = KaftShade::SECONDARY;
+constexpr int DISABLED_ICON_LEVEL = KaftShade::SECONDARY;  // icon/tertiary is the plate's own gray in four tones
 #else
 constexpr int DISABLED_FILL_LEVEL = 5;
-#endif
 constexpr int DISABLED_ICON_LEVEL = KaftShade::TERTIARY;  // icon/tertiary
+#endif
 
 // A flat gray block: black, then tinted (the plate way); a dither where there are no grays.
 void grayBlock(const GfxRenderer& r, const int x, const int y, const int w, const int h, const int level) {
@@ -71,29 +81,34 @@ void grayBlock(const GfxRenderer& r, const int x, const int y, const int w, cons
 void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const int percent) {
   char value[8];
   snprintf(value, sizeof(value), "%d%%", percent);
-  const int pad = D(r, 12);
-  const int valueX = tr.x + tr.width - pad - r.getTextWidth(FONT, value, BOLD);
+  const int pad = D(r, TRACK_PAD);
+  const int font = trackFont(r, tr, label);
+  const int valueX = tr.x + tr.width - pad - r.getTextWidth(font, value, BOLD);
   const int fill = tr.width * std::clamp(percent, 0, 100) / 100;
   const auto clip = r.getClipRect();
   r.setClipRect(tr.x + fill, tr.y, tr.width - fill, tr.height);
-  textAt(r, tr.x + pad, tr, label, true);
-  textAt(r, valueX, tr, value, true);
+  textAt(r, font, tr.x + pad, tr, label, true);
+  textAt(r, font, valueX, tr, value, true);
   r.setClipRect(tr.x, tr.y, fill, tr.height);
-  textAt(r, tr.x + pad, tr, label, false);
-  textAt(r, valueX, tr, value, false);
+  textAt(r, font, tr.x + pad, tr, label, false);
+  textAt(r, font, valueX, tr, value, false);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
 
 // The same, disabled: the fill in fill/track gray, label and value in text/primary on both sides of it.
 void disabledTrack(const GfxRenderer& r, const Rect& tr, const char* label, const int percent) {
-  char value[8];
-  snprintf(value, sizeof(value), "%d%%", percent);
-  const int pad = D(r, 12);
-  const int valueX = tr.x + tr.width - pad - r.getTextWidth(FONT, value, BOLD);
   const int fill = tr.width * std::clamp(percent, 0, 100) / 100;
   grayBlock(r, tr.x, tr.y, fill, tr.height, DISABLED_FILL_LEVEL);
-  textAt(r, tr.x + pad, tr, label, true);
-  textAt(r, valueX, tr, value, true);
+#if CROSSPOINT_GRAY_UI_4TONE
+  trackText(r, tr, label, percent);  // the four-tone fill is dark, so its text turns to paper
+#else
+  char value[8];
+  snprintf(value, sizeof(value), "%d%%", percent);
+  const int pad = D(r, TRACK_PAD);
+  const int font = trackFont(r, tr, label);
+  textAt(r, font, tr.x + pad, tr, label, true);
+  textAt(r, font, tr.x + tr.width - pad - r.getTextWidth(font, value, BOLD), tr, value, true);
+#endif
 }
 
 // A tile label of up to two lines: the break falls after the first word.

@@ -208,6 +208,11 @@ class GfxRenderer {
                         int cropPixY) const;
   // Ink of panel pixel (px, py) as drawn so far.
   uint8_t grayUnder(int px, int py) const;
+#if CROSSPOINT_GRAY_UI_4TONE
+  // grayRectPixels(): the panel bounds (x0, y0, x1, y1) of a rect wholly on
+  // screen, and of its part inside the clip (empty when none is).
+  bool grayRectBounds(int x, int y, int width, int height, int bounds[4], int clipped[4]) const;
+#endif
   // Blend ink `target` over logical pixel (x, y) at coverage / 256.
   void grayBlend(int x, int y, int target, int coverage) const;
   void recordGlyphInk(const uint8_t* bitmap, int width, int height, const glyphBitmap::Frame& physical, bool twoBit,
@@ -525,6 +530,16 @@ class GfxRenderer {
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15
   // black, paper included) with lut[level]: fades, tone curves.
   void remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const;
+#if CROSSPOINT_GRAY_UI_4TONE
+  // For the X4 Pro's list cover cache (KaftList.cpp).
+  // In a gray frame, the panel pixels in a rect wholly on screen; 0 otherwise.
+  // copyGrayRect() keeps that many levels from a rect also inside the clip,
+  // and pasteGrayRect() puts them back in a rect of the same size, anywhere
+  // on screen, clipped.
+  size_t grayRectPixels(int x, int y, int width, int height) const;
+  bool copyGrayRect(int x, int y, int width, int height, uint8_t* levels) const;
+  bool pasteGrayRect(int x, int y, int width, int height, const uint8_t* levels) const;
+#endif
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the

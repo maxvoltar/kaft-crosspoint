@@ -100,6 +100,11 @@ class TtfEpdFont {
   // demand. Driven by FontCacheManager::releaseSdFontCaches() before heap-hungry
   // transitions (WiFi + web server, image decode, dictionary, sleep).
   void releaseResidentCaches();
+  // Make releaseResidentCaches() a no-op for this font, so its glyph caches,
+  // shaper and lazy style faces stay loaded: for UI fonts whose memory lives
+  // in PSRAM, where releasing frees no internal heap but costs every screen a
+  // cold re-rasterization.
+  void setKeepResident(const bool keep) { keepResident_ = keep; }
 
   // Batch pre-warm of a face for a render scope (defaults to regular; styles fault lazily).
   // Retains existing glyph coverage and accumulates across scopes until capacity is
@@ -233,6 +238,7 @@ class TtfEpdFont {
   // sink calls releaseResidentCaches() on every TTF font, and tearing down
   // the very faces mid-fault would be use-after-free.
   bool evictionLocked_ = false;
+  bool keepResident_ = false;  // setKeepResident()
 };
 
 #endif  // CROSSPOINT_VECTOR_FONTS

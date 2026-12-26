@@ -775,6 +775,10 @@ void GfxRenderer::recordGlyphInk(const uint8_t* bitmap, const int width, const i
       if (px < 0 || px >= panelWidth || py < 0 || py >= panelHeight) continue;
       uint8_t& ink = grayInk_[py * panelWidth + px];
       const int under = ink != GRAY_FOLLOWS_FB ? ink : 15 - target;
+#if CROSSPOINT_GRAY_UI_4TONE
+      // On a light plate the faintest edge would round to dark gray and make black text heavy.
+      if (state && coverage == 1 && under >= 3 && under < 8) continue;
+#endif
       ink = static_cast<uint8_t>(under + ((target - under) * coverage) / 3);
     }
   }
@@ -993,12 +997,12 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   // A scroll mark belongs to this frame only, whichever way it is shown.
   const bool scroll = scrollFrame_.exchange(false);
   if (direct) {
-    const bool hadFrame = grayRowHashValid_;
     // Every frame shown records its rows, a clean (non-fast) one included.
     const bool small = smallGray4Change();
     if (settleFrame_.exchange(false)) {
       // Clean up after scrolling: one Direct frame.
-    } else if (refreshMode == HalDisplay::FAST_REFRESH && (small || (scroll && hadFrame))) {
+      // Test: a scroll step is a Direct frame itself, so none is owed after it.
+    } else if (refreshMode == HalDisplay::FAST_REFRESH && small && !scroll) {
       direct = false;
     }
     if (direct) {
@@ -2360,6 +2364,20 @@ static bool smoothInk(const InkAt& inkAt, const int srcW, const int srcH, const 
 template <typename InkAt>
 static int smoothCoverage(const InkAt& inkAt, const int srcW, const int srcH, const int dstX, const int dstY,
                           const int dstW, const int dstH) {
+#if CROSSPOINT_GRAY_UI_4TONE
+  // Four samples miss source pixels below half size: average the whole area there.
+  if (srcW > 2 * dstW || srcH > 2 * dstH) {
+    const int left = dstX * srcW, right = left + srcW, top = dstY * srcH, bottom = top + srcH;
+    int ink = 0;
+    for (int y = top / dstH; y * dstH < bottom; ++y) {
+      const int rowWeight = std::min(bottom, (y + 1) * dstH) - std::max(top, y * dstH);
+      for (int x = left / dstW; x * dstW < right; ++x) {
+        if (inkAt(x, y)) ink += rowWeight * (std::min(right, (x + 1) * dstW) - std::max(left, x * dstW));
+      }
+    }
+    return static_cast<int>(static_cast<int64_t>(ink) * 256 / (srcW * srcH));
+  }
+#endif
   const int sx = ((2 * dstX + 1) * srcW * 128) / dstW - 128;
   const int sy = ((2 * dstY + 1) * srcH * 128) / dstH - 128;
   const int x0 = sx >> 8, y0 = sy >> 8, fx = sx & 0xFF, fy = sy & 0xFF;
@@ -2394,6 +2412,10 @@ void GfxRenderer::plotCoverage(const int x, const int y, const bool black, int c
                          y >= clipTop_ && x < clipRight_ && y < clipBottom_;
     if (!visible) return;
     const int under = grayUnder(phyX, phyY);
+#if CROSSPOINT_GRAY_UI_4TONE
+    // A dark gray icon's edge would round to the light plate under it and thin the stroke.
+    if (under >= 3 && under < 8 && target >= 8 && target < 13) coverage = 256;
+#endif
     drawPixel(x, y, black);
     grayInk_[phyY * panelWidth + phyX] = static_cast<uint8_t>(under + ((target - under) * coverage) / 256);
     return;
@@ -2405,7 +2427,14 @@ void GfxRenderer::drawMask(const uint8_t* bits, const int srcWidth, const int sr
                            int y, int width, int height, const bool black, const int level) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
+#if CROSSPOINT_GRAY_UI_4TONE
+    // One size wherever the icon sits: spRect() rounds the two edges apart (35 or 36 px).
+    const int square = width == height ? sp(width) : 0;
+#endif
     spRect(x, y, width, height);
+#if CROSSPOINT_GRAY_UI_4TONE
+    if (square > 0) width = height = square;
+#endif
 #if CROSSPOINT_HIRES_UI_ICONS
     if (const HiResIcon* icon = srcWidth == srcHeight && inkIsZero ? hiResIcon(bits, srcWidth) : nullptr) {
       drawMask(icon->hiRes, icon->hiResSize, icon->hiResSize, inkIsZero, x, y, width, height, black, level);
@@ -2467,6 +2496,14 @@ void GfxRenderer::tintGray(int x, int y, int width, int height, const int level)
       rotateCoordinates(orientation, lx, ly, &px, &py, panelWidth, panelHeight);
       if (px < 0 || px >= panelWidth || py < 0 || py >= panelHeight) continue;
       const int under = grayUnder(px, py);
+#if CROSSPOINT_GRAY_UI_4TONE
+      // A glyph edge on a light plate (11) would scale to the plate's own gray and
+      // break the stroke, so it takes a dark tint whole. On paper that edge is 10.
+      if (under >= 11 && level >= 8 && level < 13) {
+        grayInk_[py * panelWidth + px] = static_cast<uint8_t>(level);
+        continue;
+      }
+#endif
       if (under > 0) grayInk_[py * panelWidth + px] = static_cast<uint8_t>((under * level + 7) / 15);
     }
   }
@@ -2579,6 +2616,74 @@ void GfxRenderer::veilDots(int x, int y, int width, int height, const int oneIn)
     }
   }
 }
+
+#if CROSSPOINT_GRAY_UI_4TONE
+bool GfxRenderer::grayRectBounds(int x, int y, int width, int height, int bounds[4], int clipped[4]) const {
+  if (uiScaleActive_) {
+    const PhysicalScope off(*this);
+    spRect(x, y, width, height);
+    return grayRectBounds(x, y, width, height, bounds, clipped);
+  }
+  if (!grayFrameActive_ || _stripActive || width <= 0 || height <= 0) return false;
+  if (x < 0 || y < 0 || x + width > getScreenWidth() || y + height > getScreenHeight()) return false;
+  // Rotation is axis-aligned: two opposite corners give the physical rect.
+  const auto physical = [&](const int x0, const int y0, const int x1, const int y1, int out[4]) {
+    int ax, ay, bx, by;
+    rotateCoordinates(orientation, x0, y0, &ax, &ay, panelWidth, panelHeight);
+    rotateCoordinates(orientation, x1 - 1, y1 - 1, &bx, &by, panelWidth, panelHeight);
+    out[0] = std::min(ax, bx);
+    out[1] = std::min(ay, by);
+    out[2] = std::max(ax, bx) + 1;
+    out[3] = std::max(ay, by) + 1;
+  };
+  physical(x, y, x + width, y + height, bounds);
+  if (bounds[0] < 0 || bounds[1] < 0 || bounds[2] > panelWidth || bounds[3] > panelHeight) return false;
+  const int cx0 = std::max(x, clipLeft_);
+  const int cy0 = std::max(y, clipTop_);
+  const int cx1 = std::min(x + width, clipRight_);
+  const int cy1 = std::min(y + height, clipBottom_);
+  if (cx0 < cx1 && cy0 < cy1) {
+    physical(cx0, cy0, cx1, cy1, clipped);
+  } else {
+    clipped[0] = clipped[1] = clipped[2] = clipped[3] = 0;
+  }
+  return true;
+}
+
+size_t GfxRenderer::grayRectPixels(const int x, const int y, const int width, const int height) const {
+  int b[4], c[4];
+  if (!grayRectBounds(x, y, width, height, b, c)) return 0;
+  return static_cast<size_t>(b[2] - b[0]) * static_cast<size_t>(b[3] - b[1]);
+}
+
+bool GfxRenderer::copyGrayRect(const int x, const int y, const int width, const int height, uint8_t* levels) const {
+  int b[4], c[4];
+  if (!levels || !grayRectBounds(x, y, width, height, b, c)) return false;
+  if (c[0] != b[0] || c[1] != b[1] || c[2] != b[2] || c[3] != b[3]) return false;  // clipped
+  for (int py = b[1]; py < b[3]; ++py) {
+    for (int px = b[0]; px < b[2]; ++px) *levels++ = grayUnder(px, py);
+  }
+  return true;
+}
+
+bool GfxRenderer::pasteGrayRect(const int x, const int y, const int width, const int height,
+                                const uint8_t* levels) const {
+  int b[4], c[4];
+  if (!levels || !grayRectBounds(x, y, width, height, b, c)) return false;
+  const int stride = b[2] - b[0];
+  for (int py = c[1]; py < c[3]; ++py) {
+    const uint8_t* row = levels + static_cast<size_t>(py - b[1]) * stride;
+    for (int px = c[0]; px < c[2]; ++px) {
+      const uint8_t level = row[px - b[0]];
+      grayInk_[py * panelWidth + px] = level;
+      uint8_t& bits = frameBuffer[py * panelWidthBytes + px / 8];
+      const uint8_t mask = 0x80u >> (px & 7);
+      bits = level >= 8 ? bits & ~mask : bits | mask;
+    }
+  }
+  return true;
+}
+#endif
 
 void GfxRenderer::remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const {
   if (uiScaleActive_) {

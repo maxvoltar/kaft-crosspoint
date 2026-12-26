@@ -6,7 +6,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
+#if CROSSPOINT_GRAY_UI_4TONE
+#include <esp_heap_caps.h>
+#endif
+
+#include "CrossPointSettings.h"
 #include "KaftTheme.h"
 #include "components/MaskIcon.h"
 #include "components/icons/kaftIcons.h"
@@ -166,6 +172,63 @@ void coverFill(const GfxRenderer& r, const int x, const int y, const int w, cons
   r.fillRectDither(x, y, w, h, Color::LightGray);
 }
 
+#if CROSSPOINT_GRAY_UI_4TONE
+// Covers as drawn (placeholder, art and tones), kept in PSRAM until reboot:
+// reading and decoding a thumb from the card each frame costs about 15 ms a
+// row. A list cover is about 10 KB; a larger box costs more, up to 16 boxes.
+// X4 Pro only for now: not yet tested on the Metalio.
+struct RowCover {
+  std::string path;
+  int width = 0;  // the box, logical
+  int height = 0;
+  bool inverted = false;  // the levels are stored for this polarity
+  // The levels are in panel order for this orientation.
+  GfxRenderer::Orientation orientation = GfxRenderer::Portrait;
+  uint8_t* levels = nullptr;
+  size_t pixels = 0;
+  uint32_t lastUse = 0;
+};
+constexpr int ROW_COVER_SLOTS = 16;  // a screen of rows, plus a scroll step each way
+RowCover rowCovers[ROW_COVER_SLOTS];
+uint32_t rowCoverUse = 0;
+
+// Pastes the cover kept for this path and box size. False when there is none
+// or the box is not wholly on screen.
+bool pasteRowCover(const GfxRenderer& r, const char* path, const Rect& box) {
+  const bool inverted = SETTINGS.screenInverted != 0;
+  const size_t pixels = r.grayRectPixels(box.x, box.y, box.width, box.height);
+  if (pixels == 0) return false;
+  for (RowCover& slot : rowCovers) {
+    if (slot.levels && slot.pixels == pixels && slot.width == box.width && slot.height == box.height &&
+        slot.inverted == inverted && slot.orientation == r.getOrientation() && slot.path == path) {
+      slot.lastUse = ++rowCoverUse;
+      return r.pasteGrayRect(box.x, box.y, box.width, box.height, slot.levels);
+    }
+  }
+  return false;
+}
+
+// Keeps the cover just drawn in the box, in the slot used longest ago.
+void keepRowCover(const GfxRenderer& r, const char* path, const Rect& box) {
+  const size_t pixels = r.grayRectPixels(box.x, box.y, box.width, box.height);
+  if (pixels == 0) return;
+  auto* levels = static_cast<uint8_t*>(heap_caps_malloc(pixels, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (!levels) return;  // drawn from the card again next time
+  // A box cut off by the list's edge is not kept; nothing is evicted for it.
+  if (!r.copyGrayRect(box.x, box.y, box.width, box.height, levels)) {
+    heap_caps_free(levels);
+    return;
+  }
+  RowCover* oldest = &rowCovers[0];
+  for (RowCover& slot : rowCovers) {
+    if (slot.lastUse < oldest->lastUse) oldest = &slot;
+  }
+  heap_caps_free(oldest->levels);
+  const bool inverted = SETTINGS.screenInverted != 0;
+  *oldest = RowCover{path, box.width, box.height, inverted, r.getOrientation(), levels, pixels, ++rowCoverUse};
+}
+#endif
+
 }  // namespace
 
 void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int level) {
@@ -197,6 +260,12 @@ void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListR
   // Placeholder gray first, under the art.
   coverFill(r, box.x, box.y, box.width, box.height);
   bool art = false;
+#if CROSSPOINT_GRAY_UI_4TONE
+  if (cover == Cover::Art && coverPath && r.isGrayFrame() && pasteRowCover(r, coverPath, box)) {
+    art = true;
+    coverPath = nullptr;  // drawn: skip the card
+  }
+#endif
   if (cover == Cover::Art && coverPath) {
     HalFile file;
     if (Storage.openFileForRead("LIB", coverPath, file)) {
@@ -239,6 +308,9 @@ void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListR
       }
       file.close();
     }
+#if CROSSPOINT_GRAY_UI_4TONE
+    if (art && r.isGrayFrame()) keepRowCover(r, coverPath, box);
+#endif
   }
 #if CROSSPOINT_GRAY_UI
   if (r.isGrayFrame()) {

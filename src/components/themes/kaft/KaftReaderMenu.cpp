@@ -32,6 +32,8 @@ constexpr int PLATE_RADIUS = 8;
 constexpr int SECONDARY_LEVEL = KaftShade::SECONDARY;  // text/secondary
 constexpr int DIVIDER_LEVEL = KaftShade::DIVIDER;   // border/subtle
 constexpr int DISABLED_LEVEL = KaftShade::TERTIARY;  // text/tertiary
+// A disabled tile's icon and label: in four tones text/tertiary is the tile's own gray.
+constexpr int TILE_DISABLED_LEVEL = CROSSPOINT_GRAY_UI_4TONE ? KaftShade::SECONDARY : DISABLED_LEVEL;
 constexpr int SLIDER_PAD_X = 16;  // Figma 255:41841 / 261:54866: 16 left and right, 12 above and below
 constexpr int SLIDER_PAD_Y = 12;
 constexpr int SLIDER_H = 65;      // 12 + 40 + 12, then the 1 px divider
@@ -205,12 +207,12 @@ void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, co
   const int gap = kaftReaderPx(r, 8);
   const int contentH = iconSize + gap + (labelLines.count + subCount) * lh;
   int y = rc.y + (rc.height - contentH) / 2;
-  if (art) icon(r, *art, Rect(rc.x, y, rc.width, iconSize), enabled ? 0 : DISABLED_LEVEL);
+  if (art) icon(r, *art, Rect(rc.x, y, rc.width, iconSize), enabled ? 0 : TILE_DISABLED_LEVEL);
   y += iconSize + gap;
   for (int i = 0; i < labelLines.count; ++i) {
     const char* line = labelLines.line[i];
     levelText(r, TILE_FONT, rc.x + (rc.width - r.getTextWidth(TILE_FONT, line, BOLD)) / 2, y, line,
-              enabled ? 0 : DISABLED_LEVEL, BOLD);
+              enabled ? 0 : TILE_DISABLED_LEVEL, BOLD);
     y += lh;
   }
   if (hasSub) {
