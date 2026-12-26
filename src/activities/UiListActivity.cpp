@@ -278,7 +278,6 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, con
   options.valueMedium = [this](const int index) { return rowValueMedium(index); };
   options.cover = [this](const int index, const char*& path) { return rowCover(index, path); };
   options.stack = [this](const int index, BaseTheme::ListRowSpec& spec) { rowStack(index, spec); };
-  options.lastDivider = lastRowDivider();
   options.subtitleLines = rowSubtitleLines();
   options.partialRow = themedPartialRow();
   drawThemedRows(screen, props, options);

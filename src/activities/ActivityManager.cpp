@@ -286,6 +286,8 @@ void ActivityManager::loop() {
         if (panelClosed) requestedUpdate = false;  // left by the panel: it would draw the screen twice
         if (pendingAction == PendingAction::None) {
           if (panelClosed && currentActivity->restoreOverlay()) {
+            RenderLock flagLock;
+            redrawUnderSheet = false;                                    // nothing renders now
             paintedVisit.store(screenVisit, std::memory_order_release);  // painted without the render task
           } else {
             requestUpdate();
@@ -396,6 +398,16 @@ void ActivityManager::goToUsbDrive() {
 
 void ActivityManager::goToSettings(const SettingsSection openSection) {
   replaceActivity(std::make_unique<SettingsListActivity>(renderer, mappedInput, openSection));
+}
+
+void ActivityManager::goToClockSettings() {
+  auto activity = makeUniqueNoThrow<SettingsListActivity>(renderer, mappedInput, SettingsSection::General,
+                                                          /*openClock=*/true);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: settings activity");
+    return;
+  }
+  replaceActivity(std::move(activity));
 }
 
 void ActivityManager::goToFileBrowser(std::string path) {

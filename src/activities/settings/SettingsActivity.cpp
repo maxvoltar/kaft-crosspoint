@@ -10,6 +10,7 @@
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <TrustedTime.h>
 #include <WiFi.h>
 
 #include <algorithm>
@@ -35,6 +36,7 @@
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
+#include "WifiCredentialStore.h"
 #include "activities/library/HiddenBooksActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
@@ -417,8 +419,8 @@ void SettingsActivity::rebuildSettings() {
 }
 
 SettingsActivity::SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                   const SettingsSection section, const SettingsGroup group)
-    : UiListActivity("Settings", renderer, mappedInput), section(section), group(group) {}
+                                   const SettingsSection section, const SettingsGroup group, const bool openClock)
+    : UiListActivity("Settings", renderer, mappedInput), section(section), group(group), openClock(openClock) {}
 
 void SettingsActivity::onEnter() {
   UiListActivity::onEnter();
@@ -437,6 +439,12 @@ void SettingsActivity::onEnter() {
   }
 
   rebuildSettings();
+
+  if (openClock) {
+    const auto row = std::find_if(settings.begin(), settings.end(),
+                                  [](const SettingInfo& s) { return s.action == SettingAction::ClockSettings; });
+    if (row != settings.end()) activateIndex(static_cast<int>(row - settings.begin()));
+  }
 }
 
 // Rebuilds rowValues_/rowItems_ (label + actionValue) for settings.
@@ -680,7 +688,23 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           LOG_ERR("SETTINGS", "OOM: WifiSelectionActivity");
           return;
         }
-        startActivityForResult(std::move(activity), [](const ActivityResult&) {
+        startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+          // The restart below would cut off the time request the join just sent, so wait for the time here.
+          const bool joined = WiFi.status() == WL_CONNECTED;
+          if (joined && halClock.isAvailable()) {
+            bool clockSet = false;
+#ifndef SIMULATOR  // its HalClock has no setUtc
+            clockSet = trustedtime::takeSynced() && halClock.setUtc(time(nullptr));
+#endif
+            if (!clockSet) {
+              {
+                RenderLock lock;
+                statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK));
+              }
+              clockSet = halClock.syncFromNTP();
+            }
+            if (clockSet) SETTINGS.clockHasBeenSynced = 1;
+          }
           SETTINGS.saveToFile();
           // Every other WiFi consumer hands the radio to a session it owns;
           // these rows only save credentials, so nothing here would ever
@@ -692,7 +716,8 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           // Unlike the onExit() teardowns, this runs from the loop task with
           // no lock held; the restart popup paints straight to the panel.
           RenderLock lock;
-          silentRestartToSettings();
+          // Wi-Fi is off again after the restart, so tell the reader the join did work.
+          silentRestartToSettings(joined && WIFI_STORE.hasSavedCredential(WIFI_STORE.getLastConnectedSsid()));
         });
         break;
       }

@@ -233,13 +233,14 @@ void keepRowCover(const GfxRenderer& r, const char* path, const Rect& box) {
 }  // namespace
 
 void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int level) {
-  // In panel pixels, with the height in whole design pixels (2 panel px each
-  // on the 4 Plus): a 1 design px line would otherwise round to 1 or 2 rows
-  // by position.
+  // In panel pixels, with the thickness in whole design pixels (2 panel px each
+  // on the 4 Plus): a 1 design px line would otherwise round to 1 or 2 panel px
+  // by position. A vertical line's thickness is its width.
   const float panelPerDesign = 2.0f * r.uiScale() / KAFT_REFERENCE_UI_SCALE;
-  const int designH = std::max(1, static_cast<int>(lroundf(h * r.uiScale() / panelPerDesign)));
+  int& thickness = w <= designToLogical(r, 1) ? w : h;
+  const int design = std::max(1, static_cast<int>(lroundf(thickness * r.uiScale() / panelPerDesign)));
   r.physicalRect(x, y, w, h);
-  h = std::max(1, static_cast<int>(lroundf(designH * panelPerDesign)));
+  thickness = std::max(1, static_cast<int>(lroundf(design * panelPerDesign)));
   const GfxRenderer::PhysicalScope physical(r);
 #if CROSSPOINT_GRAY_UI
   if (r.isGrayFrame()) {
@@ -418,11 +419,11 @@ int KaftTheme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, cons
 int KaftTheme::listCoverThumbHeight(const GfxRenderer& r) const { return (D(r, COVER_W) * 5 + 2) / 3; }
 
 // Sync "Progress found" (Figma 484:30359): a block of an icon, a bold title, up to three description
-// lines, then a 274 px secondary button under the text, closed by a divider. Returns the block's height;
+// lines, then a 274 px secondary button under the text, closed by `divider`. Returns the block's height;
 // `button` is its tap rect.
 int kaftSyncBlock(const GfxRenderer& r, const Rect& area, const UIIcon icon, const char* title,
                   const char* const* lines, const int lineCount, const char* buttonLabel, const bool focused,
-                  Rect& button) {
+                  const bool divider, Rect& button) {
   const int pad = D(r, PAD);
   const int textX = area.x + textInset(r, true);
   const int lineH = r.getLineHeight(FONT);
@@ -446,7 +447,7 @@ int kaftSyncBlock(const GfxRenderer& r, const Rect& area, const UIIcon icon, con
                       D(r, 8) + ring, true);
   }
   y += button.height + pad;
-  kaftGrayFill(r, area.x, y, area.width, D(r, 1), DIVIDER_LEVEL);
+  if (divider) kaftGrayFill(r, area.x, y, area.width, D(r, 1), DIVIDER_LEVEL);
   return y + D(r, 1) - area.y;
 }
 

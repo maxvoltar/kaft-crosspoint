@@ -106,7 +106,6 @@ class UiListActivity : public Activity, protected UiAppHost {
   }
   // Row `index` stands for several books: sets the covers behind its own and their count.
   virtual void rowStack(int index, BaseTheme::ListRowSpec& spec) const {}
-  virtual bool lastRowDivider() const { return true; }
   // Wrap limit of a themed row's subtitle (1 = truncate on one line).
   virtual uint8_t rowSubtitleLines() const { return 2; }
   // Draw a clipped preview of the row that does not fit at the bottom. Rows

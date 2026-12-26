@@ -269,11 +269,10 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         const int h = rowHeight(r, it);
         it.rect = box(l, y, rowW, h);
         const bool more = (i + 1 < sheet_.count) && isRowKind(sheet_.items[i + 1].kind);
-        // A run followed by a full-width button, the pager or a segment block keeps its last divider.
+        // The last row has no divider, also above a button or the pager; before a segment block it does.
         const bool beforeButton = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Button;
-        const bool beforePager = !compactPager && (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Pager;
         const bool beforeSegment = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Segment;
-        it.divider = more || beforeButton || beforePager || beforeSegment;
+        it.divider = more || beforeSegment;
         // Rows run flush to whatever follows and to the sheet foot (the last row
         // carries its own 16 px padding); only a full-width button gets 16 above it.
         const bool lastInRun = !more;
@@ -292,7 +291,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
           it.rect = box(at.x, at.y, at.width, at.height);
           break;
         }
-        // Full-width row on the paper, under the last row's divider, flush to the sheet foot.
+        // Full-width row on the paper, under the last row, flush to the sheet foot.
         it.rect = box(l, y, rowW, rowH);
         y += rowH;
         trailing = 0;
@@ -302,9 +301,10 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         // The block carries its own padding and divider, so it runs flush to the sheet
         // foot; only a full-width button (Go to %'s Confirm) gets 16 above it.
         it.rect = box(l, y, rowW, kaftReaderSliderHeight(r));
-        it.divider = true;
         y += kaftReaderSliderHeight(r);
         const bool beforeButton = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Button;
+        // No divider under the last one, as with rows.
+        it.divider = (i + 1 < sheet_.count) && !beforeButton && sheet_.items[i + 1].kind != Kind::Pager;
         trailing = beforeButton ? gap * 2 : 0;
         y += trailing;
         endPad = 0;
@@ -337,7 +337,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
           y += segPad + px(r, SEGMENT_H);
           trailing = 0;
           endPad = segPad;
-          // In a list the block closes with its bottom padding and a divider.
+          // In a list the block closes with its bottom padding and, unless it is last, a divider.
           if (full) {
             y += segPad + line;
             endPad = 0;
@@ -476,7 +476,9 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         const bool first = i == 0 || sheet_.items[i - 1].kind != Kind::Segment;
         const bool last = i + 1 >= sheet_.count || sheet_.items[i + 1].kind != Kind::Segment;
         kaftReaderSegment(r, rc, it.label.c_str(), it.on, first, last, it.icon);
-        if (full && last) kaftReaderRule(r, ::Rect(l, rc.y + rc.height + px(r, SEGMENT_PAD), rowW, line));
+        if (full && last && i + 1 < sheet_.count) {
+          kaftReaderRule(r, ::Rect(l, rc.y + rc.height + px(r, SEGMENT_PAD), rowW, line));
+        }
         break;
       }
       case Kind::NumberField:

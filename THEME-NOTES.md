@@ -133,7 +133,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Library home (Figma "Library — reading now"): on Kaft the Library is the
   home screen (`ActivityManager::goHome`; `HomeActivity` is removed). `BaseTheme`
   hooks `hasLibraryHeader` / `drawLibraryHeader` (logo, "Kaft"; on the right add books,
-  a 1 px divider, settings and the control panel last, where the reader has it), `drawSegmentedFooter` (Reading / Unread / Finished,
+  a 1 px divider (as thick as the horizontal ones: `kaftGrayFill` keeps a line's thickness in whole design px
+  whichever way it runs), settings and the control panel last, where the reader has it), `drawSegmentedFooter` (Reading / Unread / Finished,
   40 px, in a 72 px band where the tab bar was) and `drawReadingShelf`
   (`kaft/KaftLibrary.cpp`: a carousel of the Reading books, most recent
   first and in front, no wrap; up to two neighbours peek out on each side,
@@ -329,7 +330,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   rows a one-line author (`UiListActivity::rowSubtitleLines`). A
   `ListItem::sectionHeading` becomes a 32 px heading band above its row
   (`rowListHeadingHeight`; Library letters/authors), and the Library also
-  shows a clipped last row (`themedPartialRow`). The Library draws no
+  shows a clipped last row (`themedPartialRow`). The last row of a list has no
+  line under it (`drawThemedRowList`; the reader's sheets likewise, on every
+  page and above a button). The Library draws no
   "x/y books" readout under a themed list; on touch boards the hold-help
   line (button boards only) goes too, so the list reaches the tab bar.
   The Wi-Fi network list (`WifiSelectionActivity`) also draws themed rows,
@@ -383,7 +386,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   the outer 14% of the height (`EDGE_SWIPE_TOP_BOTTOM_FRAC` in the SDK). The home swipe
   (`MappedInputManager::wasHomeSwipe`) also works on boards with a Home key, next to the key. In the Library
   it closes an open sheet or series; on a shelf it scrolls. Dragging a text selection is not a
-  swipe home. USB drive mode has neither: the computer owns the card.
+  swipe home. In USB drive mode the swipe down does nothing, and
+  the swipe up only works while the reader waits for a computer.
 - One overlay at a time: the control panel only opens through
   `ActivityManager::openControlPanel()`. The reader puts the clean page back
   (`hideOverlay`) and repaints its sheet from the page snapshot afterwards
@@ -552,7 +556,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   wght 500, one more FreeType face like `UI_SMALL_FONT_ID`, through
   `ThemedRowOptions::valueMedium`), and the list opens on that
   entry. Sliders (Font size, Screen margin) are 16 px from the sides and
-  12 px above and below, then a divider, flush to the sheet foot (Figma
+  12 px above and below, then a divider unless it is the last item, flush to the sheet foot (Figma
   255:41841, 261:54866). The Font sheet's first row and the family picker are
   titled "Font family" (`STR_READER_FONT_FAMILY`); the tile and sheet stay
   "Font". The control panel opened from the menu header (sun) or by a swipe
@@ -846,12 +850,18 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
 
 - The clock is set on every Wi-Fi join, not only the first: `trustedtime::startSync()` asks for the
   time in the background and the main loop writes the answer to the clock chip (`takeSynced`,
-  `HalClock::setUtc`). The Plus was minutes off because one sync had to last forever.
+  `HalClock::setUtc`). The Plus was minutes off because one sync had to last forever. Settings > Wi-Fi
+  restarts the reader right after the join, so there it waits for the time first ("Setting the clock" in
+  the status row, 8 s at most). Back on Connectivity with Wi-Fi off, the status row says "Network saved"
+  for 3 s (Tim's choice, 26/12/2026; no Figma frame).
+- Plus Wi-Fi memory: a start-up scratch table in epdiy held 17 KB of the internal RAM Wi-Fi needs. The
+  Plus build replaces that function (`src/platform/S31WaveformTrim.cpp`, `test/test_waveform_trim.py`).
 - Clock > Sync clock now (Figma comment on "Clock synced"): with Wi-Fi already up, Kaft draws no screen.
   "Setting the clock" goes in the status row over the Clock screen while it syncs, then the screen
   closes and the row shows "Clock synced" for 3 s (`ClockSyncActivity`, `quiet`). No Wi-Fi and a failed
   sync stay message screens (wifi-failed and error icons). When Wi-Fi had to be joined first the sync
-  tears Wi-Fi down by restarting, so that path still shows the old full-screen result.
+  tears Wi-Fi down by restarting, so that path still shows the old full-screen result. Back or a tap there opens
+  the Clock screen again after the restart (`silentRestartToClockSettings`); a swipe home goes home.
 - About (Figma "About, page 1"): the first row is the Kaft logo (`UIIcon::KaftMark`), "Kaft", the site
   "maxvoltar.com/kaft" as the value and the description "A CrossPoint fork redesigned from scratch."
   (`AboutActivity`, `STR_ABOUT_KAFT_DESC`). The other labels stay English on purpose.
@@ -1070,7 +1080,8 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
 - Sleep clock (`src/util/SleepClock.cpp`, the Plus and the X4 Pro): the Clock sleep
   screen, hours above minutes, the same design as Kaft for KOReader's
   `ui/kaft/clockdigits.lua` (outlines, rounded corners and the 32/556 margin
-  are a straight port). On the X4 Pro the digits' edge pixels take the panel's two grays by how much of
+  are a straight port), with strokes 10% thicker (`STROKE`, owner's pick, 26 Dec).
+  On the X4 Pro the digits' edge pixels take the panel's two grays by how much of
   them the digit covers (`DigitRows`), so each update is a black-and-white
   refresh, then a short gray pass. KOReader's Book cover in the digits is left
   out on the X4 Pro (owner's call, 21 Dec). The device sleeps

@@ -645,7 +645,7 @@ class BaseTheme {
     uint8_t descriptionLines = 2;       // wrap limit; 1 truncates instead
     UIIcon trailingIcon = UIIcon::None;  // right edge, before the value (e.g. a lock)
     bool valueMedium = false;            // value in Figma label/medium (UI_VALUE_FONT_ID)
-    bool divider = true;                 // the line under the row (the last row of a list may drop it)
+    bool divider = true;                 // the line under the row (not under the last row of a list)
     bool muted = false;                  // title and value in the secondary gray (a fixed, locked row)
     bool toggle = false;                 // an on/off switch at the right edge
     bool toggleOn = false;

@@ -137,8 +137,9 @@ bool HalClock::syncFromNTP() {
   if (tzBefore) snprintf(savedTz, sizeof(savedTz), "%s", tzBefore);
   configTzTime("UTC0", "pool.ntp.org", "time.nist.gov");
 
-  // Wait for SNTP sync to complete (up to 5 seconds)
-  constexpr int maxAttempts = 50;
+  // Wait for SNTP sync to complete (up to 8 seconds): lwIP holds the first request back for a random
+  // 0 to 5 seconds.
+  constexpr int maxAttempts = 80;
   for (int i = 0; i < maxAttempts; i++) {
     if (sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED) {
       const bool ok = setUtc(time(nullptr));

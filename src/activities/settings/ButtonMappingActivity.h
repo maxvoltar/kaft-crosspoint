@@ -28,7 +28,6 @@ class ButtonMappingActivity final : public UiListActivity {
 
   int listCount() const override { return rowCount_; }
   UIIcon rowIcon(int index) const override { return badge(buttons_[index]); }
-  bool lastRowDivider() const override { return false; }
   const char* headerTitle() const override { return tr(STR_BUTTON_MAPPING); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;

@@ -13,6 +13,7 @@ class SettingsListActivity final : public UiListActivity {
   // Section opened on the first loop pass (End = none), e.g. returning to
   // Network after the Wi-Fi rows' silent restart.
   SettingsSection pendingSection;
+  bool pendingClock;  // then Clock too (General only), after the clock sync's silent restart
 
   enum class Row : uint8_t { Files, Plugins, Section };
   static constexpr size_t MAX_ROWS = SETTINGS_SECTION_COUNT + 2;
@@ -25,7 +26,7 @@ class SettingsListActivity final : public UiListActivity {
 
   void rebuildRows();
   void countPlugins();
-  void openSection(SettingsSection section);
+  void openSection(SettingsSection section, bool openClock = false);
   int rowOf(SettingsSection section) const;
 
   int listCount() const override { return rowCount_; }
@@ -38,7 +39,7 @@ class SettingsListActivity final : public UiListActivity {
 
  public:
   explicit SettingsListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                SettingsSection openSection = SettingsSection::End);
+                                SettingsSection openSection = SettingsSection::End, bool openClock = false);
   void onEnter() override;
   NavTabBar::Tab navTab() const override { return NavTabBar::Tab::Settings; }
   void loop() override;
