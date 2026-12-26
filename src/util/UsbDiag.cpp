@@ -8,6 +8,7 @@
 #include <HalStorage.h>
 #include <I2cBusLock.h>
 #include <Logging.h>
+#include <MetalioEInk4PlusBoard.h>
 #include <Wire.h>
 #include <esp_system.h>
 
@@ -48,6 +49,8 @@ void usbdiag::tick() {
 
   char line[200];
   if (lastState == UINT32_MAX) {
+    // Only USB drive mode drives the USB switch, so this shows where the board leaves it.
+    pinMode(freeink::metalioplus::USB_SWITCH_GPIO, INPUT);
     snprintf(line, sizeof(line), "\n# start %s: reset %d\n", CROSSPOINT_VERSION, static_cast<int>(esp_reset_reason()));
     append(line);
   }
@@ -62,13 +65,15 @@ void usbdiag::tick() {
   const bool host = HWCDC::isPlugged();
   const bool shown = gpio.isUsbConnected();
 
-  const uint32_t state = (chargerOk ? 1u : 0) | (gaugeOk ? 2u : 0) | (host ? 4u : 0) | (shown ? 8u : 0) |
+  const bool toSerial = digitalRead(freeink::metalioplus::USB_SWITCH_GPIO) == HIGH;
+
+  const uint32_t state = (toSerial ? 32u : 0) | (chargerOk ? 1u : 0) | (gaugeOk ? 2u : 0) | (host ? 4u : 0) | (shown ? 8u : 0) |
                          (current > 0 ? 16u : 0) | (static_cast<uint32_t>(status) << 8) |
                          (static_cast<uint32_t>(fault) << 16);
   if (state == lastState && now - lastLine < HEARTBEAT_MS) return;
   lastState = state;
   lastLine = now;
-  int n = snprintf(line, sizeof(line), "%lus bolt %d, mac %d, charger %s", now / 1000, shown, host,
+  int n = snprintf(line, sizeof(line), "%lus bolt %d, mac %d, switch %d, charger %s", now / 1000, shown, host, toSerial,
                    chargerOk ? "" : "no answer ");
   for (int i = 0; i < REG_COUNT; ++i) n += snprintf(line + n, sizeof(line) - n, "%02X ", reg[i]);
   snprintf(line + n, sizeof(line) - n, "current %d%s, cpu %lu\n", current, gaugeOk ? "" : "?",
