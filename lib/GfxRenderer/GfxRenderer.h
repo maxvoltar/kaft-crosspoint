@@ -110,7 +110,9 @@ class GfxRenderer {
   uint8_t* frameBuffer = nullptr;
   uint32_t frameBufferLoans = 0;
   bool displayHeld_ = false;
-  mutable bool pageCovered_ = false;  // see markPageCovered()
+  mutable bool bookPageShown_ = false;  // see uncoverPage()
+  mutable bool pageCovered_ = false;    // see markPageCovered()
+  void holdInkNextFrame() const;
   uint16_t panelWidth = HalDisplay::DISPLAY_WIDTH;
   uint16_t panelHeight = HalDisplay::DISPLAY_HEIGHT;
   uint16_t panelWidthBytes = HalDisplay::DISPLAY_WIDTH_BYTES;
@@ -533,13 +535,15 @@ class GfxRenderer {
   // in 4, on the panel grid. Pure black and white, so it needs
   // no gray pass, and it is idempotent. Works in any frame.
   void veilDots(int x, int y, int width, int height) const;
-  // A sheet, menu or dimming was drawn over the page. Set by veilDots(); a
-  // sheet without dimming sets it itself.
-  void markPageCovered() const { pageCovered_ = true; }
-  // Call before showing the page with nothing over it. If it was covered, its
-  // next frame redraws all ink: ink that stayed under the dimming would look
-  // heavier than ink that was under the sheet.
+  // A sheet, menu or dimming was drawn over the book page. Until uncoverPage(),
+  // gray frames leave pixels that stay black alone: reinforcing them would make
+  // the dimmed text heavier than the text under the sheet. Set by veilDots(); a
+  // sheet without dimming sets it itself. Nothing happens outside a book.
+  void markPageCovered() const { pageCovered_ = bookPageShown_; }
+  // Call before showing the book page with nothing over it.
   void uncoverPage() const;
+  // The book is closed.
+  void leaveBookPage() const { bookPageShown_ = pageCovered_ = false; }
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15
   // black, paper included) with lut[level]: fades, tone curves.
   void remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const;

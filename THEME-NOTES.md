@@ -380,12 +380,12 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and white, and on the 4 Plus the owner saw light grays go missing, ghosted text and
   patches of deeper black after it. The windowed gray refresh still uses DU; nothing
   in Kaft calls it.
-- Even text after a menu closes (E-Ink 4 Plus): a frame does not clear ink that stays the
-  same, so text that was only dimmed came back heavier than text that was under the sheet. The first
-  bare reader page after a menu, sheet or the control panel redraws all its ink, as a page turn
-  does: `GfxRenderer::markPageCovered` / `uncoverPage`, then `Draw::TunedInk` in
-  `EpdiyDriver.cpp` (SDK). One refresh, as before. Not in night
-  mode, where the ink is the whole background.
+- Even text after a menu closes (E-Ink 4 Plus): a frame drives pixels that stay black a little
+  more, so text that was only dimmed came back heavier than text that was under the sheet. Over a book
+  page, the frames of a menu, sheet or the control panel, and the one that closes it, leave those
+  pixels alone: `GfxRenderer::markPageCovered` / `uncoverPage`, then `Draw::TunedHold` in
+  `EpdiyDriver.cpp` (SDK). Not in night mode. Clearing and redrawing all text on closing gave
+  an even page too, but the owner found the blink too strong (26 Dec).
 - Edge swipes (owner, 26 Dec: "on all devices, swiping down from the top should always bring up the
   control panel, swiping up from the bottom return home"): `ActivityManager::loop` checks both before the
   screen sees the swipe, so they win over scrolling and over a sheet's pages. A swipe counts when it starts in

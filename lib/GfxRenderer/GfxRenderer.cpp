@@ -1153,6 +1153,7 @@ void GfxRenderer::composeGrayImageRows(const int y0, const int y1) const {
 bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode, const bool asyncOk) const {
   if (!display.supportsGray16Image()) return displayGray4Frame(refreshMode);
   composeGrayImageRows(0, panelHeight);
+  if (pageCovered_) holdInkNextFrame();
   // FAST drives the pixels that changed; the cleanup modes drive every pixel.
   const bool fast = refreshMode == HalDisplay::FAST_REFRESH;
   if (asyncOk && display.supportsAsyncRefresh()) return display.displayGray16ImageAsync(grayImage_, fast);
@@ -2617,10 +2618,15 @@ void GfxRenderer::veilGray(int x, int y, int width, int height, const int permil
   }
 }
 
-void GfxRenderer::uncoverPage() const {
+void GfxRenderer::holdInkNextFrame() const {
 #if CROSSPOINT_GRAY_UI && !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
-  if (pageCovered_) display.redrawInkNextFrame();
+  display.holdInkNextFrame();
 #endif
+}
+
+void GfxRenderer::uncoverPage() const {
+  if (pageCovered_) holdInkNextFrame();
+  bookPageShown_ = true;
   pageCovered_ = false;
 }
 
