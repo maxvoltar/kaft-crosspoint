@@ -10,6 +10,7 @@
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <TrustedTime.h>
 #include <WiFi.h>
 
 #include <algorithm>
@@ -680,7 +681,15 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           LOG_ERR("SETTINGS", "OOM: WifiSelectionActivity");
           return;
         }
-        startActivityForResult(std::move(activity), [](const ActivityResult&) {
+        startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+          // The restart below would cut off the time request the join just sent, so wait for the time here.
+          if (WiFi.status() == WL_CONNECTED && halClock.isAvailable() && !trustedtime::takeSynced()) {
+            {
+              RenderLock lock;
+              statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK));
+            }
+            if (halClock.syncFromNTP()) SETTINGS.clockHasBeenSynced = 1;
+          }
           SETTINGS.saveToFile();
           // Every other WiFi consumer hands the radio to a session it owns;
           // these rows only save credentials, so nothing here would ever
