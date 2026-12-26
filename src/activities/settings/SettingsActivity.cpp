@@ -685,12 +685,16 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         startActivityForResult(std::move(activity), [this](const ActivityResult&) {
           // The restart below would cut off the time request the join just sent, so wait for the time here.
           const bool joined = WiFi.status() == WL_CONNECTED;
-          if (joined && halClock.isAvailable() && !trustedtime::takeSynced()) {
-            {
-              RenderLock lock;
-              statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK));
+          if (joined && halClock.isAvailable()) {
+            bool clockSet = trustedtime::takeSynced() && halClock.setUtc(time(nullptr));
+            if (!clockSet) {
+              {
+                RenderLock lock;
+                statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK));
+              }
+              clockSet = halClock.syncFromNTP();
             }
-            if (halClock.syncFromNTP()) SETTINGS.clockHasBeenSynced = 1;
+            if (clockSet) SETTINGS.clockHasBeenSynced = 1;
           }
           SETTINGS.saveToFile();
           // Every other WiFi consumer hands the radio to a session it owns;

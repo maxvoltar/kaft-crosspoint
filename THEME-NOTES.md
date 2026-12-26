@@ -383,8 +383,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   the outer 14% of the height (`EDGE_SWIPE_TOP_BOTTOM_FRAC` in the SDK). The home swipe
   (`MappedInputManager::wasHomeSwipe`) also works on boards with a Home key, next to the key. In the Library
   it closes an open sheet or series; on a shelf it scrolls. Dragging a text selection is not a
-  swipe home. While a computer uses the card (USB drive mode)
-  neither works; the swipe up only leaves the screen that waits for a computer.
+  swipe home. In USB drive mode the swipe down does nothing, and
+  the swipe up only works while the reader waits for a computer.
 - One overlay at a time: the control panel only opens through
   `ActivityManager::openControlPanel()`. The reader puts the clean page back
   (`hideOverlay`) and repaints its sheet from the page snapshot afterwards
