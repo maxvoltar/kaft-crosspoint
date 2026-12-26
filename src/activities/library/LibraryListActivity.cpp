@@ -449,8 +449,6 @@ void LibraryListActivity::promptRebuildIndex() {
   rebuildIndex();
   statusline::clear();
   if (!index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot open library index");
-  seriesCollected = false;
-  readingBylinePath.clear();
   resetAfterRebuild();
   requestUpdate(true);
 }
@@ -892,6 +890,9 @@ void LibraryListActivity::listSeriesBooks() {
   if (!seriesCollected) collectSeries();
   int count = 0;
   const SeriesBook* books = booksOfSeries(openSeries, count);
+  char value[32];
+  snprintf(value, sizeof(value), tr(STR_SERIES_BOOKS), count);
+  openSeriesValue = value;
   if (count == 0) return;
   auto rows = makeUniqueNoThrow<uint16_t[]>(static_cast<size_t>(count));
   if (!rows) {
@@ -1022,9 +1023,6 @@ void LibraryListActivity::openSeriesFor(const int entry) {
   openSeries = hash;
   openSeriesName = title;
   applyFilter();
-  char value[32];
-  snprintf(value, sizeof(value), tr(STR_SERIES_BOOKS), static_cast<int>(filteredCount));
-  openSeriesValue = value;
   auto& nav = activeNav();
   nav.selected = filteredCount > 0 ? 1 : 0;
   nav.top = 0;
