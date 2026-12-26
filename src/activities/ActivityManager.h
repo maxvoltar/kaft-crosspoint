@@ -44,6 +44,11 @@ class ActivityManager {
 
   void exitActivity(const RenderLock& lock);
 
+  // An OptionPopup sheet is open on the screen the control panel opens over, or was when it closed:
+  // the next render first draws that screen without its sheet. Guarded by RenderLock.
+  bool redrawUnderSheet = false;
+  void drawUnderSheet(RenderLock& lock);
+
   // Pending activity to be launched on next loop iteration
   std::unique_ptr<Activity> pendingActivity;
   enum class PendingAction { None, Push, Pop, Replace, ReplaceForSleep };
@@ -102,6 +107,10 @@ class ActivityManager {
 
   // This will move current activity to stack instead of deleting it
   void pushActivity(std::unique_ptr<Activity>&& activity);
+
+  // Opens the control panel, the only way to do so. A menu or sheet that is open now is hidden
+  // while the panel is up and comes back when it closes.
+  void openControlPanel();
 
   // Remove the currentActivity, returning the last one on stack
   // Note: if popActivity() on last activity on the stack, we will goHome()

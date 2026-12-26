@@ -123,6 +123,9 @@ class EpubReaderActivity final : public ReaderActivity {
   // overlay, letting panel->toolbar steps restore the page without a full
   // re-render. Discarded on close / whenever the page under the overlay changes.
   bool overlayPageStored = false;
+  // What the page snapshot was made for when the control panel hid the overlay.
+  uint8_t hiddenInverted = 0;
+  GfxRenderer::Orientation hiddenOrientation = GfxRenderer::Orientation::Portrait;
   // Counts the overlay paints renderBook() makes after rendering a page. It
   // tells openOverlay() that the render task painted the overlay it was
   // opening while it waited for the RenderLock.
@@ -364,6 +367,8 @@ class EpubReaderActivity final : public ReaderActivity {
   void loop() override;
   void prepareForSleep() override;
   void render(RenderLock&& lock) override;
+  void hideOverlay(const RenderLock& lock) override;
+  bool restoreOverlay() override;
 
   bool pageTurn(bool isForward) override;
   bool skipPages(int amount) override;

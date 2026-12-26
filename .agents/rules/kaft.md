@@ -33,6 +33,9 @@ control does not help someone read, it should not be there.**
   fills the screen from top to bottom (chapters, the Unread and Finished
   shelves) scrolls instead, with no pager. A scroll step is one fast refresh,
   never a full one.
+- **One overlay at a time.** Menus, sheets and the control panel never stack. The
+  control panel hides an open menu or sheet and brings it back when it closes; a
+  sheet opened from a sheet takes its place. Switching is one refresh.
 - **The book stays visible.** Reader settings sit over the book, and the book
   updates live as a setting changes, so the reader sees the result, not a
   preview.

@@ -15,6 +15,8 @@ class EpubReaderPercentSelectionActivity final : public Activity, private UiAppH
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  void hideOverlay(const RenderLock&) override;
+  bool restoreOverlay() override;
 
  private:
   static void percentScreen(UiScreen& screen, void* user);
@@ -25,6 +27,9 @@ class EpubReaderPercentSelectionActivity final : public Activity, private UiAppH
   void moveKeypadFocus(int row, int column);
   void cancel();
   void confirm();
+
+  // The dialog is drawn over the frame it opened on; this is a copy of that frame.
+  bool pageStored = false;
 
   // Current percent value (0-100) shown on the slider.
   int percent = 0;

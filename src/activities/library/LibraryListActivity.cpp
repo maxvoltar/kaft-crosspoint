@@ -31,7 +31,6 @@
 #include "activities/ActivityManager.h"
 #include "activities/library/BookDetailsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
-#include "activities/util/FrontlightPanelActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/FocusVisibility.h"
 #include "components/HeaderBackTapTarget.h"
@@ -2312,10 +2311,9 @@ void LibraryListActivity::openBookDetails(const std::string& title, const std::s
   startActivityForResult(std::move(details), [this](const ActivityResult&) { swallowHeldReleases(); });
 }
 
-// Same pushActivity call ActivityManager::loop makes for the status-bar gesture.
 void LibraryListActivity::openFrontlight() {
   app.clearTapFlash();
-  activityManager.pushActivity(std::make_unique<FrontlightPanelActivity>(renderer, mappedInput));
+  activityManager.openControlPanel();
 }
 
 // Taps on the Kaft home: the title row's actions, the bottom band, the shelf.

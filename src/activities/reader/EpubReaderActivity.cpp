@@ -1,11 +1,5 @@
 #include "EpubReaderActivity.h"
 
-#include "components/icons/kaftIcons.h"
-#include "components/icons/controlCenterIcons.h"
-#include "HomeButtonSettings.h"
-#include "activities/util/FrontlightPanelActivity.h"
-#include "util/PluginEvents.h"
-
 #include <BlePageTurner.h>
 #include <Epub/Page.h>
 #include <Epub/blocks/TextBlock.h>
@@ -24,6 +18,11 @@
 #include <Memory.h>
 #include <TrustedTime.h>
 #include <WiFi.h>
+
+#include "HomeButtonSettings.h"
+#include "components/icons/controlCenterIcons.h"
+#include "components/icons/kaftIcons.h"
+#include "util/PluginEvents.h"
 #ifdef SIMULATOR
 #include <esp_heap_caps.h>  // the device gets it through other headers
 #endif
@@ -4505,6 +4504,33 @@ void EpubReaderActivity::repaintOverlay() {
   }
 }
 
+// The control panel opens over the clean page, not over the sheet. The page snapshot stays, so the
+// sheet can come back without rendering the page again.
+void EpubReaderActivity::hideOverlay(const RenderLock&) {
+  if (overlay == Overlay::None) return;
+  settleOverlayRefresh();
+  if (overlayPageStored && renderer.hasStoredBwBuffer()) {
+    renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
+    overlayPageStored = renderer.storeBwBuffer();
+  } else {
+    overlayPageStored = false;
+    renderer.clearScreen();  // no page to go back to: plain paper, never the sheet
+  }
+  hiddenInverted = SETTINGS.screenInverted;
+  hiddenOrientation = renderer.getOrientation();
+}
+
+// One refresh from the control panel to the sheet. Inverting the colors changes how pictures sit in
+// the snapshot, so the page is rendered again after that.
+bool EpubReaderActivity::restoreOverlay() {
+  if (overlay == Overlay::None || !section || pageBufferStale || !overlayPageStored || !renderer.hasStoredBwBuffer() ||
+      SETTINGS.screenInverted != hiddenInverted || renderer.getOrientation() != hiddenOrientation) {
+    return false;
+  }
+  repaintOverlay();
+  return true;
+}
+
 // Back: a sub-sheet returns to the main sheet (the auto page turn picker to More);
 // the main sheet closes the menu.
 void EpubReaderActivity::menuBack() {
@@ -4558,21 +4584,10 @@ void EpubReaderActivity::activateMenuId(const int id) {
     case ID_HOME:
       runMenuLeaf(MA::GO_HOME);
       return;
-    case ID_SUN: {
-      // Frontlight and night mode, the same panel the status-bar swipe opens. Closing
-      // it returns to the menu sheet it was opened from.
-      const Overlay from = overlay.load();
-      overlay = Overlay::None;
-      discardOverlayPage();
-      {
-        RenderLock lock;  // the panel paints the framebuffer next
-        settleOverlayRefresh();
-        releaseDictionaries();
-      }
-      startActivityForResult(std::make_unique<FrontlightPanelActivity>(renderer, mappedInput),
-                             [this, from](const ActivityResult&) { openReaderMenu(from); });
+    case ID_SUN:
+      // Hides this sheet while it is up; see hideOverlay().
+      activityManager.openControlPanel();
       return;
-    }
     case ID_BACK:
       menuBack();
       return;

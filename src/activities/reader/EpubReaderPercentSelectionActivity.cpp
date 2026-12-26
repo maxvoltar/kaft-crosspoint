@@ -43,11 +43,35 @@ void EpubReaderPercentSelectionActivity::onEnter() {
   keypadFocus = keypadActive ? kNoFocus : 0;
   app.on(ACTION_KEYPAD, &EpubReaderPercentSelectionActivity::onKeypadEvent, this);
   app.setScreen(&EpubReaderPercentSelectionActivity::percentScreen, this);
+  if (mappedInput.hasTouch()) {  // only touch opens the control panel over this dialog
+    RenderLock lock;
+    pageStored = renderer.storeBwBuffer();
+  }
   // Set up rendering task and mark first frame dirty.
   requestUpdate();
 }
 
-void EpubReaderPercentSelectionActivity::onExit() { Activity::onExit(); }
+void EpubReaderPercentSelectionActivity::onExit() {
+  if (pageStored) renderer.discardStoredBwBuffer();
+  Activity::onExit();
+}
+
+void EpubReaderPercentSelectionActivity::hideOverlay(const RenderLock&) {
+  if (pageStored && renderer.hasStoredBwBuffer()) {
+    renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
+    pageStored = renderer.storeBwBuffer();
+  } else {
+    pageStored = false;
+    renderer.clearScreen();
+  }
+}
+
+// The control panel is still in the framebuffer: go back to the page, then draw the dialog on it.
+bool EpubReaderPercentSelectionActivity::restoreOverlay() {
+  RenderLock lock;
+  hideOverlay(lock);
+  return false;
+}
 
 void EpubReaderPercentSelectionActivity::adjustPercent(const int delta) {
   // Wrap using a 100-value ring (0% and 100% are the same wrap point), but keep 100 as the

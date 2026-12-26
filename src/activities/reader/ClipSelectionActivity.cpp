@@ -900,6 +900,7 @@ void ClipSelectionActivity::drawHighlight(const int first, const int last, const
 }
 
 void ClipSelectionActivity::drawToolbar() const {
+  if (OptionPopup::isHidden()) return;  // the control panel is up
   if (!themedToolbar() || wordCount == 0 || rangeStart < 0 || !mappedInput.hasTouch() || touchDragSelecting) return;
   const BaseTheme::SelectionTool tools[3] = {
       {tr(STR_LOOKUP), BaseTheme::SelectionIcon::Lookup, toolEnabled(0)},
@@ -918,7 +919,7 @@ void ClipSelectionActivity::drawSelection() const {
     // Flat highlight, no outline for the button cursor; handles once a range exists. The toolbar is drawn
     // by drawToolbar(), outside the page clip.
     drawHighlight(first, last, offsetX, offset);
-    if (rangeStart >= 0 && mappedInput.hasTouch()) {
+    if (rangeStart >= 0 && mappedInput.hasTouch() && !OptionPopup::isHidden()) {
       if (words[first].pageOffset == currentPageOffset) {
         GUI.drawSelectionTeardrop(renderer, handleRect(first, true), true, !words[first].isRtl);
       }

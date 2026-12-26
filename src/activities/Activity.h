@@ -63,6 +63,14 @@ class Activity {
   // that run their own grayscale passes over a full-screen image opt out.
   virtual bool wantsGrayFrame() const { return !isReaderActivity(); }
   virtual bool handleHomeGesture() { return false; }
+  // The control panel is about to open over this screen: put the frame without this screen's own
+  // menu or sheet back in the framebuffer, so the two never stack. Nothing is refreshed; the
+  // panel's first frame shows it. An OptionPopup needs no override, ActivityManager hides it.
+  virtual void hideOverlay(const RenderLock&) {}
+  // The screen draws a toolbar over the page, which it leaves out while OptionPopup::isHidden().
+  virtual bool hasSelectionToolbar() const { return false; }
+  // The control panel closed: repaint the hidden menu. False asks for a normal render instead.
+  virtual bool restoreOverlay() { return false; }
   virtual ScreenshotInfo getScreenshotInfo() const { return {}; }
 
   // Start a new activity without destroying the current one

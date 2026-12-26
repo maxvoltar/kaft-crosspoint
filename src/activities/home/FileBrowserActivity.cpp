@@ -483,9 +483,7 @@ void FileBrowserActivity::deleteSelected() {
     {
       RenderLock lock(*this);
       optionPopup.showMessage(tr(STR_DELETE_FOLDER), name.c_str(), tr(STR_DELETE_FOLDER_WARNING), options, 1,
-                              /*currentIndex=*/-1,
-                              [handler = std::move(handler)](int) { handler(ActivityResult{}); });
-      redrawSheetBackground = true;
+                              /*currentIndex=*/-1, [handler = std::move(handler)](int) { handler(ActivityResult{}); });
     }
     requestUpdate();
     return;
@@ -821,13 +819,6 @@ bool FileBrowserActivity::handleButtons() {
 }
 
 void FileBrowserActivity::render(RenderLock&& lock) {
-  // A sheet opened from a sheet: redraw the list, or the first one shows behind it.
-  if (std::exchange(redrawSheetBackground, false) && optionPopup.isActive()) {
-    renderer.clearScreen();
-    drawChrome();
-    renderUi();
-    NavTabBar::draw(renderer, navTab());
-  }
   if (optionPopup.processRender(renderer, mappedInput)) return;
   UiListActivity::render(std::move(lock));
 }

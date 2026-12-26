@@ -46,6 +46,7 @@ class ClipSelectionActivity final : public Activity {
   bool isReaderActivity() const override { return true; }
   // A themed selection (Kaft) paints flat grays; a page with pictures keeps the B/W path.
   bool wantsGrayFrame() const override;
+  bool hasSelectionToolbar() const override { return themedToolbar(); }
   bool handleHomeGesture() override;
 
   // The reader's status bar, drawn under the page (it shows when the toolbar sits at the top).

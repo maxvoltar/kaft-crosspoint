@@ -27,6 +27,24 @@
 // publication so a release cannot be dropped during a highlight repaint.
 class OptionPopup {
  public:
+  OptionPopup() = default;
+  OptionPopup(const OptionPopup&) = delete;
+  OptionPopup& operator=(const OptionPopup&) = delete;
+  ~OptionPopup() { setActive(false); }
+
+  // For the control panel, which never shares the screen with a sheet: whether any popup is open,
+  // and a switch that makes open popups draw nothing, so their host draws its whole screen.
+  static bool anyOpen() { return openCount.load() > 0; }
+  static void setHidden(const bool value) { hidden = value; }
+  static bool isHidden() { return hidden; }
+
+  // Called before every render. True when a sheet opened while the last frame showed another one:
+  // the host must draw its screen again first, or the old sheet shows behind the new one.
+  static bool beginFrame() {
+    shown = false;
+    return replaced.exchange(false) && anyOpen();
+  }
+
   void show(StrId titleId, const StrId* optionIds, int optionCount, int currentIndex,
             std::function<void(int)> onSelect) {
     title = I18N.get(titleId);
@@ -117,7 +135,7 @@ class OptionPopup {
         if (snap.touchReleased && snap.touchX >= 0) {
           // Tap released outside the dialog: dismiss without firing. Swipe-end
           // releases arrive with -1,-1 coords and fall through (no dismiss).
-          active = false;
+          setActive(false);
           haptic_feedback::touchAction();
           requestUpdate();
           return true;
@@ -147,7 +165,7 @@ class OptionPopup {
       // also counts as a tap outside.
       if (swipe == MappedInputManager::SwipeDir::Down && GUI.hasOptionPicker() &&
           firstShown.load() + pendingScroll.load() <= 0) {
-        active = false;
+        setActive(false);
         haptic_feedback::touchAction();
         requestUpdate();
         return true;
@@ -185,7 +203,7 @@ class OptionPopup {
       requestUpdate();
       return true;
     } else if (back) {
-      active = false;
+      setActive(false);
       requestUpdate();
       return true;
     }
@@ -193,7 +211,7 @@ class OptionPopup {
   }
 
   bool processRender(GfxRenderer& renderer, const MappedInputManager& input) const {
-    if (!active) return false;
+    if (!active || hidden) return false;
     // The themed sheet covers the hint strip; physical keys need no labels.
     if (!GUI.hasOptionPicker()) {
       const auto popupLabels = input.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
@@ -205,7 +223,8 @@ class OptionPopup {
   }
 
   void render(const GfxRenderer& renderer) const {
-    if (!active) return;
+    if (!active || hidden) return;
+    shown = true;
     namespace fui = freeink::ui;
 
     // Per-render target: a GfxRendererTarget is a renderer reference plus
@@ -341,7 +360,7 @@ class OptionPopup {
   // Close without firing the callback (the surface under the popup is going
   // away, e.g. its host screen closes from outside the popup's own input).
   void dismiss() {
-    active = false;
+    setActive(false);
     onSelectCallback = nullptr;
   }
 
@@ -399,10 +418,16 @@ class OptionPopup {
   }
 
   void confirmSelection() {
-    active = false;
+    setActive(false);
     // A selection can open another popup, for example to display an error.
     auto callback = std::move(onSelectCallback);
     if (callback) callback(selectedIndex.load());
+  }
+
+  void setActive(const bool value) {
+    if (active == value) return;
+    active = value;
+    openCount.fetch_add(value ? 1 : -1);
   }
 
   void activate(int currentIndex, std::function<void(int)> onSelect) {
@@ -417,9 +442,14 @@ class OptionPopup {
     followSelection = true;
     onSelectCallback = std::move(onSelect);
     uiReady = false;
-    active = count > 0;
+    if (shown) replaced = true;
+    setActive(count > 0);
   }
 
+  static inline std::atomic<int> openCount{0};
+  static inline std::atomic<bool> hidden{false};
+  static inline std::atomic<bool> shown{false};     // the last frame drew a sheet
+  static inline std::atomic<bool> replaced{false};  // a sheet opened since, see beginFrame()
   bool active = false;
   std::string title;
   std::string headline;

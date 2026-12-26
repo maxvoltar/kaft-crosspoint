@@ -384,6 +384,15 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (`MappedInputManager::wasHomeSwipe`) also works on boards with a Home key, next to the key. In the Library
   it closes an open sheet or series; on a shelf it scrolls. Dragging a text selection is not a
   swipe home. USB drive mode has neither: the computer owns the card.
+- One overlay at a time: the control panel only opens through
+  `ActivityManager::openControlPanel()`. The reader puts the clean page back
+  (`hideOverlay`) and repaints its sheet from the page snapshot afterwards
+  (`restoreOverlay`), so neither step renders the page again; only inverting
+  the colors in between does. Screens with an `OptionPopup` sheet need nothing:
+  `drawUnderSheet` draws them without the sheet, with the display held
+  (`GfxRenderer::holdDisplay`). The same step runs when a sheet opens from a
+  sheet, so the first one never shows behind the second. The text selection
+  toolbar is left out under the panel too. Each switch is one refresh.
 - Control panel (Figma "Frontlight panel"): a theme hook
   (`BaseTheme::hasControlCenter`, `layoutControlCenter`, `drawControlCenter`),
   so only Kaft draws it (`kaft/KaftControlCenter.cpp`); other themes keep the
@@ -546,8 +555,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   12 px above and below, then a divider, flush to the sheet foot (Figma
   255:41841, 261:54866). The Font sheet's first row and the family picker are
   titled "Font family" (`STR_READER_FONT_FAMILY`); the tile and sheet stay
-  "Font". The control panel opened from the menu header (sun) returns to the
-  sheet it was opened from (`openReaderMenu(from)`). Save clipping and Dictionary lookup left
+  "Font". The control panel opened from the menu header (sun) or by a swipe
+  hides the sheet and brings it back (see "One overlay at a time"). Save clipping and Dictionary lookup left
   the menu and return after text selection. The menu draws its own header band,
   not the shared Kaft header, so shared header changes do not reach it (known
   debt). Leaf actions still dispatch through `EpubReaderMenuActivity::MenuAction`

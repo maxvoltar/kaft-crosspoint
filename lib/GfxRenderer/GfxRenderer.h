@@ -109,6 +109,7 @@ class GfxRenderer {
   bool fadingFix;
   uint8_t* frameBuffer = nullptr;
   uint32_t frameBufferLoans = 0;
+  bool displayHeld_ = false;
   uint16_t panelWidth = HalDisplay::DISPLAY_WIDTH;
   uint16_t panelHeight = HalDisplay::DISPLAY_HEIGHT;
   uint16_t panelWidthBytes = HalDisplay::DISPLAY_WIDTH_BYTES;
@@ -400,6 +401,10 @@ class GfxRenderer {
   bool scrollSettleDue(unsigned long) const { return false; }
   void markSettleFrame() const {}
 #endif
+  // While held, displayBuffer(), displayBufferAsync() and displayWindow() do nothing: a screen can be
+  // drawn as the background of the frame that follows. Render task only, under the RenderLock.
+  void holdDisplay(bool held) { displayHeld_ = held; }
+
   // One-shot: the next displayBuffer(), displayBufferAsync(), or
   // displayGrayscaleBase() call uses `mode`
   // instead of what its caller asked for, then the override clears itself.
@@ -765,6 +770,7 @@ class GfxRenderer {
   // numRows)), bypassing the framebuffer. Check grayscaleCapabilities(mode).stripUploads
   // with the same grayscale mode used for the planes.
   void writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* scratch, int yStart, int numRows) const;
+  bool hasStoredBwBuffer() const { return !bwBufferChunks.empty() && bwBufferChunks[0] != nullptr; }
   bool storeBwBuffer();  // Returns true if buffer was stored successfully
   // Restore and free the stored buffer. resyncPanelBaseline rewrites the
   // controller's differential baseline to the restored frame — correct after
