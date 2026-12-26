@@ -756,9 +756,16 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
       currentPageVisibleOffset = section->getVisibleTextOffsetForPage(endPage);
     }
     if (clipping.action == ClippingResult::Action::Bookmark) {
-      addBookmark();
-      showBookmarkMessage = true;
-      bookmarkMessageTime = millis();
+      // addBookmark() toggles; the tile says "Add bookmark", so a bookmarked page keeps its bookmark.
+      {
+        RenderLock lock;
+        updateBookmarkFlag();
+      }
+      if (!currentPageBookmarked) {
+        addBookmark();
+        showBookmarkMessage = true;
+        bookmarkMessageTime = millis();
+      }
       requestUpdate();
       return;
     }

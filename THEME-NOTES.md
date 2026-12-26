@@ -221,8 +221,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   once, with no confirm screen and no undo. The list redraws in place and the
   next row takes the deleted one's spot
   (`LibraryListActivity::promptDeleteBookByPath`,
-  `FileBrowserActivity::deleteSelected`). Deleting a bookmark still asks, and
-  so does deleting a folder: a second sheet names it, says everything inside
+  `FileBrowserActivity::deleteSelected`). Deleting a bookmark or
+  clipping still asks, on a sheet with one Delete button and no Cancel. So does
+  deleting a folder: a second sheet names it, says everything inside
   will be deleted, and has one Delete button (owner: "show a second action
   sheet where the user needs to confirm"). A tap outside, Back or a swipe
   down keeps the folder.
@@ -551,6 +552,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
     Figma artwork, `clippings.svg` is new), bold excerpt or chapter, one description line that truncates
     ("8%, 11/11, 1. The pier"; the separators were " - "). Rename uses the keyboard screen titled
     "Rename bookmark" (`STR_RENAME_BOOKMARK`). The bookmark title is no longer drawn by hand.
+    A tap on a clipping goes straight to its passage; one saved without a place in the book opens as text.
   - Page as QR (`QrDisplayActivity`): title "Page as QR", the code centred between the header divider and
     the bottom, 25 design px from the sides (Kaft only; other themes keep the old layout).
   - End of book (`EndOfBookOptions::renderKaft`): status row, the finished mark with "Finished reading" and
@@ -632,7 +634,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `selectionToolbarTile`, `drawSelectionTeardrop`, `drawSelectionFill`).
 - Toolbar: a 131 px (portrait) / 122 px (landscape) bar of three tiles, 16 px padding, 8 px apart, the
   reader menu's tile look (`kaftReaderTile`, now with an `enabled` flag: disabled tiles draw icon and label
-  in the tertiary gray). Tiles are always Look up, Add clipping, Add bookmark. Look up is disabled without a
+  in the tertiary gray). Tiles are always Look up, Add clipping, Add bookmark. Add bookmark never
+  removes one: on a page that has a bookmark it changes nothing. Look up is disabled without a
   dictionary or when more than one word is selected; in a definition only Look up works. A tap on a disabled
   tile does nothing. The bar sits at the bottom, over the status bar; when the selection reaches down to it
   the bar moves to the top, and the reader's status bar is drawn (`setStatusBar`). A tap in the bar's gaps

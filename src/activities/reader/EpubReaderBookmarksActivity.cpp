@@ -204,12 +204,10 @@ void EpubReaderBookmarksActivity::showDeleteConfirmation() {
     return;
   }
   confirmingDelete = true;
-  const char* options[] = {tr(STR_CANCEL), tr(STR_DELETE)};
-  confirmPopup.show(tr(STR_CONFIRM_DELETE_BOOKMARK), options, 2, 0, [this](int idx) {
+  const char* options[] = {tr(STR_DELETE)};
+  confirmPopup.show(tr(STR_CONFIRM_DELETE_BOOKMARK), options, 1, -1, [this](int) {
     confirmingDelete = false;
-    if (idx == 1) {
-      deleteSelectedBookmark();
-    }
+    deleteSelectedBookmark();
     requestUpdate();
   });
   requestUpdate();
