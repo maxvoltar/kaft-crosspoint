@@ -331,7 +331,8 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   }
   if (sb.showBookProgressPercent) {
     char text[8];
-    snprintf(text, sizeof(text), "%.0f%%", bookProgress);
+    // Not "%.0f": newlib keeps a float conversion's buffers, which fragment the heap.
+    snprintf(text, sizeof(text), "%d%%", static_cast<int>(bookProgress + 0.5f));
     const int w = textWidth(renderer, text);
     drawText(renderer, right - w, top, text);
     right -= w + ITEM_GAP;

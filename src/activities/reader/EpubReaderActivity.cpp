@@ -2099,7 +2099,8 @@ void EpubReaderActivity::renderBook() {
     pendingOffsetJump.reset();
 
     if (!pendingAnchor.empty()) {
-      const auto page = section->findAnchor(pendingAnchor);
+      auto page = section->findAnchor(pendingAnchor);
+      if (!page) page = section->findUnindexedAnchor(pendingAnchor);
       if (page) {
         section->currentPage = *page;
         LOG_DBG("ERS", "Resolved anchor '%s' to page %d", pendingAnchor.c_str(), *page);
@@ -2377,8 +2378,11 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   const auto tPrewarm = millis();
 
   // Black & White images: the page turns as plain B/W, images dither in the
-  // B/W pass and text keeps its usual anti-aliasing.
-  const bool imageGrayscale = SETTINGS.imageRendering != CrossPointSettings::IMAGES_DISPLAY_BW;
+  // B/W pass and text keeps its usual anti-aliasing. Night Mode does the same on
+  // panels that skip the gray pass after an inverted page: an image would keep
+  // only its B/W base, where both grays are black.
+  const bool nightWithoutGray = display.isInverted() && !renderer.grayscaleCapabilities().supported();
+  const bool imageGrayscale = SETTINGS.imageRendering != CrossPointSettings::IMAGES_DISPLAY_BW && !nightWithoutGray;
   struct DitherScope {
     GfxRenderer& renderer;
     ~DitherScope() { renderer.setDitherImagesInBw(false); }
@@ -3608,19 +3612,21 @@ void EpubReaderActivity::closeOverlayToPage() {
   }
   toolbarUi.reset();       // ~1 KB of interaction table + props, only needed while open
   if (BoardConfig::isEegoA4()) pagesUntilFullRefresh = 1;
-  // The snapshot is black and white only, so a page shown with grays (images,
-  // anti-aliased text) is re-rendered to get them back.
-  if (!xteinkClassPanel() && overlayPageStored && !pageShownWithGrays) {
-    RenderLock lock;  // the render task shares the framebuffer
-    settleOverlayRefresh();
-    // No baseline resync: the glass shows the chrome, and erasing it needs
-    // the differential to keep diffing against the last pushed frame.
-    renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
-    overlayPageStored = false;
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-    return;
+  {
+    RenderLock lock;  // the render task shares the framebuffer and the snapshot
+    // The snapshot is black and white only, so a page shown with grays (images,
+    // anti-aliased text) is re-rendered to get them back.
+    if (!xteinkClassPanel() && overlayPageStored && !pageShownWithGrays) {
+      settleOverlayRefresh();
+      // No baseline resync: the glass shows the chrome, and erasing it needs
+      // the differential to keep diffing against the last pushed frame.
+      renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
+      overlayPageStored = false;
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      return;
+    }
+    discardOverlayPage();
   }
-  discardOverlayPage();
   requestUpdate();  // redraw the clean page
 }
 

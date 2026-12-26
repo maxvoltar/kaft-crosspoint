@@ -881,6 +881,9 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   if (sb.showBookProgressPercent || showPageNumbers) {
     // Right aligned text for progress counter
     char progressStr[32];
+    // Not "%.0f": newlib keeps the buffers of a float conversion for the task's lifetime, and this
+    // first runs during chapter layout, where they split the largest free heap block.
+    const int bookPercent = static_cast<int>(bookProgress + 0.5f);
 
     // Book page numbers are always an estimate (see EpubReaderActivity::estimatedBookPage).
     const bool bookPages = sb.bookPageNumbers && extras && extras->bookPageCount > 0;
@@ -890,9 +893,9 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     const bool showEstimate = (pageCountEstimated || bookPages) && showPageNumbers;
 
     if (sb.showBookProgressPercent && showPageNumbers) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d  %.0f%%", shownPage, shownCount, bookProgress);
+      snprintf(progressStr, sizeof(progressStr), "%d/%d  %d%%", shownPage, shownCount, bookPercent);
     } else if (sb.showBookProgressPercent) {
-      snprintf(progressStr, sizeof(progressStr), "%.0f%%", bookProgress);
+      snprintf(progressStr, sizeof(progressStr), "%d%%", bookPercent);
     } else {
       snprintf(progressStr, sizeof(progressStr), "%d/%d", shownPage, shownCount);
     }
