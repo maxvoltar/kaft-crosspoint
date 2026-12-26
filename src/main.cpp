@@ -77,6 +77,7 @@
 #include "util/SlideSwitch.h"
 #include "util/TaskWatchdog.h"
 #include "util/Timezones.h"
+#include "util/UsbDiag.h"
 
 #if CROSSPOINT_VECTOR_FONTS
 // Rendering (incl. FreeType TTF rasterization) runs on the Arduino loop task.
@@ -1138,6 +1139,8 @@ void loop() {
     }
     return;
   }
+
+  usbdiag::tick();  // TEST BUILD ONLY
 
   // After the exclusive-storage return: it saves settings to the SD card.
   handleSlideSwitch();

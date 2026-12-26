@@ -1,0 +1,83 @@
+#include "UsbDiag.h"
+
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+
+#include <Arduino.h>
+#include <HWCDC.h>
+#include <HalGPIO.h>
+#include <HalStorage.h>
+#include <I2cBusLock.h>
+#include <Logging.h>
+#include <Wire.h>
+#include <esp_system.h>
+
+namespace {
+constexpr uint8_t CHARGER = 0x6B;
+constexpr uint8_t GAUGE = 0x55;
+constexpr uint8_t FIRST_REG = 0x14;
+constexpr int REG_COUNT = 12;  // 0x14..0x1F: settings, then status and fault
+constexpr unsigned long HEARTBEAT_MS = 60000;
+constexpr const char* LOG_FILE = "/usb-log.txt";
+
+bool readBytes(uint8_t addr, uint8_t reg, uint8_t* out, int count) {
+  const freeink::I2cBusLock lock;
+  Wire.beginTransmission(addr);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(addr, static_cast<uint8_t>(count), static_cast<uint8_t>(true)) != count) return false;
+  for (int i = 0; i < count; ++i) out[i] = static_cast<uint8_t>(Wire.read());
+  return true;
+}
+
+void append(const char* line) {
+  LOG_INF("USBDIAG", "%s", line);
+  HalFile file = Storage.open(LOG_FILE, O_WRONLY | O_CREAT | O_APPEND);
+  if (!file) return;
+  file.write(reinterpret_cast<const uint8_t*>(line), strlen(line));
+  file.close();
+}
+}  // namespace
+
+void usbdiag::tick() {
+  static unsigned long lastRead = 0;
+  static unsigned long lastLine = 0;
+  static uint32_t lastState = UINT32_MAX;
+  const unsigned long now = millis();
+  if (lastState != UINT32_MAX && now - lastRead < 1000) return;
+  lastRead = now;
+
+  char line[200];
+  if (lastState == UINT32_MAX) {
+    snprintf(line, sizeof(line), "\n# start %s: reset %d\n", CROSSPOINT_VERSION, static_cast<int>(esp_reset_reason()));
+    append(line);
+  }
+
+  uint8_t reg[REG_COUNT] = {};
+  uint8_t cur[2] = {};
+  const bool chargerOk = readBytes(CHARGER, FIRST_REG, reg, REG_COUNT);
+  const bool gaugeOk = readBytes(GAUGE, 0x0C, cur, 2);
+  const int current = static_cast<int16_t>(cur[0] | (cur[1] << 8));
+  const uint8_t status = reg[0x1E - FIRST_REG];
+  const uint8_t fault = reg[0x1F - FIRST_REG];
+  const bool host = HWCDC::isPlugged();
+  const bool shown = gpio.isUsbConnected();
+
+  const uint32_t state = (chargerOk ? 1u : 0) | (gaugeOk ? 2u : 0) | (host ? 4u : 0) | (shown ? 8u : 0) |
+                         (current > 0 ? 16u : 0) | (static_cast<uint32_t>(status) << 8) |
+                         (static_cast<uint32_t>(fault) << 16);
+  if (state == lastState && now - lastLine < HEARTBEAT_MS) return;
+  lastState = state;
+  lastLine = now;
+  int n = snprintf(line, sizeof(line), "%lus bolt %d, mac %d, charger %s", now / 1000, shown, host,
+                   chargerOk ? "" : "no answer ");
+  for (int i = 0; i < REG_COUNT; ++i) n += snprintf(line + n, sizeof(line) - n, "%02X ", reg[i]);
+  snprintf(line + n, sizeof(line) - n, "current %d%s, cpu %lu\n", current, gaugeOk ? "" : "?",
+           static_cast<unsigned long>(getCpuFrequencyMhz()));
+  append(line);
+}
+
+#else
+
+void usbdiag::tick() {}
+
+#endif
