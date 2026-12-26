@@ -2,11 +2,13 @@
 
 #include <GfxRenderer.h>
 
+#include <algorithm>
 #include <string>
 
 #include "UiFontIds.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
+#include "components/KaftShade.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -19,6 +21,9 @@ constexpr int BAR_LABEL_OFFSET = 15;
 constexpr int BAND = 56;  // button 40 + 16 below it
 constexpr int BODY_LINES = 4;
 constexpr int TITLE_LINES = 2;
+// Kaft: the Library's thick progress bar (Figma "Progress Bar", Thick), as wide as the text block.
+constexpr int KAFT_BAR_H = 8;
+constexpr int KAFT_BAR_W = 278;
 
 int lineCount(const GfxRenderer& renderer, int fontId, const char* text, int width, int maxLines,
               EpdFontFamily::Style style) {
@@ -88,6 +93,9 @@ int drawStatusMessage(GfxRenderer& renderer, const Rect& area, const char* title
 }
 
 int statusProgressReserve(const GfxRenderer& renderer) {
+  if (UITheme::getInstance().isKaft()) {
+    return designToLogical(renderer, SIDE_PAD) + designToLogical(renderer, KAFT_BAR_H);
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Gap above the bar, the bar, and the percent label the bar draws under itself.
   return designToLogical(renderer, SIDE_PAD) + metrics.progressBarHeight + renderer.getLineHeight(UI_10_FONT_ID) +
@@ -109,6 +117,32 @@ StatusConfirm statusConfirmInput(const GfxRenderer& renderer, MappedInputManager
 }
 
 void drawStatusProgress(GfxRenderer& renderer, const Rect& area, const int y, const int percent) {
+  if (UITheme::getInstance().isKaft()) {
+    // A fully rounded track with a rounded fill, no percent label. Gray frames draw ink for smooth
+    // ends, then tint it, as the Library card's bar does.
+    const int pad = designToLogical(renderer, SIDE_PAD);
+    const int h = designToLogical(renderer, KAFT_BAR_H);
+    const int w = std::min(designToLogical(renderer, KAFT_BAR_W), area.width - 2 * pad);
+    const int x = area.x + (area.width - w) / 2;
+    const int top = y + pad;
+    const int r = h / 2;
+    const int fillW = w * std::clamp(percent, 0, 100) / 100;
+#if CROSSPOINT_GRAY_UI
+    if (renderer.isGrayFrame()) {
+      renderer.fillRoundedRect(x, top, w, h, r, Color::Black);
+      renderer.tintGray(x, top, w, h, KaftShade::TRACK);
+      if (fillW > 0) {
+        const int fw = std::max(fillW, h);  // a small value still shows a full dot
+        renderer.fillRoundedRect(x, top, fw, h, r, Color::Black);
+        renderer.tintGray(x, top, fw, h, KaftShade::STRONG);
+      }
+      return;
+    }
+#endif
+    renderer.fillRoundedRect(x, top, w, h, r, Color::LightGray);
+    if (fillW > 0) renderer.fillRoundedRect(x, top, std::max(fillW, h), h, r, Color::Black);
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int pad = designToLogical(renderer, SIDE_PAD);
   GUI.drawProgressBar(renderer, Rect{area.x + pad, y + pad, area.width - 2 * pad, metrics.progressBarHeight}, percent,

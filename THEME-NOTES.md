@@ -761,19 +761,27 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   `OtaUpdateActivity`, `SdFirmwareUpdateActivity`, `ClockSyncActivity` and
   `KOReaderAuthActivity`.
 - Message screens (Figma "Error" frames, e.g. 484:33414): the same layout with a 96 px icon in the
-  tertiary gray above the title (18 SemiBold) and a line (14, secondary), centred under the header (or
-  the whole screen when there is no header) and, optionally, a bottom band: a 310 x 40 solid button 16
-  px from the sides and bottom (`drawStrongButton`, the black plate). The icon draws through
-  `drawEmptyState`, so the Library empty screens and these share one drawing; the icons are
-  `assets/kaft/icons/empty-*.svg` (sd-card, image, error = x in a circle, wifi, wifi-failed, lock, sync,
-  cloud, list, plugins, settings, crosspoint) and `BaseTheme::EmptyIcon`. API in
-  `src/components/StatusMessage.h`: `drawMessageScreen(renderer, icon, title, body, buttonLabel,
-  withHeader)`, or `drawStatusMessage(..., reserveBelow, icon)` for the flow screens, then
-  `statusConfirmInput` for the button. Without an icon (or off Kaft) the old heading-and-body layout
-  is used. The message area ends at the top of the button band (was 16 px higher before). Done so far:
-  No SD card (`FullScreenMessageActivity`, from `main.cpp`), Image that cannot be read
-  (`BmpViewerActivity`), Book that fails to open (`EpubReaderActivity::showBuildError`), SD card
-  firmware update failed, Check for updates: no update available / update failed.
+  tertiary gray above the title (18 SemiBold) and a line (14, secondary), centred under the header
+  (or the whole screen when there is no header) and, optionally, a bottom band: a 310 x 40 solid
+  button 16 px from the sides and bottom (`drawStrongButton`, the black plate). The icon draws
+  through `drawEmptyState`, so the Library empty screens and these share one drawing; the icons are
+  `assets/kaft/icons/empty-*.svg` (sd-card, image, error = x in a circle, wifi, wifi-failed, lock,
+  sync, cloud, list, plugins, settings, crosspoint, usb, logo = the Kaft logo, refresh, clock; the
+  last three are the 24 px components scaled up) and `BaseTheme::EmptyIcon`. On Kaft the progress
+  bar under a message is the Library card's thick bar (8 px, rounded, track and fill/strong, 278 px
+  wide, no percent label; `drawStatusProgress`). API in `src/components/StatusMessage.h`:
+  `drawMessageScreen(renderer, icon, title, body, buttonLabel, withHeader)`, or
+  `drawStatusMessage(..., reserveBelow, icon)` for the flow screens, then `statusConfirmInput` for
+  the button. Without an icon (or off Kaft) the old heading-and-body layout is used. The message
+  area ends at the top of the button band (was 16 px higher before). Done so far: No SD card
+  (`FullScreenMessageActivity`, from `main.cpp`), Image that cannot be read (`BmpViewerActivity`),
+  Book that fails to open (`EpubReaderActivity::showBuildError`), SD card firmware update
+  (validating, confirm and complete: Kaft logo; updating: refresh) and failed, Check for updates:
+  checking, new version and complete (Kaft logo), updating (refresh), no update available / update
+  failed, Sync clock: syncing and synced (clock), KOSync sign-in: signing in (CrossPoint), KOReader
+  sync: no credentials (lock). Titles on these screens have no trailing "...". The dropped dots
+  (also "Downloading") are a Kaft change to shared translation files, so CrossPoint merges may
+  conflict on those lines.
 - Clear reading cache has no screen of its own: an action sheet over Settings (title, "All reading
   progress will be lost", a Clear button with the trash icon), then the status line: "Clearing cache"
   while it works, "Cache cleared" or "Couldn't clear cache" after (`SettingsActivity::confirmClearCache`,

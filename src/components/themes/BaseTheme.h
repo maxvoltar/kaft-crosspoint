@@ -619,6 +619,9 @@ class BaseTheme {
     Settings,    // gear
     CrossPoint,  // the CrossPoint sync logo
     Usb,
+    KaftLogo,  // the Kaft logo
+    Refresh,   // two arrows in a circle (updating)
+    Clock,
     None
   };
   // `lead` is an optional line between the title and the body (15 px, primary ink); `reserveBelow`

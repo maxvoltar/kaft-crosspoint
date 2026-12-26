@@ -227,13 +227,13 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
   const Rect area = statusMessageArea(renderer, state == State::CONFIRMING);
 
   if (state == State::VALIDATING) {
-    drawStatusMessage(renderer, area, tr(STR_VALIDATING_FIRMWARE), nullptr);
+    drawStatusMessage(renderer, area, tr(STR_VALIDATING_FIRMWARE), nullptr, 0, MessageIcon::KaftLogo);
   } else if (state == State::CONFIRMING) {
     // File name only, to keep the body short.
     std::string name = firmwarePath;
     const auto pos = name.find_last_of('/');
     if (pos != std::string::npos) name = name.substr(pos + 1);
-    drawStatusMessage(renderer, area, tr(STR_FIRMWARE_UPDATE_PROMPT), name.c_str());
+    drawStatusMessage(renderer, area, tr(STR_FIRMWARE_UPDATE_PROMPT), name.c_str(), 0, MessageIcon::KaftLogo);
     GUI.drawWideButton(renderer, statusButtonRect(renderer), tr(STR_UPDATE), false);
   } else if (state == State::UPDATING) {
     // Throttle redraws to once per percent.
@@ -244,10 +244,10 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
     lastRenderedPercent = pct;
 
     const int y = drawStatusMessage(renderer, area, tr(STR_UPDATING), tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF),
-                                    statusProgressReserve(renderer));
+                                    statusProgressReserve(renderer), MessageIcon::Refresh);
     drawStatusProgress(renderer, area, y, static_cast<int>(pct));
   } else if (state == State::SUCCESS) {
-    drawStatusMessage(renderer, area, tr(STR_UPDATE_COMPLETE), tr(STR_RESTARTING_HINT));
+    drawStatusMessage(renderer, area, tr(STR_UPDATE_COMPLETE), tr(STR_RESTARTING_HINT), 0, MessageIcon::KaftLogo);
   } else if (state == State::FAILED) {
     drawStatusMessage(renderer, area, tr(STR_UPDATE_FAILED), errorMessage.empty() ? nullptr : errorMessage.c_str(), 0,
                       MessageIcon::Settings);

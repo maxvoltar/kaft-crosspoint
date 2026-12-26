@@ -90,7 +90,7 @@ void KOReaderAuthActivity::render(RenderLock&&) {
   const Rect area = statusMessageArea(renderer, false);
 
   if (state == AUTHENTICATING) {
-    drawStatusMessage(renderer, area, statusMessage.c_str(), nullptr);
+    drawStatusMessage(renderer, area, statusMessage.c_str(), nullptr, 0, MessageIcon::CrossPoint);
   } else if (state == SUCCESS) {
     drawStatusMessage(renderer, area, mode == Mode::SIGN_UP ? tr(STR_ACCOUNT_CREATED) : tr(STR_AUTH_SUCCESS),
                       tr(STR_SYNC_READY), 0, MessageIcon::CrossPoint);

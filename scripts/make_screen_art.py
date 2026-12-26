@@ -184,6 +184,9 @@ EMPTY_ICONS = [
     ("icon_empty_settings_mask", "empty-settings"),
     ("icon_empty_crosspoint_mask", "empty-crosspoint"),
     ("icon_empty_usb_mask", "empty-usb"),
+    ("icon_empty_logo_mask", "empty-logo"),  # the logo component (1:556) at 4x
+    ("icon_empty_refresh_mask", "empty-refresh"),  # refresh (1:495) at 4x
+    ("icon_empty_clock_mask", "empty-clock"),  # time (107:11622), the circle 72 px
 ]
 EMPTY_ICON = 192  # px; 96 design px at 2x
 # Button mapping device drawings (Figma "Devices" 293:9696 and 293:9695), rasterized at 2 panel px

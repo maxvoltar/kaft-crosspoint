@@ -115,15 +115,16 @@ void OtaUpdateActivity::render(RenderLock&&) {
   const Rect area = statusMessageArea(renderer, state == WAITING_CONFIRMATION);
 
   if (state == CHECKING_FOR_UPDATE) {
-    drawStatusMessage(renderer, area, tr(STR_CHECKING_UPDATE), nullptr);
+    drawStatusMessage(renderer, area, tr(STR_CHECKING_UPDATE), nullptr, 0, MessageIcon::KaftLogo);
   } else if (state == WAITING_CONFIRMATION) {
     drawStatusMessage(renderer, area, (std::string(tr(STR_NEW_VERSION)) + updater.getLatestVersion()).c_str(),
-                      (std::string(tr(STR_CURRENT_VERSION)) + CROSSPOINT_VERSION).c_str());
+                      (std::string(tr(STR_CURRENT_VERSION)) + CROSSPOINT_VERSION).c_str(), 0, MessageIcon::KaftLogo);
     GUI.drawWideButton(renderer, statusButtonRect(renderer), tr(STR_UPDATE), false);
   } else if (state == UPDATE_IN_PROGRESS) {
     const std::string bytes =
         std::to_string(updater.getProcessedSize()) + " / " + std::to_string(updater.getTotalSize());
-    const int y = drawStatusMessage(renderer, area, tr(STR_UPDATING), bytes.c_str(), statusProgressReserve(renderer));
+    const int y = drawStatusMessage(renderer, area, tr(STR_UPDATING), bytes.c_str(), statusProgressReserve(renderer),
+                                    MessageIcon::Refresh);
     drawStatusProgress(renderer, area, y, static_cast<int>(updaterProgress * 100));
   } else if (state == NO_UPDATE) {
     drawStatusMessage(renderer, area, tr(STR_NO_UPDATE), nullptr, 0, MessageIcon::Settings);
@@ -134,7 +135,7 @@ void OtaUpdateActivity::render(RenderLock&&) {
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else if (state == FINISHED) {
-    drawStatusMessage(renderer, area, tr(STR_UPDATE_COMPLETE), tr(STR_POWER_ON_HINT));
+    drawStatusMessage(renderer, area, tr(STR_UPDATE_COMPLETE), tr(STR_POWER_ON_HINT), 0, MessageIcon::KaftLogo);
   }
 
   renderer.displayBuffer();

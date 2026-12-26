@@ -46,9 +46,10 @@ enum class StatusConfirm : uint8_t { None, Confirm, Cancel };
 // the touch haptic).
 StatusConfirm statusConfirmInput(const GfxRenderer& renderer, MappedInputManager& input);
 
-// Space for the progress bar under a message: the gap above it, the bar and the percent label it
-// draws under itself, to pass as `reserveBelow`.
+// Space for the progress bar under a message, to pass as `reserveBelow`: the gap above it and the
+// bar, plus (other themes) the percent label drawn under it.
 int statusProgressReserve(const GfxRenderer& renderer);
 
-// Draws the bar at `y` (as returned by drawStatusMessage) with 16 design px side padding.
+// Draws the bar at `y` (as returned by drawStatusMessage). Kaft: the Library's thick rounded bar,
+// centred, at most 278 design px wide, no label. Other themes: 16 design px side padding.
 void drawStatusProgress(GfxRenderer& renderer, const Rect& area, int y, int percent);

@@ -134,7 +134,7 @@ void ClockSyncActivity::render(RenderLock&&) {
 
   switch (state) {
     case SYNCING:
-      drawStatusMessage(renderer, area, tr(STR_CLOCK_SYNCING), nullptr);
+      drawStatusMessage(renderer, area, tr(STR_CLOCK_SYNCING), nullptr, 0, MessageIcon::Clock);
       break;
     case SUCCESS: {
       // Sized for the label in any language: STR_CURRENT_TIME is 26 bytes in
@@ -142,7 +142,7 @@ void ClockSyncActivity::render(RenderLock&&) {
       // plus a separator and up to "08:56 PM".
       char line[64] = "";
       if (syncedTime[0] != '\0') snprintf(line, sizeof(line), "%s %s", tr(STR_CURRENT_TIME), syncedTime);
-      drawStatusMessage(renderer, area, tr(STR_CLOCK_SYNC_OK), line);
+      drawStatusMessage(renderer, area, tr(STR_CLOCK_SYNC_OK), line, 0, MessageIcon::Clock);
       break;
     }
     case NO_WIFI:

@@ -609,6 +609,15 @@ void KOReaderSyncActivity::render(RenderLock&&) {
                  state == SHOWING_RESULT ? tr(STR_PROGRESS_FOUND) : tr(STR_KOREADER_SYNC));
 
   int top = screen.y + screen.height / 2 - 40;
+  if (state == NO_CREDENTIALS && GUI.hasRowList()) {
+    drawMessageScreen(renderer, MessageIcon::Lock, tr(STR_NO_CREDENTIALS_MSG), tr(STR_KOREADER_SETUP_HINT), nullptr,
+                      true);
+    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    renderer.displayBuffer();
+    return;
+  }
+
   if (state == NO_CREDENTIALS) {
     UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top, tr(STR_NO_CREDENTIALS_MSG), true,
                               EpdFontFamily::BOLD);
