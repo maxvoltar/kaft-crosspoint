@@ -14,7 +14,8 @@ void silentRestart();                // home screen
 void silentRestartToReader();        // currently-open EPUB (APP_STATE.openEpubPath)
 // Settings > Network. networkSaved: the status row says so once the screen is back.
 void silentRestartToSettings(bool networkSaved = false);
-void silentRestartToSettingsList();  // Settings root list
+void silentRestartToSettingsList();   // Settings root list
+void silentRestartToClockSettings();  // Settings > General > Clock
 // Reboot into the File Transfer > Join Network flow on a pristine heap, so the
 // WiFi + TLS working set has the contiguous RAM it needs on tight boards. A
 // no-op on touch boards (a soft reset would cycle their externally-powered

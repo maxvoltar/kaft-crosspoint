@@ -40,8 +40,17 @@ void ClockSyncActivity::onExit() {
   if (shouldTearDownWifiOnExit && WiFi.getMode() != WIFI_MODE_NULL) {
     WiFi.disconnect(false);
     delay(30);
-    silentRestart();
+    if (closed) {
+      silentRestartToClockSettings();
+    } else {
+      silentRestart();
+    }
   }
+}
+
+void ClockSyncActivity::close() {
+  closed = true;
+  finish();
 }
 
 void ClockSyncActivity::launchWifiSelection() {
@@ -53,7 +62,7 @@ void ClockSyncActivity::launchWifiSelection() {
 void ClockSyncActivity::onWifiSelectionComplete(const bool connected) {
   if (!connected) {
     LOG_INF("CLK", "WiFi selection cancelled before manual clock sync");
-    finish();
+    close();
     return;
   }
 
@@ -89,7 +98,7 @@ void ClockSyncActivity::runSync() {
   if (quiet) {
     // Kaft: back on the Clock screen, with the result in its status row (Figma comment on "Clock synced").
     statusline::set(tr(STR_CLOCK_SYNC_OK), statusline::Tone::Note, statusline::NOTE_MS);
-    finish();
+    close();
     return;
   }
   requestUpdate();
@@ -113,10 +122,10 @@ void ClockSyncActivity::loop() {
   int x = 0;
   int y = 0;
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
-    finish();
+    close();
   } else if (mappedInput.wasScreenTapped(x, y)) {
     haptic_feedback::touchAction();
-    finish();
+    close();
   }
 }
 

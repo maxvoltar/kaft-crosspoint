@@ -857,7 +857,8 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   "Setting the clock" goes in the status row over the Clock screen while it syncs, then the screen
   closes and the row shows "Clock synced" for 3 s (`ClockSyncActivity`, `quiet`). No Wi-Fi and a failed
   sync stay message screens (wifi-failed and error icons). When Wi-Fi had to be joined first the sync
-  tears Wi-Fi down by restarting, so that path still shows the old full-screen result.
+  tears Wi-Fi down by restarting, so that path still shows the old full-screen result. Back or a tap there opens
+  the Clock screen again after the restart (`silentRestartToClockSettings`); a swipe home goes home.
 - About (Figma "About, page 1"): the first row is the Kaft logo (`UIIcon::KaftMark`), "Kaft", the site
   "maxvoltar.com/kaft" as the value and the description "A CrossPoint fork redesigned from scratch."
   (`AboutActivity`, `STR_ABOUT_KAFT_DESC`). The other labels stay English on purpose.

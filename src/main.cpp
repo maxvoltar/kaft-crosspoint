@@ -164,7 +164,8 @@ constexpr uint32_t SILENT_REBOOT_TARGET_READER = 1;
 constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS = 2;
 constexpr uint32_t SILENT_REBOOT_TARGET_JOIN_NETWORK = 3;
 constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS_LIST = 4;
-constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_SETTINGS_LIST;
+constexpr uint32_t SILENT_REBOOT_TARGET_CLOCK = 5;
+constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_CLOCK;
 constexpr uint32_t SILENT_REBOOT_LIGHT_ON = 1U << 0;
 constexpr uint32_t SILENT_REBOOT_SUPPRESS_POWER = 1U << 1;
 constexpr uint32_t SILENT_REBOOT_NETWORK_SAVED = 1U << 2;
@@ -244,6 +245,8 @@ void silentRestartToSettings(const bool networkSaved) {
 }
 
 void silentRestartToSettingsList() { silentRestartTo(SILENT_REBOOT_TARGET_SETTINGS_LIST, "settings-list"); }
+
+void silentRestartToClockSettings() { silentRestartTo(SILENT_REBOOT_TARGET_CLOCK, "clock"); }
 
 void silentRestartToJoinNetwork() {
   if (deepSleepInProgress) return;
@@ -1055,6 +1058,8 @@ void setup() {
     activityManager.goToSettings(SettingsSection::Network);
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_SETTINGS_LIST) {
     activityManager.goToSettings();
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_CLOCK) {
+    activityManager.goToClockSettings();
   } else if (resume == BootResume::Silent) {
     // target == home (or reader with no open book): land on home — don't fall
     // through to the sleep-wake "resume reader" logic, which fires on stale

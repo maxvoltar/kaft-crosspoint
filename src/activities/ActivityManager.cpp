@@ -400,6 +400,16 @@ void ActivityManager::goToSettings(const SettingsSection openSection) {
   replaceActivity(std::make_unique<SettingsListActivity>(renderer, mappedInput, openSection));
 }
 
+void ActivityManager::goToClockSettings() {
+  auto activity = makeUniqueNoThrow<SettingsListActivity>(renderer, mappedInput, SettingsSection::General,
+                                                          /*openClock=*/true);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: settings activity");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
 void ActivityManager::goToFileBrowser(std::string path) {
   replaceActivity(std::make_unique<FileBrowserActivity>(renderer, mappedInput, std::move(path)));
 }

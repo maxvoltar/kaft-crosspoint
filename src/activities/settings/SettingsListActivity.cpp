@@ -6,6 +6,7 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <utility>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -35,8 +36,8 @@ constexpr int VERSION_BAND = 52;  // design px: the version row under the list
 }  // namespace
 
 SettingsListActivity::SettingsListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                           const SettingsSection openSection)
-    : UiListActivity("SettingsList", renderer, mappedInput), pendingSection(openSection) {}
+                                           const SettingsSection openSection, const bool openClock)
+    : UiListActivity("SettingsList", renderer, mappedInput), pendingSection(openSection), pendingClock(openClock) {}
 
 void SettingsListActivity::onEnter() {
   UiListActivity::onEnter();
@@ -53,7 +54,7 @@ void SettingsListActivity::loop() {
   if (pendingSection != SettingsSection::End) {
     const SettingsSection section = pendingSection;
     pendingSection = SettingsSection::End;
-    openSection(section);
+    openSection(section, std::exchange(pendingClock, false));
     return;
   }
   UiListActivity::loop();
@@ -179,9 +180,9 @@ void SettingsListActivity::activateIndex(const int index) {
   }
 }
 
-void SettingsListActivity::openSection(const SettingsSection section) {
+void SettingsListActivity::openSection(const SettingsSection section, const bool openClock) {
   nav.selected = rowOf(section);
-  auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, section);
+  auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, section, SettingsGroup::Root, openClock);
   if (!activity) {
     LOG_ERR("SETTINGS", "OOM: SettingsActivity");
     return;

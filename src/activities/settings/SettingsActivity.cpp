@@ -419,8 +419,8 @@ void SettingsActivity::rebuildSettings() {
 }
 
 SettingsActivity::SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                   const SettingsSection section, const SettingsGroup group)
-    : UiListActivity("Settings", renderer, mappedInput), section(section), group(group) {}
+                                   const SettingsSection section, const SettingsGroup group, const bool openClock)
+    : UiListActivity("Settings", renderer, mappedInput), section(section), group(group), openClock(openClock) {}
 
 void SettingsActivity::onEnter() {
   UiListActivity::onEnter();
@@ -439,6 +439,12 @@ void SettingsActivity::onEnter() {
   }
 
   rebuildSettings();
+
+  if (openClock) {
+    const auto row = std::find_if(settings.begin(), settings.end(),
+                                  [](const SettingInfo& s) { return s.action == SettingAction::ClockSettings; });
+    if (row != settings.end()) activateIndex(static_cast<int>(row - settings.begin()));
+  }
 }
 
 // Rebuilds rowValues_/rowItems_ (label + actionValue) for settings.

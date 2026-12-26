@@ -210,6 +210,7 @@ class SettingsActivity final : public UiListActivity {
 
   const SettingsSection section;
   const SettingsGroup group;
+  const bool openClock;  // go on to the Clock screen right away
   std::vector<SettingInfo> settings;
 
   // The clear cache confirmation and the UI font error message.
@@ -259,7 +260,7 @@ class SettingsActivity final : public UiListActivity {
 
  public:
   SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsSection section,
-                   SettingsGroup group = SettingsGroup::Root);
+                   SettingsGroup group = SettingsGroup::Root, bool openClock = false);
   void onEnter() override;
   void render(RenderLock&& lock) override;
 };

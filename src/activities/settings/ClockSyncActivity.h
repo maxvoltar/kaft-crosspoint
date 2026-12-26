@@ -22,9 +22,12 @@ class ClockSyncActivity final : public Activity {
   State state = SYNCING;
   char syncedTime[16] = {0};
   bool shouldTearDownWifiOnExit = false;
+  // Closed by the reader, not left for Home: the restart comes back to the Clock screen.
+  bool closed = false;
   // Kaft with Wi-Fi already up: no screen of its own, the result goes to the Clock screen's status row.
   bool quiet = false;
 
+  void close();
   void runSync();
   void launchWifiSelection();
   void onWifiSelectionComplete(bool connected);
