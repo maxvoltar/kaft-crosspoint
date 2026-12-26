@@ -571,6 +571,9 @@ class GfxRenderer {
   // Counter-invert content images in the logical framebuffer so output-level
   // dark mode leaves their original polarity unchanged.
   void preserveImagePolarity(int x, int y, int width, int height) const;
+  // Fill the frame around a picture already drawn at this box (panel pixels,
+  // so inside a PhysicalScope) with mirrored copies of it.
+  void mirrorFrameEdges(int x, int y, int width, int height) const;
   void fillPolygon(const int* xPoints, const int* yPoints, int numPoints, bool state = true) const;
 
   // Snapshot / restore a screen-coordinate framebuffer region (byte-aligned in
@@ -709,8 +712,19 @@ class GfxRenderer {
   // 8-bit gray copy stored after it. False, with nothing shown, when there is
   // neither or the panel takes no 16-level image; the bitmap's read position
   // is then undefined (rewindToData() before drawing it another way).
+  // mirrorEdges fills the screen around the picture with mirrored copies.
   bool displayGray16Bitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight, float cropX = 0,
-                           float cropY = 0) const;
+                           float cropY = 0, bool mirrorEdges = false) const;
+  // The same picture into gray16Image() only, for a caller that changes it before showing it.
+  bool drawGray16Bitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight, float cropX = 0,
+                        float cropY = 0, bool mirrorEdges = false) const;
+  // The packed 16-level image (panel layout, 4 bpp, 0 = white), allocated on first use; null when
+  // out of memory.
+  uint8_t* gray16Image() const;
+  // Show gray16Image() with the panel's own table. fast: only the pixels that change.
+  bool showGray16Image(bool fast) const;
+  // Where a screen point lands on the panel (gray16Image() is in panel layout).
+  void panelPoint(int x, int y, int& px, int& py) const;
 #if CROSSPOINT_GRAY_UI_FULL_TONE
   // Gray frames only: draw an 8-bit luminance image held in memory (top row
   // first) scaled to the box, in one pass. `tone` maps each ink level

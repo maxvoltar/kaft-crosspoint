@@ -247,6 +247,13 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
     }
   }
 
+  // Book covers shared the own picture's size before they could tile. Fit was the default then, so only
+  // Crop was a choice to keep.
+  if (doc["sleepBookCoverSize"].isNull() && sleepScreenCoverMode == CROP) {
+    sleepBookCoverSize = BOOK_COVER_FILL;
+    needsResave = true;
+  }
+
   if (doc["sleepTimeoutMinutes"].isNull() && !doc["sleepTimeout"].isNull()) {
     const uint8_t legacyValue =
         clamp(doc["sleepTimeout"] | (uint8_t)SLEEP_10_MIN, SLEEP_TIMEOUT_COUNT, (uint8_t)SLEEP_10_MIN);

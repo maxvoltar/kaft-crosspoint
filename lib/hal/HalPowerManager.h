@@ -23,6 +23,9 @@ class HalPowerManager {
   enum LockMode { None, NormalSpeed };
   LockMode currentLockMode = None;
   SemaphoreHandle_t modeMutex = nullptr;  // Protect access to currentLockMode
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  bool timerWake_ = false;
+#endif
 
  public:
 #if BOARD_HAS_PSRAM
@@ -51,6 +54,11 @@ class HalPowerManager {
   // awake at the low-power clock until the power key. setup() calls it again
   // straight away after a wake that was not the power key.
   [[noreturn]] void sleepOnExpanderKey() const;
+
+  // The sleep clock armed a timer wake: the next startDeepSleep() deep sleeps
+  // with the rails on instead of cutting the power.
+  void setTimerWake() { timerWake_ = true; }
+  [[noreturn]] void sleepWithRailsOn() const;
 #endif
 
 #if FREEINK_DEVICE_PICCO

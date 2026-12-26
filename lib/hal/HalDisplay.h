@@ -183,6 +183,8 @@ class HalDisplay {
   void cleanupGrayscaleBuffers(const uint8_t* bwBuffer);
   // The glass shows this frame; drivers that track it draw the next frame from it.
   void setGlassFrame(const uint8_t* bwBuffer);
+  // Draw the next frame from the glass frame without a resync pass (the sleep clock's wake).
+  void skipResync() { einkDisplay.skipInitialResync(); }
 
   void displayGrayBuffer(bool turnOffScreen = false);
 

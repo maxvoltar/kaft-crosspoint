@@ -37,6 +37,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };
+  // Kaft: how a book cover fills the sleep screen, in the order the choice shows them.
+  enum SLEEP_BOOK_COVER_SIZE {
+    BOOK_COVER_TILED = 0,
+    BOOK_COVER_FILL = 1,
+    BOOK_COVER_FIT = 2,
+    SLEEP_BOOK_COVER_SIZE_COUNT
+  };
   enum SLEEP_SCREEN_COVER_FILTER {
     NO_FILTER = 0,
     BLACK_AND_WHITE = 1,
@@ -266,12 +273,15 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Night mode: inverted output polarity, applied to every activity per
   // render by ActivityManager. The sleep screen opts out itself.
   uint8_t screenInverted = 0;
-  // Sleep screen cover mode settings
+  // Sleep screen cover mode settings. In Kaft only for your own picture; book covers use sleepBookCoverSize.
   uint8_t sleepScreenCoverMode = FIT;
+  uint8_t sleepBookCoverSize = BOOK_COVER_TILED;
   // Sleep screen cover filter
   uint8_t sleepScreenCoverFilter = NO_FILTER;
   // Kaft sleep clock: white digits on black.
   uint8_t sleepClockDark = 0;
+  // Kaft sleep clock: the book's cover inside the digits (16-level panels only).
+  uint8_t sleepClockCover = 0;
   // Status bar settings
   // Page numbers in the status bar: 0 hidden, 1 chapter, PAGE_NUMBERS_BOOK book.
   static constexpr uint8_t PAGE_NUMBERS_BOOK = 2;

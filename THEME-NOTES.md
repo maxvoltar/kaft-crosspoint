@@ -697,14 +697,19 @@ themes still list it at the end). Order:
   wake, Quick resume on timeout (with a description), Refresh frequency. UI font opens a screen with
   Font, Size and Text weight; Sleep screen opens Show and Picture size. Show has three choices,
   the same as Kaft for KOReader: Book cover, Your own picture (`/sleep.bmp` or a random picture from
-  `/sleep`) and Leave the page as it is (`COVER`, `CUSTOM`, `QUICK_RESUME`). Picture size (Show all of it /
-  Fill the screen, the stored Fit / Crop) shows for the two with a picture. At boot and on every sleep
+  `/sleep`) and Leave the page as it is (`COVER`, `CUSTOM`, `QUICK_RESUME`). Picture size shows for the
+  two with a picture. A book cover (`sleepBookCoverSize`) is Tiled (the default: the whole cover, with mirrored
+  copies of it in the space left at the edges, Figma 648:18405), Fill or Fit. Your own
+  picture keeps Fit / Fill (`sleepScreenCoverMode`, the stored Fit / Crop). The copies are
+  made in the finished image before the panel gets it (`lib/GfxRenderer/MirrorEdges.h`), so tiling adds no
+  refresh. At boot and on every sleep
   `useKaftSleepScreens` moves other saved choices (dark, light, blank, transparent, cover + custom) to Book
   cover or Your own picture and turns the cover filter off; Book cover with no book open shows the
   designed sleep screen, as Dark did. These sub-screens are `SettingsGroup` pages of `SettingsActivity`.
-  Where the device can wake itself (the X4 Pro; see "Sleep clock" below) Show also offers Clock, second,
+  Where the device can wake itself (the Plus and the X4 Pro; see "Sleep clock" below) Show also offers Clock, second,
   with "Uses a little more battery" under it (`ButtonChoiceActivity::setSubtitles`). With Clock chosen,
-  the page shows Clock style, Light or Dark (`sleepClockDark`), instead of Picture size.
+  the page shows Clock style, Light or Dark (`sleepClockDark`), instead of Picture size, and on the
+  Plus Book cover in the digits (`sleepClockCover`).
 - Controls: Button mapping ("N options", one per button), Haptic feedback ("On touch, low"), which
   opens Vibrate and Intensity.
 - Library: Use book metadata, Refresh library ("Tap to refresh"). Not on the device any more (still
@@ -1015,11 +1020,10 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
 - Touch: the pressed state waits 400 ms on the X4 Pro (`MappedInputManager.h`).
 - Font size sheet: real points, `readerSizeSteps` / `readerSizeLabel` in
   `src/ReaderFontSizes.cpp`. The stored size stays in the 150 DPI unit.
-- Sleep clock (`src/util/SleepClock.cpp`, the X4 Pro only): the Clock sleep
+- Sleep clock (`src/util/SleepClock.cpp`, the Plus and the X4 Pro): the Clock sleep
   screen, hours above minutes, the same design as Kaft for KOReader's
   `ui/kaft/clockdigits.lua` (outlines, rounded corners and the 32/556 margin
-  are a straight port). The Plus can't have it: it powers off instead of
-  sleeping. The digits' edge pixels take the panel's two grays by how much of
+  are a straight port). On the X4 Pro the digits' edge pixels take the panel's two grays by how much of
   them the digit covers (`DigitRows`), so each update is a black-and-white
   refresh, then a short gray pass. KOReader's Book cover in the digits is left
   out on the X4 Pro (owner's call, 21 Dec). The device sleeps
@@ -1036,6 +1040,18 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   memory (`RTC_DATA_ATTR`): digits on the glass, style, 12-hour, orientation
   and the time zone rule. A power key press during that redraw restarts into
   a normal wake. The simulator draws the clock but does not wake.
+- Sleep clock on the Plus: with Clock chosen the Plus deep sleeps instead of
+  cutting its power (`HalPowerManager::sleepWithRailsOn`; other sleep screens
+  still cut it). The screen and radio rails stay on between wakes: with them cut
+  the chip reset itself and used more battery (38 against 17 mAh an hour,
+  measured). A minute update gives EPDiy the digits on the glass, then drives
+  every pixel in the box around the changed digits with the full GC16 table
+  (`epdiyGc16AreaNextFrame` in the SDK's `EpdiyDriver.cpp`); driving only the
+  changed pixels left outlines. A wake draws in panel pixels (`PhysicalScope`),
+  as bedtime does. Book cover in the digits: at bedtime the cover is cropped and
+  scaled to the box of the four digits (`digitsArea`), its tones near the paper
+  are moved away from it, and it is kept in
+  `/.crosspoint/sleep-clock-cover.bin` (about 416 KB) for the wakes.
 
 ## Tools this needs
 

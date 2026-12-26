@@ -99,6 +99,16 @@ void HalPowerManager::sleepOnExpanderKey() const {
   setCpuFrequencyMhz(LOW_POWER_FREQ);
   freeink::metalioplus::waitForPowerKeyThenRestart();
 }
+
+void HalPowerManager::sleepWithRailsOn() const {
+  // With the rails cut between wakes the chip reset itself (ESP_RST_PWR_GLITCH), and the sleep
+  // used more battery, not less (38 against 17 mAh/h, measured 12/2026).
+  namespace mp = freeink::metalioplus;
+  constexpr uint16_t ON = (1u << mp::PIN_RADIO_POWER) | (1u << mp::PIN_SCREEN_POWER) | (1u << mp::PIN_TOUCH_RESET);
+  constexpr uint16_t OFF = (1u << mp::PIN_MOTOR) | (1u << mp::PIN_AMP_ENABLE);
+  mp::setOutputs(ON | OFF, ON);
+  sleepOnExpanderKey();
+}
 #endif
 
 void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton) const {
@@ -181,6 +191,7 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
   // respond: try once more, then fall back to a key-wake deep sleep. The light
   // goes off first because that fallback can end up staying awake.
   Frontlight.setOn(false);
+  if (timerWake_) sleepWithRailsOn();
   freeink::metalioplus::powerOff();
   freeink::metalioplus::powerOff();
   sleepOnExpanderKey();

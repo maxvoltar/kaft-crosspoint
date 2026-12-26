@@ -753,12 +753,13 @@ void setup() {
   // The sleep clock's minute wake redraws the time and sleeps again before the rest of setup.
   sleepclock::wakeIfDue();
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
-  // A deep-sleep wake is the power-off fallback (the Plus's only deep sleep),
-  // woken by the expander's INT, which any key or the accelerometer can pull.
+  // A deep-sleep wake is the sleep clock's or the power-off fallback's, woken by
+  // the expander's INT, which any key or the accelerometer can pull.
   // Unless the power key is held, sleep again now: before the rest of setup, so
   // a short press is still down, and without repeating the power-off pulses.
   if (BoardConfig::isMetalioEInk4Plus() && esp_reset_reason() == ESP_RST_DEEPSLEEP &&
       !freeink::metalioplus::powerKeyHeld()) {
+    sleepclock::resleepIfActive();
     powerManager.sleepOnExpanderKey();
   }
 #endif

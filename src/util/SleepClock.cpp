@@ -21,6 +21,17 @@
 #include <HalPowerManager.h>
 #include <XteinkDetect.h>
 #include <esp_sleep.h>
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#include <HalStorage.h>
+#include <MetalioEInk4PlusBoard.h>
+#include <esp_heap_caps.h>
+namespace freeink {
+// EpdiyDriver.cpp
+void epdiyGc16AreaNextFrame(int x, int y, int width, int height);
+void epdiyGlassGray16(const uint8_t* levels);
+}
+#define SLEEP_CLOCK_COVER CROSSPOINT_GRAY_UI
+#endif
 #define SLEEP_CLOCK_WAKES 1
 #else
 #define SLEEP_CLOCK_WAKES 0
@@ -29,11 +40,14 @@
 #if SLEEP_CLOCK_WAKES
 extern GfxRenderer renderer;  // main.cpp
 #endif
+#ifndef SLEEP_CLOCK_COVER
+#define SLEEP_CLOCK_COVER 0
+#endif
 
 namespace sleepclock {
 namespace {
 
-constexpr uint32_t MAGIC = 0x4B434C4B;  // "KCLK"
+constexpr uint32_t MAGIC = 0x4B434C32;  // "KCL2"
 
 // What is on the glass, for the wakes. Kept in RTC memory through deep sleep.
 struct State {
@@ -42,6 +56,7 @@ struct State {
   uint8_t dark;
   uint8_t twelveHour;
   uint8_t orientation;
+  uint8_t cover;  // the book's cover inside the digits (a copy of it is on the card)
   int8_t fullHour;  // hour of the last full refresh: once an hour, against ghosting
   char tz[48];
 };
@@ -332,6 +347,12 @@ struct Tones {
 };
 
 Tones tonesFor(const GfxRenderer& r) {
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // Black and white only on the Plus for now: a minute update rebuilds what the glass shows, and
+  // EPDiy takes that as black and white.
+  (void)r;
+  return {128, 128, 128, false};
+#endif
   if (!r.grayscaleCapabilities(HalDisplay::GrayscaleMode::Overlay).supported()) return {128, 128, 128, false};
   uint8_t level[4];
   display.imageGrayLevels(level);
@@ -345,6 +366,18 @@ class DigitRows {
       : edges_(digitEdges(digit, l.digitW, l.digitH)), tones_(tones), covered_(l.digitW), width_(l.digitW) {}
 
   void row(int y, uint8_t* out) {
+    ink(y, out);
+    for (int x = 0; x < width_; ++x) {
+      const int lightness = state.dark ? out[x] : 255 - out[x];
+      out[x] = lightness < tones_.dark    ? BLACK
+               : lightness < tones_.light ? DARK
+               : lightness < tones_.white ? LIGHT
+                                          : WHITE;
+    }
+  }
+
+  // How much of each pixel the digit covers, 0-255.
+  void ink(int y, uint8_t* out) {
     near_.clear();
     for (const Edge& e : edges_) {
       if (e.y1 > y && e.y0 < y + 1) near_.push_back(e);
@@ -359,14 +392,7 @@ class DigitRows {
       std::sort(cuts_.begin(), cuts_.end());
       for (size_t i = 0; i + 1 < cuts_.size(); i += 2) cover(cuts_[i], cuts_[i + 1]);
     }
-    for (int x = 0; x < width_; ++x) {
-      const int ink = covered_[x] * 255 / (LINES * PART);
-      const int lightness = state.dark ? ink : 255 - ink;
-      out[x] = lightness < tones_.dark    ? BLACK
-               : lightness < tones_.light ? DARK
-               : lightness < tones_.white ? LIGHT
-                                          : WHITE;
-    }
+    for (int x = 0; x < width_; ++x) out[x] = static_cast<uint8_t>(covered_[x] * 255 / (LINES * PART));
   }
 
  private:
@@ -415,12 +441,13 @@ void drawRow(const GfxRenderer& r, int x, int y, const std::vector<uint8_t>& bla
   }
 }
 
-void drawDigit(const GfxRenderer& r, const Layout& l, const Tones& tones, int slot, int digit, Plane plane) {
+void drawDigit(const GfxRenderer& r, const Layout& l, const Tones& tones, int slot, int digit, Plane plane,
+               bool inverted = false) {
   DigitRows rows(digit, l, tones);
   std::vector<uint8_t> row(l.digitW);
   for (int y = 0; y < l.digitH; ++y) {
     rows.row(y, row.data());
-    for (uint8_t& px : row) px = isBlack(static_cast<Tone>(px), plane);
+    for (uint8_t& px : row) px = isBlack(static_cast<Tone>(px), plane) != inverted;
     drawRow(r, l.x(slot), l.y(slot) + y, row);
   }
 }
@@ -444,9 +471,138 @@ void showGrays(const GfxRenderer& r, const Layout& l, const Tones& tones, const 
   r.displayGrayBuffer();
 }
 
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS && SLEEP_CLOCK_WAKES
+// The next frame drives every pixel in the boxes of the digits that change, from what the glass
+// shows: the table's clearing pulses reach the pixels that stay the same too. Driving only the
+// changed pixels, or giving the glass as the opposite of the new frame, left an outline of the old
+// digit.
+void cleanChangedNextFrame(const GfxRenderer& r, const Layout& l, const uint8_t digits[4]) {
+  int left = r.getDisplayWidth(), top = r.getDisplayHeight(), right = 0, bottom = 0;
+  for (int i = 0; i < 4; ++i) {
+    if (digits[i] == state.shown[i]) continue;
+    for (const int dx : {0, l.digitW - 1}) {
+      for (const int dy : {0, l.digitH - 1}) {
+        int px, py;
+        r.panelPoint(l.x(i) + dx, l.y(i) + dy, px, py);
+        left = std::min(left, px);
+        top = std::min(top, py);
+        right = std::max(right, px + 1);
+        bottom = std::max(bottom, py + 1);
+      }
+    }
+  }
+  if (right > left) freeink::epdiyGc16AreaNextFrame(left, top, right - left, bottom - top);
+}
+#endif
+
+#if SLEEP_CLOCK_COVER
+// --- The cover inside the digits (16-level panels) -----------------------------------------------
+// The cover fills digitsArea() and shows only inside the strokes, on paper (white, or black when
+// dark). Images are the panel's 16-level layout: 4 bpp, 0 = white, left pixel in the high nibble.
+
+constexpr char COVER_FILE[] = "/.crosspoint/sleep-clock-cover.bin";
+uint8_t* coverLevels = nullptr;  // PSRAM; the wakes read it back from COVER_FILE
+
+size_t imageBytes(const GfxRenderer& r) { return static_cast<size_t>(r.getDisplayWidth() / 2) * r.getDisplayHeight(); }
+
+uint8_t levelAt(const uint8_t* image, int stride, int px, int py) {
+  return (image[py * stride + (px >> 1)] >> ((px & 1) ? 0 : 4)) & 0x0F;
+}
+
+void setLevel(uint8_t* image, int stride, int px, int py, uint8_t level) {
+  uint8_t& byte = image[py * stride + (px >> 1)];
+  const int shift = (px & 1) ? 0 : 4;
+  byte = static_cast<uint8_t>((byte & ~(0x0F << shift)) | (level << shift));
+}
+
+bool allocCover(const GfxRenderer& r) {
+  if (!coverLevels) coverLevels = static_cast<uint8_t*>(heap_caps_malloc(imageBytes(r), MALLOC_CAP_SPIRAM));
+  return coverLevels != nullptr;
+}
+
+// Keeps the cover drawn in r.gray16Image() for the wakes.
+bool keepCover(const GfxRenderer& r) {
+  if (!r.gray16Image() || !allocCover(r)) return false;
+  memcpy(coverLevels, r.gray16Image(), imageBytes(r));
+  // Tones close to the paper move away from it, so the digits keep their edges (as on KOReader).
+  uint8_t lut[16];
+  for (int level = 0; level < 16; ++level) {
+    int v = 255 - level * 17;
+    if (state.dark ? v < 96 : v > 160) v = state.dark ? 48 + v / 2 : 160 + (v - 160) / 2;
+    lut[level] = static_cast<uint8_t>((255 - v + 8) / 17);
+  }
+  for (size_t i = 0; i < imageBytes(r); ++i) {
+    const uint8_t byte = coverLevels[i];
+    coverLevels[i] = static_cast<uint8_t>(lut[byte >> 4] << 4 | lut[byte & 0x0F]);
+  }
+  HalFile file;
+  if (!Storage.openFileForWrite("CLK", COVER_FILE, file)) return false;
+  const bool written = file.write(coverLevels, imageBytes(r)) == imageBytes(r);
+  file.close();
+  return written;
+}
+
+// A wake: the cover from the card. The card is shut again before sleep.
+bool loadCover(const GfxRenderer& r) {
+  if (!allocCover(r) || !Storage.begin()) return false;
+  HalFile file;
+  bool read = false;
+  if (Storage.openFileForRead("CLK", COVER_FILE, file)) {
+    size_t got = 0;
+    for (int n = 1; got < imageBytes(r) && n > 0; got += n) n = file.read(coverLevels + got, imageBytes(r) - got);
+    read = got == imageBytes(r);
+    file.close();
+  }
+  Storage.prepareForDeepSleep();
+  return read;
+}
+
+void composeDigit(const GfxRenderer& r, const Layout& l, int slot, int digit, uint8_t* image) {
+  DigitRows rows(digit, l, tonesFor(r));
+  std::vector<uint8_t> ink(l.digitW);
+  const int stride = r.getDisplayWidth() / 2;
+  const int paper = state.dark ? 15 : 0;
+  for (int y = 0; y < l.digitH; ++y) {
+    rows.ink(y, ink.data());
+    for (int x = 0; x < l.digitW; ++x) {
+      int px, py;
+      r.panelPoint(l.x(slot) + x, l.y(slot) + y, px, py);
+      const int cover = levelAt(coverLevels, stride, px, py);
+      setLevel(image, stride, px, py, static_cast<uint8_t>(paper + ((cover - paper) * ink[x] + 127) / 255));
+    }
+  }
+}
+
+void composeAll(const GfxRenderer& r, const Layout& l, const uint8_t digits[4], uint8_t* image) {
+  memset(image, state.dark ? 0xFF : 0x00, imageBytes(r));
+  for (int i = 0; i < 4; ++i) composeDigit(r, l, i, digits[i], image);
+}
+
+// The panel lost its memory in deep sleep: it is given what the glass shows (the digits shown),
+// then the new digits.
+void showChangedCover(const GfxRenderer& r, const Layout& l, const uint8_t digits[4]) {
+  uint8_t* image = r.gray16Image();
+  if (!image) return;
+  composeAll(r, l, state.shown, image);
+  freeink::epdiyGlassGray16(image);
+  for (int i = 0; i < 4; ++i) {
+    if (digits[i] != state.shown[i]) composeDigit(r, l, i, digits[i], image);
+  }
+  cleanChangedNextFrame(r, l, digits);
+  r.showGray16Image(true);
+}
+#endif
+
 // The whole clock with a clean refresh.
 void showAll(const GfxRenderer& r, const Layout& l, const uint8_t digits[4]) {
   static constexpr bool ALL[4] = {true, true, true, true};
+#if SLEEP_CLOCK_COVER
+  if (state.cover && r.gray16Image()) {
+    composeAll(r, l, digits, r.gray16Image());
+    r.showGray16Image(false);
+    return;
+  }
+#endif
   const Tones tones = tonesFor(r);
   r.clearScreen(state.dark ? 0x00 : 0xFF);
   for (int i = 0; i < 4; ++i) drawDigit(r, l, tones, i, digits[i], Plane::BASE);
@@ -487,6 +643,9 @@ void drawDigitOnGlass(const GfxRenderer& r, const Layout& l, const Tones& tones,
 // Only the digits that changed, with no flash. The panel lost its memory in deep sleep, so it is
 // given what the glass shows first.
 void showChanged(const GfxRenderer& r, const Layout& l, const uint8_t digits[4]) {
+#if SLEEP_CLOCK_COVER
+  if (state.cover) return showChangedCover(r, l, digits);
+#endif
   const Tones tones = tonesFor(r);
   bool changed[4];
   int left = r.getScreenWidth(), top = r.getScreenHeight(), right = 0, bottom = 0;
@@ -503,6 +662,18 @@ void showChanged(const GfxRenderer& r, const Layout& l, const uint8_t digits[4])
     right = std::max(right, l.x(i) + l.digitW);
     bottom = std::max(bottom, l.y(i) + l.digitH);
   }
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // EPDiy draws from the glass frame: the digits shown.
+  r.clearScreen(state.dark ? 0x00 : 0xFF);
+  for (int i = 0; i < 4; ++i) drawDigit(r, l, tones, i, state.shown[i], Plane::BASE);
+  display.setGlassFrame(r.getFrameBuffer());
+  display.skipResync();
+  cleanChangedNextFrame(r, l, digits);
+  r.clearScreen(state.dark ? 0x00 : 0xFF);
+  for (int i = 0; i < 4; ++i) drawDigit(r, l, tones, i, digits[i], Plane::BASE);
+  r.displayBuffer(HalDisplay::FAST_REFRESH);
+  return;
+#endif
   // Not setGlassFrame(): the X4 Pro's panel drivers ignore it, and would flash the whole screen.
   r.cleanupGrayscaleWithFrameBuffer();
   for (int i = 0; i < 4; ++i) {
@@ -524,10 +695,20 @@ void armTimer() {
     second = t.tm_sec;
   }
   esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(60 - second + 1) * 1000000ULL);
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  powerManager.setTimerWake();
+#endif
 }
 
 [[noreturn]] void sleepAgain() {
   // A power key press during the redraw: start up properly, as a wake does.
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  if (freeink::metalioplus::powerKeyHeld()) {
+    state.magic = 0;
+    esp_restart();
+  }
+  powerManager.sleepWithRailsOn();
+#else
   const auto& input = BoardConfig::ACTIVE.input;
   if (input.power >= 0) {
     pinMode(input.power, input.powerActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
@@ -537,6 +718,7 @@ void armTimer() {
     }
   }
   powerManager.startDeepSleep(gpio);
+#endif
   esp_restart();  // not reached
 }
 #endif
@@ -545,7 +727,23 @@ void armTimer() {
 
 bool supported() { return KAFT_SLEEP_CLOCK && halClock.isAvailable(); }
 
-bool drawForSleep(const GfxRenderer& r) {
+void digitsArea(const int screenWidth, const int screenHeight, int& x, int& y, int& width, int& height) {
+  const Layout l = layoutFor(screenWidth, screenHeight);
+  x = l.x(0);
+  y = l.y(0);
+  width = l.x(1) + l.digitW - x;
+  height = l.y(2) + l.digitH - y;
+}
+
+bool coverSupported() {
+#if SLEEP_CLOCK_COVER
+  return supported() && display.supportsGray16Image();
+#else
+  return false;
+#endif
+}
+
+bool drawForSleep(const GfxRenderer& r, const bool withCover) {
   stop();
   struct tm t;
   if (!supported() || !halClock.localTime(t)) return false;
@@ -555,6 +753,15 @@ bool drawForSleep(const GfxRenderer& r) {
   state.dark = SETTINGS.sleepClockDark ? 1 : 0;
   state.twelveHour = SETTINGS.clockFormat == 1 ? 1 : 0;
   state.orientation = static_cast<uint8_t>(r.getOrientation());
+  state.cover = 0;
+#if SLEEP_CLOCK_COVER
+  if (withCover) {
+    state.cover = keepCover(r) ? 1 : 0;
+    if (!state.cover) LOG_ERR("CLK", "Cover not kept: plain digits");
+  }
+#else
+  (void)withCover;
+#endif
   const char* tz = getenv("TZ");
   snprintf(state.tz, sizeof(state.tz), "%s", tz ? tz : "UTC0");
 
@@ -591,13 +798,25 @@ void wakeIfDue() {
     sleepAgain();
   }
 
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  setCpuFrequencyMhz(320);  // EPDiy's line producers keep up only at 320 MHz
+#else
   freeink::applyXteinkDisplayController();
+#endif
   display.begin(/*seamless=*/true);
   renderer.begin();
   renderer.setOrientation(static_cast<GfxRenderer::Orientation>(state.orientation));
+  // Panel pixels, as drawForSleep() drew them: begin() turns the UI scale on.
+  const GfxRenderer::PhysicalScope physical(renderer);
   const Layout l = layoutFor(renderer.getScreenWidth(), renderer.getScreenHeight());
 
-  const bool full = t.tm_hour != state.fullHour;
+  bool full = t.tm_hour != state.fullHour;
+#if SLEEP_CLOCK_COVER
+  if (state.cover && !loadCover(renderer)) {
+    state.cover = 0;  // plain digits from now on, drawn whole
+    full = true;
+  }
+#endif
   if (full) {
     showAll(renderer, l, digits);
   } else {
@@ -607,6 +826,14 @@ void wakeIfDue() {
   if (full) state.fullHour = static_cast<int8_t>(t.tm_hour);
 
   display.deepSleep();
+  armTimer();
+  sleepAgain();
+#endif
+}
+
+void resleepIfActive() {
+#if SLEEP_CLOCK_WAKES
+  if (state.magic != MAGIC) return;
   armTimer();
   sleepAgain();
 #endif

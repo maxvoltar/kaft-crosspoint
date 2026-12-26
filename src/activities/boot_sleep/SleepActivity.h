@@ -21,7 +21,9 @@ class SleepActivity final : public Activity {
   bool renderCustomSleepBmp(const std::string& path) const;
   void renderCoverSleepScreen() const;
   void renderClockSleepScreen() const;
-  void renderBitmapSleepScreen(const Bitmap& bitmap, bool preserveBackground = false) const;
+  bool renderClockWithCover() const;
+  // size: a CrossPointSettings::SLEEP_BOOK_COVER_SIZE.
+  void renderBitmapSleepScreen(const Bitmap& bitmap, uint8_t size, bool preserveBackground = false) const;
   bool renderSleepOverlayFile(HalFile& file, const char* pathForLog) const;
   bool renderTransparentOverlayPng(const std::string& path) const;
   bool renderSleepOverlayPath(const std::string& path) const;

@@ -45,12 +45,16 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                                "sleepScreen", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Enum(StrId::STR_SLEEP_COVER_MODE, &CrossPointSettings::sleepScreenCoverMode,
                          {StrId::STR_FIT, StrId::STR_CROP}, "sleepScreenCoverMode", StrId::STR_CAT_DISPLAY));
+  emit(SettingInfo::Enum(StrId::STR_SLEEP_COVER_FIT, &CrossPointSettings::sleepBookCoverSize,
+                         {StrId::STR_PICTURE_TILED, StrId::STR_PICTURE_FILL, StrId::STR_PICTURE_SHOW_ALL},
+                         "sleepBookCoverSize", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Enum(StrId::STR_SLEEP_COVER_FILTER, &CrossPointSettings::sleepScreenCoverFilter,
                          {StrId::STR_NONE_OPT, StrId::STR_FILTER_CONTRAST, StrId::STR_INVERTED},
                          "sleepScreenCoverFilter", StrId::STR_CAT_DISPLAY));
   // Kaft's sleep clock style: a row of the Sleep screen group while Clock is chosen.
   emit(SettingInfo::Enum(StrId::STR_CLOCK_STYLE, &CrossPointSettings::sleepClockDark,
                          {StrId::STR_LIGHT, StrId::STR_DARK}, "sleepClockDark"));
+  emit(SettingInfo::Toggle(StrId::STR_CLOCK_COVER, &CrossPointSettings::sleepClockCover, "sleepClockCover"));
   emit(SettingInfo::Enum(StrId::STR_QUICK_RESUME_TIMEOUT, &CrossPointSettings::quickResumeSleepScreen,
                          {StrId::STR_STATE_OFF, StrId::STR_STATE_ON}, "quickResumeSleepScreen",
                          StrId::STR_CAT_DISPLAY));

@@ -316,13 +316,20 @@ void SettingsActivity::rebuildSettings() {
             if (SETTINGS.sleepScreen == CrossPointSettings::CLOCK) {
               // Light or dark, as in Kaft for KOReader (which also offers the cover inside the digits).
               takeAny(&CrossPointSettings::sleepClockDark);
-            } else if (SETTINGS.sleepScreen != CrossPointSettings::QUICK_RESUME) {
+              if (sleepclock::coverSupported()) takeAny(&CrossPointSettings::sleepClockCover);
+            } else if (SETTINGS.sleepScreen == CrossPointSettings::COVER) {
+              take(&CrossPointSettings::sleepBookCoverSize, StrId::STR_PICTURE_SIZE);
+            } else if (SETTINGS.sleepScreen == CrossPointSettings::CUSTOM) {
               take(&CrossPointSettings::sleepScreenCoverMode, StrId::STR_PICTURE_SIZE);
               if (!settings.empty() && settings.back().valuePtr == &CrossPointSettings::sleepScreenCoverMode) {
                 settings.back().enumValues = {StrId::STR_PICTURE_SHOW_ALL, StrId::STR_PICTURE_FILL};
               }
             }
-            skip([](const SettingInfo& s) { return s.valuePtr == &CrossPointSettings::sleepScreenCoverFilter; });
+            skip([](const SettingInfo& s) {
+              return s.valuePtr == &CrossPointSettings::sleepScreenCoverMode ||
+                     s.valuePtr == &CrossPointSettings::sleepBookCoverSize ||
+                     s.valuePtr == &CrossPointSettings::sleepScreenCoverFilter;
+            });
             break;
           }
           // Fit and filter only change a cover sleep screen.
@@ -354,6 +361,7 @@ void SettingsActivity::rebuildSettings() {
           skip([](const SettingInfo& s) {
             return s.valuePtr == &CrossPointSettings::uiTextWeight || s.valuePtr == &CrossPointSettings::sleepScreen ||
                    s.valuePtr == &CrossPointSettings::sleepScreenCoverMode ||
+                   s.valuePtr == &CrossPointSettings::sleepBookCoverSize ||
                    s.valuePtr == &CrossPointSettings::sleepScreenCoverFilter;
           });
           takeRest();
