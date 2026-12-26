@@ -8,13 +8,13 @@
 #include "activities/UiListActivity.h"
 
 // Clock configuration under System settings: timezone, 12/24-hour format,
-// home-header display, and manual NTP sync. Only reachable when
+// home-header display, date and time by hand, and manual NTP sync. Only reachable when
 // halClock.isAvailable() — SettingsActivity gates the entry.
 class ClockSettingsActivity final : public UiListActivity {
  public:
   explicit ClockSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
-  static constexpr int ITEM_COUNT = 5;
+  static constexpr int ITEM_COUNT = 6;
 
   void onEnter() override;
 
@@ -30,8 +30,9 @@ class ClockSettingsActivity final : public UiListActivity {
   std::unique_ptr<ButtonChoiceActivity> choice_;
 
   // Row values are flash/translation strings assigned directly into rowItems_;
-  // the one formatted value (the sync row's live time) lives here so its
+  // the formatted values (the date and the sync row's live time) lives here so its
   // pointer stays valid across the frame. Fits "HH:MM PM" + NUL.
   char syncTime_[9] = {0};
+  char date_[24] = {0};  // "20 September 2026"
   freeink::ui::ListItem rowItems_[ITEM_COUNT]{};
 };

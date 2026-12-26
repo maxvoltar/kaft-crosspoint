@@ -737,6 +737,11 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   these), Clock > Time zone (the UTC offset as the row value, `setValues`), Daylight saving, Clock
   format. `LanguageSelectActivity` and `TimezonePickerActivity` are gone; `IntervalSelectionActivity`
   has no Settings caller any more.
+- Clock > Date and time (`DateTimeActivity`, no Figma frame yet): Day, Month, Year, Hour and Minute
+  rows, each a radio list. A choice writes the RTC at once as local time (`HalClock::setUtc`, which
+  NTP sync now uses too; seconds reset to 0) and sets `clockHasBeenSynced`. The Clock row shows the
+  date ("20 December 2026"), or "Not set". Years 2024-2045. The simulator has no `setUtc`, so there
+  a choice only shows "Could not set the clock".
 - Lists use the designed rows, flush under the header (`setThemedListMargins`), with values in
   label/medium and on/off rows as toggles: Clock, Keyboard layouts, Button options. Long lists
   scroll, with the row that does not fit cut off at the bottom. A radio screen opens with the
