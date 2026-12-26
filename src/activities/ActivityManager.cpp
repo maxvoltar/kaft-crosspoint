@@ -287,7 +287,7 @@ void ActivityManager::loop() {
         if (pendingAction == PendingAction::None) {
           if (panelClosed && currentActivity->restoreOverlay()) {
             RenderLock flagLock;
-            redrawUnderSheet = false;  // no render follows to use it
+            redrawUnderSheet = false;                                    // nothing renders now
             paintedVisit.store(screenVisit, std::memory_order_release);  // painted without the render task
           } else {
             requestUpdate();

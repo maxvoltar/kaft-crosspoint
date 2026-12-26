@@ -30,7 +30,7 @@ int runLength(const uint8_t* steps, const int start, const int end, const int va
 
 // One transition's actions: idle ends removed, erase capped, the start of saturation cut.
 Sequence trimmed(const EpdWaveformPhases& src, const int to, const int from, const my_waveform_trim_t& trim) {
-  const auto* luts = reinterpret_cast<const uint8_t(*)[kLevels][4]>(src.luts);
+  const auto* luts = reinterpret_cast<const uint8_t (*)[kLevels][4]>(src.luts);
   uint8_t steps[kMaxPhases];
   for (int f = 0; f < src.phases; f++) steps[f] = (luts[f][to][from / 4] >> (6 - 2 * (from % 4))) & 3;
 
