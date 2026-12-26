@@ -292,9 +292,9 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
   }
 
 #if CROSSPOINT_GRAY_UI
-  // Everything below the panel is dimmed with sparse black dots, one pixel in
-  // 8: close to the design's 10% veil, with no gray pass.
-  if (veil) renderer.veilDots(0, layout.bottom, W, renderer.getScreenHeight() - layout.bottom, 8);
+  // Everything below the panel is dimmed with the same dots as behind the
+  // reader menu and the sheets, with no gray pass.
+  if (veil) renderer.veilDots(0, layout.bottom, W, renderer.getScreenHeight() - layout.bottom);
 #else
   (void)veil;
 #endif

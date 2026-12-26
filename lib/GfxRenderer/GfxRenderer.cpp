@@ -2617,11 +2617,11 @@ void GfxRenderer::veilGray(int x, int y, int width, int height, const int permil
   }
 }
 
-void GfxRenderer::veilDots(int x, int y, int width, int height, const int oneIn) const {
+void GfxRenderer::veilDots(int x, int y, int width, int height) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
     spRect(x, y, width, height);
-    veilDots(x, y, width, height, oneIn);
+    veilDots(x, y, width, height);
     return;
   }
   if (!frameBuffer || _stripActive) return;
@@ -2638,11 +2638,9 @@ void GfxRenderer::veilDots(int x, int y, int width, int height, const int oneIn)
   const int py0 = std::max(std::min(ay, by), 0);
   const int py1 = std::min(std::max(ay, by) + 1, static_cast<int>(panelHeight));
   // Dots every 4th pixel of a row, each dotted row shifted by 2: an even
-  // diamond grid. One in 4 dots every row, one in 8 every other row.
-  const int rowStep = oneIn >= 8 ? 2 : 1;
+  // diamond grid.
   for (int py = py0; py < py1; ++py) {
-    if (py % rowStep != 0) continue;
-    const int shift = ((py / rowStep) & 1) * 2;
+    const int shift = (py & 1) * 2;
     int px = px0 + ((shift - px0) % 4 + 4) % 4;
     uint8_t* fbRow = frameBuffer + static_cast<size_t>(py) * panelWidthBytes;
     uint8_t* inkRow = grayFrameActive_ ? grayInk_ + static_cast<size_t>(py) * panelWidth : nullptr;

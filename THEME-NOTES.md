@@ -406,7 +406,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   during it, the SDK turns black pixels straight into the light gray behind
   them (`pullBlackToGray` in `EpdiyDriver.cpp`, see `docs/gray16-tuning.md`).
   The warmth button toggles 0% and the last warm value. Everything below the
-  panel is dimmed with sparse black dots, one panel pixel in 8
+  panel is dimmed with sparse black dots, one panel pixel in 4
   (`GfxRenderer::veilDots`, the owner's dot-pattern test of 20 Dec: pure black
   and white, so no gray pass for the dim; it was a 20% `veilGray`). Icons:
   `controlCenterIcons.h`, made by `scripts/make_screen_art.py`.
