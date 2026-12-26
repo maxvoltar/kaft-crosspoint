@@ -588,10 +588,10 @@ void KOReaderSyncActivity::drawKaftResult() {
   const char* remoteTitle = remoteProgress.device.empty() ? tr(STR_REMOTE_LABEL) : remoteProgress.device.c_str();
   y += kaftSyncBlock(renderer, Rect(content.x, y, content.width, renderer.getScreenHeight() - y), UIIcon::Globe,
                      remoteTitle, remoteLines, 3, tr(STR_APPLY_REMOTE), cursor && selectedOption == 0,
-                     resultButtons[0]);
+                     /*divider=*/true, resultButtons[0]);
   kaftSyncBlock(renderer, Rect(content.x, y, content.width, renderer.getScreenHeight() - y), UIIcon::Device,
                 tr(STR_LOCAL_LABEL), localLines, 3, tr(STR_UPLOAD_LOCAL), cursor && selectedOption == 1,
-                resultButtons[1]);
+                /*divider=*/false, resultButtons[1]);
 }
 
 void KOReaderSyncActivity::render(RenderLock&&) {

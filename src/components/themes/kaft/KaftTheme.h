@@ -112,7 +112,7 @@ int kaftCountBadgeWidth(const GfxRenderer& r, int count);
 void kaftCountBadge(const GfxRenderer& r, int count, int x, int cy);
 // Sync result block: icon, title, description lines and a secondary button. Returns its height.
 int kaftSyncBlock(const GfxRenderer& r, const Rect& area, UIIcon icon, const char* title, const char* const* lines,
-                  int lineCount, const char* buttonLabel, bool focused, Rect& button);
+                  int lineCount, const char* buttonLabel, bool focused, bool divider, Rect& button);
 
 class KaftTheme : public BaseTheme {
  public:

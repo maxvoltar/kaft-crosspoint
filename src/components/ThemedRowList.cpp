@@ -64,7 +64,7 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     spec.muted = options.muted && options.muted(i);
     if (options.cover) spec.cover = options.cover(i, spec.coverPath);
     if (options.stack) options.stack(i, spec);
-    spec.divider = options.lastDivider || i + 1 < props.count;
+    spec.divider = i + 1 < props.count;  // the last row of a list has no line under it
     spec.toggle = item.toggle;
     spec.toggleOn = item.toggleChecked;
     const int height = GUI.rowListHeight(renderer, spec, area.width);

@@ -133,7 +133,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Library home (Figma "Library — reading now"): on Kaft the Library is the
   home screen (`ActivityManager::goHome`; `HomeActivity` is removed). `BaseTheme`
   hooks `hasLibraryHeader` / `drawLibraryHeader` (logo, "Kaft"; on the right add books,
-  a 1 px divider, settings and the control panel last, where the reader has it), `drawSegmentedFooter` (Reading / Unread / Finished,
+  a 1 px divider (as thick as the horizontal ones: `kaftGrayFill` keeps a line's thickness in whole design px
+  whichever way it runs), settings and the control panel last, where the reader has it), `drawSegmentedFooter` (Reading / Unread / Finished,
   40 px, in a 72 px band where the tab bar was) and `drawReadingShelf`
   (`kaft/KaftLibrary.cpp`: a carousel of the Reading books, most recent
   first and in front, no wrap; up to two neighbours peek out on each side,
@@ -329,7 +330,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   rows a one-line author (`UiListActivity::rowSubtitleLines`). A
   `ListItem::sectionHeading` becomes a 32 px heading band above its row
   (`rowListHeadingHeight`; Library letters/authors), and the Library also
-  shows a clipped last row (`themedPartialRow`). The Library draws no
+  shows a clipped last row (`themedPartialRow`). The last row of a list has no
+  line under it (`drawThemedRowList`; the reader's sheets likewise, on every
+  page and above a button). The Library draws no
   "x/y books" readout under a themed list; on touch boards the hold-help
   line (button boards only) goes too, so the list reaches the tab bar.
   The Wi-Fi network list (`WifiSelectionActivity`) also draws themed rows,
@@ -553,7 +556,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   wght 500, one more FreeType face like `UI_SMALL_FONT_ID`, through
   `ThemedRowOptions::valueMedium`), and the list opens on that
   entry. Sliders (Font size, Screen margin) are 16 px from the sides and
-  12 px above and below, then a divider, flush to the sheet foot (Figma
+  12 px above and below, then a divider unless it is the last item, flush to the sheet foot (Figma
   255:41841, 261:54866). The Font sheet's first row and the family picker are
   titled "Font family" (`STR_READER_FONT_FAMILY`); the tile and sheet stay
   "Font". The control panel opened from the menu header (sun) or by a swipe

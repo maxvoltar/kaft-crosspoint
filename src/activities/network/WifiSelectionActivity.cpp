@@ -1064,7 +1064,6 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
     return network.isEncrypted ? UIIcon::Lock : UIIcon::None;
   };
   options.partialRow = true;
-  options.lastDivider = !hiddenOnly;
   screen.syncListViewport(listNav, props, static_cast<int>(networks.size()));
   rowPitch = drawThemedRowList(screen, renderer, props, options);
 }

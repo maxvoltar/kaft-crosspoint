@@ -208,7 +208,8 @@ void CalibreConnectActivity::renderRunningKaft() const {
   kaftGrayFill(renderer, safe.x, y + setupHeight - D(1), safe.width, D(1), KaftShade::DIVIDER);
   y += setupHeight;
 
-  const BaseTheme::ListRowSpec status{tr(STR_CALIBRE_STATUS)};
+  BaseTheme::ListRowSpec status{tr(STR_CALIBRE_STATUS)};
+  status.divider = false;  // the last row
   GUI.drawRowListRow(renderer, Rect{safe.x, y, safe.width, GUI.rowListMinHeight(renderer)}, status, false);
   y += GUI.rowListMinHeight(renderer) + pad;
 

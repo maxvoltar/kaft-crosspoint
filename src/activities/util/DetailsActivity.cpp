@@ -368,6 +368,7 @@ void DetailsActivity::renderKaftFacts() {
     row.title = fact.first.c_str();
     row.description = fact.second.c_str();
     row.descriptionLines = 1;
+    row.divider = &fact != &spec.facts.back();  // not under the last row
     const int h = GUI.rowListHeight(renderer, row, safe.width);
     GUI.drawRowListRow(renderer, Rect{safe.x, y, safe.width, h}, row, false);
     y += h;
