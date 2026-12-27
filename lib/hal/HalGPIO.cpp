@@ -77,12 +77,11 @@ bool usbPowerMissing = false;
 unsigned long usbPowerMissingSince = 0;
 
 void setUsbLines(const bool on) {
-  if (on) {
-    usb_serial_jtag_ll_phy_disable_pull_override();
-  } else {
-    const usb_serial_jtag_pull_override_vals_t noPulls = {.dp_pu = 0, .dm_pu = 0, .dp_pd = 0, .dm_pd = 0};
-    usb_serial_jtag_ll_phy_enable_pull_override(&noPulls);
-  }
+  // Off clears the D+ pull-up bit too, so write it back before releasing the override: without the
+  // pull-up a computer does not see the reader (same order as UsbSerialJtagHandoff.cpp).
+  const usb_serial_jtag_pull_override_vals_t pulls = {.dp_pu = on, .dm_pu = 0, .dp_pd = 0, .dm_pd = 0};
+  usb_serial_jtag_ll_phy_enable_pull_override(&pulls);
+  if (on) usb_serial_jtag_ll_phy_disable_pull_override();
   usb_serial_jtag_ll_phy_enable_pad(on);
   usbLinesOn = on;
 }
