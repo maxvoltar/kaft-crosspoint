@@ -61,7 +61,7 @@ Kaft gray is a tone the X4 Pro can show.
 - **Light icons keep their shape.** A light gray icon's soft edge would round
   to paper, so on this panel its edge pixels take the full light tone
   (`plotCoverage`); light icons keep their stroke width.
-- **Wi-Fi off, Wi-Fi not connected and Bluetooth off are dark gray** in the
+- **Wi-Fi off (or without a network) and Bluetooth off are dark gray** in the
   status bar: the light tone is too faint at that size. Bluetooth off then
   matches Bluetooth waiting for a remote until it gets its own off shape.
 - **UI is never dithered.** Book covers are the exception: on a four-tone panel

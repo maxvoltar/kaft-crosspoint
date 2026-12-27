@@ -49,7 +49,8 @@ control does not help someone read, it should not be there.**
   or `.otf` on the memory card, including variable fonts. Do not add bitmap
   fonts or `.cpfont` paths for Kaft features.
 - **Grays, not dither.** The panel has 16 gray levels. Icons, covers and text
-  edges use flat gray tones, never dither patterns.
+  edges use flat gray tones, never dither patterns. The one exception is the
+  sparse black dots that dim the page behind a menu, sheet or the control panel.
 - **Quiet, designed moments.** Boot, sleep and error screens are designed
   screens. Sleep shows the book cover first and does background work after.
 - **Sentence case everywhere.** UI strings, titles, buttons and docs:

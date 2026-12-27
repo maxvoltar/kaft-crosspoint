@@ -2507,6 +2507,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     // the one frame, so the bare page is never shown. endGrayFrame keeps the
     // recorded levels for the sheet's own gray frame to build on.
     if (!sheetOpen) {
+      renderer.uncoverPage();
       ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
     }
     renderer.endGrayFrame();
@@ -3490,6 +3491,7 @@ void EpubReaderActivity::discardOverlayPage() {
 // the chrome answers taps and buttons the moment it is visible instead of only
 // after a blocking displayBuffer() returns. Caller must hold the RenderLock.
 void EpubReaderActivity::pushOverlayRefresh() {
+  renderer.markPageCovered();  // sheets that leave the page undimmed cover it too
   if (overlayGrayFrame) {
     // A gray frame is shown in one blocking call; nothing is left pending.
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);

@@ -204,6 +204,8 @@ class HalDisplay {
   bool displayGray16ImageAsync(const uint8_t* levels, bool fast) {
     return einkDisplay.displayGray16ImageAsync(levels, true, fast);
   }
+  // The next fast 16-level image does not reinforce pixels that stay black.
+  void holdInkNextFrame() { einkDisplay.holdInkNextFrame(); }
 #endif
 #if CROSSPOINT_GRAY_UI
   // Three numbers per level (0 = white .. 15 = darkest) that say how the panel

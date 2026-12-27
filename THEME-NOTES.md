@@ -107,6 +107,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `python3 scripts/make_screen_art.py` (needs `rsvg-convert` and ImageMagick
   `magick`). All masks are drawn through `drawMaskIcon`
   (`src/components/MaskIcon.h`).
+  The 24 design px icons are stored larger than they are drawn (96 px for the 4 Plus's 48, 72 px for the X4 Pro's 35),
+  because only a scaled mask gets gray edges: a mask drawn at its own size stays hard-edged. The 96 design px icons
+  of the empty and message screens likewise (288 px for the 4 Plus's 192, 192 px for the X4 Pro's 140).
+- Wi-Fi icon in the header status row (`wifiIcon` in `KaftStatusBar.cpp`): black parts show the signal, in the same
+  four levels as the network list, read when the row is drawn (a change of strength alone redraws nothing). Off and
+  on-without-a-network share the hollow off icon, because all gray is the weakest signal. The reader's own hotspot
+  shows the full icon.
 - Reader status bar and the top status row of list screens: `KaftStatusBar.cpp`
   (`KaftTheme::drawStatusBar`, `drawHeaderStatusRow`). The 16-level grays are
   flat tones (`CROSSPOINT_GRAY_UI_FULL_TONE` in `platformio.ini`;
@@ -337,7 +344,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   line (button boards only) goes too, so the list reaches the tab bar.
   The Wi-Fi network list (`WifiSelectionActivity`) also draws themed rows,
   through the shared `components/ThemedRowList`: a "MAC address" row on top,
-  a leading signal icon (full / two arcs / one arc at -60 and -70 dBm), a
+  a leading signal icon (four levels, from -60, -70 and -80 dBm: `components/WifiSignal.h`), a
   trailing lock on encrypted networks and a trailing triangle on "Add hidden
   network...". A gray "Connected" (the radio is joined to it at scan time; the
   scan keeps a live connection) or "Saved" label sits left of the lock. No
@@ -380,6 +387,12 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and white, and on the 4 Plus the owner saw light grays go missing, ghosted text and
   patches of deeper black after it. The windowed gray refresh still uses DU; nothing
   in Kaft calls it.
+- Even text after a menu closes (E-Ink 4 Plus): a frame drives pixels that stay black a little
+  more, so text that was only dimmed came back heavier than text that was under the sheet. Over a book
+  page, the frames of a menu, sheet or the control panel, and the one that closes it, leave those
+  pixels alone: `GfxRenderer::markPageCovered` / `uncoverPage`, then `Draw::TunedHold` in
+  `EpdiyDriver.cpp` (SDK). Not in night mode. Clearing and redrawing all text on closing gave
+  an even page too, but the owner found the blink too strong (26 Dec).
 - Edge swipes (owner, 26 Dec: "on all devices, swiping down from the top should always bring up the
   control panel, swiping up from the bottom return home"): `ActivityManager::loop` checks both before the
   screen sees the swipe, so they win over scrolling and over a sheet's pages. A swipe counts when it starts in
@@ -406,7 +419,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   during it, the SDK turns black pixels straight into the light gray behind
   them (`pullBlackToGray` in `EpdiyDriver.cpp`, see `docs/gray16-tuning.md`).
   The warmth button toggles 0% and the last warm value. Everything below the
-  panel is dimmed with sparse black dots, one panel pixel in 8
+  panel is dimmed with sparse black dots, one panel pixel in 4
   (`GfxRenderer::veilDots`, the owner's dot-pattern test of 20 Dec: pure black
   and white, so no gray pass for the dim; it was a 20% `veilGray`). Icons:
   `controlCenterIcons.h`, made by `scripts/make_screen_art.py`.
@@ -821,7 +834,7 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   the old confirm popups; Back cancels (`statusConfirmInput`). Result screens still close on a tap anywhere or Back. Used by
   `OtaUpdateActivity`, `SdFirmwareUpdateActivity`, `ClockSyncActivity` and
   `KOReaderAuthActivity`.
-- Message screens (Figma "Error" frames, e.g. 484:33414): the same layout with a 96 px icon in the
+- Message screens (Figma "Error" frames, e.g. 484:33414): the same layout with a 96 design px icon in the
   tertiary gray above the title (18 SemiBold) and a line (14, secondary), centred under the header
   (or the whole screen when there is no header) and, optionally, a bottom band: a 310 x 40 solid
   button 16 px from the sides and bottom (`drawStrongButton`, the black plate). The icon draws

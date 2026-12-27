@@ -1153,6 +1153,7 @@ void GfxRenderer::composeGrayImageRows(const int y0, const int y1) const {
 bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode, const bool asyncOk) const {
   if (!display.supportsGray16Image()) return displayGray4Frame(refreshMode);
   composeGrayImageRows(0, panelHeight);
+  if (pageCovered_) holdInkNextFrame();
   // FAST drives the pixels that changed; the cleanup modes drive every pixel.
   const bool fast = refreshMode == HalDisplay::FAST_REFRESH;
   if (asyncOk && display.supportsAsyncRefresh()) return display.displayGray16ImageAsync(grayImage_, fast);
@@ -2400,7 +2401,6 @@ static bool smoothInk(const InkAt& inkAt, const int srcW, const int srcH, const 
 template <typename InkAt>
 static int smoothCoverage(const InkAt& inkAt, const int srcW, const int srcH, const int dstX, const int dstY,
                           const int dstW, const int dstH) {
-#if CROSSPOINT_GRAY_UI_4TONE
   // Four samples miss source pixels below half size: average the whole area there.
   if (srcW > 2 * dstW || srcH > 2 * dstH) {
     const int left = dstX * srcW, right = left + srcW, top = dstY * srcH, bottom = top + srcH;
@@ -2413,7 +2413,6 @@ static int smoothCoverage(const InkAt& inkAt, const int srcW, const int srcH, co
     }
     return static_cast<int>(static_cast<int64_t>(ink) * 256 / (srcW * srcH));
   }
-#endif
   const int sx = ((2 * dstX + 1) * srcW * 128) / dstW - 128;
   const int sy = ((2 * dstY + 1) * srcH * 128) / dstH - 128;
   const int x0 = sx >> 8, y0 = sy >> 8, fx = sx & 0xFF, fy = sy & 0xFF;
@@ -2617,11 +2616,23 @@ void GfxRenderer::veilGray(int x, int y, int width, int height, const int permil
   }
 }
 
-void GfxRenderer::veilDots(int x, int y, int width, int height, const int oneIn) const {
+void GfxRenderer::holdInkNextFrame() const {
+#if CROSSPOINT_GRAY_UI && !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
+  display.holdInkNextFrame();
+#endif
+}
+
+void GfxRenderer::uncoverPage() const {
+  if (pageCovered_) holdInkNextFrame();
+  bookPageShown_ = true;
+  pageCovered_ = false;
+}
+
+void GfxRenderer::veilDots(int x, int y, int width, int height) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
     spRect(x, y, width, height);
-    veilDots(x, y, width, height, oneIn);
+    veilDots(x, y, width, height);
     return;
   }
   if (!frameBuffer || _stripActive) return;
@@ -2630,6 +2641,7 @@ void GfxRenderer::veilDots(int x, int y, int width, int height, const int oneIn)
   const int lx1 = std::min({x + width, clipRight_, getScreenWidth()});
   const int ly1 = std::min({y + height, clipBottom_, getScreenHeight()});
   if (lx0 >= lx1 || ly0 >= ly1) return;
+  markPageCovered();
   int ax, ay, bx, by;
   rotateCoordinates(orientation, lx0, ly0, &ax, &ay, panelWidth, panelHeight);
   rotateCoordinates(orientation, lx1 - 1, ly1 - 1, &bx, &by, panelWidth, panelHeight);
@@ -2638,11 +2650,9 @@ void GfxRenderer::veilDots(int x, int y, int width, int height, const int oneIn)
   const int py0 = std::max(std::min(ay, by), 0);
   const int py1 = std::min(std::max(ay, by) + 1, static_cast<int>(panelHeight));
   // Dots every 4th pixel of a row, each dotted row shifted by 2: an even
-  // diamond grid. One in 4 dots every row, one in 8 every other row.
-  const int rowStep = oneIn >= 8 ? 2 : 1;
+  // diamond grid.
   for (int py = py0; py < py1; ++py) {
-    if (py % rowStep != 0) continue;
-    const int shift = ((py / rowStep) & 1) * 2;
+    const int shift = (py & 1) * 2;
     int px = px0 + ((shift - px0) % 4 + 4) % 4;
     uint8_t* fbRow = frameBuffer + static_cast<size_t>(py) * panelWidthBytes;
     uint8_t* inkRow = grayFrameActive_ ? grayInk_ + static_cast<size_t>(py) * panelWidth : nullptr;

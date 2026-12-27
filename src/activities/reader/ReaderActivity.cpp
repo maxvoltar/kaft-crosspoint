@@ -110,6 +110,7 @@ void ReaderActivity::rememberBookOnceRendered() {
 
 void ReaderActivity::onExit() {
   Activity::onExit();
+  renderer.leaveBookPage();
   focusvis::setShown(false);  // page-turn buttons are not list navigation
 
   // The first page can finish rendering after the last reader loop.
