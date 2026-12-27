@@ -557,6 +557,10 @@ class GfxRenderer {
   bool copyGrayRect(int x, int y, int width, int height, uint8_t* levels) const;
   bool pasteGrayRect(int x, int y, int width, int height, const uint8_t* levels) const;
 #endif
+#else
+  void markPageCovered() const {}
+  void uncoverPage() const {}
+  void leaveBookPage() const {}
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the
