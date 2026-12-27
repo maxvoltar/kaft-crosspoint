@@ -4,8 +4,7 @@
 // skips the boot splash and routes straight to a destination. Used to clear
 // heap fragmentation accumulated during a wifi session. The live frontlight
 // state rides along in the same flag so the reboot is invisible: the light
-// comes back exactly as it was, regardless of the Restore Light on Wake
-// preference.
+// comes back exactly as it was.
 
 // Set by the frontlight panel's sleep tile; main.cpp's loop() then sleeps.
 extern bool deviceSleepRequested;

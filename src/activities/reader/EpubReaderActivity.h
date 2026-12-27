@@ -75,17 +75,39 @@ class EpubReaderActivity final : public ReaderActivity {
 
   // Reader menu sheet (ReaderToolbarUi). Toolbar is the main sheet; the others
   // are sub-sheets that replace it in place. Typography, Spacing and Advanced
-  // are text settings sheets; their option sheets sit under them (FontSize and
-  // FontWeight under Typography, the Spacing rows under Spacing, Publisher and
-  // the image and dictionary sheets under Advanced). AutoTurn and PageTurning
+  // are text settings sheets; their option sheets sit under them (FontSize,
+  // FontWeight, WordSpacing and LetterSpacing under Typography, the Spacing rows under Spacing, Publisher and
+  // the dictionary sheet under Advanced). AutoTurn and PageTurning
   // sit under More; PageTurnOption is one of the PageTurning option sheets
   // (kPageTurnOptions, indexed by pageTurnOption). StatusBar sits under Advanced
   // and StatusBarOption is one of its option sheets (kStatusBarOptions, indexed
   // by statusBarOption).
   enum class Overlay {
-    None, Toolbar, Navigation, GoToPercent, Typography, Spacing, Advanced, More, AutoTurn, Font,
-    FontSize, FontWeight, Orientation, LineHeight, WordSpacing, LetterSpacing, Indent, Alignment, Margin, Publisher,
-    ImageDisplay, Dictionary, PageTurning, PageTurnOption, StatusBar, StatusBarOption
+    None,
+    Toolbar,
+    Navigation,
+    GoToPercent,
+    Typography,
+    Spacing,
+    Advanced,
+    More,
+    AutoTurn,
+    Font,
+    FontSize,
+    FontWeight,
+    Orientation,
+    LineHeight,
+    WordSpacing,
+    LetterSpacing,
+    Indent,
+    Alignment,
+    Margin,
+    Publisher,
+    Dictionary,
+    PageTurning,
+    PageTurnOption,
+    StatusBar,
+    StatusBarOption
   };
   // Written by the loop task and read by the render task, which paints the
   // overlay as soon as it sees it open.

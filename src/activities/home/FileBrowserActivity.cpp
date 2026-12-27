@@ -159,6 +159,11 @@ void FileBrowserActivity::loadFiles() {
         if (FsHelpers::checkFileExtension(filename, ".bin")) {
           files.emplace_back(filename);
         }
+      } else if (mode == Mode::PickPicture) {
+        if (FsHelpers::hasBmpExtension(filename) || FsHelpers::hasJpgExtension(filename) ||
+            FsHelpers::hasPngExtension(filename)) {
+          files.emplace_back(filename);
+        }
       } else if (FsHelpers::hasReflowableBookExtension(filename) || FsHelpers::hasXtcExtension(filename) ||
                  FsHelpers::hasImageExtension(filename)) {
         files.emplace_back(filename);
@@ -377,8 +382,8 @@ void FileBrowserActivity::activateSelected() {
   const std::string& entry = files[nav.selected];
   bool isDirectory = (entry.back() == '/');
 
-  // Firmware picker: select file -> return path; navigate into directories normally.
-  if (mode == Mode::PickFirmware && !isDirectory) {
+  // Pickers: select file -> return path; navigate into directories normally.
+  if (mode != Mode::Books && !isDirectory) {
     std::string cleanBasePath = basepath;
     if (cleanBasePath.back() != '/') cleanBasePath += "/";
     ActivityResult res{FilePathResult{cleanBasePath + entry}};
@@ -802,8 +807,8 @@ bool FileBrowserActivity::handleButtons() {
     if (mappedInput.getHeldTime() < GO_HOME_MS) {
       if (basepath != "/") {
         showFolder(pathPrefix(basepath, pathDepth(basepath) - 1));
-      } else if (mode == Mode::PickFirmware || closeToCaller) {
-        // Firmware picker (or Settings) at root: cancel back to caller instead of going home.
+      } else if (mode != Mode::Books || closeToCaller) {
+        // A picker (or Settings) at root: cancel back to caller instead of going home.
         ActivityResult res;
         res.isCancelled = true;
         setResult(std::move(res));
@@ -939,12 +944,12 @@ void FileBrowserActivity::drawChrome() {
 
 void FileBrowserActivity::drawFooter() {
   const char* backLabel =
-      (basepath == "/") ? (mode == Mode::PickFirmware || closeToCaller ? tr(STR_BACK) : tr(STR_HOME)) : tr(STR_BACK);
-  // In PickFirmware mode, Confirm on a .bin returns the path to the caller (not "open"); show
+      (basepath == "/") ? (mode != Mode::Books || closeToCaller ? tr(STR_BACK) : tr(STR_HOME)) : tr(STR_BACK);
+  // In a picker, Confirm on a file returns the path to the caller (not "open"); show
   // STR_SELECT instead. Directories in the same picker still descend, so keep STR_OPEN there.
-  const bool selectingFirmwareFile = mode == Mode::PickFirmware && !files.empty() && nav.selected >= 0 &&
-                                     nav.selected < listCount() && files[nav.selected].back() != '/';
-  const char* confirmLabel = files.empty() ? "" : (selectingFirmwareFile ? tr(STR_SELECT) : tr(STR_OPEN));
+  const bool selectingFile = mode != Mode::Books && !files.empty() && nav.selected >= 0 && nav.selected < listCount() &&
+                             files[nav.selected].back() != '/';
+  const char* confirmLabel = files.empty() ? "" : (selectingFile ? tr(STR_SELECT) : tr(STR_OPEN));
   const auto labels = mappedInput.mapLabels(backLabel, confirmLabel, files.empty() ? "" : tr(STR_DIR_UP),
                                             files.empty() ? "" : tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

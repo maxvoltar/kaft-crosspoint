@@ -201,8 +201,7 @@ static void idleDisplayWhileAwake() {
 
 // A silent restart is internal maintenance, so the light must come back exactly
 // as the user left it. SETTINGS.frontlightOn is the saved preference and
-// legitimately diverges from the live state (a wake with Restore Light on Wake
-// off leaves the light off while the saved "was on" preference is kept), so
+// can differ from the live state, so
 // carry the live state across the reboot instead of re-deriving it from
 // settings. Cleared with the magic in setup().
 static void armSilentReboot(const uint32_t target, const uint32_t extraPayload = 0) {
@@ -625,7 +624,7 @@ static bool holdSleepWhileUsbPowered() {
 bool deviceSleepRequested = false;
 
 // Enter deep sleep mode
-void enterDeepSleep(bool fromTimeout = false) {
+void enterDeepSleep() {
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 
@@ -644,17 +643,14 @@ void enterDeepSleep(bool fromTimeout = false) {
   sleepJoinFailed = false;
   queueSleepPluginEvents();
 
-  const bool isQuickResumeSleep =
-      SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME ||
-      (fromTimeout &&
-       SETTINGS.quickResumeSleepScreen == CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT);
+  const bool isQuickResumeSleep = SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME;
   // Every sleep mode leaves a complete retained frame on the e-ink panel. Keep
   // it visible until the first useful reader or home paint replaces it.
   APP_STATE.showBootScreen = false;
 
   APP_STATE.saveToFile();
 
-  const bool canSaveSleepFrame = activityManager.goToSleep(fromTimeout);
+  const bool canSaveSleepFrame = activityManager.goToSleep();
 
   if (canSaveSleepFrame && isQuickResumeSleep) {
     saveSleepFrameBuffer();
@@ -958,15 +954,12 @@ void setup() {
   sleepclock::stop();
 
   // Restore the light only after accepting the wake, so rejected wakes stay dark.
-  // Brightness and warmth are always restored. A normal wake starts with the
-  // light off unless Restore Light on Wake is enabled; silent maintenance
-  // reboots replay the live state captured at restart, so they neither go dark
-  // nor light up against the user's wake preference. A slide switch bound to
+  // A normal wake restores the light as it was before sleep; silent maintenance
+  // reboots replay the live state captured at restart. A slide switch bound to
   // the light decides it from its position instead.
-  const bool restoreLightOn = isSilentReboot ? silentRebootLightOn
-                              : slideSwitchOwnsLight()
-                                  ? gpio.isToggleSwitchOn()
-                                  : (SETTINGS.frontlightOn != 0 && SETTINGS.frontlightRestoreOnWake != 0);
+  const bool restoreLightOn = isSilentReboot           ? silentRebootLightOn
+                              : slideSwitchOwnsLight() ? gpio.isToggleSwitchOn()
+                                                       : SETTINGS.frontlightOn != 0;
   // Auto warmth starts the light at the scheduled warmth, so a wake shows no jump.
   Frontlight.begin(SETTINGS.frontlightBrightness, autowarmth::bootWarmth(SETTINGS.frontlightWarmth), restoreLightOn);
   // No light to toggle: drop the action so single clicks do not wait for a double click.
@@ -1387,7 +1380,7 @@ void loop() {
 
   if (sleepTimeoutMs > 0 && millis() - lastActivityTime >= sleepTimeoutMs) {
     LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
-    enterDeepSleep(true);
+    enterDeepSleep();
     // This should never be hit as `enterDeepSleep` calls esp_deep_sleep_start
     return;
   }

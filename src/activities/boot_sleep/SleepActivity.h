@@ -10,15 +10,15 @@ class SleepActivity final : public Activity {
  public:
   // Runs its own grayscale passes over a full-screen image.
   bool wantsGrayFrame() const override { return false; }
-  explicit SleepActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool fromTimeout = false)
-      : Activity("Sleep", renderer, mappedInput), fromTimeout(fromTimeout) {}
+  explicit SleepActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+      : Activity("Sleep", renderer, mappedInput) {}
   void onEnter() override;
   mutable bool drewGray16Image = false;
 
  private:
   void renderDefaultSleepScreen() const;
   void renderCustomSleepScreen() const;
-  bool renderCustomSleepBmp(const std::string& path) const;
+  bool renderCustomSleepPicture(const std::string& path) const;
   void renderCoverSleepScreen() const;
   void renderClockSleepScreen() const;
   bool renderClockWithCover() const;
@@ -31,7 +31,6 @@ class SleepActivity final : public Activity {
   void renderTransparentCustomSleepScreen() const;
   void renderBlankSleepScreen() const;
 
-  bool fromTimeout = false;
   // Set once onEnter has cleaned the panel to white for an image sleep screen.
   bool cleanedToWhite = false;
   // Cover + Transparent: the cover under the overlay, and the same cover while its gray planes are redrawn.

@@ -6,14 +6,12 @@
 #include "activities/UiListActivity.h"
 
 /**
- * Activity showing the list of configured OPDS servers.
- * Allows adding new servers and editing/deleting existing ones.
- * When pickerMode is true, selecting a server navigates to the OPDS browser
- * instead of opening the editor (used from File Transfer).
+ * The configured OPDS servers, opened from Add books. A tap browses a server, a
+ * hold edits or deletes it. The download folder and filename format sit below.
  */
 class OpdsServerListActivity final : public UiListActivity {
  public:
-  explicit OpdsServerListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool pickerMode = false);
+  explicit OpdsServerListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
   void onEnter() override;
 
@@ -24,17 +22,16 @@ class OpdsServerListActivity final : public UiListActivity {
   static bool hasAddRow();
   int folderIndex() const;
   static void onAddEvent(const freeink::ui::ActionEvent& event, void* user);
-  void addServer();
+  void editServer(int index);
   bool rowValueMedium(int) const override { return true; }
   // A full-screen radio list; `apply` runs when a choice is made, then it is saved.
   void openChoice(StrId title, std::vector<StrId> labels, int current, std::function<void(int)> apply);
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
-  // Picker mode backs out to the home menu rather than finishing.
+  void onRowLongPress(int index) override;
+  bool handleButtons() override;
   void onBackButton() override;
   const char* headerTitle() const override;
-
-  bool pickerMode = false;
 
   // Row structure (labels, actionValue; server subtitles), rebuilt only when
   // the server list itself reloads (rebuildRowItems(), called from onEnter()

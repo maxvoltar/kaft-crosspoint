@@ -73,7 +73,8 @@ class Epub {
   std::string& getBasePath() { return contentBasePath; }
   bool load(bool buildIfMissing = true, bool skipLoadingCss = false);
   bool loadMetadata(std::string& title, std::string& author);
-  bool loadSyncMetadata(SyncMetadata& metadata);
+  // `description`, when given, gets the book's own description (plain text or HTML).
+  bool loadSyncMetadata(SyncMetadata& metadata, std::string* description = nullptr);
   bool clearCache() const;
   void setupCacheDir() const;
   const std::string& getCachePath() const;

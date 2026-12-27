@@ -18,7 +18,6 @@ namespace ReaderUtils {
 
 constexpr unsigned long GO_HOME_MS = 1000;
 constexpr unsigned long GO_BACK_OR_HOME_MS = GO_HOME_MS;
-constexpr unsigned long SKIP_HOLD_MS = 700;
 constexpr unsigned long BOOKMARK_HOLD_MS = 400;
 constexpr unsigned long BOOKMARK_MESSAGE_DURATION_MS = 2500;
 
@@ -72,32 +71,25 @@ inline FrontPageTurnButtons getFrontPageTurnButtons(const MappedInputManager& in
 struct PageTurnResult {
   bool prev;
   bool next;
-  bool fromTilt;
 };
 
 inline PageTurnResult detectPageTurn(const MappedInputManager& input) {
-  const bool usePress = SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
   const bool tiltNext = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedForward();
   const bool tiltPrev = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedBack();
   const auto frontButtons = getFrontPageTurnButtons(input);
-  const auto pageButtonTriggered = [&](const MappedInputManager::Button button) {
-    if (usePress) return input.wasPressed(button);
-    return input.wasLongPressed(button, SKIP_HOLD_MS) || input.wasReleased(button);
-  };
-  const bool prev = tiltPrev || (pageButtonTriggered(MappedInputManager::Button::PageBack) ||
-                                 pageButtonTriggered(frontButtons.previous));
+  const bool prev =
+      tiltPrev || input.wasPressed(MappedInputManager::Button::PageBack) || input.wasPressed(frontButtons.previous);
   const bool powerTurn =
       SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN && input.wasPowerSingleClick();
   const bool next = input.homeButtonAction() == HomeButtonAction::NextPage || tiltNext ||
-                    pageButtonTriggered(MappedInputManager::Button::PageForward) || powerTurn ||
-                    pageButtonTriggered(frontButtons.next);
-  return {prev, next, tiltPrev || tiltNext};
+                    input.wasPressed(MappedInputManager::Button::PageForward) || powerTurn ||
+                    input.wasPressed(frontButtons.next);
+  return {prev, next};
 }
 
 struct TouchPageTurn {
   bool prev;
   bool next;
-  unsigned long heldMs;
   bool swipe = false;  // turned by a swipe, not a tap: no haptic feedback
   // A tap that turns the page (taps vibrate, swipes don't).
   bool tapped() const { return (prev || next) && !swipe; }
@@ -136,12 +128,11 @@ inline bool isInMenuTapZone(const int width, const int height, const int x, cons
 
 inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const MappedInputManager& input,
                                          const bool rtlBook = false, const bool reserveReaderMenuTap = true) {
-  TouchPageTurn result{false, false, 0};
+  TouchPageTurn result{false, false};
   if (!SETTINGS.touchReaderControls || !input.hasTouch()) {
     return result;
   }
 
-  // A slow swipe never becomes a long-press chapter skip.
   const auto dir = input.wasSwipe();
   if (dir != MappedInputManager::SwipeDir::None) {
     result.next = dir == (rtlBook ? MappedInputManager::SwipeDir::Right : MappedInputManager::SwipeDir::Left) &&
@@ -186,7 +177,6 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
   const bool nextZone = zone != TapZone::Prev;
   result.next = nextTaps && (!prevTaps || nextZone);
   result.prev = prevTaps && (!nextTaps || !nextZone);
-  result.heldMs = gpio.lastTouchHeldMs();
   return result;
 }
 

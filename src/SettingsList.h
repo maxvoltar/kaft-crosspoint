@@ -299,8 +299,6 @@ inline bool isHiddenOnDevice(const SettingInfo& s) {
     // Frontlit and lightless variants of a board share one binary (EEGO A4);
     // presence is the I2C probe result from Frontlight.begin(). The slide
     // switch's position owns its bound function (the light at boot too).
-    case StrId::STR_RESTORE_LIGHT_ON_WAKE:
-      return !Frontlight.present() || slideSwitchOwnsLight();
     case StrId::STR_BRIGHTNESS:
     case StrId::STR_FRONTLIGHT:
       return !Frontlight.present();

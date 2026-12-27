@@ -10,9 +10,9 @@
 #include "activities/reader/TocRowWindow.h"
 
 // Kaft "Book details": under a header that holds the Information / Chapters control, either one row
-// per fact the book carries (title, author, status, file name, language, series, ISBN, ASIN; rows with
-// no value are left out) or the book's chapters, in the reader's chapter list rows (TocRowWindow).
-// Chapter rows only show; tapping one does nothing.
+// per fact the book carries (title, author, status, file name, language, series, ISBN, ASIN, and the
+// start of its description, which a tap opens in full; rows with no value are left out) or the
+// book's chapters, in the reader's chapter list rows (TocRowWindow). Tapping a chapter does nothing.
 class BookDetailsActivity final : public UiListActivity {
  public:
   BookDetailsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string path, std::string title,
@@ -25,7 +25,7 @@ class BookDetailsActivity final : public UiListActivity {
   freeink::ui::ListNav& activeNav() override { return chapters ? chaptersNav : nav; }
   bool handleCustomInput() override;
   void buildScreen(UiScreen& screen) override;
-  void activateIndex(int) override {}
+  void activateIndex(int index) override;
   const char* headerTitle() const override;
   void drawChrome() override;
   UIIcon rowIcon(int index) const override;
@@ -37,6 +37,7 @@ class BookDetailsActivity final : public UiListActivity {
     const char* label;
     std::string value;
     bool inSeries = false;  // the indented "Book in series" row
+    std::string excerpt;    // two lines under the label
   };
 
   void collect();
@@ -46,6 +47,8 @@ class BookDetailsActivity final : public UiListActivity {
   std::string title;
   std::string author;
   std::vector<Row> rows;
+  std::string description;  // plain text or HTML, as the book has it; its row is the last one
+  bool descriptionHtml = false;
   std::vector<freeink::ui::ListItem> items;
   BaseTheme::SegmentedHeaderLayout headerHits;  // written by the render task
   bool chapters = false;                        // the Chapters tab is showing

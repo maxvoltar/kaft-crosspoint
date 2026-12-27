@@ -12,8 +12,10 @@
 #include <HalGPIO.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <JpegToBmpConverter.h>
 #include <Memory.h>
 #include <PNGdec.h>
+#include <PngToBmpConverter.h>
 #include <Xtc.h>
 
 #include <algorithm>
@@ -543,8 +545,9 @@ HalFile findNextSleepCandidate(HalFile& dir, const SleepRecentKind recentKind, c
     if (name[0] == '\0' || name[0] == '.') continue;
 
     const bool isBmp = FsHelpers::hasBmpExtension(name);
-    const bool isPng = recentKind == SleepRecentKind::Overlay && FsHelpers::hasPngExtension(std::string_view{name});
-    if (!isBmp && !isPng) {
+    const bool isPng = FsHelpers::hasPngExtension(std::string_view{name});
+    const bool isJpg = recentKind == SleepRecentKind::Standard && FsHelpers::hasJpgExtension(std::string_view{name});
+    if (!isBmp && !isPng && !isJpg) {
       LOG_DBG("SLP", "Skipping unsupported sleep image: %s", name);
       continue;
     }
@@ -556,6 +559,7 @@ HalFile findNextSleepCandidate(HalFile& dir, const SleepRecentKind recentKind, c
 
 bool isValidSleepCandidate(HalFile& file, const char* name) {
   if (FsHelpers::hasPngExtension(std::string_view{name})) return isValidPngHeader(file);
+  if (FsHelpers::hasJpgExtension(std::string_view{name})) return file.read() == 0xFF && file.read() == 0xD8;
   Bitmap bitmap(file);
   return bitmap.parseHeaders() == BmpReaderError::Ok;
 }
@@ -765,12 +769,7 @@ void SleepActivity::onEnter() {
   if (UITheme::getInstance().isKaft()) SETTINGS.useKaftSleepScreens();
   sleepclock::stop();  // drawn again below if Clock is chosen
 
-  const bool renderQuickResume =
-      SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME ||
-      (fromTimeout &&
-       SETTINGS.quickResumeSleepScreen == CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT);
-
-  if (renderQuickResume) {
+  if (SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME) {
     // Quick Resume keeps the current frame as-is, so the driver's inversion
     // state stays too: a night-mode page sleeps in night polarity, and the
     // moon icon inverts with it at transfer like any other draw.
@@ -838,16 +837,19 @@ void SleepActivity::onEnter() {
   }
 }
 
-bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
+bool SleepActivity::renderCustomSleepPicture(const std::string& path) const {
   HalFile file;
   if (!Storage.openFileForRead("SLP", path, file)) return false;
+  const bool jpg = FsHelpers::hasJpgExtension(path);
+  const bool png = FsHelpers::hasPngExtension(path);
+  const bool bmp = !jpg && !png;
   Bitmap source(file);
-  if (source.parseHeaders() != BmpReaderError::Ok) return false;
+  if (bmp && source.parseHeaders() != BmpReaderError::Ok) return false;
   LOG_DBG("SLP", "Loading: %s", path.c_str());
 
   const bool thresholds = useOriginalCoverThresholds(renderer);
-  bool screenReady;
-  {
+  bool screenReady = false;
+  if (bmp) {
     // The image is in panel pixels; under UI scale the screen size would be in logical units.
     [[maybe_unused]] const GfxRenderer::PhysicalScope physical(renderer);
     screenReady = source.getWidth() == renderer.getScreenWidth() && source.getHeight() == renderer.getScreenHeight() &&
@@ -862,7 +864,7 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
   const bool crop = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
   // Without a cover filter, gray-UI panels draw the sleep image in 16 levels from 8-bit gray data, so
   // the cache is 8-bit and never needs a 2-bit pass. B/W images keep the B/W path.
-  const bool gray8 = CROSSPOINT_GRAY_UI && !source.is1Bit() &&
+  const bool gray8 = CROSSPOINT_GRAY_UI && !(bmp && source.is1Bit()) &&
                      SETTINGS.sleepScreenCoverFilter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::NO_FILTER;
   // Same-sized BMPs share a byte count, so the key includes mtime; |n avoids reusing old dithered caches;
   // |g marks the 8-bit gray cache.
@@ -870,14 +872,24 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
                           '|' + std::to_string(renderer.getScreenWidth()) + 'x' +
                           std::to_string(renderer.getScreenHeight()) + (crop ? "|c" : "|f") +
                           (thresholds ? std::string("|t") + panelGrayLevelsTag() : "") +
-                          (source.hasNativePalette() ? "|n" : "") + (gray8 ? "|g" : "");
+                          (bmp && source.hasNativePalette() ? "|n" : "") + (gray8 ? "|g" : "");
   const std::string cachePath = "/.crosspoint/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
   if (!Storage.exists(cachePath.c_str())) {
     const std::string tmpPath = cachePath + ".tmp";
     HalFile out;
-    bool ok = Storage.openFileForWrite("SLP", tmpPath, out) &&
-              (gray8 ? BmpToBmpConverter::bmpFileToGray8BmpStream(file, out, crop)
-                     : BmpToBmpConverter::bmpFileToBmpStream(file, out, crop, thresholds));
+    const auto convert = [&] {
+      if (jpg) {
+        return gray8 ? JpegToBmpConverter::jpegFileToGray8BmpStream(file, out, crop)
+                     : JpegToBmpConverter::jpegFileToBmpStream(file, out, crop, thresholds);
+      }
+      if (png) {
+        return gray8 ? PngToBmpConverter::pngFileToGray8BmpStream(file, out, crop)
+                     : PngToBmpConverter::pngFileToBmpStream(file, out, crop, thresholds);
+      }
+      return gray8 ? BmpToBmpConverter::bmpFileToGray8BmpStream(file, out, crop)
+                   : BmpToBmpConverter::bmpFileToBmpStream(file, out, crop, thresholds);
+    };
+    bool ok = Storage.openFileForWrite("SLP", tmpPath, out) && convert();
     if (out.isOpen()) ok = out.close() && ok;
     ok = ok && Storage.rename(tmpPath.c_str(), cachePath.c_str());
     if (!ok) Storage.remove(tmpPath.c_str());
@@ -895,6 +907,10 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
     // No memory for the ditherer does not make the cache bad.
     if (err != BmpReaderError::OomDitherer) Storage.remove(cachePath.c_str());
   }
+  if (!bmp) {
+    LOG_ERR("SLP", "Sleep image conversion failed: %s", path.c_str());
+    return false;
+  }
   LOG_ERR("SLP", "Sleep image conversion failed; drawing %s directly", path.c_str());
 
   Bitmap bitmap(file, true, thresholds);
@@ -904,14 +920,18 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
 }
 
 void SleepActivity::renderCustomSleepScreen() const {
-  // /sleep.bmp on the SD root takes priority over both custom sleep directories.
-  if (renderCustomSleepBmp("/sleep.bmp")) return;
+  // The chosen picture, then /sleep.bmp on the SD root, then both custom sleep directories.
+  const bool folderChosen = strcmp(SETTINGS.sleepPicture, CrossPointSettings::SLEEP_PICTURE_FOLDER) == 0;
+  if (!folderChosen) {
+    if (SETTINGS.sleepPicture[0] != '\0' && renderCustomSleepPicture(SETTINGS.sleepPicture)) return;
+    if (renderCustomSleepPicture("/sleep.bmp")) return;
+  }
 
   std::string selectedPath;
   selectRandomSleepFile("/.sleep", "/sleep", SleepRecentKind::Standard, selectedPath);
   if (!selectedPath.empty()) {
     delay(100);
-    if (renderCustomSleepBmp(selectedPath)) return;
+    if (renderCustomSleepPicture(selectedPath)) return;
   }
 
   renderDefaultSleepScreen();

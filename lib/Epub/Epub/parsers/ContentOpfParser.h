@@ -20,6 +20,7 @@ class ContentOpfParser final : public Print {
     IN_BOOK_AUTHOR,
     IN_BOOK_LANGUAGE,
     IN_BOOK_IDENTIFIER,
+    IN_BOOK_DESCRIPTION,
     IN_META_TEXT,
     IN_MANIFEST,
     IN_SPINE,
@@ -42,6 +43,7 @@ class ContentOpfParser final : public Print {
   // separation as element state rather than inferring either from callbacks.
   bool metadataSpacePending = false;
   bool authorSeparatorPending = false;
+  bool descriptionFull = false;  // cut at MAX_DESCRIPTION; the rest is skipped
 
   std::string identifierText;
   std::string identifierScheme;
@@ -90,6 +92,10 @@ class ContentOpfParser final : public Print {
   std::string asin;
   std::string series;
   std::optional<float> seriesIndex;
+  // Set to keep the first dc:description (plain text or HTML, as written, at most MAX_DESCRIPTION
+  // bytes). Left null it is skipped, so no other reader of the package holds it in memory.
+  static constexpr size_t MAX_DESCRIPTION = 8 * 1024;
+  std::string* description = nullptr;
   std::string tocNcxPath;
   std::string tocNavPath;  // EPUB 3 nav document path
   std::string coverItemHref;

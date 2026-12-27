@@ -23,13 +23,9 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   uint8_t enterWarmth = 50;
   bool lightOn = false;
   // lightOn is seeded from the live hardware state (Frontlight.isOn()), which
-  // legitimately diverges from the saved SETTINGS.frontlightOn preference —
-  // e.g. after a wake with frontlightRestoreOnWake off, the light stays off
-  // live while the saved "was on" preference is deliberately kept (see
-  // main.cpp's restoreLightOn). brightness/warmth have no such divergence
-  // (always restored unconditionally on boot), so only lightOn needs a
-  // touched-by-the-user flag: onExit() must not persist a mirror that never
-  // reflected user intent in the first place.
+  // can diverge from the saved SETTINGS.frontlightOn (a silent reboot replays
+  // the live state, see main.cpp's restoreLightOn). onExit() saves it only when
+  // the user changed it here.
   bool lightOnChanged = false;
   bool draggingSlider = false;
   // The touch tile toggles SETTINGS.touchReaderControls between off and this

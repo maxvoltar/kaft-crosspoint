@@ -1251,7 +1251,7 @@ void EpubReaderActivity::loop() {
     }
   }
 
-  auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput);
+  auto [prevTriggered, nextTriggered] = ReaderUtils::detectPageTurn(mappedInput);
   prevTriggered = prevTriggered || touch.prev;
   nextTriggered = nextTriggered || touch.next;
   if (!prevTriggered && !nextTriggered) {
@@ -1268,26 +1268,6 @@ void EpubReaderActivity::loop() {
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Power) &&
       mappedInput.wasReleased(MappedInputManager::Button::Down)) {
-    return;
-  }
-
-  const unsigned long heldMs = (touch.prev || touch.next) ? touch.heldMs : mappedInput.getHeldTime();
-  const bool longPress = !fromTilt && heldMs >= ReaderUtils::SKIP_HOLD_MS;
-  if (longPress && SETTINGS.longPressButtonBehavior == SETTINGS.CHAPTER_SKIP) {
-    const bool succeeded = skipPages(nextTriggered ? 1 : -1);
-    notePageTurn(false, succeeded);
-    if (succeeded && touch.tapped()) haptic_feedback::touchAction(true);
-    requestUpdate();
-    return;
-  }
-
-  if (longPress && SETTINGS.longPressButtonBehavior == SETTINGS.ORIENTATION_CHANGE) {
-    const uint8_t newOrientation =
-        nextTriggered ? (SETTINGS.orientation - 1 + SETTINGS.ORIENTATION_COUNT) % SETTINGS.ORIENTATION_COUNT
-                      : (SETTINGS.orientation + 1) % SETTINGS.ORIENTATION_COUNT;
-    applyOrientation(newOrientation);
-    if (touch.tapped()) haptic_feedback::touchAction(true);
-    requestUpdate();
     return;
   }
 
@@ -2400,12 +2380,10 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   scope.endScanAndPrewarm();
   const auto tPrewarm = millis();
 
-  // Black & White images: the page turns as plain B/W, images dither in the
-  // B/W pass and text keeps its usual anti-aliasing. Night Mode does the same on
-  // panels that skip the gray pass after an inverted page: an image would keep
-  // only its B/W base, where both grays are black.
-  const bool nightWithoutGray = display.isInverted() && !renderer.grayscaleCapabilities().supported();
-  const bool imageGrayscale = SETTINGS.imageRendering != CrossPointSettings::IMAGES_DISPLAY_BW && !nightWithoutGray;
+  // Night Mode on panels that skip the gray pass after an inverted page: images
+  // dither in the B/W pass, or they would keep only their B/W base, where both
+  // grays are black. Text keeps its usual anti-aliasing.
+  const bool imageGrayscale = !display.isInverted() || renderer.grayscaleCapabilities().supported();
   struct DitherScope {
     GfxRenderer& renderer;
     ~DitherScope() { renderer.setDitherImagesInBw(false); }
@@ -2422,7 +2400,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   const bool manualRefreshPending = forcedRefreshPending;
   forcedRefreshPending = false;
   const bool cleanImageBasePending = manualRefreshPending || pagesUntilFullRefresh <= 1;
-  const bool needsTextGrayscale = SETTINGS.textAntiAliasing;
+  constexpr bool needsTextGrayscale = true;  // text is always anti-aliased
   const bool needsAnyGrayscale = needsTextGrayscale || pageHasImages;
   const bool absoluteImageGrayscale =
       pageHasImages && !gpio.deviceIsX3() &&
@@ -3123,7 +3101,6 @@ enum MenuId : int {
   ID_HYPHENATION,
   ID_EMBEDDED,
   ID_PUBLISHER,
-  ID_TEXT_AA,
   ID_SCREENSHOT,
   ID_PAGE_QR,
   ID_DELETE_CACHE,
@@ -3137,7 +3114,6 @@ enum MenuId : int {
   ID_MARGIN_TRACK,
   ID_DICTIONARY,
   ID_VOCAB_HISTORY,
-  ID_IMAGE_DISPLAY,
   ID_PAGE_TURNING,
   ID_STATUS_BAR,
   ID_STATUS_BOOK_PERCENT,
@@ -3166,14 +3142,9 @@ constexpr StrId kCharIds[] = {StrId::STR_SPACING_MINUS_2, StrId::STR_SPACING_MIN
                               StrId::STR_SPACING_PLUS_1, StrId::STR_SPACING_PLUS_2};
 constexpr StrId kTapTargetIds[] = {StrId::STR_TAP_TARGETS_COLUMNS, StrId::STR_TAP_TARGETS_ROWS,
                                    StrId::STR_TAP_TARGETS_MENU_TOP, StrId::STR_TAP_TARGETS_MENU_MIDDLE};
-constexpr StrId kImageIds[] = {StrId::STR_IMAGES_DISPLAY, StrId::STR_IMAGES_PLACEHOLDER, StrId::STR_IMAGES_SUPPRESS,
-                               StrId::STR_IMAGES_DISPLAY_BW};
-static_assert(std::size(kImageIds) == CrossPointSettings::IMAGE_RENDERING_COUNT, "image labels");
 constexpr StrId kGestureIds[] = {StrId::STR_TAP_AND_SWIPE, StrId::STR_TAP_ONLY, StrId::STR_SWIPE_ONLY,
                                  StrId::STR_INVERTED_TAP, StrId::STR_DISABLED};
 static_assert(std::size(kGestureIds) == CrossPointSettings::PAGE_TURN_GESTURE_COUNT, "page turn gesture labels");
-constexpr StrId kLongPressIds[] = {StrId::STR_LONG_PRESS_BEHAVIOR_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_SKIP,
-                                   StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION};
 
 // One option sheet under More options > Page turning or Advanced > Status bar: a
 // radio list (or a segmented control) that writes one settings byte. The
@@ -3196,16 +3167,12 @@ int optionIndexOf(const OptionSheet& opt) {
   }
   return 0;
 }
-// Indices: 0 next page, 1 previous page, 2 side buttons, 3-5 shortcut button
-// tap, double tap, long press, 6 page turn long press, 7 haptic feedback,
-// 8 haptic intensity.
+// Indices: 0 next page, 1 previous page.
 constexpr OptionSheet kPageTurnOptions[] = {
     {StrId::STR_NEXT_PAGE_GESTURE, &CrossPointSettings::pageTurnGesture, kGestureIds,
      static_cast<uint8_t>(std::size(kGestureIds)), false},
     {StrId::STR_PREV_PAGE_GESTURE, &CrossPointSettings::previousPageGesture, kGestureIds,
      static_cast<uint8_t>(std::size(kGestureIds)), false},
-    {StrId::STR_PAGE_TURN_LONG_PRESS, &CrossPointSettings::longPressButtonBehavior, kLongPressIds,
-     static_cast<uint8_t>(std::size(kLongPressIds)), false},
 };
 
 static_assert(std::size(kPageTurnOptions) < ID_STATUS_BAR_OPTION - ID_PAGE_TURN_OPTION, "page turn option ids run over");
@@ -3295,7 +3262,6 @@ bool EpubReaderActivity::isTextSheet(const Overlay o) {
     case Overlay::Alignment:
     case Overlay::Margin:
     case Overlay::Publisher:
-    case Overlay::ImageDisplay:
     case Overlay::StatusBar:
     case Overlay::StatusBarOption:
       return true;
@@ -3313,9 +3279,10 @@ EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
     case Overlay::Font:
     case Overlay::FontSize:
     case Overlay::FontWeight:
+    case Overlay::WordSpacing:
+    case Overlay::LetterSpacing:
       return Overlay::Typography;
     case Overlay::Publisher:
-    case Overlay::ImageDisplay:
     case Overlay::Dictionary:
       return Overlay::Advanced;
     case Overlay::PageTurnOption:
@@ -3326,8 +3293,6 @@ EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
       return Overlay::StatusBar;
     case Overlay::Orientation:
     case Overlay::LineHeight:
-    case Overlay::WordSpacing:
-    case Overlay::LetterSpacing:
     case Overlay::Indent:
     case Overlay::Alignment:
     case Overlay::Margin:
@@ -3406,9 +3371,6 @@ void EpubReaderActivity::selectSheetOption(const int option) {
       return;
     case Overlay::Alignment:
       set(SETTINGS.paragraphAlignment, option);
-      return;
-    case Overlay::ImageDisplay:
-      set(SETTINGS.imageRendering, option);
       return;
     case Overlay::Dictionary: {
       // Row 0 is None; row n is the dictionary n - 1 of the scan.
@@ -3559,7 +3521,7 @@ void EpubReaderActivity::openOverlay(Overlay target) {
   }
   // Pickers open on the page that holds the current choice.
   if ((target == Overlay::Font || target == Overlay::Alignment || target == Overlay::Publisher ||
-       target == Overlay::ImageDisplay || target == Overlay::Dictionary || target == Overlay::PageTurnOption || target == Overlay::StatusBarOption) &&
+       target == Overlay::Dictionary || target == Overlay::PageTurnOption || target == Overlay::StatusBarOption) &&
       previous != target) {
     pickerPage = -1;
   }
@@ -3667,7 +3629,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   };
   // Visible rows of the Advanced settings and Page turning sheets, in order; Page turning's
   // are also counted for the "N options" value of its row.
-  const auto advancedRows = [](int (&rows)[6]) {
+  const auto advancedRows = [](int (&rows)[5]) {
     int n = 0;
     rows[n++] = ID_STATUS_BAR;
     rows[n++] = ID_PAGE_TURNING;
@@ -3676,23 +3638,20 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     // Publisher fonts only apply with the book's styles on; the saved value is kept while hidden.
     if (SETTINGS.embeddedStyle != 0) rows[n++] = ID_PUBLISHER;
 #endif
-    rows[n++] = ID_IMAGE_DISPLAY;
     rows[n++] = ID_DICTIONARY;
     return n;
   };
-  const auto pageTurningRows = [](int (&rows)[5]) {
+  const auto pageTurningRows = [](int (&rows)[4]) {
     int n = 0;
     if (BoardConfig::hasTouch()) {  // the touch rows are left off other boards
       rows[n++] = ID_TAP_TARGETS;
       rows[n++] = ID_PAGE_TURN_OPTION + 0;
       rows[n++] = ID_PAGE_TURN_OPTION + 1;
     }
-    // Page turn long press stays here: it acts on held page buttons and held taps alike.
-    rows[n++] = ID_PAGE_TURN_OPTION + 2;
     rows[n++] = ID_AUTO_TURN;
     return n;
   };
-  constexpr int kSpacingRows = 9;
+  constexpr int kSpacingRows = 7;
   // Value of a row that opens a sheet and has no value of its own (not main menu tiles).
   const auto optionCount = [](const int n) {
     if (n == 1) return std::string(I18N.get(StrId::STR_ONE_OPTION));
@@ -3897,11 +3856,11 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     case Overlay::Typography: {
       back(StrId::STR_FONT);
       // Rows in order; Font weight only with vector fonts.
-      static constexpr int kIds[] = {ID_FONT, ID_SIZE,
+      static constexpr int kIds[] = {ID_FONT,         ID_SIZE,
 #if CROSSPOINT_VECTOR_FONTS
                                      ID_WEIGHT,
 #endif
-                                     ID_TEXT_AA, ID_FOCUS};
+                                     ID_WORD_SPACING, ID_CHAR_SPACING, ID_FOCUS};
       pagedRows(static_cast<int>(std::size(kIds)), settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (kIds[i]) {
           case ID_FONT:
@@ -3919,9 +3878,12 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
                    I18N.get(kWeightIds[SETTINGS.readerTextWeight % std::size(kWeightIds)]));
             break;
 #endif
-          case ID_TEXT_AA:
-            setRow(it, Kind::Toggle, ID_TEXT_AA, StrId::STR_TEXT_AA, {}, SETTINGS.textAntiAliasing,
-                   I18N.get(StrId::STR_TEXT_AA_DETAIL));
+          case ID_WORD_SPACING:
+            setRow(it, Kind::Row, ID_WORD_SPACING, StrId::STR_WORD_SPACING, std::to_string(SETTINGS.wordSpacing) + "%");
+            break;
+          case ID_CHAR_SPACING:
+            setRow(it, Kind::Row, ID_CHAR_SPACING, StrId::STR_CHARACTER_SPACING,
+                   I18N.get(kCharIds[SETTINGS.characterSpacing % std::size(kCharIds)]));
             break;
           default:
             setRow(it, Kind::Toggle, ID_FOCUS, StrId::STR_FOCUS_READING, {}, SETTINGS.focusReadingEnabled,
@@ -3945,25 +3907,18 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
                    I18N.get(LINE_SPACING_IDS[SETTINGS.lineSpacing % CrossPointSettings::LINE_COMPRESSION_COUNT]));
             break;
           case 2:
-            setRow(it, Kind::Row, ID_WORD_SPACING, StrId::STR_WORD_SPACING, std::to_string(SETTINGS.wordSpacing) + "%");
-            break;
-          case 3:
-            setRow(it, Kind::Row, ID_CHAR_SPACING, StrId::STR_CHARACTER_SPACING,
-                   I18N.get(kCharIds[SETTINGS.characterSpacing % std::size(kCharIds)]));
-            break;
-          case 4:
             setRow(it, Kind::Toggle, ID_PARA_SPACING, StrId::STR_EXTRA_SPACING, {}, SETTINGS.extraParagraphSpacing);
             break;
-          case 5:
+          case 3:
             setRow(it, Kind::Row, ID_INDENT, StrId::STR_PARAGRAPH_INDENTATION,
                    SETTINGS.paragraphIndentSpaces == 0 ? std::string(I18N.get(StrId::STR_STATE_OFF))
                                                        : std::to_string(SETTINGS.paragraphIndentSpaces));
             break;
-          case 6:
+          case 4:
             setRow(it, Kind::Row, ID_ALIGN, StrId::STR_ALIGNMENT,
                    I18N.get(kAlignIds[SETTINGS.paragraphAlignment % CrossPointSettings::PARAGRAPH_ALIGNMENT_COUNT]));
             break;
-          case 7:
+          case 5:
             setRow(it, Kind::Row, ID_MARGIN, StrId::STR_SCREEN_MARGIN, std::to_string(SETTINGS.screenMargin));
             break;
           default:
@@ -3975,7 +3930,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::Advanced: {
       back(StrId::STR_ADVANCED_SETTINGS);
-      int rows[6];
+      int rows[5];
       const int n = advancedRows(rows);
       pagedRows(n, settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (rows[i]) {
@@ -3991,17 +3946,13 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
             it.child = true;  // a property of Embedded style
             break;
 #endif
-          case ID_IMAGE_DISPLAY:
-            setRow(it, Kind::Row, ID_IMAGE_DISPLAY, StrId::STR_IMAGE_DISPLAY,
-                   I18N.get(kImageIds[SETTINGS.imageRendering % CrossPointSettings::IMAGE_RENDERING_COUNT]));
-            break;
           case ID_STATUS_BAR:
             setRow(it, Kind::Row, ID_STATUS_BAR, StrId::STR_STATUS_BAR, I18N.get(StrId::STR_CUSTOMIZE));
             break;
           case ID_PAGE_TURNING:
             {
-              int turning[5];
-              setRow(it, Kind::Row, ID_PAGE_TURNING, StrId::STR_PAGE_TURNING, optionCount(pageTurningRows(turning)));
+            int turning[4];
+            setRow(it, Kind::Row, ID_PAGE_TURNING, StrId::STR_PAGE_TURNING, optionCount(pageTurningRows(turning)));
             }
             break;
           default:
@@ -4024,7 +3975,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::PageTurning: {
       back(StrId::STR_PAGE_TURNING);
-      int rows[5];
+      int rows[4];
       const int n = pageTurningRows(rows);
       pagedRows(n, pageTurningPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         if (rows[i] == ID_AUTO_TURN) {
@@ -4201,15 +4152,6 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       }
       pagedRows(count, pickerPage, cur, [&](ReaderToolbarUi::Item& it, const int i) {
         setRow(it, Kind::Radio, ID_VALUE_OPTION + i, opt.labels[i], {}, i == cur);
-      }, true);
-      break;
-    }
-
-    case Overlay::ImageDisplay: {
-      back(StrId::STR_IMAGE_DISPLAY);
-      const int cur = SETTINGS.imageRendering % CrossPointSettings::IMAGE_RENDERING_COUNT;
-      pagedRows(static_cast<int>(std::size(kImageIds)), pickerPage, cur, [&](ReaderToolbarUi::Item& it, const int i) {
-        setRow(it, Kind::Radio, ID_VALUE_OPTION + i, kImageIds[i], {}, i == cur);
       }, true);
       break;
     }
@@ -4749,10 +4691,6 @@ void EpubReaderActivity::activateMenuId(const int id) {
       SETTINGS.embeddedStyle = SETTINGS.embeddedStyle ? 0 : 1;
       applyTextSettingLive();
       return;
-    case ID_TEXT_AA:
-      SETTINGS.textAntiAliasing = SETTINGS.textAntiAliasing ? 0 : 1;
-      applyTextSettingLive();
-      return;
     case ID_PAGE_PREV:
     case ID_PAGE_NEXT: {
       // From the page the last build showed (a picker may have opened on its choice's page);
@@ -4806,9 +4744,6 @@ void EpubReaderActivity::activateMenuId(const int id) {
       SETTINGS.saveToFile();
       discardOverlayPage();
       requestUpdate();
-      return;
-    case ID_IMAGE_DISPLAY:
-      openOverlay(Overlay::ImageDisplay);
       return;
     case ID_DICTIONARY:
       openOverlay(Overlay::Dictionary);

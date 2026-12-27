@@ -3,6 +3,7 @@
 #include <FsHelpers.h>
 #include <Logging.h>
 #include <Serialization.h>
+#include <Utf8.h>
 #include <XmlParserUtils.h>
 
 #include <cctype>
@@ -229,6 +230,11 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
     for (int i = 0; atts[i]; i += 2) {
       if (xmlLocalNameEquals(atts[i], "scheme")) self->identifierScheme = boundedMetadataValue(atts[i + 1]);
     }
+    return;
+  }
+
+  if (self->state == IN_METADATA && self->description && xmlLocalNameEquals(name, "description")) {
+    if (self->description->empty()) self->state = IN_BOOK_DESCRIPTION;
     return;
   }
 
@@ -493,6 +499,18 @@ void XMLCALL ContentOpfParser::characterData(void* userData, const XML_Char* s, 
     return;
   }
 
+  if (self->state == IN_BOOK_DESCRIPTION) {
+    // Line breaks are kept: a plain-text description has its paragraphs in them.
+    std::string& out = *self->description;
+    if (self->descriptionFull) return;
+    out.append(s, static_cast<size_t>(len));
+    if (out.size() > MAX_DESCRIPTION) {
+      out.resize(utf8SafeTruncateBuffer(out.c_str(), static_cast<int>(MAX_DESCRIPTION)));
+      self->descriptionFull = true;
+    }
+    return;
+  }
+
   if (self->state == IN_META_TEXT) {
     appendMetadataText(self->metaText, s, len, self->metadataSpacePending);
     return;
@@ -536,6 +554,11 @@ void XMLCALL ContentOpfParser::endElement(void* userData, const XML_Char* name) 
   }
 
   if (self->state == IN_BOOK_LANGUAGE && xmlLocalNameEquals(name, "language")) {
+    self->state = IN_METADATA;
+    return;
+  }
+
+  if (self->state == IN_BOOK_DESCRIPTION && xmlLocalNameEquals(name, "description")) {
     self->state = IN_METADATA;
     return;
   }

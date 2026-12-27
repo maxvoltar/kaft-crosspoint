@@ -777,8 +777,9 @@ bool Epub::loadMetadata(std::string& title, std::string& author) {
   return true;
 }
 
-bool Epub::loadSyncMetadata(SyncMetadata& metadata) {
+bool Epub::loadSyncMetadata(SyncMetadata& metadata, std::string* description) {
   metadata = {};
+  if (description) description->clear();
 
   ZipFile zip(filepath);
   if (!zip.open()) {
@@ -800,6 +801,7 @@ bool Epub::loadSyncMetadata(SyncMetadata& metadata) {
 
   const std::string basePath = contentOpfFilePath.substr(0, contentOpfFilePath.find_last_of('/') + 1);
   ContentOpfParser parser(cachePath, basePath, contentOpfSize, nullptr, true);
+  parser.description = description;
   if (!parser.setup()) {
     zip.close();
     return false;

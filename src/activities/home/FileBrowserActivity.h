@@ -10,8 +10,9 @@
 
 class FileBrowserActivity final : public UiListActivity {
  public:
-  // Books = standard reader browser; PickFirmware = filter to .bin only and return path via ActivityResult.
-  enum class Mode { Books, PickFirmware };
+  // Books = standard reader browser. The pickers return a path via ActivityResult: PickFirmware shows only
+  // .bin files, PickPicture only pictures the sleep screen can draw.
+  enum class Mode { Books, PickFirmware, PickPicture };
 
  private:
   // File actions

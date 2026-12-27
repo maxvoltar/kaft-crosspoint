@@ -57,9 +57,8 @@ class GfxRenderer {
 };
 struct CrossPointSettings {
   enum { PORTRAIT, LANDSCAPE_CW, INVERTED, LANDSCAPE_CCW, ORIENTATION_COUNT };
-  enum { OFF };
   enum SHORT_PWRBTN { PAGE_TURN };
-  uint8_t orientation = PORTRAIT, longPressButtonBehavior = OFF, shortPwrBtn = 255;
+  uint8_t orientation = PORTRAIT, shortPwrBtn = 255;
   bool tiltPageTurn = false;
   enum { PREV_NEXT, NEXT_PREV, SIDE_BUTTONS_DISABLED, NEXT_NEXT, PREV_PREV };
   uint8_t frontButtonBack = 0, frontButtonConfirm = 1, frontButtonLeft = 2, frontButtonRight = 3;
@@ -89,7 +88,6 @@ struct {
   bool wasTiltedForward() const { return false; }
   bool wasTiltedBack() const { return false; }
 } halTiltSensor;
-constexpr unsigned long SKIP_HOLD_MS = 700;
 """ + detect_turn + r"""
 
 // Record the bitmap rotation and underline actually sent to the draw target.

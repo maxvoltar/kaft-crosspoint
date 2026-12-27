@@ -28,7 +28,7 @@ The icons at the top open the light controls, Add books and Settings.
 
 Copy `.epub` files to the memory card with a computer, or use Add books to send
 them over Wi-Fi from a browser, from Calibre, or from an OPDS catalog. New
-books show up under Unread.
+books show up under Unread. Hold an OPDS server in the list to change it.
 
 ## Reading
 
@@ -48,12 +48,12 @@ Open the menu to change how the book looks or to move around in it. Settings
 that change the page, like the font, text size or margins, open over the book,
 so you see the result as you change it.
 
-- **Font** has the typeface, size, weight, smooth text edges and focus reading.
-- **Spacing & layout** has line height, spacing, indents, alignment and
+- **Font** has the typeface, size, weight, word and letter spacing, and focus
+  reading.
+- **Spacing & layout** has line height, paragraph spacing, indents, alignment and
   margins.
 - **Navigation** has the chapters and Go to %.
-- **Advanced settings** has the status bar, pictures, the dictionary and page
-  turning.
+- **Advanced settings** has the status bar, the dictionary and page turning.
 
 ## Fonts
 
@@ -73,7 +73,9 @@ connects to Wi-Fi, or by hand in Settings > System > Clock > Date and time.
 The device sleeps after a while without use, or when you press the power
 button. It shows the cover of your book while it sleeps. In Settings >
 Display > Sleep screen you can choose a clock, your own picture or the page you
-were on instead. The clock uses a little more battery.
+were on instead. The clock uses a little more battery. For your own picture, tap
+Choose picture and pick a BMP, JPG or PNG on the memory card. Pick one in a folder
+called `sleep` to see a random picture from that folder each time.
 
 ## Settings
 
@@ -84,8 +86,7 @@ were on instead. The clock uses a little more battery.
 - **Controls**: what each button does, including the power button, and
   vibration.
 - **Library**: book details and refreshing the library.
-- **Connectivity**: Wi-Fi, Bluetooth page turners, reading sync, OPDS catalogs
-  and plugins.
+- **Connectivity**: Wi-Fi, Bluetooth page turners, reading sync and plugins.
 
 ## Updates
 

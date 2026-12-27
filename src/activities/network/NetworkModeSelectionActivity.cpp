@@ -5,7 +5,6 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
-#include "OpdsServerStore.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 
@@ -33,12 +32,9 @@ static_assert(sizeof(MODE_ROWS) / sizeof(MODE_ROWS[0]) == NetworkModeSelectionAc
 
 NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : UiListActivity("NetworkModeSelection", renderer, mappedInput) {
-  // Kaft has no Home menu, so OPDS is listed here whenever a server exists.
-  const bool hideOpds = !OPDS_STORE.hasServers();
   // Static for the screen's lifetime, so built once here rather than every
   // buildScreen() call.
   for (const ModeRow& row : MODE_ROWS) {
-    if (row.mode == NetworkMode::OPDS_BROWSER && hideOpds) continue;
     fui::ListItem item;
     item.label = I18N.get(row.label);
     item.subtitle = I18N.get(row.desc);

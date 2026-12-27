@@ -396,8 +396,6 @@ ReaderRenderSpec CrossPointSettings::readerRenderSpec(const uint16_t viewportWid
   spec.viewportHeight = viewportHeight;
   spec.hyphenationEnabled = hyphenationEnabled != 0;
   spec.embeddedStyle = embeddedStyle != 0;
-  // Same layout as Display, so switching between them keeps the section cache.
-  spec.imageRendering = imageRendering == IMAGES_DISPLAY_BW ? static_cast<uint8_t>(IMAGES_DISPLAY) : imageRendering;
   spec.focusReadingEnabled = focusReadingEnabled != 0;
 #if CROSSPOINT_VECTOR_FONTS
   if (spec.embeddedStyle && publisherFonts <= static_cast<uint8_t>(PublisherFonts::All)) {
@@ -458,8 +456,7 @@ void CrossPointSettings::useKaftSleepScreens() {
 
 void CrossPointSettings::clearSdFontFamily() {
   sdFontFamilyName[0] = '\0';
-  fontPointSize =
-      snapToNearestPointSize(BUILTIN_READER_SIZES, std::size(BUILTIN_READER_SIZES), fontPointSize);
+  fontPointSize = snapToNearestPointSize(BUILTIN_READER_SIZES, std::size(BUILTIN_READER_SIZES), fontPointSize);
   saveToFile();
 }
 
@@ -477,8 +474,7 @@ int CrossPointSettings::getReaderFontId(const uint8_t pointSize) const {
   // carried over from an SD family may not be one of them. ensureLoaded()
   // normally persists the snap; snap again here (without allocating — this runs
   // in the page render loop) so rendering is correct even before it has run.
-  const uint8_t pt =
-      snapToNearestPointSize(BUILTIN_READER_SIZES, std::size(BUILTIN_READER_SIZES), pointSize);
+  const uint8_t pt = snapToNearestPointSize(BUILTIN_READER_SIZES, std::size(BUILTIN_READER_SIZES), pointSize);
 #if CROSSPOINT_ALLO_ONLY_UI
   // Metalio's built-in reader font is Allo, loaded as a TTF face per size (no
   // Noto ids exist here). ensureLoaded() has bound it before rendering.

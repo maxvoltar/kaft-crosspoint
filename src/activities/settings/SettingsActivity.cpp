@@ -2,10 +2,12 @@
 
 #include <BlePageTurner.h>
 #include <BoardConfig.h>
+#include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
 #include <HalFrontlight.h>
+#include <HalStorage.h>
 #include <KOReaderCredentialStore.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
@@ -17,6 +19,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <utility>
 
 #include "AboutActivity.h"
 #include "BleSettingsActivity.h"
@@ -28,8 +31,6 @@
 #include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
 #include "MappedInputManager.h"
-#include "OpdsServerListActivity.h"
-#include "OpdsServerStore.h"
 #include "OtaUpdateActivity.h"
 #include "ScreenOffsetActivity.h"
 #include "SdCardFontSystem.h"
@@ -37,6 +38,7 @@
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "WifiCredentialStore.h"
+#include "activities/home/FileBrowserActivity.h"
 #include "activities/library/HiddenBooksActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
@@ -104,7 +106,7 @@ bool isButtonMappingSetting(const SettingInfo& setting) {
   const auto field = setting.valuePtr;
   const bool power =
       setting.key && (std::strcmp(setting.key, "shortPwrBtn") == 0 || std::strcmp(setting.key, "doublePwrBtn") == 0);
-  return power || field == &CrossPointSettings::longPressButtonBehavior || field == &CrossPointSettings::sideButtonLayout ||
+  return power || field == &CrossPointSettings::sideButtonLayout ||
          field == &CrossPointSettings::sideButtonFollowOrientation || shortcut_button::isSetting(field);
 }
 
@@ -146,6 +148,18 @@ bool isCoverSleepScreen() {
          SETTINGS.sleepScreen == CrossPointSettings::COVER_TRANSPARENT;
 }
 
+// What Your own picture shows now (SleepActivity::renderCustomSleepScreen): the file's name, or the
+// sleep folder's. Empty when there is none.
+std::string sleepPictureName() {
+  const char* path = SETTINGS.sleepPicture;
+  if (strcmp(path, CrossPointSettings::SLEEP_PICTURE_FOLDER) != 0) {
+    if (path[0] == '\0' || !Storage.exists(path)) path = "/sleep.bmp";
+    if (!Storage.exists(path)) path = CrossPointSettings::SLEEP_PICTURE_FOLDER;
+  }
+  if (!Storage.exists(path)) path = "/.sleep";
+  return Storage.exists(path) ? strrchr(path, '/') + 1 : "";
+}
+
 // "Low" after another value reads "low": a leading capital followed by a
 // lower-case letter is lowered, so "KOReader" stays as it is.
 void appendLower(std::string& out, const char* text) {
@@ -167,11 +181,6 @@ bool isToggle(const SettingInfo& setting) {
   return setting.type == SettingType::ENUM && setting.enumStringValues.empty() && labels.size() == 2 &&
          labels[0] == StrId::STR_STATE_OFF && labels[1] == StrId::STR_STATE_ON;
 }
-
-// Quick resume follows the sleep screen choice (syncQuickResumeTimeoutForSleepScreen). Shared by
-// Display and its Sleep screen page, which are separate instances; set when Display opens.
-bool preserveQuickResumeTimeoutOn = false;
-bool quickResumeTimeoutAutoEnabled = false;
 
 // Check for updates: the button under the System list where the designed rows are drawn on a touch
 // screen, a list row everywhere else.
@@ -321,6 +330,7 @@ void SettingsActivity::rebuildSettings() {
             } else if (SETTINGS.sleepScreen == CrossPointSettings::COVER) {
               take(&CrossPointSettings::sleepBookCoverSize, StrId::STR_PICTURE_SIZE);
             } else if (SETTINGS.sleepScreen == CrossPointSettings::CUSTOM) {
+              addAction(StrId::STR_CHOOSE_PICTURE, SettingAction::ChoosePicture);
               take(&CrossPointSettings::sleepScreenCoverMode, StrId::STR_PICTURE_SIZE);
               if (!settings.empty() && settings.back().valuePtr == &CrossPointSettings::sleepScreenCoverMode) {
                 settings.back().enumValues = {StrId::STR_PICTURE_SHOW_ALL, StrId::STR_PICTURE_FILL};
@@ -355,8 +365,6 @@ void SettingsActivity::rebuildSettings() {
           }
           addAction(StrId::STR_SLEEP_SCREEN, SettingAction::OpenSleepScreen);
           take(&CrossPointSettings::sleepTimeoutMinutes);
-          take(&CrossPointSettings::frontlightRestoreOnWake);
-          take(&CrossPointSettings::quickResumeSleepScreen);
           take(&CrossPointSettings::refreshFrequency);
           if (UITheme::getInstance().isKaft()) addAction(StrId::STR_SCREEN_OFFSET, SettingAction::OpenScreenOffset);
           skip([](const SettingInfo& s) {
@@ -408,7 +416,6 @@ void SettingsActivity::rebuildSettings() {
       addAction(StrId::STR_WIFI_NETWORKS, SettingAction::Network);
       if (bleturner::status().compiledIn) addAction(StrId::STR_BT_PAGE_TURNER, SettingAction::Bluetooth);
       addAction(StrId::STR_KOREADER_SYNC, SettingAction::KOReaderSync);
-      addAction(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser);
       addAction(StrId::STR_PLUGINS, SettingAction::Plugins);
       break;
 
@@ -431,13 +438,6 @@ void SettingsActivity::onEnter() {
                                  [](const ActivityResult&) { SETTINGS.saveToFile(); });
   }, this);
 
-  if (group == SettingsGroup::Root) {
-    preserveQuickResumeTimeoutOn =
-        SETTINGS.quickResumeSleepScreen == CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT;
-    quickResumeTimeoutAutoEnabled = false;
-    syncQuickResumeTimeoutForSleepScreen(/*sleepScreenChanged=*/true, /*quickResumeTimeoutChanged=*/false);
-  }
-
   rebuildSettings();
 
   if (openClock) {
@@ -459,7 +459,6 @@ void SettingsActivity::rebuildRowItems() {
     fui::ListItem item;
     item.label = I18N.get(settings[i].nameId);
     item.actionValue = static_cast<int16_t>(i);
-    if (settings[i].valuePtr == &CrossPointSettings::quickResumeSleepScreen) item.subtitle = tr(STR_QUICK_RESUME_DESC);
     rowItems_.push_back(item);
   }
 }
@@ -534,7 +533,41 @@ void SettingsActivity::openChoice(const StrId title, std::vector<StrId> labels, 
   activity->setValues(std::move(values));
   activity->setSubtitles(std::move(subtitles));
   startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+    if (std::exchange(pickPicture_, false)) {
+      openPicturePicker();
+      return;
+    }
     SETTINGS.saveToFile();
+    rebuildSettings();
+    requestUpdate();
+  });
+}
+
+// Your own picture: a picture anywhere on the card. One in the sleep folder stands for the whole
+// folder, which shows a random picture each time.
+void SettingsActivity::openPicturePicker() {
+  const bool chosen = SETTINGS.sleepPicture[0] != '\0' && Storage.exists(SETTINGS.sleepPicture);
+  auto picker = makeUniqueNoThrow<FileBrowserActivity>(renderer, mappedInput, chosen ? SETTINGS.sleepPicture : "/",
+                                                       FileBrowserActivity::Mode::PickPicture);
+  if (!picker) {
+    LOG_ERR("SET", "OOM: picture picker");
+    return;
+  }
+  startActivityForResult(std::move(picker), [this](const ActivityResult& result) {
+    const auto* picked = result.isCancelled ? nullptr : std::get_if<FilePathResult>(&result.data);
+    if (picked) {
+      const std::string folder = FsHelpers::extractFolderPath(picked->path);
+      // FAT names are case-insensitive.
+      const bool random = strcasecmp(folder.c_str(), "/sleep") == 0 || strcasecmp(folder.c_str(), "/.sleep") == 0;
+      const char* path = random ? CrossPointSettings::SLEEP_PICTURE_FOLDER : picked->path.c_str();
+      if (strlen(path) < sizeof(SETTINGS.sleepPicture)) {
+        snprintf(SETTINGS.sleepPicture, sizeof(SETTINGS.sleepPicture), "%s", path);
+        SETTINGS.sleepScreen = CrossPointSettings::CUSTOM;
+        SETTINGS.saveToFile();
+      } else {
+        LOG_ERR("SET", "picture path too long: %u", static_cast<unsigned>(strlen(path)));
+      }
+    }
     rebuildSettings();
     requestUpdate();
   });
@@ -561,7 +594,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
 
   const auto& setting = settings[selectedSetting];
   const bool sleepScreenChanged = setting.valuePtr == &CrossPointSettings::sleepScreen;
-  const bool quickResumeTimeoutChanged = setting.valuePtr == &CrossPointSettings::quickResumeSleepScreen;
 
   if (setting.nameId == StrId::STR_TIME_TO_SLEEP) {
     openSleepTimeoutPicker();
@@ -587,10 +619,23 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
     openChoice(
         setting.nameId, std::move(labels), current,
         [this, choices](const int idx) {
-          SETTINGS.sleepScreen = choices[idx];
-          syncQuickResumeTimeoutForSleepScreen(/*sleepScreenChanged=*/true, /*quickResumeTimeoutChanged=*/false);
+          // As in Kaft for KOReader: with no picture yet, it is chosen once there is one.
+          if (choices[idx] == CrossPointSettings::CUSTOM && sleepPictureName().empty()) {
+            pickPicture_ = true;
+          } else {
+            SETTINGS.sleepScreen = choices[idx];
+          }
         },
         -1, std::move(subtitles));
+    return;
+  }
+
+  if (setting.valuePtr == &CrossPointSettings::sleepScreenCoverMode && UITheme::getInstance().isKaft()) {
+    // Fill first, as for the book cover; the stored order is fit, crop.
+    openChoice(setting.nameId, {StrId::STR_PICTURE_FILL, StrId::STR_PICTURE_SHOW_ALL},
+               SETTINGS.sleepScreenCoverMode == CrossPointSettings::CROP ? 0 : 1, [](const int idx) {
+                 SETTINGS.sleepScreenCoverMode = idx == 0 ? CrossPointSettings::CROP : CrossPointSettings::FIT;
+               });
     return;
   }
 
@@ -608,11 +653,7 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
       const int defaultIndex = valuePtr == &CrossPointSettings::refreshFrequency ? CrossPointSettings::REFRESH_15 : -1;
       openChoice(
           setting.nameId, std::vector<StrId>(enumLabels.begin(), enumLabels.end()), currentValue,
-          [this, valuePtr, sleepScreenChanged, quickResumeTimeoutChanged](const int idx) {
-            SETTINGS.*valuePtr = static_cast<uint8_t>(idx);
-            syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
-          },
-          defaultIndex);
+          [valuePtr](const int idx) { SETTINGS.*valuePtr = static_cast<uint8_t>(idx); }, defaultIndex);
       return;
     }
     SETTINGS.*(setting.valuePtr) = (currentValue + 1) % static_cast<uint8_t>(enumLabels.size());
@@ -659,6 +700,9 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
       case SettingAction::OpenSleepScreen:
         openGroup(SettingsGroup::SleepScreen);
         return;
+      case SettingAction::ChoosePicture:
+        openPicturePicker();
+        return;
       case SettingAction::OpenAutoWarmth:
         openGroup(SettingsGroup::AutoWarmth);
         return;
@@ -678,9 +722,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         break;
       case SettingAction::KOReaderSync:
         startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::OPDSBrowser:
-        startActivityForResult(std::make_unique<OpdsServerListActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::Network: {
         auto activity = makeUniqueNoThrow<WifiSelectionActivity>(renderer, mappedInput, false);
@@ -903,7 +944,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
     return;
   }
 
-  syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
   SETTINGS.saveToFile();
   // Rows can appear or disappear with a change (e.g. the footnote-back toggle).
   const int keep = nav.selected;
@@ -1015,29 +1055,6 @@ void SettingsActivity::applyUiFontScale(const int choice) {
   rebuildSettings();
 }
 
-void SettingsActivity::syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChanged, bool quickResumeTimeoutChanged) {
-  if (quickResumeTimeoutChanged) {
-    preserveQuickResumeTimeoutOn =
-        SETTINGS.quickResumeSleepScreen == CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT;
-    quickResumeTimeoutAutoEnabled = false;
-  }
-
-  if (SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME) {
-    if (SETTINGS.quickResumeSleepScreen != CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT) {
-      SETTINGS.quickResumeSleepScreen = CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT;
-      quickResumeTimeoutAutoEnabled = !preserveQuickResumeTimeoutOn;
-    } else if (sleepScreenChanged && !preserveQuickResumeTimeoutOn) {
-      quickResumeTimeoutAutoEnabled = true;
-    }
-    return;
-  }
-
-  if (sleepScreenChanged && quickResumeTimeoutAutoEnabled && !preserveQuickResumeTimeoutOn) {
-    SETTINGS.quickResumeSleepScreen = CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_NEVER;
-    quickResumeTimeoutAutoEnabled = false;
-  }
-}
-
 // Time to sleep: a radio list of common times and Never, plus the saved time if it is another one.
 void SettingsActivity::openSleepTimeoutPicker() {
   static constexpr uint8_t PRESETS[] = {1, 2, 5, 10, 15, 20, 30, CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES};
@@ -1085,6 +1102,8 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       return std::to_string(SETTINGS.uiFontScale) + "%";
     case SettingAction::RefreshLibrary:
       return tr(STR_TAP_TO_REFRESH);
+    case SettingAction::ChoosePicture:
+      return sleepPictureName();
     case SettingAction::HiddenBooks:
       return std::to_string(HIDDEN_BOOKS.getBooks().size());
     case SettingAction::OpenScreenOffset: {
@@ -1151,12 +1170,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       return tr(STR_STATE_ON);
     case SettingAction::KOReaderSync:
       return KOREADER_STORE.getUsername();
-    case SettingAction::OPDSBrowser: {
-      const int count = static_cast<int>(OPDS_STORE.getCount());
-      if (count == 1) return tr(STR_ONE_SERVER);
-      snprintf(buf, sizeof(buf), tr(STR_N_SERVERS), count);
-      return buf;
-    }
     default:
       break;
   }

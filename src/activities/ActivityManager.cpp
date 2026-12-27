@@ -15,11 +15,9 @@
 #include "Activity.h"
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
-#include "OpdsServerStore.h"
 #include "SdCardFontSystem.h"
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
-#include "browser/OpdsBookBrowserActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/OptionPopup.h"
 #include "components/UITheme.h"
@@ -424,13 +422,13 @@ void ActivityManager::goToLibrary() {
 }
 
 void ActivityManager::goToBrowser() {
-  const auto& servers = OPDS_STORE.getServers();
-  // Skip the server picker when there's only one server configured
-  if (servers.size() == 1) {
-    replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]));
-  } else {
-    replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
+  // Always the list, also with one server: servers are added and edited there.
+  auto activity = makeUniqueNoThrow<OpdsServerListActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: OPDS server list");
+    return;
   }
+  replaceActivity(std::move(activity));
 }
 
 void ActivityManager::goToPlugins() {
@@ -459,8 +457,8 @@ void ActivityManager::goToReader(std::string path, const bool allowFastInitialRe
   }
 }
 
-bool ActivityManager::goToSleep(bool fromTimeout) {
-  auto sleep = std::make_unique<SleepActivity>(renderer, mappedInput, fromTimeout);
+bool ActivityManager::goToSleep() {
+  auto sleep = std::make_unique<SleepActivity>(renderer, mappedInput);
   auto* screen = sleep.get();
   replaceActivity(std::move(sleep));
   if (pendingAction == PendingAction::Replace) pendingAction = PendingAction::ReplaceForSleep;

@@ -22,7 +22,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   An old settings file with a `uiTheme` key loads fine: the key is ignored and
   dropped on the next save.
 - `platformio.simulator.ini` holds the desktop preview setup.
-- Experiment: book pages with text smoothing on are drawn as one gray frame,
+- Text is always smoothed; there is no option (owner, 27 Dec 2026). A saved off value is ignored.
+- Experiment: book pages are drawn as one gray frame,
   as the menus are (`renderContents` in
   `src/activities/reader/EpubReaderActivity.cpp`). Delete that one block to undo.
   A picture's two gray planes are added to the same frame
@@ -31,7 +32,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   night mode, pages with pictures still use the black and white base plus gray
   overlay.
 - Fewer refreshes and shorter waits (trials, see
-  `docs/proposals/performance-audit.md`): opening a book with text smoothing on
+  `docs/proposals/performance-audit.md`): opening a book
   (`ReaderActivity::create`) and returning to the Library
   (`ActivityManager::goHome`) use no clean flash; letting go of a light slider
   does not either (`FrontlightPanelActivity::loop`); the Plus build no longer
@@ -62,7 +63,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   marks 1 design px (2 panel px) wide and skips marks closer than the bar is
   thick; the fill is always black with a straight end, also on the Library's
   bar. On B/W pages the track is a thin black line (never a dither),
-  except on four-tone panels with text smoothing on: there the bar is black in
+  except on four-tone panels: there the bar is black in
   the B/W page and its track is lightened in the smoothing pass
   (`fillRoundedOverlayGray`, `StatusBarExtras::overlayGrayTrack`). The
   reader's bar is measured from the glass edge, not the board's bottom inset, like the tab bar; the page text
@@ -87,7 +88,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   from `tr()`). Image sleep screens (cover, custom) show no screen before the
   image: the panel goes white, then the image is drawn, in portrait. The brand line "CrossPoint Kaft fork v" is
   in `BootActivity.cpp`.
-- Quick resume (the Sleep screen choice, or on timeout) keeps the screen and
+- Leave the page as it is (a Sleep screen choice, `QUICK_RESUME` in the code) keeps the screen and
   adds a moon in the corner. If the screen is in grays,
   `renderLastScreenSleepScreen` adds the moon in a gray frame over the recorded
   levels, so only the moon's square changes.
@@ -208,6 +209,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   File name, then for EPUBs from `Epub::loadSyncMetadata` (read once in `onEnter`): Language
   (`Epub::SyncMetadata::language`, shown with the UI language list's name when it has one), Series,
   an indented "Book in series" row (`UIIcon::BookInSeries`, gray `child-tertiary` icon), ISBN, ASIN.
+  Last comes Description, the book's own `dc:description` (at most 8 KB, only read for this screen):
+  its first two lines, and a tap opens all of it in `DictionaryDefinitionActivity`, as on the OPDS
+  book page.
   The book does not say how many books its series has, so "Book in series" shows the position only
   ("1", not "1 of 4"). The Information / Chapters control is the header's second row
   (`SegmentedHeaderSpec::tall`, `tallSegmentedHeaderHeight`: a 105 px header, 40 px control at
@@ -322,7 +326,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (Kaft in `KaftHeader.cpp`). The theme draws the title (or the quoted search
   query, with a back arrow that clears it), refresh (touch boards), search and
   online-catalogs icons in 40 px boxes (online only with OPDS servers
-  configured, like the Transfer tab's OPDS row; it calls
+  configured, and not on the Kaft Library; it calls
   `ActivityManager::goToBrowser`, as Home's OPDS entry does), and the
   Recent / Title / Author segments (32 px, 2 px apart, outer corners 8; the
   selected one is ink). No sort arrow: the design leaves it out, so the
@@ -382,7 +386,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `ActivityManager::loop` only while the last frame drew the bar. Home has no
   menu rows with the bar: Home is touch-only for reaching other tabs on this
   device. Plugins is a row in Settings (when plugins are on) and OPDS a row
-  on Transfer (when a server exists), with or without the bar.
+  on Transfer (always), with or without the bar.
 - Gray screen refreshes: Kaft's SDK fork keeps 16-level images off upstream's DU
   pass for small changes (`planGray16` in `EpdiyDriver.cpp`); every gray frame takes
   the tuned table, as before the December 2026 CrossPoint sync. DU drives only black
@@ -485,8 +489,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   live book; every other sheet gets the header band and the dim. So the pickers
   that change how the page looks (font, font size, font weight, orientation,
   line height, word and letter spacing, paragraph indentation, text alignment,
-  screen margin, publisher fonts, image display), the Font sheet itself
-  (Font, Font size, Font weight, Text anti-aliasing, Focus reading), Spacing &
+  screen margin, publisher fonts), the Font sheet itself
+  (Font, Font size, Font weight, Word spacing, Letter spacing, Focus reading), Spacing &
   layout and Advanced settings are sheets over the live book
   (`Sheet::overPage`, `EpubReaderActivity::isTextSheet`); the Status bar
   screens are a full-screen panel with the real status bar as their preview.
@@ -513,11 +517,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   mark) and the SD families, "Variable" when the font file has an `fvar` table
   (`SdCardFontFamilyInfo::variable`, read at scan). A tap re-lays out the book.
   Auto page turn (in Advanced settings > Page turning) is a segmented control.
-  Advanced settings has Image display and Dictionary (a radio list of the
+  Advanced settings has Dictionary (a radio list of the
   scanned folders, read once when the sheet opens) and Status bar (first row, value "Customize"), then Page
-  turning (Tap targets, Next/Previous page gestures, Page turn long press, which
-  acts on held buttons and held taps alike, and Auto page turn), with its option
-  sheets. The buttons act everywhere, so their mapping lives in Settings >
+  turning (Tap targets, Next/Previous page gestures and Auto page turn), with its option
+  sheets. Pictures always show, and a held button or tap turns one page (owner, 27 Dec 2026). The buttons act everywhere, so their mapping lives in Settings >
   Controls > Button mapping (see below). Haptic feedback lives
   in Settings > Controls > Haptic feedback (it applies everywhere), not in the
   reader menu. More actions holds only the three
@@ -553,7 +556,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   has the same weight in the secondary gray, and so does Enabled/Disabled on
   the control panel's Bluetooth tile (both lines Medium there).
   With a sheet open, a live re-layout pushes page and sheet in one refresh
-  (with text smoothing off, or pictures in night mode, the page shows first).
+  (with pictures in night mode, the page shows first).
   Go to % is a sheet with a number field and a numeric keypad (Figma 244:15953 empty,
   460:76993 filled; `Kind::NumberField` and `Kind::Keypad` in `ReaderToolbarUi`, drawn by
   `kaftReaderNumberField` / `kaftReaderKeypad`; the typed value is `goToPercentDraft`, -1 = empty).
@@ -653,9 +656,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   settings stay in the shared list and on the web page, and move into the reader
   menu's Advanced settings. Hidden on the device but still saved and on the web page
   (`SettingInfo::withDeviceHidden`): text settings, orientation, tap targets,
-  invert colors, image display, dictionary choice, save vocabulary lookups,
-  vibration and intensity, and the page-turn controls (long-press page turn,
-  tilt, side button layout and shortcuts, next/previous page gestures, touch
+  invert colors, dictionary choice, save vocabulary lookups,
+  vibration and intensity, and the page-turn controls (tilt, side button layout and shortcuts, next/previous page gestures, touch
   reader controls, footnote back on the power button), which are moving into
   the reader menu; on other boards front-button follow orientation, back to
   file browser and the Picco slide switch. Kept: web font upload and delete
@@ -718,7 +720,7 @@ Other themes get the rows without art. Rows open `ButtonOptionsActivity` (one cl
 choices opens `ButtonChoiceActivity`, a full screen of radio rows (checked on the current value, a tap
 applies and returns; the list scrolls and opens with the current value in view), an on/off row flips on tap and shows On / Off. Shortcut and Home:
 Tap, Double tap, Long press. Volume ("Volume buttons"): Side buttons (value in short form, sheet in full),
-Orient side buttons (with a description), Page turn long press. Power: Short click, Double click
+Orient side buttons (with a description). Power: Short click, Double click
 (where the board has it), Quick return from links (only while a power action is Links and footnotes) and a locked
 "Hold: Power off" note. The Power button row is gone from the Controls root, so Controls holds Button mapping
 and Vibration. The Home gestures row is gone from the
@@ -756,14 +758,14 @@ themes still list it at the end). Order:
   SD card firmware update, About, Clear reading cache; Check for updates is the button under the list
   (`BaseTheme::drawWideButton`; a list row on boards without touch).
 - Display: Auto warmth, UI font, Show battery % (Always / Hidden in reader / Never: the stored
-  `hideBatteryPercentage` values in the same order), Sleep screen, Time to sleep, Restore light on
-  wake, Quick resume on timeout (with a description), Refresh frequency. UI font opens a screen with
-  Font, Size and Text weight; Sleep screen opens Show and Picture size. Show has three choices,
-  the same as Kaft for KOReader: Book cover, Your own picture (`/sleep.bmp` or a random picture from
-  `/sleep`) and Leave the page as it is (`COVER`, `CUSTOM`, `QUICK_RESUME`). Picture size shows for the
+  `hideBatteryPercentage` values in the same order), Sleep screen, Time to sleep, Refresh frequency.
+  The light always comes back on wake if it was on; there is no option. UI font opens a screen with
+  Font, Size and Text weight; Sleep screen opens Show, Choose picture (own picture only) and Picture size. Show has three choices,
+  the same as Kaft for KOReader: Book cover, Your own picture (the one picked with Choose picture; else `/sleep.bmp`, else a random picture
+  from `/sleep` and `/.sleep`; picking a picture inside one of them keeps the random choice; BMP, JPG and PNG) and Leave the page as it is (`COVER`, `CUSTOM`, `QUICK_RESUME`). Picture size shows for the
   two with a picture. A book cover (`sleepBookCoverSize`) is Tiled (the default: the whole cover, with mirrored
   copies of it in the space left at the edges, Figma 648:18405), Fill or Fit. Your own
-  picture keeps Fit / Fill (`sleepScreenCoverMode`, the stored Fit / Crop). The copies are
+  picture keeps Fill / Fit (`sleepScreenCoverMode`, the stored Fit / Crop). The copies are
   made in the finished image before the panel gets it (`lib/GfxRenderer/MirrorEdges.h`), so tiling adds no
   refresh. At boot and on every sleep
   `useKaftSleepScreens` moves other saved choices (dark, light, blank, transparent, cover + custom) to Book
@@ -780,7 +782,7 @@ themes still list it at the end). Order:
   Kaft shelves ignore them) and Move finished books to read folder (it still moves finished books to
   `/read` when on; hidden until the owner decides).
 - Connectivity: Wi-Fi networks, Bluetooth page turner (Off / On / the remote's name while
-  connected), CrossPoint sync (the user name), OPDS servers ("N servers"), Plugins (Enabled /
+  connected), CrossPoint sync (the user name), Plugins (Enabled /
   Disabled, a radio screen).
 
 Auto warmth (`src/util/AutoWarmth.*`, Display > Auto warmth): the frontlight warmth follows the local
@@ -918,7 +920,8 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 - Sync result in the reader (`KOReaderSyncActivity`): "No remote progress found" is a message screen with
   the CrossPoint icon and an "Upload local progress" button (the button rect takes the tap, Confirm still
   uploads); "Sync failed" uses the sync icon and shows the reason as the line.
-- OPDS servers (`OpdsServerListActivity`): the Kaft header has a "+" box (`BaseTheme::drawAddHeader`,
+- OPDS servers (`OpdsServerListActivity`) open from the OPDS row under the Library's + (Add books), always as this list: a tap
+  opens the catalog, holding a server edits it. The Kaft header has a "+" box (`BaseTheme::drawAddHeader`,
   `KaftHeader.cpp`, plain plus from `icon_cc_plus`) instead of an "Add server" row. Servers have the cloud
   icon; the two settings sit under a "Settings" heading, with the folder icon and a file icon, and show their
   current choice as the row value. Other themes keep the old rows.

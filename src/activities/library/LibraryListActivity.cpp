@@ -1729,7 +1729,7 @@ void LibraryListActivity::drawChrome() {
   spec.focused = tabsFocused() && !focusvis::hidden() ? activeTab() : -1;
   spec.refresh = mappedInput.hasTouch();
   spec.search = true;
-  spec.online = OPDS_STORE.hasServers();  // the Transfer tab's OPDS row shows on the same condition
+  spec.online = OPDS_STORE.hasServers();
   spec.back = !query.empty();  // leaves the search; tab roots have no back arrow
   GUI.drawSegmentedHeader(renderer, Rect{0, metrics.topPadding, width, GUI.segmentedHeaderHeight(renderer)}, spec,
                           headerHits);
@@ -1764,7 +1764,7 @@ bool LibraryListActivity::handleHeaderTap() {
   } else if (action == 1) {
     openSearch();
   } else if (action == 2) {
-    activityManager.goToBrowser();  // as Home's OPDS entry: server list, or the only server
+    activityManager.goToBrowser();  // the server list
   } else {
     selectTab(action - 3, true);
   }

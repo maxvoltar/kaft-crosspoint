@@ -4,7 +4,9 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <LibraryText.h>
+#include <Logging.h>
 #include <Memory.h>
+#include <Utf8.h>
 
 #include <algorithm>
 #include <cmath>
@@ -15,9 +17,11 @@
 #include "BookSeriesStore.h"
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
+#include "activities/reader/DictionaryDefinitionActivity.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "util/BookProgress.h"
+#include "util/HtmlToPlainText.h"
 
 namespace fui = freeink::ui;
 
@@ -42,6 +46,28 @@ std::string languageLabel(const std::string& tag) {
     if (primary == LANGUAGE_CODES[i]) return LANGUAGE_NAMES[i];
   }
   return tag;
+}
+
+// The start of a description on one line, for the two lines its row has room for.
+std::string descriptionExcerpt(const std::string& description, const bool html) {
+  constexpr size_t MAX_EXCERPT = 240;
+  constexpr char HEADING = '\x01';
+  const std::string plain = html ? htmlToPlainText(description, HEADING) : description;
+  std::string out;
+  for (const char c : plain) {
+    const bool blank = isspace(static_cast<unsigned char>(c)) || c == HEADING;
+    if (!blank) {
+      out += c;
+    } else if (!out.empty() && out.back() != ' ') {
+      out += ' ';
+    }
+    if (out.size() > MAX_EXCERPT) {
+      out.resize(utf8SafeTruncateBuffer(out.c_str(), MAX_EXCERPT));
+      break;
+    }
+  }
+  while (!out.empty() && out.back() == ' ') out.pop_back();
+  return out;
 }
 }  // namespace
 
@@ -127,7 +153,7 @@ void BookDetailsActivity::collect() {
   if (endsWithIgnoreCase(path, ".epub")) {
     if (auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint")) {
       Epub::SyncMetadata meta;
-      if (epub->loadSyncMetadata(meta)) {
+      if (epub->loadSyncMetadata(meta, &description)) {
         if (!meta.language.empty()) rows.push_back({tr(STR_LANGUAGE), languageLabel(meta.language)});
         addSeries(meta.series, meta.seriesIndex, meta.title);
         if (!meta.isbn.empty()) rows.push_back({tr(STR_BOOK_ISBN), meta.isbn});
@@ -138,12 +164,33 @@ void BookDetailsActivity::collect() {
 
   if (!seriesAdded) addSeries({}, std::nullopt, {});
 
+  descriptionHtml = description.find('<') != std::string::npos || description.find('&') != std::string::npos;
+  std::string excerpt = descriptionExcerpt(description, descriptionHtml);
+  if (excerpt.empty()) {
+    description.clear();
+  } else {
+    rows.push_back({tr(STR_BOOK_DESCRIPTION), {}, false, std::move(excerpt)});
+  }
+
   items.assign(rows.size(), fui::ListItem{});
   for (size_t i = 0; i < rows.size(); ++i) {
     items[i].label = rows[i].label;
     items[i].value = rows[i].value.c_str();
+    if (!rows[i].excerpt.empty()) items[i].subtitle = rows[i].excerpt.c_str();
     items[i].actionValue = static_cast<int16_t>(i);
   }
+}
+
+// Only the description opens: in full, in the text viewer the OPDS book page uses.
+void BookDetailsActivity::activateIndex(const int index) {
+  if (chapters || description.empty() || index != static_cast<int>(rows.size()) - 1) return;
+  auto viewer =
+      makeUniqueNoThrow<DictionaryDefinitionActivity>(renderer, mappedInput, title, description, descriptionHtml);
+  if (!viewer) {
+    LOG_ERR("BOOK", "OOM: description viewer");
+    return;
+  }
+  startActivityForResult(std::move(viewer), nullptr);
 }
 
 const char* BookDetailsActivity::headerTitle() const { return tr(STR_BOOK_DETAILS); }

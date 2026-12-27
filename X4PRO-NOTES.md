@@ -69,8 +69,7 @@ Kaft gray is a tone the X4 Pro can show.
   black-and-white page, then a gray pass that smooths text edges. Kaft's
   progress bar is black in the black-and-white page; its light track is
   painted in the smoothing pass (`fillRoundedOverlayGray`,
-  `StatusBarExtras::overlayGrayTrack`). With text smoothing off, the bar is a
-  thin black line with a black fill.
+  `StatusBarExtras::overlayGrayTrack`).
 - **Reader menu sheet**: while it is open, the page is drawn into the sheet's
   gray frame instead of being shown first, so changing a setting does not show
   the bare page and flash.

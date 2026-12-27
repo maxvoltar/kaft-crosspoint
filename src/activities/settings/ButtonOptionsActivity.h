@@ -9,7 +9,7 @@
 #include "activities/UiListActivity.h"
 
 // The options of one button, opened from Button mapping: Shortcut and Home (tap, double tap, long
-// press), Volume (side button layout, orientation, long press) or Power (short click, double click).
+// press), Volume (side button layout, orientation) or Power (short click, double click).
 // Rows are Kaft list rows with the current value; a row with choices opens a full-screen radio
 // list, an on/off row flips on tap, and a locked row (what the key does and cannot change) is a note.
 class ButtonOptionsActivity final : public UiListActivity {

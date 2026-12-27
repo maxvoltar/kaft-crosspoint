@@ -19,7 +19,6 @@ enum class SettingAction {
   None,
   ClockSettings,
   KOReaderSync,
-  OPDSBrowser,
   Network,
   Bluetooth,
   ClearCache,
@@ -36,6 +35,7 @@ enum class SettingAction {
   ControlsHaptic,
   OpenUiFont,
   OpenSleepScreen,
+  ChoosePicture,
   OpenAutoWarmth,
   OpenScreenOffset,
   About,
@@ -228,6 +228,8 @@ class SettingsActivity final : public UiListActivity {
 
   // Choice made on a radio list, applied when it returns (-1 = none).
   int pendingChoice_ = -1;
+  // Your own picture was chosen without a picture: the picker opens next.
+  bool pickPicture_ = false;
   std::vector<std::string> fontChoices_;
   // Sleep screen labels, for the Display row's "Cover, crop" value.
   std::span<const StrId> sleepScreenLabels_;
@@ -239,13 +241,13 @@ class SettingsActivity final : public UiListActivity {
   void openChoice(StrId title, std::vector<StrId> labels, int current, std::function<void(int)> apply,
                   int defaultIndex = -1, std::vector<std::string> subtitles = {});
   void openGroup(SettingsGroup target);
+  void openPicturePicker();
   void applyUiFont(int choice);
   void applyUiFontScale(int choice);
   void openValueChoice(const SettingInfo& setting);
   void openSleepTimeoutPicker();
   void confirmClearCache();
   void clearReadingCache();
-  void syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChanged, bool quickResumeTimeoutChanged);
   bool hasFooterButton() const;
   std::string settingValueText(const SettingInfo& setting) const;
 

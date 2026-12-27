@@ -457,7 +457,10 @@ void BmpViewerActivity::doSetSleepCover() {
 
   if (success) {
     sleepImageChanged(destination);
-    if (!transparentMode) SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM;
+    if (!transparentMode) {
+      SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM;
+      SETTINGS.sleepPicture[0] = '\0';  // /sleep.bmp, written above
+    }
     SETTINGS.saveToFile();
     statusline::show(renderer, tr(STR_DONE), statusline::Tone::Note);
   } else {

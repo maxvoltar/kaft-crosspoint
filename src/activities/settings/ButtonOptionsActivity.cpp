@@ -19,8 +19,6 @@ const std::vector<StrId> kSideLayout = {StrId::STR_SIDE_PREV_NEXT, StrId::STR_SI
                                         StrId::STR_SIDE_NEXT_NEXT, StrId::STR_SIDE_PREV_PREV};
 const std::vector<StrId> kSideLayoutShort = {StrId::STR_PREV_NEXT, StrId::STR_NEXT_PREV, StrId::STR_DISABLED,
                                              StrId::STR_NEXT_NEXT, StrId::STR_PREV_PREV};
-const std::vector<StrId> kLongPress = {StrId::STR_LONG_PRESS_BEHAVIOR_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_SKIP,
-                                       StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION};
 
 std::vector<StrId> actionLabels() {
   return std::vector<StrId>(std::begin(home_button::ACTION_LABELS), std::end(home_button::ACTION_LABELS));
@@ -55,8 +53,6 @@ void ButtonOptionsActivity::rebuildDefs() {
                                     &CrossPointSettings::sideButtonLayout, kSideLayout, kSideLayoutShort);
       defs_[rowCount_++] = fieldRow(StrId::STR_SIDE_BTN_FOLLOW_ORIENTATION, StrId::STR_ORIENT_SIDE_BUTTONS_DESC,
                                     &CrossPointSettings::sideButtonFollowOrientation, {});
-      defs_[rowCount_++] = fieldRow(StrId::STR_PAGE_TURN_LONG_PRESS, StrId::STR_PAGE_TURN_LONG_PRESS_DESC,
-                                    &CrossPointSettings::longPressButtonBehavior, kLongPress);
       break;
     case Kind::Shortcut:
     case Kind::Home: {

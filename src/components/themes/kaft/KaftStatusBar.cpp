@@ -253,7 +253,7 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
         renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::Black);
       }
     } else {
-      // B/W without a gray pass (text anti-aliasing off, pages with images):
+      // B/W without a gray pass (pages with images):
       // the bar is never dithered, so the track is a thin black line through
       // the middle and the filled part is solid.
       const int line = std::max(1, thickness / 4);

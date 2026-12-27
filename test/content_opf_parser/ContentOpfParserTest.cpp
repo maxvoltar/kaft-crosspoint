@@ -53,6 +53,37 @@ Octavia E. Butler
   EXPECT_EQ(parser.author, "Ursula K. Le Guin, Octavia E. Butler");
 }
 
+TEST(ContentOpfParserMetadata, KeepsTheFirstDescriptionOnlyWhenAsked) {
+  const std::string xml = R"(<package xmlns:dc="urn:dc"><metadata>
+    <dc:description>&lt;p&gt;One &amp;amp; two.&lt;/p&gt;
+Three</dc:description><dc:description>Other</dc:description>
+    <dc:title>Title</dc:title></metadata></package>)";
+  std::string description;
+  ContentOpfParser parser("", "", xml.size(), nullptr);
+  parser.description = &description;
+  parse(parser, xml);
+  EXPECT_EQ(description, "<p>One &amp; two.</p>\nThree");
+  EXPECT_EQ(parser.title, "Title");
+
+  ContentOpfParser other("", "", xml.size(), nullptr);
+  parse(other, xml);
+  EXPECT_EQ(other.title, "Title");
+}
+
+TEST(ContentOpfParserMetadata, CutsALongDescriptionBetweenCharacters) {
+  std::string text;
+  for (int i = 0; i < 5000; ++i) text += "é";
+  const std::string xml =
+      "<package xmlns:dc=\"urn:dc\"><metadata><dc:description>x" + text + "</dc:description></metadata></package>";
+  std::string description;
+  ContentOpfParser parser("", "", xml.size(), nullptr);
+  parser.description = &description;
+  parse(parser, xml);
+  EXPECT_LE(description.size(), ContentOpfParser::MAX_DESCRIPTION);
+  EXPECT_GE(description.size(), ContentOpfParser::MAX_DESCRIPTION - 1);
+  EXPECT_EQ(description.back(), "é"[1]);
+}
+
 TEST(ContentOpfParserMetadata, ExtractsIsbnAsinAndCalibreSeries) {
   const std::string xml = R"(<package xmlns:dc="urn:dc" xmlns:opf="urn:opf"><metadata>
     <dc:identifier opf:scheme="ISBN">978-1-4028-9462-6</dc:identifier>

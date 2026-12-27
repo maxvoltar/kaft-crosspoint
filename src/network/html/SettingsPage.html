@@ -59,11 +59,6 @@
 <script>
   let allSettings = [];
   let originalValues = {};
-  let preserveQuickResumeTimeoutOn = false;
-  let quickResumeTimeoutAutoEnabled = false;
-  const SLEEP_SCREEN_MODE = {
-    QUICK_RESUME: 6
-  };
 
   function escapeHtml(unsafe) {
     return unsafe
@@ -185,65 +180,13 @@
     return true;
   }
 
-  function isQuickResumeSleepScreenSelected() {
-    const sleepScreen = findSetting('sleepScreen');
-    const sleepScreenValue = getControlValue('sleepScreen');
-    if (!sleepScreen || sleepScreenValue === undefined || !Number.isFinite(sleepScreenValue)) return false;
-
-    let selectedValue = sleepScreenValue;
-    if (Array.isArray(sleepScreen.values)) {
-      selectedValue = Number(sleepScreen.values[sleepScreenValue]);
-    } else if (Array.isArray(sleepScreen.options)) {
-      const selectedOption = sleepScreen.options[sleepScreenValue];
-      if (selectedOption && typeof selectedOption === 'object' && 'value' in selectedOption) {
-        selectedValue = Number(selectedOption.value);
-      }
-    }
-
-    return selectedValue === SLEEP_SCREEN_MODE.QUICK_RESUME;
-  }
-
-  function syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged) {
-    const timeoutValue = getControlValue('quickResumeSleepScreen');
-    if (timeoutValue === undefined) return false;
-
-    let changed = false;
-    if (quickResumeTimeoutChanged) {
-      preserveQuickResumeTimeoutOn = timeoutValue === 1;
-      quickResumeTimeoutAutoEnabled = false;
-    }
-
-    if (isQuickResumeSleepScreenSelected()) {
-      if (timeoutValue !== 1) {
-        changed = setControlValue('quickResumeSleepScreen', 1);
-        quickResumeTimeoutAutoEnabled = !preserveQuickResumeTimeoutOn;
-      } else if (sleepScreenChanged && !preserveQuickResumeTimeoutOn) {
-        quickResumeTimeoutAutoEnabled = true;
-      }
-      return changed;
-    }
-
-    if (sleepScreenChanged && quickResumeTimeoutAutoEnabled && !preserveQuickResumeTimeoutOn) {
-      changed = setControlValue('quickResumeSleepScreen', 0);
-      quickResumeTimeoutAutoEnabled = false;
-    }
-    return changed;
-  }
-
   function handleSettingChanged(key, source) {
-    if (key === 'longPressButtonBehavior' && source) {
-      getControl(key).value = source.value;
-      const duplicate = document.getElementById('setting-' + key + '-side');
-      if (duplicate) duplicate.value = source.value;
-    }
-    syncQuickResumeTimeoutForSleepScreen(key === 'sleepScreen', key === 'quickResumeSleepScreen');
     markChanged();
   }
 
   function renderSettingRow(setting, suffix = '') {
-    const name = setting.key === 'longPressButtonBehavior' ? 'Page turn long press' : setting.name;
     return '<div class="setting-row" id="row-setting-' + setting.key + suffix + '">' +
-      '<label class="setting-name" for="setting-' + setting.key + suffix + '">' + escapeHtml(name) + '</label>' +
+      '<label class="setting-name" for="setting-' + setting.key + suffix + '">' + escapeHtml(setting.name) + '</label>' +
       '<span class="setting-control">' + renderControl(setting, suffix) + '</span></div>';
   }
 
@@ -261,8 +204,7 @@
       const title = definition[0];
       const keys = definition[1];
       if (!settings.some(function(s) { return keys.includes(s.key); })) return;
-      if (title === 'Front buttons') keys.push('longPressButtonBehavior', 'longPressMenuFunction');
-      if (title === 'Side buttons') keys.push('longPressButtonBehavior');
+      if (title === 'Front buttons') keys.push('longPressMenuFunction');
       grouped += '<section class="controls-group"><h3>' + title + '</h3>';
       keys.forEach(function(key) {
         const setting = settings.find(function(s) { return s.key === key; });
@@ -313,11 +255,6 @@
       container.innerHTML = html;
       document.getElementById('save-container').style.display = '';
       document.getElementById('saveBtn').disabled = true;
-      preserveQuickResumeTimeoutOn = getControlValue('quickResumeSleepScreen') === 1;
-      quickResumeTimeoutAutoEnabled = false;
-      if (syncQuickResumeTimeoutForSleepScreen(true, false)) {
-        markChanged();
-      }
     } catch (e) {
       console.error(e);
       document.getElementById('settings-container').innerHTML =

@@ -99,7 +99,7 @@ class ActivityManager {
   void goToBrowser();
   void goToPlugins();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
-  bool goToSleep(bool fromTimeout = false);
+  bool goToSleep();
   void goToBoot();
   void goToFullScreenMessage(std::string message, EpdFontFamily::Style style = EpdFontFamily::REGULAR,
                              MessageIcon icon = MessageIcon::None);
