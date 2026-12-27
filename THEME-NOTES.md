@@ -715,6 +715,14 @@ follow its drawing: 1 Power, 2 Left, 3 Right, 4 Home. Left and Right are the one
 per key (left is up, right is down): each shows its page turn and menu direction ("Previous, up",
 "Next, down"; "Up" / "Down" when the reader ignores the keys) and both open the same "Side buttons"
 screen. Power stays a setting, as on the 4 Plus.
+Under the drawing: "Press the button you want to change" / "Or tap one below" (owner's go from a mock,
+27 Dec 2026, not in Figma). Boards without a drawing show a round button icon there
+(`EmptyIcon::Button`, `empty-button.svg`, drawn for this) and their rows have no numbers.
+On touch boards a press of a real button opens its row when it is let go, and does nothing else while
+this screen is up: `MappedInputManager::pickButtons` is asked for on every loop pass and lapses by
+itself, so options, the control panel and every other screen get normal buttons. Holding Power still
+turns the device off, Power + Down still takes a screenshot, and the edge swipes and the header's back
+arrow still work. Without touch the buttons move the selection, so there the screen is only the rows.
 Other themes get the rows without art. Rows open `ButtonOptionsActivity` (one class, `Kind` Shortcut / Home / Volume / Power): Kaft list rows
 (bold title, current value at the right, optional description) in the reader menu's style; a row with
 choices opens `ButtonChoiceActivity`, a full screen of radio rows (checked on the current value, a tap
@@ -735,7 +743,7 @@ A tap on the header back button vibrates (`MappedInputManager::wasHeaderBackTap`
 `badge-*.svg`, `device-badge-*.svg` (Figma exports, node ids in the design),
 generated into `buttonDeviceArt.h` and `kaftIcons.h` by `make_screen_art.py`.
 Theme hook `BaseTheme::drawButtonDevice` (Kaft: `KaftList.cpp`) draws the art at
-the design offsets; `ListRowSpec::muted` and `UiListActivity::rowTrailingIcon/rowMuted`
+the design offsets, with less space around it to make room for the words; `ListRowSpec::muted` and `UiListActivity::rowTrailingIcon/rowMuted`
 carry the locked "Hold" note row of the Power screen. The art sits above the rows, which end flush at the
 bottom (above the bezel inset only) with no line under the last row (`ListRowSpec::divider`).
 

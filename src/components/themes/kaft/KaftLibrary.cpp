@@ -15,14 +15,15 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 
 #include "KaftTheme.h"
 #include "RecentBooksStore.h"
+#include "UiFontIds.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
 #include "components/icons/emptyStateIcons.h"
 #include "components/icons/kaftIcons.h"
-#include "UiFontIds.h"
 #include "fontIds.h"
 
 namespace {
@@ -160,10 +161,18 @@ int KaftTheme::drawEmptyState(GfxRenderer& renderer, const Rect area, const Empt
   if (lead && *lead == '\0') lead = nullptr;
   const auto lines = body ? renderer.wrappedText(UI_SMALL_FONT_ID, body, textW, 3) : std::vector<std::string>{};
   const auto leadLines = lead ? renderer.wrappedText(UI_10_FONT_ID, lead, textW, 2) : std::vector<std::string>{};
+  auto titleLines = renderer.wrappedText(UI_12_FONT_ID, title, textW, 2, EpdFontFamily::BOLD);
+  if (titleLines.empty()) titleLines.emplace_back();  // an empty title keeps its line
+  // Two lines of about the same length, not one word alone on the second.
+  for (int w = textW * 9 / 10; titleLines.size() == 2 && w >= textW / 2; w -= textW / 10) {
+    auto narrower = renderer.wrappedText(UI_12_FONT_ID, title, w, 3, EpdFontFamily::BOLD);
+    if (narrower.size() != 2) break;
+    titleLines = std::move(narrower);
+  }
   // EmptyIcon::None: the text alone (End of book in landscape).
   const int iconBlock = icon == EmptyIcon::None ? 0 : iconSize + D(renderer, 16);
   const int leadH = leadLines.empty() ? 0 : D(renderer, TEXT_GAP) + static_cast<int>(leadLines.size()) * lineLead;
-  const int blockH = iconBlock + lineTitle + leadH +
+  const int blockH = iconBlock + static_cast<int>(titleLines.size()) * lineTitle + leadH +
                      (lines.empty() ? 0 : D(renderer, TEXT_GAP) + static_cast<int>(lines.size()) * lineBody) +
                      reserveBelow;
   // Figma: the frame pads 32 above and 40 below, so the block sits 4 design px above centre.
@@ -196,6 +205,13 @@ int KaftTheme::drawEmptyState(GfxRenderer& renderer, const Rect area, const Empt
     case EmptyIcon::Clock:
       art = &icon_empty_clock;
       break;
+#if !FREEINK_DEVICE_METALIO_EINK4_PLUS && !FREEINK_DEVICE_X4PRO
+    case EmptyIcon::Button:
+      art = &icon_empty_button;
+      break;
+#else
+    case EmptyIcon::Button:  // these show their device drawing instead
+#endif
     case EmptyIcon::Book:
     case EmptyIcon::None: break;
   }
@@ -215,8 +231,10 @@ int KaftTheme::drawEmptyState(GfxRenderer& renderer, const Rect area, const Empt
     (void)gray;
 #endif
   };
-  centred(UI_12_FONT_ID, y, lineTitle, title, EpdFontFamily::BOLD, false);
-  y += lineTitle;
+  for (const auto& line : titleLines) {
+    centred(UI_12_FONT_ID, y, lineTitle, line.c_str(), EpdFontFamily::BOLD, false);
+    y += lineTitle;
+  }
   if (!leadLines.empty()) y += D(renderer, TEXT_GAP);
   for (const auto& line : leadLines) {
     centred(UI_10_FONT_ID, y, lineLead, line.c_str(), EpdFontFamily::REGULAR, false);

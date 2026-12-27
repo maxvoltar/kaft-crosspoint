@@ -625,6 +625,7 @@ class BaseTheme {
     KaftLogo,  // the Kaft logo
     Refresh,   // two arrows in a circle (updating)
     Clock,
+    Button,  // a round button (Button mapping)
     None
   };
   // `lead` is an optional line between the title and the body (15 px, primary ink); `reserveBelow`
@@ -689,11 +690,13 @@ class BaseTheme {
   // Scroll indicator over the rows in `area`: `visible` of `count` rows are shown, from row `first`.
   virtual void drawRowListScroll(const GfxRenderer&, const Rect& /*area*/, int /*count*/, int /*visible*/,
                                  int /*first*/) const {}
-  // Button mapping: the device drawing with its numbered badges, centred in `area`.
   // Bottom pager of a paged full-screen list: chevrons and "Page x of y".
   virtual void drawRowPager(const GfxRenderer&, const Rect& /*rect*/, const char* /*text*/, bool /*prevEnabled*/,
                             bool /*nextEnabled*/) const {}
-  virtual void drawButtonDevice(const GfxRenderer&, const Rect& /*area*/) const {}
+  // Button mapping, above the rows: the device drawing with its numbered badges (a button icon on boards
+  // without a drawing), then `title` and `body` (either may be null), centred in `area`.
+  virtual void drawButtonDevice(GfxRenderer&, const Rect& /*area*/, const char* /*title*/, const char* /*body*/) const {
+  }
   // A full-width action button under a list (e.g. System > Check for updates).
   virtual void drawWideButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool pressed) const;
   // The solid (fill/strong) button of a message screen's bottom band; Base draws the wide button.

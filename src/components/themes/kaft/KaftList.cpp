@@ -637,11 +637,11 @@ constexpr DeviceArt kDeviceArt = {kButtonDeviceMask, BUTTON_DEVICE_W, BUTTON_DEV
 #endif
 }  // namespace
 
-// Button mapping: the device drawing with a badge by each button, centred in `area`, then the 1 design
-// px divider above the rows at the bottom of `area`. The drawing scales to fill the area (within the
-// width); the badges keep their size and gap to the art, at the same fraction of its height, so they
-// follow the buttons.
-void KaftTheme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
+// Button mapping: the device drawing with a badge by each button and the words under it, centred in
+// `area`, then the 1 design px divider above the rows at the bottom of `area`. The drawing scales to fill the area
+// (within the width); the badges keep their size and gap to the art, at the same fraction of its height, so they follow
+// the buttons.
+void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* title, const char* body) const {
   const DeviceArt& d = kDeviceArt;
   const float k = static_cast<float>(D(r, 1000)) / 1000.0f;  // logical px per design px
   const auto L = [k](const float px) { return static_cast<int>(lroundf(px * k)); };
@@ -650,8 +650,14 @@ void KaftTheme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
   const float leftExtra = BADGE + d.leftGap;
   const float rightExtra = d.rightGap + BADGE;
   kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), DIVIDER_LEVEL);
-  const float availH = static_cast<float>(area.height - D(r, 1));
-  float f = (availH / k - 2 * d.padY) / d.artH;
+  // The words (drawEmptyState: a title of up to two 24 px lines, 4 px gap, 18 px line) sit 16 px under
+  // the drawing, which then keeps less space around it than the design's drawing alone.
+  constexpr int WORDS_H = 2 * 24 + 4 + 18;
+  constexpr float WORDS_PAD_Y = 24.0f;
+  const float padY = title ? WORDS_PAD_Y : d.padY;
+  const int wordsH = title ? D(r, 16 + WORDS_H) : 0;
+  const float availH = static_cast<float>(area.height - D(r, 1) - wordsH);
+  float f = (availH / k - 2 * padY) / d.artH;
   const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - leftExtra - rightExtra) / d.artW;
   if (fWidth < f) f = fWidth;
   if (f <= 0.2f) return;
@@ -667,7 +673,18 @@ void KaftTheme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
     const int y = artY + static_cast<int>(lroundf(b.fraction * artH)) - size / 2;
     drawMaskArt(r, *b.art, KAFT_ICON_SRC, x, y, size);
   }
+  // drawEmptyState lifts its text 4 design px above centre.
+  if (title) {
+    drawEmptyState(r, Rect(area.x, artY + artH + D(r, 16 + 4), area.width, D(r, WORDS_H)), EmptyIcon::None, title,
+                   body);
+  }
 }
 #else
-void KaftTheme::drawButtonDevice(const GfxRenderer&, const Rect&) const {}  // art for the 4 Plus and X4 Pro only
+// Boards without a drawing: the button icon and the words. Too little room for the icon drops it, then the words.
+void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* title, const char* body) const {
+  if (!title || area.height < D(r, 80)) return;
+  const EmptyIcon icon = area.height < D(r, 200) ? EmptyIcon::None : EmptyIcon::Button;
+  drawEmptyState(r, Rect(area.x, area.y, area.width, area.height - D(r, 1)), icon, title, body);
+  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), DIVIDER_LEVEL);
+}
 #endif

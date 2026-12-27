@@ -196,7 +196,7 @@ class KaftTheme : public BaseTheme {
                          int first) const override;
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
                     bool nextEnabled) const override;
-  void drawButtonDevice(const GfxRenderer& renderer, const Rect& area) const override;
+  void drawButtonDevice(GfxRenderer& renderer, const Rect& area, const char* title, const char* body) const override;
   void drawWideButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool pressed) const override;
   void drawStrongButton(const GfxRenderer& renderer, const Rect& rect, const char* label) const override;
   // Figma "Frontlight panel" (KaftControlCenter.cpp).

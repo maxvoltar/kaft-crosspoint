@@ -492,6 +492,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   }
   uint16_t getPowerButtonDuration() const {
     if (shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP) return 10;
+    return getPowerButtonHoldDuration();
+  }
+  // The hold that turns the device off, whatever a short click does.
+  static uint16_t getPowerButtonHoldDuration() {
     // EEGO A4: the hold must last 400 ms longer.
     return PowerButtonInput::LONG_PRESS_MS + (BoardConfig::isEegoA4() ? 400 : 0);
   }

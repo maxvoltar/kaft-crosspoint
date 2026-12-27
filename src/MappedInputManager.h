@@ -4,6 +4,7 @@
 
 #include <array>
 
+#include "util/ButtonPick.h"
 #include "util/HomeButtonInput.h"
 #include "util/PowerButtonClickInput.h"
 #include "util/PowerButtonInput.h"
@@ -152,6 +153,11 @@ class MappedInputManager {
 #endif
     deferredHomeAction = HomeButtonAction::Ignore;
   }
+  // Button mapping: while a screen asks for this on every loop pass, a press of a device button on a
+  // touch board is reported by pickedButton() when it is let go, and does nothing else. Holding Power
+  // still turns the device off.
+  void pickButtons() const { pickRequested = gpio.hasTouch(); }
+  ButtonPick::Key pickedButton() const { return picked; }
   bool wasMenuGesture() const;
   // Top-edge down-swipe opens the control center on touch boards.
   // ActivityManager consumes it before activity input.
@@ -197,6 +203,13 @@ class MappedInputManager {
   void rememberTouchHeldTime() const;
   void suppressNextRelease(Button button) const;
 
+  // Fills `picked` from this frame's edges and drops what those buttons would do.
+  void updatePick() const;
+
+  mutable ButtonPick buttonPick;
+  mutable ButtonPick::Key picked = ButtonPick::Key::None;
+  mutable bool pickRequested = false;
+  mutable bool picking = false;
   mutable RemoteButtonInput remoteInput;
   mutable HomeButtonInput homeButtonInput;
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS

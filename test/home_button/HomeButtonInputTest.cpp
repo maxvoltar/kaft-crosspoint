@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "util/ButtonPick.h"
 #include "util/HomeButtonInput.h"
 #include "util/PowerButtonInput.h"
 
@@ -153,4 +154,27 @@ TEST(HomeButtonInput, PowerDurationAndConsumedGesturesHaveOneMeaning) {
   EXPECT_FALSE(afterRestart.shouldSleep());
   EXPECT_TRUE(afterRestart.wasReleaseConsumed());
   EXPECT_FALSE(afterRestart.wasShortReleased());
+}
+
+TEST(ButtonPick, ReportsAButtonPressedAndLetGoWhileWaiting) {
+  using K = ButtonPick::Key;
+  constexpr ButtonPick::Edge none{false, false}, down{true, false}, up{false, true}, both{true, true};
+  ButtonPick pick;
+  // Already down when the wait starts.
+  EXPECT_EQ(pick.update(false, up, none, none), K::None);
+  EXPECT_EQ(pick.update(false, down, none, none), K::None);
+  EXPECT_EQ(pick.update(false, none, none, none), K::None);
+  EXPECT_EQ(pick.update(false, up, none, none), K::Up);
+  EXPECT_EQ(pick.update(false, none, none, none), K::None);
+  EXPECT_EQ(pick.update(false, none, both, none), K::Down);
+  EXPECT_EQ(pick.update(false, none, none, down), K::None);
+  EXPECT_EQ(pick.update(false, none, none, up), K::Shortcut);
+  // Power + Down is a screenshot, also when Power is let go first.
+  EXPECT_EQ(pick.update(false, none, down, none), K::None);
+  EXPECT_EQ(pick.update(true, none, none, none), K::None);
+  EXPECT_EQ(pick.update(false, none, up, none), K::None);
+  // The wait ended in between.
+  EXPECT_EQ(pick.update(false, down, none, none), K::None);
+  pick.reset();
+  EXPECT_EQ(pick.update(false, up, none, none), K::None);
 }

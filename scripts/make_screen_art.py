@@ -191,6 +191,7 @@ EMPTY_ICONS = [
     ("icon_empty_logo_mask", "empty-logo"),  # the logo component (1:556) at 4x
     ("icon_empty_refresh_mask", "empty-refresh"),  # refresh (1:495) at 4x
     ("icon_empty_clock_mask", "empty-clock"),  # time (107:11622), the circle 72 px
+    ("icon_empty_button_mask", "empty-button"),  # drawn for Button mapping, not in Figma
 ]
 EMPTY_ICON = 288  # px; 96 design px at 3x, 1.5 times the size the 4 Plus draws it at, so its edges come out gray
 FOUR_TONE_EMPTY_ICON = 192  # px; the X4 Pro draws it at about 140 px

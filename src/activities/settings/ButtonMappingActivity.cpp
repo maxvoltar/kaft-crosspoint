@@ -117,7 +117,9 @@ int ButtonMappingActivity::buttonCount() {
   return keys + (BoardConfig::hasHomeKey() ? 1 : 0);
 }
 
+// The number on the device drawing; boards without a drawing have none.
 UIIcon ButtonMappingActivity::badge(const Button button) {
+  if (!BoardConfig::isX4Pro() && !BoardConfig::isMetalioEInk4Plus()) return UIIcon::None;
   switch (button) {
     case Button::Shortcut:
       return UIIcon::Badge1;
@@ -198,6 +200,45 @@ void ButtonMappingActivity::activateIndex(const int index) {
   startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
 }
 
+// The row that holds a pressed button, or -1.
+int ButtonMappingActivity::rowOf(const ButtonPick::Key key) const {
+  for (int i = 0; i < rowCount_; ++i) {
+    bool match = false;
+    switch (buttons_[i]) {
+      case Button::Shortcut:
+        match = key == ButtonPick::Key::Shortcut;
+        break;
+      case Button::Volume:
+        match = key == ButtonPick::Key::Up || key == ButtonPick::Key::Down;
+        break;
+      case Button::Power:
+        match = key == ButtonPick::Key::Power;
+        break;
+      case Button::Home:
+        match = key == ButtonPick::Key::Home;
+        break;
+      case Button::Left:
+        match = key == ButtonPick::Key::Up;
+        break;
+      case Button::Right:
+        match = key == ButtonPick::Key::Down;
+        break;
+    }
+    if (match) return i;
+  }
+  return -1;
+}
+
+bool ButtonMappingActivity::handleCustomInput() {
+  const int row = rowOf(mappedInput.pickedButton());
+  if (row < 0) {
+    mappedInput.pickButtons();
+    return false;
+  }
+  activateIndex(row);
+  return true;
+}
+
 void ButtonMappingActivity::buildScreen(UiScreen& screen) {
   rebuildRows();
   const auto& metrics = UITheme::getInstance().getMetrics();
@@ -206,14 +247,16 @@ void ButtonMappingActivity::buildScreen(UiScreen& screen) {
   screen.setContentMarginFromScreen(
       fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                   static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
-  // The rows sit at the bottom as in the design; the drawing and its divider take the space above them.
-  if (GUI.hasRowList() && (BoardConfig::isMetalioEInk4Plus() || BoardConfig::isX4Pro())) {
+  // The rows sit at the bottom as in the design; the drawing or icon, the words and a divider take the
+  // space above them. Without touch the buttons move the selection, so there is nothing to press here.
+  if (GUI.hasRowList() && mappedInput.hasTouch()) {
     // The last row has no line under it, so it is one divider shorter.
     const int rows = rowCount_ * GUI.rowListMinHeight(renderer) - designToLogical(renderer, 1);
     const int art = screen.body().height - rows;
     if (art > 0) {
       const fui::Rect band = screen.takeTop(static_cast<int16_t>(art));
-      GUI.drawButtonDevice(renderer, Rect{band.x, band.y, band.width, band.height});
+      GUI.drawButtonDevice(renderer, Rect{band.x, band.y, band.width, band.height}, tr(STR_BTN_PRESS_TO_CHANGE),
+                           tr(STR_BTN_OR_TAP));
     }
   }
   fui::ListProps props;
