@@ -38,7 +38,6 @@ constexpr int TEXT_GAP = 4;
 constexpr int GRAY_TEXT_LEVEL = KaftShade::SECONDARY;  // text/secondary, the list rows' value gray
 constexpr int COVER_RADIUS = 8;
 constexpr int BAR_TRACK_LEVEL = KaftShade::TRACK;  // fill/track
-constexpr int BAR_FILL_LEVEL = KaftShade::STRONG;    // fill/strong
 // Cover art reads darker on the panel than on screen: a tone curve
 // (level^1.5, 0 white .. 15 black) lifts the mid-tones and keeps black and
 // paper. Neighbours then fade toward paper as in Figma ("Faded 1" 25%,
@@ -414,26 +413,22 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   renderer.maskRoundedRectOutsideCorners(front.x, front.y, front.width, front.height, radius);
   layout.front = front;
 
-  // Progress bar: a fully rounded track with a rounded fill (Figma "Progress
-  // Bar", Thick). Gray frames draw ink for smooth ends, then tint it.
+  // Progress bar: a rounded bar, black up to a straight edge, track gray after
+  // it. A small value still shows a stub as long as the bar is thick.
   const int barY = frontY + coverH + gap;
-  const int fillW = coverW * std::clamp(spec.progress, 0, 100) / 100;
+  const int progressW = coverW * std::clamp(spec.progress, 0, 100) / 100;
+  const int fillW = progressW > 0 ? std::max(progressW, barH) : 0;
   const int barR = barH / 2;
 #if CROSSPOINT_GRAY_UI
   if (renderer.isGrayFrame()) {
     renderer.fillRoundedRect(frontX, barY, coverW, barH, barR, Color::Black);
-    renderer.tintGray(frontX, barY, coverW, barH, BAR_TRACK_LEVEL);
-    if (fillW > 0) {
-      // The fill keeps its round ends, so a small value still shows a full dot.
-      const int w = std::max(fillW, barH);
-      renderer.fillRoundedRect(frontX, barY, w, barH, barR, Color::Black);
-      renderer.tintGray(frontX, barY, w, barH, BAR_FILL_LEVEL);
-    }
+    renderer.tintGray(frontX + fillW, barY, coverW - fillW, barH, BAR_TRACK_LEVEL);
   } else
 #endif
   {
     renderer.fillRoundedRect(frontX, barY, coverW, barH, barR, Color::LightGray);
-    if (fillW > 0) renderer.fillRoundedRect(frontX, barY, std::max(fillW, barH), barH, barR, Color::Black);
+    const bool full = fillW >= coverW;
+    if (fillW > 0) renderer.fillRoundedRect(frontX, barY, fillW, barH, barR, true, full, true, full, Color::Black);
   }
 
   // Title, author, caption: centred under the bar.

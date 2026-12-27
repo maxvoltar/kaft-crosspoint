@@ -110,10 +110,7 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     y += height;
   }
   if (props.scrollIndicator && drawn > 0 && (top > 0 || drawn < props.count)) {
-    fui::drawListScrollIndicator(frame.target(), area, props.count, drawn, top,
-                                 std::max<int16_t>(props.scrollIndicatorWidth, 0),
-                                 props.scrollIndicatorSide == 1 ? 1 : 0,
-                                 std::max<int16_t>(props.scrollIndicatorInset, 0));
+    GUI.drawRowListScroll(renderer, Rect(area.x, area.y, area.width, area.height), props.count, drawn, top);
   }
   if (props.nav) {
     props.nav->onListRendered(top, drawn, selectedDrawn);

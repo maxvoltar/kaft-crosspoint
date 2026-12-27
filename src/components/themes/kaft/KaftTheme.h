@@ -99,7 +99,8 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
 void kaftPlate(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right, bool dark);
 // A flat rectangle at a panel gray level (0 paper .. 15 ink); a light dither
 // where the frame has no grays (KaftList.cpp).
-void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level);
+// `extraPx` panel px are added to a line's thickness.
+void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level, int extraPx = 0);
 // Tone curve for cover art on the panel (KaftLibrary.cpp): GfxRenderer::remapGray table.
 const uint8_t* kaftCoverToneLut();
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (KaftList.cpp).
@@ -110,6 +111,9 @@ void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRo
 // A number in a black circle (a pill once it is wider), centred on cy, and its width.
 int kaftCountBadgeWidth(const GfxRenderer& r, int count);
 void kaftCountBadge(const GfxRenderer& r, int count, int x, int cy);
+// Scroll indicator (KaftList.cpp): a rounded thumb without a track, 4 design px wide, its right edge
+// 4 design px inside `right`. It moves between `top` and `top + height`.
+void kaftScrollThumb(const GfxRenderer& r, int right, int top, int height, int count, int visible, int first);
 // Sync result block: icon, title, description lines and a secondary button. Returns its height.
 int kaftSyncBlock(const GfxRenderer& r, const Rect& area, UIIcon icon, const char* title, const char* const* lines,
                   int lineCount, const char* buttonLabel, bool focused, bool divider, Rect& button);
@@ -188,6 +192,8 @@ class KaftTheme : public BaseTheme {
                         bool highlight) const override;
   void drawRowListRow(const GfxRenderer& renderer, const Rect& row, const ListRowSpec& spec,
                       bool highlight) const override;
+  void drawRowListScroll(const GfxRenderer& renderer, const Rect& area, int count, int visible,
+                         int first) const override;
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
                     bool nextEnabled) const override;
   void drawButtonDevice(const GfxRenderer& renderer, const Rect& area) const override;

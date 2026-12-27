@@ -269,10 +269,11 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         const int h = rowHeight(r, it);
         it.rect = box(l, y, rowW, h);
         const bool more = (i + 1 < sheet_.count) && isRowKind(sheet_.items[i + 1].kind);
-        // The last row has no divider, also above a button or the pager; before a segment block it does.
+        // The last row has a divider only above something else: a full-width button, the pager or a segment block.
         const bool beforeButton = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Button;
         const bool beforeSegment = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Segment;
-        it.divider = more || beforeSegment;
+        const bool beforePager = !compactPager && (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Pager;
+        it.divider = more || beforeButton || beforePager || beforeSegment;
         // Rows run flush to whatever follows and to the sheet foot (the last row
         // carries its own 16 px padding); only a full-width button gets 16 above it.
         const bool lastInRun = !more;
@@ -291,7 +292,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
           it.rect = box(at.x, at.y, at.width, at.height);
           break;
         }
-        // Full-width row on the paper, under the last row, flush to the sheet foot.
+        // Full-width row on the paper, under the last row's divider, flush to the sheet foot.
         it.rect = box(l, y, rowW, rowH);
         y += rowH;
         trailing = 0;
@@ -304,7 +305,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         y += kaftReaderSliderHeight(r);
         const bool beforeButton = (i + 1 < sheet_.count) && sheet_.items[i + 1].kind == Kind::Button;
         // No divider under the last one, as with rows.
-        it.divider = (i + 1 < sheet_.count) && !beforeButton && sheet_.items[i + 1].kind != Kind::Pager;
+        it.divider = (i + 1 < sheet_.count) && !(compactPager && sheet_.items[i + 1].kind == Kind::Pager);
         trailing = beforeButton ? gap * 2 : 0;
         y += trailing;
         endPad = 0;

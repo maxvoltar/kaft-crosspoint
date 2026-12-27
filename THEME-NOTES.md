@@ -60,8 +60,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and the status bar is about 20 design px with Medium (as designed), 22 with
   Thin and 18 with Thick. Kaft draws the
   marks 1 design px (2 panel px) wide and skips marks closer than the bar is
-  thick; the fill is ink (fill/strong) in gray frames and solid black on
-  B/W pages. On B/W pages the track is a thin black line (never a dither),
+  thick; the fill is always black with a straight end, also on the Library's
+  bar. On B/W pages the track is a thin black line (never a dither),
   except on four-tone panels with text smoothing on: there the bar is black in
   the B/W page and its track is lightened in the smoothing pass
   (`fillRoundedOverlayGray`, `StatusBarExtras::overlayGrayTrack`). The
@@ -112,7 +112,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   of the empty and message screens likewise (288 px for the 4 Plus's 192, 192 px for the X4 Pro's 140).
 - Wi-Fi icon in the header status row (`wifiIcon` in `KaftStatusBar.cpp`): black parts show the signal, in the same
   four levels as the network list, read when the row is drawn (a change of strength alone redraws nothing). Off and
-  on-without-a-network share the hollow off icon, because all gray is the weakest signal. The reader's own hotspot
+  on-without-a-network share the crossed-out off icon, because all gray is the weakest signal. The reader's own hotspot
   shows the full icon.
 - Reader status bar and the top status row of list screens: `KaftStatusBar.cpp`
   (`KaftTheme::drawStatusBar`, `drawHeaderStatusRow`). The 16-level grays are
@@ -140,8 +140,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Library home (Figma "Library — reading now"): on Kaft the Library is the
   home screen (`ActivityManager::goHome`; `HomeActivity` is removed). `BaseTheme`
   hooks `hasLibraryHeader` / `drawLibraryHeader` (logo, "Kaft"; on the right add books,
-  a 1 px divider (as thick as the horizontal ones: `kaftGrayFill` keeps a line's thickness in whole design px
-  whichever way it runs), settings and the control panel last, where the reader has it), `drawSegmentedFooter` (Reading / Unread / Finished,
+  a divider one panel px thicker than the horizontal ones, as it reads lighter (`kaftGrayFill` keeps a line's
+  thickness in whole design px whichever way it runs, plus `extraPx`), settings and the control panel last, where the reader has it), `drawSegmentedFooter` (Reading / Unread / Finished,
   40 px, in a 72 px band where the tab bar was) and `drawReadingShelf`
   (`kaft/KaftLibrary.cpp`: a carousel of the Reading books, most recent
   first and in front, no wrap; up to two neighbours peek out on each side,
@@ -254,8 +254,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `rowsForSwipeTravel`; the Wi-Fi list calls the latter itself); the grid
   moves by rows of covers. One fast refresh per swipe. The side buttons move
   the highlight and the list follows. The row that does not fit is cut off at
-  the bottom (`UiListActivity::themedPartialRow`), and the thin scroll bar at
-  the right shows where you are.
+  the bottom (`UiListActivity::themedPartialRow`), and the scroll indicator at
+  the right shows where you are (Figma 666:26100: a rounded fill/strong thumb without a track, 4 wide,
+  4 from the right edge and from both ends of the list; `kaftScrollThumb` in `KaftList.cpp`, also used by
+  the option picker).
 - Book covers in lists (Figma 107:11622, "List Item" with a Cover): Unread
   and Finished rows show a 32 x 48 cover in place of the book icon, radius 4,
   a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px
@@ -338,8 +340,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `ListItem::sectionHeading` becomes a 32 px heading band above its row
   (`rowListHeadingHeight`; Library letters/authors), and the Library also
   shows a clipped last row (`themedPartialRow`). The last row of a list has no
-  line under it (`drawThemedRowList`; the reader's sheets likewise, on every
-  page and above a button). The Library draws no
+  line under it (`drawThemedRowList`; the reader's sheets likewise, but there it
+  keeps the line above a full-width button or a pager at the foot). The Library draws no
   "x/y books" readout under a themed list; on touch boards the hold-help
   line (button boards only) goes too, so the list reaches the tab bar.
   The Wi-Fi network list (`WifiSelectionActivity`) also draws themed rows,
@@ -547,7 +549,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (`UI_VALUE_FONT_ID`), the same as Settings rows; labels stay SemiBold.
   Tile labels are 14 px at the weight of a list row's label (wght 700,
   `UI_TILE_FONT_ID`, one more FreeType face), the owner's choice; they were
-  Medium (500).
+  Medium (500). A tile's second line (Navigation's position, the font name)
+  has the same weight in the secondary gray, and so does Enabled/Disabled on
+  the control panel's Bluetooth tile (both lines Medium there).
   With a sheet open, a live re-layout pushes page and sheet in one refresh
   (with text smoothing off, or pictures in night mode, the page shows first).
   Go to % is a sheet with a number field and a numeric keypad (Figma 244:15953 empty,
@@ -842,7 +846,7 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   `assets/kaft/icons/empty-*.svg` (sd-card, image, error = x in a circle, wifi, wifi-failed, lock,
   sync, cloud, list, plugins, settings, crosspoint, usb, logo = the Kaft logo, refresh, clock; the
   last three are the 24 px components scaled up) and `BaseTheme::EmptyIcon`. On Kaft the progress
-  bar under a message is the Library card's thick bar (8 px, rounded, track and fill/strong, 278 px
+  bar under a message is the Library card's thick bar (8 px, rounded, gray track and black fill, 278 px
   wide, no percent label; `drawStatusProgress`). API in `src/components/StatusMessage.h`:
   `drawMessageScreen(renderer, icon, title, body, buttonLabel, withHeader)`, or
   `drawStatusMessage(..., reserveBelow, icon)` for the flow screens, then `statusConfirmInput` for

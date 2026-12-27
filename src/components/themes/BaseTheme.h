@@ -686,6 +686,9 @@ class BaseTheme {
   virtual int rowListHeadingHeight(const GfxRenderer&) const { return 0; }
   // `highlight` paints the focus plate. `row` includes the heading band, if any.
   virtual void drawRowListRow(const GfxRenderer&, const Rect& /*row*/, const ListRowSpec&, bool /*highlight*/) const {}
+  // Scroll indicator over the rows in `area`: `visible` of `count` rows are shown, from row `first`.
+  virtual void drawRowListScroll(const GfxRenderer&, const Rect& /*area*/, int /*count*/, int /*visible*/,
+                                 int /*first*/) const {}
   // Button mapping: the device drawing with its numbered badges, centred in `area`.
   // Bottom pager of a paged full-screen list: chevrons and "Page x of y".
   virtual void drawRowPager(const GfxRenderer&, const Rect& /*rect*/, const char* /*text*/, bool /*prevEnabled*/,
