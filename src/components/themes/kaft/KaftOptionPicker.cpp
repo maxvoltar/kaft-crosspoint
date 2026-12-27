@@ -178,21 +178,10 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
     }
   }
 
-  // Scroll thumb at the sheet's right edge, inside the side padding.
+  // Beside the pills, at the sheet's right edge.
   if (layout.visible < spec.optionCount) {
-    const int barW = D(renderer, 3);
-    const int trackY = layout.option[0].y;
-    const int trackH = layout.option[layout.visible - 1].y + layout.option[layout.visible - 1].height - trackY;
-    const int barX = W - rt - (pad + barW) / 2;
-    const int thumbH = std::max(barW, trackH * layout.visible / spec.optionCount);
-    const int thumbY = trackY + (trackH - thumbH) * spec.first / (spec.optionCount - layout.visible);
-#if CROSSPOINT_GRAY_UI
-    if (renderer.isGrayFrame()) {
-      renderer.fillRoundedRect(barX, trackY, barW, trackH, barW / 2, Color::LightGray);
-      renderer.fillRoundedRect(barX, thumbY, barW, thumbH, barW / 2, Color::DarkGray);
-      return;
-    }
-#endif
-    renderer.fillRect(barX, thumbY, barW, thumbH, true);
+    const int top = layout.option[0].y;
+    const Rect& last = layout.option[layout.visible - 1];
+    kaftScrollThumb(renderer, W - rt, top, last.y + last.height - top, spec.optionCount, layout.visible, spec.first);
   }
 }

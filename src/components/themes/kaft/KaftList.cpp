@@ -259,6 +259,32 @@ void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int le
   r.fillRectDither(x, y, w, h, Color::LightGray);
 }
 
+void kaftScrollThumb(const GfxRenderer& r, const int right, const int top, const int height, const int count,
+                     const int visible, const int first) {
+  if (visible <= 0 || visible >= count) return;
+  const float panelPerDesign = 2.0f * r.uiScale() / KAFT_REFERENCE_UI_SCALE;
+  const auto px = [&](const int design) { return std::max(1, static_cast<int>(lroundf(design * panelPerDesign))); };
+  // In panel pixels, so the thumb is equally wide wherever it stands.
+  int x = 0, y = top, w = right, h = height;
+  r.physicalRect(x, y, w, h);
+  const GfxRenderer::PhysicalScope physical(r);
+  const int thumbW = px(4);
+  const int thumbH = std::min(std::max(px(24), h * visible / count), h);
+  const int thumbX = x + w - px(4) - thumbW;
+  const int hidden = count - visible;
+  const int thumbY = y + (h - thumbH) * std::clamp(first, 0, hidden) / hidden;
+  r.fillRoundedRect(thumbX, thumbY, thumbW, thumbH, thumbW / 2, Color::Black);
+#if CROSSPOINT_GRAY_UI
+  r.tintGray(thumbX, thumbY, thumbW, thumbH, KaftShade::STRONG);
+#endif
+}
+
+void KaftTheme::drawRowListScroll(const GfxRenderer& renderer, const Rect& area, const int count, const int visible,
+                                  const int first) const {
+  const int inset = D(renderer, 4);
+  kaftScrollThumb(renderer, area.x + area.width, area.y + inset, area.height - 2 * inset, count, visible, first);
+}
+
 // Figma "Book Cover" (list rows and the grid): the thumb filling the box in the shelf's
 // tones, else a gray placeholder with a clock (cover still being made) or a
 // picture (no cover). A 1 design px edge darkens what is under it by 10%

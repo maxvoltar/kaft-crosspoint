@@ -254,8 +254,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `rowsForSwipeTravel`; the Wi-Fi list calls the latter itself); the grid
   moves by rows of covers. One fast refresh per swipe. The side buttons move
   the highlight and the list follows. The row that does not fit is cut off at
-  the bottom (`UiListActivity::themedPartialRow`), and the thin scroll bar at
-  the right shows where you are.
+  the bottom (`UiListActivity::themedPartialRow`), and the scroll indicator at
+  the right shows where you are (Figma 666:26100: a rounded fill/strong thumb without a track, 4 wide,
+  4 from the right edge and from both ends of the list; `kaftScrollThumb` in `KaftList.cpp`, also used by
+  the option picker).
 - Book covers in lists (Figma 107:11622, "List Item" with a Cover): Unread
   and Finished rows show a 32 x 48 cover in place of the book icon, radius 4,
   a 1 px edge that darkens 10%, the shelf's tone curve; text starts at 60 px

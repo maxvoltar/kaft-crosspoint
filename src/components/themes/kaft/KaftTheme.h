@@ -111,6 +111,9 @@ void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRo
 // A number in a black circle (a pill once it is wider), centred on cy, and its width.
 int kaftCountBadgeWidth(const GfxRenderer& r, int count);
 void kaftCountBadge(const GfxRenderer& r, int count, int x, int cy);
+// Scroll indicator (KaftList.cpp): a rounded thumb without a track, 4 design px wide, its right edge
+// 4 design px inside `right`. It moves between `top` and `top + height`.
+void kaftScrollThumb(const GfxRenderer& r, int right, int top, int height, int count, int visible, int first);
 // Sync result block: icon, title, description lines and a secondary button. Returns its height.
 int kaftSyncBlock(const GfxRenderer& r, const Rect& area, UIIcon icon, const char* title, const char* const* lines,
                   int lineCount, const char* buttonLabel, bool focused, bool divider, Rect& button);
@@ -189,6 +192,8 @@ class KaftTheme : public BaseTheme {
                         bool highlight) const override;
   void drawRowListRow(const GfxRenderer& renderer, const Rect& row, const ListRowSpec& spec,
                       bool highlight) const override;
+  void drawRowListScroll(const GfxRenderer& renderer, const Rect& area, int count, int visible,
+                         int first) const override;
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
                     bool nextEnabled) const override;
   void drawButtonDevice(const GfxRenderer& renderer, const Rect& area) const override;
