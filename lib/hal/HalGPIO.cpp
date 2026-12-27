@@ -67,10 +67,11 @@ void usbPollTaskEntry(void*) {
   vTaskSuspend(nullptr);
 }
 
-// USB Serial/JTAG pulls D+ up even with no cable in. With it on, a USB-C computer plugged in while the
-// reader was awake gave no power and saw no device until a power cycle; with the data lines off the
-// port, power came at once (measured). So they are only on while the charger sees power.
-constexpr unsigned long USB_LINES_OFF_MS = 5000;
+// USB Serial/JTAG pulls D+ up even with no cable in. Plugged into a USB-C computer in that state, the
+// reader got no power and was not seen until a power cycle; with the data lines off the port it got
+// power at once (seen on the device, 12/2026; why is not proven). So they go off once the charger has
+// seen no power for USB_LINES_OFF_MS, and back on as soon as it does.
+constexpr unsigned long USB_LINES_OFF_MS = 1500;  // three polls
 bool usbLinesOn = true;
 unsigned long usbPowerSeenAt = 0;
 
@@ -85,7 +86,7 @@ void setUsbLines(const bool on) {
   usbLinesOn = on;
 }
 
-// Off only after USB_LINES_OFF_MS, so one failed charger read does not drop a connected computer.
+// The delay is there so one failed charger read does not drop a connected computer.
 void updateUsbLines(const bool powered) {
   const unsigned long now = millis();
   if (powered) {
