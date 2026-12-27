@@ -341,7 +341,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (`rowListHeadingHeight`; Library letters/authors), and the Library also
   shows a clipped last row (`themedPartialRow`). The last row of a list has no
   line under it (`drawThemedRowList`; the reader's sheets likewise, but there it
-  keeps the line above a full-width button or the pager). The Library draws no
+  keeps the line above a full-width button or a pager at the foot). The Library draws no
   "x/y books" readout under a themed list; on touch boards the hold-help
   line (button boards only) goes too, so the list reaches the tab bar.
   The Wi-Fi network list (`WifiSelectionActivity`) also draws themed rows,
@@ -846,7 +846,7 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   `assets/kaft/icons/empty-*.svg` (sd-card, image, error = x in a circle, wifi, wifi-failed, lock,
   sync, cloud, list, plugins, settings, crosspoint, usb, logo = the Kaft logo, refresh, clock; the
   last three are the 24 px components scaled up) and `BaseTheme::EmptyIcon`. On Kaft the progress
-  bar under a message is the Library card's thick bar (8 px, rounded, track and fill/strong, 278 px
+  bar under a message is the Library card's thick bar (8 px, rounded, gray track and black fill, 278 px
   wide, no percent label; `drawStatusProgress`). API in `src/components/StatusMessage.h`:
   `drawMessageScreen(renderer, icon, title, body, buttonLabel, withHeader)`, or
   `drawStatusMessage(..., reserveBelow, icon)` for the flow screens, then `statusConfirmInput` for

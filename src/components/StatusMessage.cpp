@@ -118,29 +118,25 @@ StatusConfirm statusConfirmInput(const GfxRenderer& renderer, MappedInputManager
 
 void drawStatusProgress(GfxRenderer& renderer, const Rect& area, const int y, const int percent) {
   if (UITheme::getInstance().isKaft()) {
-    // A fully rounded track with a rounded fill, no percent label. Gray frames draw ink for smooth
-    // ends, then tint it, as the Library card's bar does.
+    // The Library card's bar, without a percent label: rounded, black up to a straight edge, track gray after it.
     const int pad = designToLogical(renderer, SIDE_PAD);
     const int h = designToLogical(renderer, KAFT_BAR_H);
     const int w = std::min(designToLogical(renderer, KAFT_BAR_W), area.width - 2 * pad);
     const int x = area.x + (area.width - w) / 2;
     const int top = y + pad;
     const int r = h / 2;
-    const int fillW = w * std::clamp(percent, 0, 100) / 100;
+    const int progressW = w * std::clamp(percent, 0, 100) / 100;
+    const int fillW = progressW > 0 ? std::max(progressW, h) : 0;  // a small value still shows a stub
 #if CROSSPOINT_GRAY_UI
     if (renderer.isGrayFrame()) {
       renderer.fillRoundedRect(x, top, w, h, r, Color::Black);
-      renderer.tintGray(x, top, w, h, KaftShade::TRACK);
-      if (fillW > 0) {
-        const int fw = std::max(fillW, h);  // a small value still shows a full dot
-        renderer.fillRoundedRect(x, top, fw, h, r, Color::Black);
-        renderer.tintGray(x, top, fw, h, KaftShade::STRONG);
-      }
+      renderer.tintGray(x + fillW, top, w - fillW, h, KaftShade::TRACK);
       return;
     }
 #endif
     renderer.fillRoundedRect(x, top, w, h, r, Color::LightGray);
-    if (fillW > 0) renderer.fillRoundedRect(x, top, std::max(fillW, h), h, r, Color::Black);
+    const bool full = fillW >= w;
+    if (fillW > 0) renderer.fillRoundedRect(x, top, fillW, h, r, true, full, true, full, Color::Black);
     return;
   }
   const auto& metrics = UITheme::getInstance().getMetrics();
