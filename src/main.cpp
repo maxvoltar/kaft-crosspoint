@@ -77,7 +77,6 @@
 #include "util/SlideSwitch.h"
 #include "util/TaskWatchdog.h"
 #include "util/Timezones.h"
-#include "util/UsbDiag.h"
 
 #if CROSSPOINT_VECTOR_FONTS
 // Rendering (incl. FreeType TTF rasterization) runs on the Arduino loop task.
@@ -1151,8 +1150,6 @@ void loop() {
     return;
   }
 
-  usbdiag::tick();  // TEST BUILD ONLY
-
   // After the exclusive-storage return: it saves settings to the SD card.
   handleSlideSwitch();
   halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.orientation, activityManager.isReaderActivity());
@@ -1200,8 +1197,6 @@ void loop() {
         uint8_t* buf = display.getFrameBuffer();
         logSerial.write(buf, bufferSize);
         logSerial.printf("SCREENSHOT_END\n");
-      } else if (cmd == "USBLOG") {  // TEST BUILD ONLY
-        usbdiag::dump();
 #ifdef CROSSPOINT_SERIAL_TEST_HOOKS
       } else if (cmd.startsWith("KEY ")) {
         // CMD:KEY CONFIRM|BACK|HOME|NEXT|PREV: one click, as from a page turner.

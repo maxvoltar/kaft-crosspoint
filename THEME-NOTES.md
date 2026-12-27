@@ -867,6 +867,10 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   restarts the reader right after the join, so there it waits for the time first ("Setting the clock" in
   the status row, 8 s at most). Back on Connectivity with Wi-Fi off, the status row says "Network saved"
   for 3 s (Tim's choice, 26/12/2026; no Figma frame).
+- Plus USB cable: the USB data lines are off the port while the charger sees no power
+  (`updateUsbLines` in `lib/hal/HalGPIO.cpp`). With them on, a USB-C computer gave no power to an awake
+  reader: no charging battery and no serial port until a sleep and wake. The serial port is therefore
+  gone 5 s after unplugging and back when power is.
 - Plus Wi-Fi memory: a start-up scratch table in epdiy held 17 KB of the internal RAM Wi-Fi needs. The
   Plus build replaces that function (`src/platform/S31WaveformTrim.cpp`, `test/test_waveform_trim.py`).
 - Clock > Sync clock now (Figma comment on "Clock synced"): with Wi-Fi already up, Kaft draws no screen.

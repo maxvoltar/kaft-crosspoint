@@ -10,6 +10,10 @@
 
 #include <atomic>
 
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#include <hal/usb_serial_jtag_ll.h>
+#endif
+
 #if FREEINK_DEVICE_LILYGO
 #include <BoardT5S3.h>
 #endif
@@ -61,6 +65,35 @@ void usbPollTaskEntry(void*) {
   // Only stopped before deep sleep. Park rather than delete: a stack placed with
   // xTaskCreateWithCaps cannot be freed by its own task.
   vTaskSuspend(nullptr);
+}
+
+// USB Serial/JTAG pulls D+ up even with no cable in. With it on, a USB-C computer plugged in while the
+// reader was awake gave no power and saw no device until a power cycle; with the data lines off the
+// port, power came at once (measured). So they are only on while the charger sees power.
+constexpr unsigned long USB_LINES_OFF_MS = 5000;
+bool usbLinesOn = true;
+unsigned long usbPowerSeenAt = 0;
+
+void setUsbLines(const bool on) {
+  if (on) {
+    usb_serial_jtag_ll_phy_disable_pull_override();
+  } else {
+    const usb_serial_jtag_pull_override_vals_t noPulls = {.dp_pu = 0, .dm_pu = 0, .dp_pd = 0, .dm_pd = 0};
+    usb_serial_jtag_ll_phy_enable_pull_override(&noPulls);
+  }
+  usb_serial_jtag_ll_phy_enable_pad(on);
+  usbLinesOn = on;
+}
+
+// Off only after USB_LINES_OFF_MS, so one failed charger read does not drop a connected computer.
+void updateUsbLines(const bool powered) {
+  const unsigned long now = millis();
+  if (powered) {
+    usbPowerSeenAt = now;
+    if (!usbLinesOn) setUsbLines(true);
+  } else if (usbLinesOn && now - usbPowerSeenAt >= USB_LINES_OFF_MS) {
+    setUsbLines(false);
+  }
 }
 
 #endif
@@ -180,6 +213,8 @@ void HalGPIO::begin() {
   if (!inputMgr.beginBufferedTouch()) LOG_ERR("GPIO", "Touch sampler unavailable; using main-loop polling");
 #endif
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  setUsbLines(true);  // a restart may have left them off
+  usbPowerSeenAt = millis();
   usbPollStop = false;
   usbPollRunning = true;
   // One cached I2C read per 500ms. Measured peak 1.1KB on the S31; the
@@ -187,8 +222,8 @@ void HalGPIO::begin() {
   // extra I2C transactions but no added depth) runs ~1.5KB. 2KB holds
   // ~1.4x that worst case.
   // Stack in PSRAM: internal DMA memory is what Wi-Fi needs to join.
-  if (xTaskCreateWithCaps(usbPollTaskEntry, "usb_poll", 2048, nullptr, 2, nullptr, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) !=
-          pdPASS &&
+  if (xTaskCreateWithCaps(usbPollTaskEntry, "usb_poll", 2048, nullptr, 2, nullptr,
+                          MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS &&
       xTaskCreate(usbPollTaskEntry, "usb_poll", 2048, nullptr, 2, nullptr) != pdPASS) {
     usbPollRunning = false;
     LOG_ERR("GPIO", "USB poller unavailable; using main-loop reads");
@@ -238,6 +273,9 @@ void HalGPIO::update() {
   const bool connected = isUsbConnected();
   usbStateChanged = (connected != lastUsbConnected);
   lastUsbConnected = connected;
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  updateUsbLines(connected);
+#endif
 }
 
 bool HalGPIO::wasUsbStateChanged() const { return usbStateChanged; }
