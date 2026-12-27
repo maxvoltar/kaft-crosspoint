@@ -46,15 +46,6 @@ constexpr int SLASH_LEVEL = KaftShade::TERTIARY;  // text/tertiary
 constexpr int TRACK_LEVEL = KaftShade::TRACK;  // fill/track
 constexpr int FILL_LEVEL = KaftShade::STRONG;    // fill/strong
 
-#if CROSSPOINT_GRAY_UI_4TONE
-// The X4 Pro's light tone is too faint for these thin icons: dark gray there.
-constexpr MaskArt kWifiOff = {nullptr, nullptr, icon_wifiOff.gray};
-constexpr MaskArt kBluetoothOff = {nullptr, nullptr, icon_bluetoothOff.gray};
-#else
-constexpr const MaskArt& kWifiOff = icon_wifiOff;
-constexpr const MaskArt& kBluetoothOff = icon_bluetoothOff;
-#endif
-
 // Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }
 
@@ -112,9 +103,9 @@ const MaskArt& batteryIcon(const int percent, const bool charging) {
 const MaskArt& wifiIcon() {
   const wifi_mode_t mode = WiFi.getMode();
   if (mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA) return icon_wifi100;
-  if (mode == WIFI_MODE_NULL || WiFi.status() != WL_CONNECTED) return kWifiOff;
+  if (mode == WIFI_MODE_NULL || WiFi.status() != WL_CONNECTED) return icon_wifiOff;
   const int32_t rssi = WiFi.RSSI();
-  if (rssi == 0) return kWifiOff;  // the connection dropped just now
+  if (rssi == 0) return icon_wifiOff;  // the connection dropped just now
   switch (wifiSignal(rssi)) {
     case WifiSignal::Full:
       return icon_wifi100;
@@ -476,7 +467,7 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
   }
   const auto ble = bleturner::status();
   if (ble.compiledIn) {
-    const MaskArt& bleIcon = !SETTINGS.ble.enabled ? kBluetoothOff
+    const MaskArt& bleIcon = !SETTINGS.ble.enabled ? icon_bluetoothOff
                              : ble.connected       ? icon_bluetooth
                                                    : icon_bluetoothDisconnected;
     right -= drawIcon(renderer, bleIcon, right, rowY, true);
