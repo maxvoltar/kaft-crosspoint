@@ -1,0 +1,131 @@
+diff --git a/docs/metalio-eink4-plus-support.md b/docs/metalio-eink4-plus-support.md
+index a4cdc2d..7feee0d 100644
+--- a/docs/metalio-eink4-plus-support.md
++++ b/docs/metalio-eink4-plus-support.md
+@@ -233,8 +233,12 @@ true and its pinch, rotate and two-finger swipe classifiers run on this board
+ 
+ Periodic reads recover from missed interrupts and failed first reads.
+ `touchContactPending()` also reports the initial IRQ and held contacts so idle
+-loops can keep sampling promptly. The first valid sample accepts a screen
+-contact, including taps reported in only one sample. The vendor firmware
++loops can keep sampling promptly. A tap needs the same contact in two samples,
++because the controller sometimes reports a contact that lasts only one. By
++default the FT6336U scans about 25 times a second when idle, too slow to see a
++quick tap twice, so InputManager keeps it at its full rate (register 0x86 = 0).
++The datasheet puts that at about 4 mA instead of 0.2 mA; `prepareForDeepSleep()`
++lets it slow down again. The vendor firmware
+ uses a separate touch task; synchronous consumers can still miss taps during
+ long main-loop stalls, even when rendering runs on another task.
+ 
+diff --git a/libs/hardware/InputManager/include/InputManager.h b/libs/hardware/InputManager/include/InputManager.h
+index 902a15b..b0ddc7c 100644
+--- a/libs/hardware/InputManager/include/InputManager.h
++++ b/libs/hardware/InputManager/include/InputManager.h
+@@ -396,7 +396,9 @@ class InputManager {
+   void beginCst816s();
+   void pollCst816s(unsigned long now);
+ #if FREEINK_DEVICE_METALIO_EINK4_PLUS
+-  // False while the FT6336U is still starting; sets its polling mode once it has.
++  // CTRL: 1 lets the controller scan slowly when idle (its default), 0 keeps the full scan rate.
++  static constexpr uint8_t FT6336U_AUTO_MONITOR = 0x86;
++  // False while the FT6336U is still starting; sets its polling mode and scan rate once it has.
+   bool startPlusTouch();
+   bool plusTouchModePending = false;
+ #endif
+diff --git a/libs/hardware/InputManager/src/InputManager.cpp b/libs/hardware/InputManager/src/InputManager.cpp
+index 4cf2d23..b5ea0ef 100644
+--- a/libs/hardware/InputManager/src/InputManager.cpp
++++ b/libs/hardware/InputManager/src/InputManager.cpp
+@@ -291,6 +291,11 @@ bool piccoWaitInt(int8_t irq, unsigned long timeoutMs);
+ 
+ bool InputManager::prepareForDeepSleep() {
+   endBufferedTouch();
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++  // Some sleeps keep the touch controller powered: let it slow down again. Its reset at the next start
++  // does the same, so a failed write only costs battery.
++  if (BoardConfig::isMetalioEInk4Plus() && touchDataEnabled) return ft5x06WriteReg(FT6336U_AUTO_MONITOR, 0x01);
++#endif
+ #if FREEINK_DEVICE_EEGO_A4 && FREEINK_TOUCH_GSLX680
+   if (const auto& t = BoardConfig::ACTIVE.touch; t.controller == BoardConfig::TouchController::Gslx680) {
+     waitForTouchInit();  // a charger-only boot can sleep while the controller still boots
+@@ -2048,8 +2053,12 @@ bool InputManager::startPlusTouch() {
+   if (!plusTouchModePending) return true;
+   if (!freeink::metalioplus::touchSettled()) return false;
+   // FT6336U polling mode (as the vendor firmware): INT stays low while touched.
+-  ft5x06WriteReg(0xA4, 0x00);
+-  plusTouchModePending = false;
++  const bool polling = ft5x06WriteReg(0xA4, 0x00);
++  // Stay at the full scan rate. By default the controller drops to about 25 scans a second when
++  // nobody touches it, so a quick tap ends before it is seen in the two samples a tap needs.
++  const bool fullRate = ft5x06WriteReg(FT6336U_AUTO_MONITOR, 0x00);
++  // Read touches either way; a failed write is tried again with the next sample.
++  plusTouchModePending = !(polling && fullRate);
+   return true;
+ }
+ #endif
+diff --git a/libs/hardware/InputManager/test/host/metalio_stubs/Wire.h b/libs/hardware/InputManager/test/host/metalio_stubs/Wire.h
+index 8c80c08..bfe1932 100644
+--- a/libs/hardware/InputManager/test/host/metalio_stubs/Wire.h
++++ b/libs/hardware/InputManager/test/host/metalio_stubs/Wire.h
+@@ -6,6 +6,7 @@
+ struct WireStub {
+   std::array<uint8_t,8> expander{255,255,255,255,0,0,255,255};
+   std::array<uint8_t,11> touch{};
++  std::array<int,256> touchRegs=[] { std::array<int,256> r{}; r.fill(-1); return r; }();  // -1: never written
+   std::vector<std::vector<uint8_t>> writes;
+   std::vector<uint8_t> tx,rx;
+   uint8_t address=0,reg=0;
+@@ -25,6 +26,7 @@ struct WireStub {
+   int endTransmission(bool=true) {
+     if ((address==0x20 && expanderDown()) || ((address==0x15 || address==0x38) && failTouch)) return 1;
+     if (!tx.empty()) reg=tx[0];
++    if (address==0x38 && tx.size()==2) touchRegs[tx[0]]=tx[1];
+     if (address==0x20 && tx.size()>1) {
+       writes.push_back(tx);
+       for(size_t i=1;i<tx.size();++i) expander.at(reg+i-1)=tx[i];
+diff --git a/libs/hardware/InputManager/test/host/test_buffered_touch.cpp b/libs/hardware/InputManager/test/host/test_buffered_touch.cpp
+index 5b6f395..77d32f3 100644
+--- a/libs/hardware/InputManager/test/host/test_buffered_touch.cpp
++++ b/libs/hardware/InputManager/test/host/test_buffered_touch.cpp
+@@ -34,6 +34,7 @@ int main() {
+   std::fill(std::begin(gpioLevels), std::end(gpioLevels), HIGH);
+   InputManager input;
+   input.begin();
++  fakeNow += 300;  // the Plus's touch controller needs this long to start
+   for (const uint32_t caps : {MALLOC_CAP_INTERNAL, MALLOC_CAP_SPIRAM}) {
+     failAllocationCaps=caps;
+     assert(!input.beginBufferedTouch() && !input.touchQueue);
+diff --git a/libs/hardware/InputManager/test/host/test_metalioplus_touch.cpp b/libs/hardware/InputManager/test/host/test_metalioplus_touch.cpp
+index 27f593e..0e5ba3d 100644
+--- a/libs/hardware/InputManager/test/host/test_metalioplus_touch.cpp
++++ b/libs/hardware/InputManager/test/host/test_metalioplus_touch.cpp
+@@ -18,6 +18,18 @@ int main() {
+   assert(input.hasTouch() && input.supportsMultiTouch());
+   assert(!input.touchContactPending());
+ 
++  // The controller is left alone until it has started, then kept at its full
++  // scan rate. A failed write is retried without holding back touches.
++  sample(input, false);
++  assert(Wire.touchRegs[0x86] == -1);
++  fakeNow += 300;
++  Wire.failTouch = true;
++  sample(input, false);
++  assert(Wire.touchRegs[0x86] == -1);
++  Wire.failTouch = false;
++  sample(input, false);
++  assert(Wire.touchRegs[0xA4] == 0 && Wire.touchRegs[0x86] == 0);
++
+   // Wake idle polling on the interrupt, before the first contact sample.
+   touchIsr();
+   assert(input.touchContactPending());
+@@ -163,6 +175,10 @@ int main() {
+   assert(!input.isPressed(previous) && !input.isPressed(next));
+   sample(input, false);
+   assert(input.wasHomeKeyTapped());
++
++  // Asleep but powered, the controller may scan slowly again.
++  assert(input.prepareForDeepSleep());
++  assert(Wire.touchRegs[0x86] == 1);
+   std::puts("Metalio Plus IRQ recovery, idle wake, tap mapping and "
+             "single-sample taps passed");
+ }
