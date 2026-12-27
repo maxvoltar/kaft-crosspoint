@@ -60,8 +60,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and the status bar is about 20 design px with Medium (as designed), 22 with
   Thin and 18 with Thick. Kaft draws the
   marks 1 design px (2 panel px) wide and skips marks closer than the bar is
-  thick; the fill is ink (fill/strong) in gray frames and solid black on
-  B/W pages. On B/W pages the track is a thin black line (never a dither),
+  thick; the fill is always black with a straight end, also on the Library's
+  bar. On B/W pages the track is a thin black line (never a dither),
   except on four-tone panels with text smoothing on: there the bar is black in
   the B/W page and its track is lightened in the smoothing pass
   (`fillRoundedOverlayGray`, `StatusBarExtras::overlayGrayTrack`). The

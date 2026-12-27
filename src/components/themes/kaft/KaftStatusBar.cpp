@@ -43,8 +43,7 @@ constexpr int HEADER_STRIP = HEADER_BAR - BaseTheme::HEADER_STATUS_TOP;
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr int SLASH_LEVEL = KaftShade::TERTIARY;  // text/tertiary
-constexpr int TRACK_LEVEL = KaftShade::TRACK;  // fill/track
-constexpr int FILL_LEVEL = KaftShade::STRONG;    // fill/strong
+constexpr int TRACK_LEVEL = KaftShade::TRACK;     // fill/track
 
 // Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }
@@ -237,14 +236,10 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     const int radius = thickness / 2;
 #if CROSSPOINT_GRAY_UI
     if (renderer.isGrayFrame()) {
-      // Drawn in black for its smooth round ends, then tinted to the design's
-      // grays. The filled part keeps the track's round start and ends square.
+      // One black bar with smooth round ends; only the track is tinted gray, so
+      // the filled part stays black and ends straight.
       renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::Black);
-      renderer.tintGray(x0, barY, barW, thickness, TRACK_LEVEL);
-      if (fillW > 0) {
-        renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, false, true, false, Color::Black);
-        renderer.tintGray(x0, barY, fillW, thickness, FILL_LEVEL);
-      }
+      renderer.tintGray(x0 + fillW, barY, barW - fillW, thickness, TRACK_LEVEL);
     } else
 #endif
         if (overlayTrack) {
