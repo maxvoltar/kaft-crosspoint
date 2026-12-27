@@ -19,9 +19,8 @@
 
 namespace {
 constexpr int FONT = UI_10_FONT_ID;
-constexpr int SMALL = UI_SMALL_FONT_ID;  // Allo 14 px: Medium tile labels, Regular status lines
+constexpr int SMALL = UI_SMALL_FONT_ID;  // Allo 14 px Medium: tile labels and status lines
 constexpr auto BOLD = EpdFontFamily::BOLD;
-constexpr auto REGULAR = EpdFontFamily::REGULAR;
 constexpr int TILE_GRAY_LEVEL = KaftShade::SECONDARY;  // text/secondary: the status line and icon of an off tile
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
@@ -194,7 +193,7 @@ void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const Mask
     centredText(r, rc, y, lines.line[i], !on, BOLD, false);
     y += lineH;
   }
-  if (status != nullptr) centredText(r, rc, y, status, !on, REGULAR, !on);
+  if (status != nullptr) centredText(r, rc, y, status, !on, BOLD, !on);
 }
 
 void KaftTheme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,

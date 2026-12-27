@@ -547,7 +547,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (`UI_VALUE_FONT_ID`), the same as Settings rows; labels stay SemiBold.
   Tile labels are 14 px at the weight of a list row's label (wght 700,
   `UI_TILE_FONT_ID`, one more FreeType face), the owner's choice; they were
-  Medium (500).
+  Medium (500). A tile's second line (Navigation's position, the font name)
+  has the same weight in the secondary gray, and so does Enabled/Disabled on
+  the control panel's Bluetooth tile (both lines Medium there).
   With a sheet open, a live re-layout pushes page and sheet in one refresh
   (with text smoothing off, or pictures in night mode, the page shows first).
   Go to % is a sheet with a number field and a numeric keypad (Figma 244:15953 empty,

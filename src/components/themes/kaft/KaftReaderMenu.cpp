@@ -20,8 +20,8 @@ constexpr int LABEL_FONT = UI_10_FONT_ID;   // 15/20 SemiBold rows and buttons
 constexpr int VALUE_FONT = UI_VALUE_FONT_ID;  // 15/20 Medium (Bold style) row values, as in Settings
 constexpr int TITLE_FONT = UI_12_FONT_ID;   // 18/24 SemiBold sub-header
 constexpr int HEADER_VALUE_FONT = UI_HEADING_FONT_ID;  // 16/21 SemiBold, the sub-header's value (Figma heading)
-constexpr int SMALL = UI_SMALL_FONT_ID;     // Allo 14 px: Medium (Bold style) labels, Regular tile sub-lines
-constexpr int TILE_FONT = UI_TILE_FONT_ID;  // Allo 14 px at the list rows' label weight (Bold style)
+constexpr int SMALL = UI_SMALL_FONT_ID;     // Allo 14 px Medium (Bold style) labels
+constexpr int TILE_FONT = UI_TILE_FONT_ID;  // Allo 14 px at a list row label's weight (Bold style): tile text
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr auto REGULAR = EpdFontFamily::REGULAR;
 
@@ -200,7 +200,7 @@ void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, co
   const int textW = rc.width - 2 * kaftReaderPx(r, 8);
   const TileLines labelLines = tileLabelLines(r, TILE_FONT, label, textW, BOLD);
   const bool hasSub = sub && *sub;
-  const TileLines subLines = hasSub ? wrapLines(r, SMALL, sub, textW, REGULAR) : TileLines{};
+  const TileLines subLines = hasSub ? wrapLines(r, TILE_FONT, sub, textW, BOLD) : TileLines{};
   const int subCount = hasSub ? 1 : 0;
   const int lh = r.getLineHeight(SMALL);
   const int iconSize = kaftReaderPx(r, 24);
@@ -217,8 +217,8 @@ void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, co
   }
   if (hasSub) {
     const char* line = subLines.line[0];
-    const int x = rc.x + (rc.width - r.getTextWidth(SMALL, line, REGULAR)) / 2;
-    levelText(r, SMALL, x, y, line, SECONDARY_LEVEL, REGULAR);
+    const int x = rc.x + (rc.width - r.getTextWidth(TILE_FONT, line, BOLD)) / 2;
+    levelText(r, TILE_FONT, x, y, line, SECONDARY_LEVEL, BOLD);
   }
 }
 
