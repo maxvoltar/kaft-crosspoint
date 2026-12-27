@@ -73,7 +73,8 @@ void usbPollTaskEntry(void*) {
 // seen no power for USB_LINES_OFF_MS, and back on as soon as it does.
 constexpr unsigned long USB_LINES_OFF_MS = 1500;  // three polls
 bool usbLinesOn = true;
-unsigned long usbPowerSeenAt = 0;
+bool usbPowerMissing = false;
+unsigned long usbPowerMissingSince = 0;
 
 void setUsbLines(const bool on) {
   if (on) {
@@ -86,13 +87,19 @@ void setUsbLines(const bool on) {
   usbLinesOn = on;
 }
 
-// The delay is there so one failed charger read does not drop a connected computer.
+// The delay is there so one failed charger read does not drop a connected computer. It counts from the
+// first update that sees no power, so a blocked main loop cannot use it up.
 void updateUsbLines(const bool powered) {
-  const unsigned long now = millis();
   if (powered) {
-    usbPowerSeenAt = now;
+    usbPowerMissing = false;
     if (!usbLinesOn) setUsbLines(true);
-  } else if (usbLinesOn && now - usbPowerSeenAt >= USB_LINES_OFF_MS) {
+    return;
+  }
+  const unsigned long now = millis();
+  if (!usbPowerMissing) {
+    usbPowerMissing = true;
+    usbPowerMissingSince = now;
+  } else if (usbLinesOn && now - usbPowerMissingSince >= USB_LINES_OFF_MS) {
     setUsbLines(false);
   }
 }
@@ -215,7 +222,6 @@ void HalGPIO::begin() {
 #endif
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
   setUsbLines(true);  // a restart may have left them off
-  usbPowerSeenAt = millis();
   usbPollStop = false;
   usbPollRunning = true;
   // One cached I2C read per 500ms. Measured peak 1.1KB on the S31; the
