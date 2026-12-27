@@ -99,7 +99,8 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
 void kaftPlate(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right, bool dark);
 // A flat rectangle at a panel gray level (0 paper .. 15 ink); a light dither
 // where the frame has no grays (KaftList.cpp).
-void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level);
+// `extraPx` panel px are added to a line's thickness.
+void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level, int extraPx = 0);
 // Tone curve for cover art on the panel (KaftLibrary.cpp): GfxRenderer::remapGray table.
 const uint8_t* kaftCoverToneLut();
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (KaftList.cpp).

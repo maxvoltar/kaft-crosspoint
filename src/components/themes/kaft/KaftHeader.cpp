@@ -297,8 +297,9 @@ void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* t
   // divider (1 x 24 px with 8 px either side, Figma "Header" actions) and add books.
   action(icon_k_frontlight, layout.frontlight);
   action(icon_k_settings, layout.settings);
+  // One panel px thicker than the other lines: this short one reads lighter.
   x -= D(r, 8) + D(r, 1);
-  kaftGrayFill(r, x, band.top + (band.height - icon) / 2, D(r, 1), icon, DIVIDER_LEVEL);
+  kaftGrayFill(r, x, band.top + (band.height - icon) / 2, D(r, 1), icon, DIVIDER_LEVEL, 1);
   x -= D(r, 8);
   action(icon_k_add, layout.add);
   // Title 4 px after the logo box (x=52), like the back-button title row.

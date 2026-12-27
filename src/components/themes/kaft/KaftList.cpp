@@ -239,7 +239,7 @@ void keepRowCover(const GfxRenderer& r, const char* path, const Rect& box) {
 
 }  // namespace
 
-void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int level) {
+void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int level, const int extraPx) {
   // In panel pixels, with the thickness in whole design pixels (2 panel px each
   // on the 4 Plus): a 1 design px line would otherwise round to 1 or 2 panel px
   // by position. A vertical line's thickness is its width.
@@ -247,7 +247,7 @@ void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int le
   int& thickness = w <= designToLogical(r, 1) ? w : h;
   const int design = std::max(1, static_cast<int>(lroundf(thickness * r.uiScale() / panelPerDesign)));
   r.physicalRect(x, y, w, h);
-  thickness = std::max(1, static_cast<int>(lroundf(design * panelPerDesign)));
+  thickness = std::max(1, static_cast<int>(lroundf(design * panelPerDesign))) + extraPx;
   const GfxRenderer::PhysicalScope physical(r);
 #if CROSSPOINT_GRAY_UI
   if (r.isGrayFrame()) {

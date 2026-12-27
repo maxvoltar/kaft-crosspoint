@@ -140,8 +140,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Library home (Figma "Library — reading now"): on Kaft the Library is the
   home screen (`ActivityManager::goHome`; `HomeActivity` is removed). `BaseTheme`
   hooks `hasLibraryHeader` / `drawLibraryHeader` (logo, "Kaft"; on the right add books,
-  a 1 px divider (as thick as the horizontal ones: `kaftGrayFill` keeps a line's thickness in whole design px
-  whichever way it runs), settings and the control panel last, where the reader has it), `drawSegmentedFooter` (Reading / Unread / Finished,
+  a divider one panel px thicker than the horizontal ones, as it reads lighter (`kaftGrayFill` keeps a line's
+  thickness in whole design px whichever way it runs, plus `extraPx`), settings and the control panel last, where the reader has it), `drawSegmentedFooter` (Reading / Unread / Finished,
   40 px, in a 72 px band where the tab bar was) and `drawReadingShelf`
   (`kaft/KaftLibrary.cpp`: a carousel of the Reading books, most recent
   first and in front, no wrap; up to two neighbours peek out on each side,
@@ -338,8 +338,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `ListItem::sectionHeading` becomes a 32 px heading band above its row
   (`rowListHeadingHeight`; Library letters/authors), and the Library also
   shows a clipped last row (`themedPartialRow`). The last row of a list has no
-  line under it (`drawThemedRowList`; the reader's sheets likewise, on every
-  page and above a button). The Library draws no
+  line under it (`drawThemedRowList`; the reader's sheets likewise, but there it
+  keeps the line above a full-width button or the pager). The Library draws no
   "x/y books" readout under a themed list; on touch boards the hold-help
   line (button boards only) goes too, so the list reaches the tab bar.
   The Wi-Fi network list (`WifiSelectionActivity`) also draws themed rows,
