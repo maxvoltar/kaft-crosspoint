@@ -5,7 +5,7 @@ CROSSPOINT_VERSION for development environments.
 Results in a version string like:  1.1.0-dev-feat-kosync-xpath-05c6cf8
 Release environments are unaffected; they set CROSSPOINT_VERSION in the ini.
 
-The Kaft builds (metalio_eink4_plus, x4pro) use [kaft] version instead:
+The Kaft builds (KAFT_ENVS) use [kaft] version instead:
   0.1.0                     release build (KAFT_RELEASE=1)
   0.1.0-dev.1735-65ef328+   any other build
 """
@@ -14,6 +14,10 @@ import configparser
 import os
 import subprocess
 import sys
+
+
+# Readers with a touch screen and PSRAM, which Kaft needs.
+KAFT_ENVS = ('metalio_eink4_plus', 'x4pro', 'metalio_eink4', 'eego_a4', 'papermono', 'picco', 'sticky')
 
 
 def warn(msg):
@@ -83,10 +87,8 @@ def get_ini_version(project_dir, section):
 def inject_version(env):
     # Only applies to development environments; release envs set the
     # version via build_flags in platformio.ini and are unaffected.
-    kaft = env['PIOENV'] in ('metalio_eink4_plus', 'x4pro')
-    if not kaft and env['PIOENV'] not in (
-        'default', 'sticky', 'ws397', 'x4c', 'metalio_eink4', 'papermono', 'eego_a4', 'picco', 'onepage'
-    ):
+    kaft = env['PIOENV'] in KAFT_ENVS
+    if not kaft and env['PIOENV'] not in ('default', 'ws397', 'x4c', 'onepage'):
         return
 
     project_dir = env['PROJECT_DIR']

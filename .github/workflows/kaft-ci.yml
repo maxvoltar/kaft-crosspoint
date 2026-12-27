@@ -11,6 +11,10 @@ on:
   push:
     branches: [theme]
   workflow_dispatch:
+    inputs:
+      envs:
+        description: PlatformIO environments to build, as a JSON list
+        default: '["metalio_eink4_plus", "x4pro"]'
 
 permissions:
   contents: read
@@ -25,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pio_env: [metalio_eink4_plus, x4pro]
+        pio_env: ${{ fromJSON(inputs.envs || '["metalio_eink4_plus", "x4pro"]') }}
     env:
       PIO_ENV: ${{ matrix.pio_env }}
     steps:
