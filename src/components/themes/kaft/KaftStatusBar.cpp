@@ -1,7 +1,7 @@
 // Kaft status bars, from the Figma "Status Bar" component. Figma pixels are 4/3
 // logical pixels (1 Figma px = 2 panel px at the 1.5 UI scale).
-#include <BoardConfig.h>
 #include <BlePageTurner.h>
+#include <BoardConfig.h>
 #include <FreeInkUICore.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
@@ -20,6 +20,7 @@
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
+#include "components/WifiSignal.h"
 #include "components/icons/controlCenterIcons.h"
 #include "components/icons/statusBarIcons.h"
 #include "fontIds.h"
@@ -46,13 +47,11 @@ constexpr int TRACK_LEVEL = KaftShade::TRACK;  // fill/track
 constexpr int FILL_LEVEL = KaftShade::STRONG;    // fill/strong
 
 #if CROSSPOINT_GRAY_UI_4TONE
-// The X4 Pro's light tone is too faint for these small icons: dark gray there.
+// The X4 Pro's light tone is too faint for these thin icons: dark gray there.
 constexpr MaskArt kWifiOff = {nullptr, nullptr, icon_wifiOff.gray};
-constexpr MaskArt kWifiUnlinked = {nullptr, nullptr, icon_wifi00.gray};
 constexpr MaskArt kBluetoothOff = {nullptr, nullptr, icon_bluetoothOff.gray};
 #else
 constexpr const MaskArt& kWifiOff = icon_wifiOff;
-constexpr const MaskArt& kWifiUnlinked = icon_wifi00;
 constexpr const MaskArt& kBluetoothOff = icon_bluetoothOff;
 #endif
 
@@ -105,6 +104,28 @@ const MaskArt& batteryIcon(const int percent, const bool charging) {
   if (percent >= 38) return icon_battery50;
   if (percent >= 13) return icon_battery25;
   return icon_battery00;
+}
+
+// The arcs and dot show the signal, read each time the row is drawn: a change of strength alone never
+// redraws it. A radio on without a network has no signal to show, so it looks the same as off. The
+// reader's own hotspot is full.
+const MaskArt& wifiIcon() {
+  const wifi_mode_t mode = WiFi.getMode();
+  if (mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA) return icon_wifi100;
+  if (mode == WIFI_MODE_NULL || WiFi.status() != WL_CONNECTED) return kWifiOff;
+  const int32_t rssi = WiFi.RSSI();
+  if (rssi == 0) return kWifiOff;  // the connection dropped just now
+  switch (wifiSignal(rssi)) {
+    case WifiSignal::Full:
+      return icon_wifi100;
+    case WifiSignal::TwoParts:
+      return icon_wifi66;
+    case WifiSignal::OnePart:
+      return icon_wifi33;
+    case WifiSignal::None:
+      break;
+  }
+  return icon_wifi00;
 }
 
 // Top of a text line that puts the digits' ink on `centerY`.
@@ -461,8 +482,5 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
     right -= drawIcon(renderer, bleIcon, right, rowY, true);
     right -= ITEM_GAP;
   }
-  const MaskArt& wifiIcon = WiFi.getMode() == WIFI_MODE_NULL    ? kWifiOff
-                            : WiFi.status() == WL_CONNECTED ? icon_wifi66
-                                                            : kWifiUnlinked;
-  drawIcon(renderer, wifiIcon, right, rowY, true);
+  drawIcon(renderer, wifiIcon(), right, rowY, true);
 }

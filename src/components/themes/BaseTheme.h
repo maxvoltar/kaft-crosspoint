@@ -154,11 +154,12 @@ enum UIIcon {
   Bookmark,
   Usb,
   Blocks,
-  WifiSignal100,  // Wi-Fi network rows: signal strength (full, two bars, one bar)
+  WifiSignal100,  // Wi-Fi network rows: signal strength, strongest first (components/WifiSignal.h)
   WifiSignal66,
   WifiSignal33,
-  Lock,  // trailing mark of an encrypted network
-  Next,  // trailing right-pointing triangle
+  WifiSignal00,
+  Lock,    // trailing mark of an encrypted network
+  Next,    // trailing right-pointing triangle
   Badge1,  // Button mapping: numbered badge of a row
   Badge2,
   Badge3,

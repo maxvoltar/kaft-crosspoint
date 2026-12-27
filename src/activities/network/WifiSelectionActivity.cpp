@@ -20,6 +20,7 @@
 #include "components/StatusMessage.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
+#include "components/WifiSignal.h"
 #include "components/themes/kaft/KaftTheme.h"
 #include "fontIds.h"
 #include "util/PluginEvents.h"
@@ -35,11 +36,19 @@ int belowMacRow(const GfxRenderer& renderer, const ThemeMetrics& metrics) {
   return metrics.topPadding + metrics.headerHeight + GUI.rowListMinHeight(renderer);
 }
 
-// Leading signal icon of a network row (Kaft): >= -60 dBm full, >= -70 two bars, else one.
+// Leading signal icon of a network row (Kaft).
 UIIcon signalIcon(const int32_t rssi) {
-  if (rssi >= -60) return UIIcon::WifiSignal100;
-  if (rssi >= -70) return UIIcon::WifiSignal66;
-  return UIIcon::WifiSignal33;
+  switch (wifiSignal(rssi)) {
+    case WifiSignal::Full:
+      return UIIcon::WifiSignal100;
+    case WifiSignal::TwoParts:
+      return UIIcon::WifiSignal66;
+    case WifiSignal::OnePart:
+      return UIIcon::WifiSignal33;
+    case WifiSignal::None:
+      break;
+  }
+  return UIIcon::WifiSignal00;
 }
 }  // namespace
 

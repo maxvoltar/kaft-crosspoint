@@ -72,6 +72,8 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_wifiSignal66;
     case UIIcon::WifiSignal33:
       return &icon_k_wifiSignal33;
+    case UIIcon::WifiSignal00:
+      return &icon_k_wifiSignal00;
     case UIIcon::Lock:
       return &icon_k_lock;
     case UIIcon::Next:
@@ -133,8 +135,8 @@ const MaskArt* iconArt(const UIIcon icon) {
 // own Figma colors.
 bool ownColors(const UIIcon icon) {
   return icon == UIIcon::WifiSignal100 || icon == UIIcon::WifiSignal66 || icon == UIIcon::WifiSignal33 ||
-         icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::Badge1 || icon == UIIcon::Badge2 ||
-         icon == UIIcon::Badge3 || icon == UIIcon::Badge4 || icon == UIIcon::RadioChecked ||
+         icon == UIIcon::WifiSignal00 || icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::Badge1 ||
+         icon == UIIcon::Badge2 || icon == UIIcon::Badge3 || icon == UIIcon::Badge4 || icon == UIIcon::RadioChecked ||
          icon == UIIcon::RadioUnchecked || icon == UIIcon::BookInSeries;
 }
 
@@ -147,6 +149,11 @@ void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, co
   if (!ownColors(icon) && art.ink) {
     drawMaskIcon(r, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true,
                  highlighted ? HIGHLIGHT_ICON_LEVEL : ICON_LEVEL);
+    return;
+  }
+  // In four tones the highlight has the light layer's own gray, so that layer goes one shade darker there.
+  if (highlighted && KaftShade::TERTIARY == KaftShade::PLACEHOLDER && art.gray && !art.dark) {
+    drawMaskArt(r, MaskArt{art.ink, nullptr, art.gray}, KAFT_ICON_SRC, x, y, size, true);
     return;
   }
   drawMaskArt(r, art, KAFT_ICON_SRC, x, y, size, true);

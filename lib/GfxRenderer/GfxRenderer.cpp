@@ -2401,7 +2401,6 @@ static bool smoothInk(const InkAt& inkAt, const int srcW, const int srcH, const 
 template <typename InkAt>
 static int smoothCoverage(const InkAt& inkAt, const int srcW, const int srcH, const int dstX, const int dstY,
                           const int dstW, const int dstH) {
-#if CROSSPOINT_GRAY_UI_4TONE
   // Four samples miss source pixels below half size: average the whole area there.
   if (srcW > 2 * dstW || srcH > 2 * dstH) {
     const int left = dstX * srcW, right = left + srcW, top = dstY * srcH, bottom = top + srcH;
@@ -2414,7 +2413,6 @@ static int smoothCoverage(const InkAt& inkAt, const int srcW, const int srcH, co
     }
     return static_cast<int>(static_cast<int64_t>(ink) * 256 / (srcW * srcH));
   }
-#endif
   const int sx = ((2 * dstX + 1) * srcW * 128) / dstW - 128;
   const int sy = ((2 * dstY + 1) * srcH * 128) / dstH - 128;
   const int x0 = sx >> 8, y0 = sy >> 8, fx = sx & 0xFF, fy = sy & 0xFF;
