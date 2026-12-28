@@ -649,7 +649,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   placed with `UITheme::getBottomDock()`. A tapped key is drawn pressed through
   `KeyboardDrawSpec::flashValue` in the same frame as its letter, and cleared after
   `FLASH_IDLE_MS` without taps. `I2cBusLock` raises the holder's priority during
-  I2C transfers so taps still register during an e-ink refresh.
+  I2C transfers so taps still register during an e-ink refresh. On the Plus the
+  frames that press and release a key are quick ones (`GfxRenderer::quickNextFrame`,
+  half as long): a few soft edge pixels keep their old gray, and one ordinary frame
+  after `SETTLE_IDLE_MS` brings them along. See `docs/eink-refresh.md`.
   The text field (Figma "Rename file"): `KeyboardEntryActivity::kaftField()` holds the
   geometry (48 design px box 32 below the header and 32 in from the sides, text 14 in,
   40 px clear button 4 in from the top right) and both drawing (`drawKaftField`) and tap
@@ -1136,14 +1139,16 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   light gray is too faint for thin shapes (owner's feedback, 27 Dec).
 - Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
   (text edges included) goes to the nearest tone, flat (`displayGray4Frame` in
-  `lib/GfxRenderer/GfxRenderer.cpp`). A new screen or a change in more than
-  25% of panel rows (`kDirectChangedRowsPercent`, per-row checksums in
-  `smallGray4Change`) uses the panel's Direct gray waveform: clean, one full
-  flash. A smaller change uses the overlay path (differential B/W base, then
-  a gray pass) with no flash; after a Direct frame the SDK driver continues
-  from its B/W base (`resumeAfterDirectGray`). Scroll steps are marked
-  (`markScrollFrame`) and take the overlay path once a frame is recorded; one
-  Direct frame follows about 1.2 s after the last step (`scrollSettleDue`).
+  `lib/GfxRenderer/GfxRenderer.cpp`). On the UC8179 a change of up to 60% of
+  the pixels (`kHeldChangedPercent`, measured by `grayChangePercent`) is a Held
+  pass: it drives only pixels that change, so grays elsewhere do not blink. A
+  larger change, a screen the driver does not know, or a change of 10% or more
+  once Held passes add up to 200% uses the panel's Direct gray waveform: clean,
+  one full flash. The UC8279 batches have no Held pass yet: there a change in more
+  than 25% of panel rows (`kDirectChangedRowsPercent`, `smallGray4Change`) is
+  Direct, and a smaller one uses the overlay path (B/W base, then a gray pass),
+  which takes every gray back to black. Scroll steps are marked
+  (`markScrollFrame`) and are Direct frames. See `docs/eink-refresh.md`.
   Covers are dithered between the four
   tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
   anti-aliased path, except while the reader menu sheet is open: then the page

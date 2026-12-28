@@ -967,6 +967,7 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
 #if CROSSPOINT_GRAY_UI_4TONE
 // True when the frame about to be shown differs from the last four-tone frame
 // on the panel in few enough rows for the overlay path. Updates the checksums.
+// Only for controllers without a Held pass, which measures the change itself.
 bool GfxRenderer::smallGray4Change(const bool inverted) const {
   // Tune here: a change in more rows than this takes a Direct (flashing) frame.
   static constexpr int kDirectChangedRowsPercent = 25;
@@ -1017,26 +1018,15 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   // overlay path lightens grays over a differential B/W base: no flash, but a
   // large change leaves a ghost of the old screen in gray areas. So Direct is
   // for a new screen, the overlay path for a small change on the same one.
+  // Where the controller has it, a Held pass replaces the overlay path: it
+  // drives only pixels that change, so grays elsewhere do not blink.
   bool direct = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Direct).supported();
 #if CROSSPOINT_GRAY_UI_4TONE
-  // A scroll mark belongs to this frame only, whichever way it is shown.
-  const bool scroll = scrollFrame_.exchange(false);
-  if (direct) {
-    // Every frame shown records its rows, a clean (non-fast) one included.
-    const bool small = smallGray4Change(polarity.inverted);
-    if (settleFrame_.exchange(false)) {
-      // Clean up after scrolling: one Direct frame.
-      // Test: a scroll step is a Direct frame itself, so none is owed after it.
-    } else if (refreshMode == HalDisplay::FAST_REFRESH && small && !scroll) {
-      direct = false;
-    }
-    if (direct) {
-      scrollGhost_ = false;
-    } else if (scroll) {
-      scrollGhost_ = true;
-      lastScrollFrameMs_ = millis();
-    }
-  }
+  const bool held = direct && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Held).supported();
+  // Every frame shown records its rows, a clean (non-fast) one included.
+  bool small = direct && !held && smallGray4Change(polarity.inverted);
+#else
+  static constexpr bool held = false;
 #endif
   uint8_t* const saved = grayImage_;
   uint8_t* const lsb = saved + frameBufferSize;
@@ -1052,15 +1042,14 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
       uint64_t ink;
       memcpy(&ink, inkRow + px, 8);
       if (ink == kAllFollow) {  // plain black and white
-        frameBuffer[rowByte + (px >> 3)] ^= flip;
-        if (direct) {
-          // Absolute planes carry every pixel, black and white included.
-          lsb[rowByte + (px >> 3)] = frameBuffer[rowByte + (px >> 3)];
-          msb[rowByte + (px >> 3)] = frameBuffer[rowByte + (px >> 3)];
-        }
+        // Absolute planes carry every pixel, black and white included.
+        const uint8_t bits = frameBuffer[rowByte + (px >> 3)] ^ flip;
+        frameBuffer[rowByte + (px >> 3)] = bits;
+        lsb[rowByte + (px >> 3)] = bits;
+        msb[rowByte + (px >> 3)] = bits;
         continue;
       }
-      uint8_t base = 0, dark = 0, gray = 0;
+      uint8_t base = 0, plane0 = 0, plane1 = 0;
       for (int k = 0; k < 8; ++k) {
         // Nearest of white, light gray, dark gray, black (inks 0, 5, 10, 15).
         // Kaft's lightest grays (1, 2: plates, keyboard panel, cover progress
@@ -1072,23 +1061,53 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
         const uint8_t bit = 0x80 >> k;
         // Without a gray pass, light goes to white, dark to black.
         if (tone == 0 || (!grays && tone == 1)) base |= bit;  // a set bit is white
-        if (direct) {
-          // Absolute planes (LSB, MSB): black 00, dark 10, light 01, white 11.
-          if (tone == 0 || tone == 2) dark |= bit;
-          if (tone == 0 || tone == 1) gray |= bit;
-        } else {
-          if (tone == 2) dark |= bit;
-          if (tone == 1 || tone == 2) gray |= bit;
-        }
+        // Absolute planes (LSB, MSB): black 00, dark 10, light 01, white 11.
+        if (tone == 0 || tone == 2) plane0 |= bit;
+        if (tone == 0 || tone == 1) plane1 |= bit;
       }
       frameBuffer[rowByte + (px >> 3)] = base;
-      lsb[rowByte + (px >> 3)] = dark;
-      msb[rowByte + (px >> 3)] = gray;
+      lsb[rowByte + (px >> 3)] = plane0;
+      msb[rowByte + (px >> 3)] = plane1;
     }
   }
+#if CROSSPOINT_GRAY_UI_4TONE
+  // A scroll mark belongs to this frame only, whichever way it is shown.
+  const bool scroll = scrollFrame_.exchange(false);
   if (direct) {
+    if (held) {
+      // Tune here. A change of more of the screen than this, in percent, takes
+      // a Direct frame. Held frames each leave a trace, so once they add up to
+      // kCleanAfterPercent the next change of some size is a Direct one too:
+      // never a key press or a switch, which are far below kCleanWithPercent.
+      static constexpr int kHeldChangedPercent = 60;
+      static constexpr int kCleanAfterPercent = 200;
+      static constexpr int kCleanWithPercent = 10;
+      const int changed = display.grayChangePercent(lsb, msb);
+      small = changed >= 0 && changed <= kHeldChangedPercent;
+      if (small) {
+        heldChangeSum_ += changed;
+        if (heldChangeSum_ > kCleanAfterPercent && changed >= kCleanWithPercent) small = false;
+      }
+    }
+    if (settleFrame_.exchange(false)) {
+      // Clean up after scrolling: one Direct frame.
+      // Test: a scroll step is a Direct frame itself, so none is owed after it.
+    } else if (refreshMode == HalDisplay::FAST_REFRESH && small && !scroll) {
+      direct = false;
+    }
+    if (direct) {
+      scrollGhost_ = false;
+      heldChangeSum_ = 0;
+    } else if (scroll) {
+      scrollGhost_ = true;
+      lastScrollFrameMs_ = millis();
+    }
+  }
+#endif
+  if (direct || held) {
     // The planes are in the absolute encoding, which the overlay pass would misread.
-    if (display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Direct, refreshMode)) {
+    const auto mode = direct ? HalDisplay::GrayscaleMode::Direct : HalDisplay::GrayscaleMode::Held;
+    if (display.displayGrayscaleBase(mode, refreshMode)) {
       display.copyGrayscaleLsbBuffers(lsb);
       display.copyGrayscaleMsbBuffers(msb);
       display.displayGrayBuffer(fadingFix);
@@ -1099,6 +1118,11 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   } else if (grays) {
     // Overlay encoding: the base shows every gray as black, then the pass
     // lightens dark gray (LSB and MSB) and light gray (MSB only).
+    for (size_t i = 0; i < frameBufferSize; ++i) {
+      const uint8_t plane0 = lsb[i];
+      lsb[i] = static_cast<uint8_t>(plane0 & ~msb[i]);
+      msb[i] ^= plane0;
+    }
     display.displayGrayscaleBase(refreshMode);
     display.copyGrayscaleLsbBuffers(lsb);
     display.copyGrayscaleMsbBuffers(msb);
@@ -2650,6 +2674,14 @@ void GfxRenderer::veilGray(int x, int y, int width, int height, const int permil
 void GfxRenderer::holdInkNextFrame() const {
 #if CROSSPOINT_GRAY_UI && !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
   display.holdInkNextFrame();
+#endif
+}
+
+bool GfxRenderer::quickNextFrame() const {
+#if !defined(SIMULATOR)
+  return grayFrameActive_ && display.quickNextFrame();
+#else
+  return false;
 #endif
 }
 

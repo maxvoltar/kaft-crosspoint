@@ -74,6 +74,8 @@ class HalDisplay {
 
   // When checking stripUploads, pass the grayscale mode used for the planes.
   GrayscaleCapabilities grayscaleCapabilities(GrayscaleMode mode = GrayscaleMode::Overlay) const;
+  // Percent of the panel these absolute planes would change, -1 = shown tones not known.
+  int grayChangePercent(const uint8_t* lsb, const uint8_t* msb) { return einkDisplay.grayChangePercent(lsb, msb); }
   // Controller of the driver chosen at boot (null if the driver does not say).
   const char* controllerName() const { return einkDisplay.getControllerName(); }
   // Part number of the panel the boot probe identified (null if unknown).
@@ -209,6 +211,9 @@ class HalDisplay {
   }
   // The next fast 16-level image does not reinforce pixels that stay black.
   void holdInkNextFrame() { einkDisplay.holdInkNextFrame(); }
+  // The next fast 16-level image is for a key press; true = show it again once
+  // input pauses, for the edge pixels it may leave behind.
+  bool quickNextFrame() { return einkDisplay.quickNextFrame(); }
 #endif
 #if CROSSPOINT_GRAY_UI
   // Three numbers per level (0 = white .. 15 = darkest) that say how the panel

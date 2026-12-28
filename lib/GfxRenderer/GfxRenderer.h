@@ -186,6 +186,8 @@ class GfxRenderer {
   mutable uint32_t* grayRowHash_ = nullptr;
   mutable bool grayRowHashValid_ = false;
   bool smallGray4Change(bool inverted) const;
+  // Percent of the screen redrawn by Held passes since the last Direct frame.
+  mutable int heldChangeSum_ = 0;
   // Scroll steps (markScrollFrame) take the overlay path even when most rows
   // changed; a Direct frame (markSettleFrame, or any new screen) clears the
   // ghost they may leave.
@@ -202,8 +204,8 @@ class GfxRenderer {
   // Compose rows [y0, y1) of grayImage_ across the full line width.
   void composeGrayImageRows(int y0, int y1) const;
   // The same frame on a four-tone panel (X4 Pro): each level goes to the
-  // nearest tone, flat: a Direct frame for a new screen, the B/W base plus gray
-  // pass for a small change.
+  // nearest tone, flat: a Direct frame for a new screen; for a smaller change a
+  // Held pass, or the B/W base plus gray pass on controllers without one.
   bool displayGray4Frame(HalDisplay::RefreshMode refreshMode) const;
   // A 16-level panel, or a four-tone one that takes a gray pass.
   bool grayFrameSupported() const;
@@ -233,6 +235,7 @@ class GfxRenderer {
 #if CROSSPOINT_GRAY_UI_4TONE
   void forgetGray4Frame() const {
     grayRowHashValid_ = false;
+    heldChangeSum_ = 0;
     scrollFrame_ = false;
     scrollGhost_ = false;
     settleFrame_ = false;
@@ -544,6 +547,10 @@ class GfxRenderer {
   void uncoverPage() const;
   // The book is closed.
   void leaveBookPage() const { bookPageShown_ = pageCovered_ = false; }
+  // The gray frame about to be shown answers a key press: make it quick. True =
+  // some soft edges may keep their old gray, so show the same screen again,
+  // without this call, once input pauses (free when nothing was left).
+  bool quickNextFrame() const;
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15
   // black, paper included) with lut[level]: fades, tone curves.
   void remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const;
@@ -561,6 +568,7 @@ class GfxRenderer {
   void markPageCovered() const {}
   void uncoverPage() const {}
   void leaveBookPage() const {}
+  bool quickNextFrame() const { return false; }
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the
