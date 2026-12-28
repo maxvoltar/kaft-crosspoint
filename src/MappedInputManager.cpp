@@ -81,7 +81,6 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
     const bool held = down && !shortcutLongFired && gpio.getHeldTime() >= SHORTCUT_BUTTON_LONG_PRESS_MS;
     if (held) shortcutLongFired = true;
     const bool tapped = gpio.wasReleased(HalGPIO::BTN_CONFIRM) && !shortcutLongFired;
-    if (!down) shortcutLongFired = false;
     const auto shortcutAction =
         shortcutButtonInput.update(millis(), tapped, held, false, gpio.wasPressed(HalGPIO::BTN_CONFIRM),
                                    static_cast<HomeButtonAction>(SETTINGS.shortcutButtonTapAction),
@@ -89,6 +88,7 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
                                    static_cast<HomeButtonAction>(SETTINGS.shortcutButtonLongPressAction));
     if (homeAction == HomeButtonAction::Ignore) homeAction = shortcutAction;
   }
+  if (!gpio.isPressed(HalGPIO::BTN_CONFIRM)) shortcutLongFired = false;
 #endif
   powerSleepFrame = false;
   powerSingleClickFrame = false;

@@ -449,7 +449,7 @@ release_guard = main_source.split("  if (mappedInputManager.wasPowerReleaseConsu
 sleep_dispatch = main_source.split("  const bool awaitingClickWindow =", 1)[1].split(
     "#if FREEINK_DEVICE_PAPERMONO", 1)[0]
 dispatch_harness = r"""
-bool slept = false, forwardedRelease = false;
+bool slept = false, forwardedRelease = false, deviceSleepRequested = false;
 void enterDeepSleep() { slept = true; }
 #define LOG_DBG(...) ((void)0)
 void dispatchSleep(MappedInputManager& mappedInputManager, HalGPIO& gpio,
