@@ -145,8 +145,9 @@ int drawText(const GfxRenderer& renderer, const int x, const int top, const char
 
 }  // namespace
 
-void kaftProgressBar(const GfxRenderer& r, const Rect& bar, const int fillW, const bool straightEnd) {
+void kaftProgressBar(const GfxRenderer& r, const Rect& bar, int fillW, const bool straightEnd) {
   const int radius = bar.height / 2;
+  if (!straightEnd && fillW > 0) fillW = std::max(fillW, bar.height);  // room for both round ends
 #if CROSSPOINT_GRAY_UI
   if (r.isGrayFrame()) {
     // One black bar for its smooth ends, of which only the track is tinted. A round end is drawn over the track.
@@ -289,8 +290,9 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
       // the middle and the filled part is solid.
       const int line = std::max(1, thickness / 4);
       renderer.fillRect(x0, barY + (thickness - line) / 2, barW, line, true);
+      const bool roundEnd = !marked || fillW >= barW;
       if (fillW > 0) {
-        renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, !marked, true, !marked, Color::Black);
+        renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, roundEnd, true, roundEnd, Color::Black);
       }
     }
     if (marked) {

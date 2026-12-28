@@ -1333,7 +1333,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
         if (isCursorLine && cursorMode && isPassword && !passwordVisible && !togglePos) {
           // Draw text in 3 parts to avoid block cursor overflowing onto next char.
-          // displayText uses '*' for all chars; actual char may be wider than '*'.
+          // Outside Kaft, displayText uses '*' for all chars; actual char may be wider than '*'.
           // Part 1: chars before cursor position
           const std::string part1 = displayText.substr(lineStartIdx, cursorPos - lineStartIdx);
           renderer.drawText(UI_12_FONT_ID, lineStartX, inputStartY + inputHeight, part1.c_str());

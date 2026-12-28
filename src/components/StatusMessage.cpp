@@ -124,8 +124,7 @@ void drawStatusProgress(GfxRenderer& renderer, const Rect& area, const int y, co
     const int w = std::min(designToLogical(renderer, KAFT_BAR_W), area.width - 2 * pad);
     const int x = area.x + (area.width - w) / 2;
     const int top = y + pad;
-    const int progressW = w * std::clamp(percent, 0, 100) / 100;
-    kaftProgressBar(renderer, Rect(x, top, w, h), progressW > 0 ? std::max(progressW, h) : 0);
+    kaftProgressBar(renderer, Rect(x, top, w, h), w * std::clamp(percent, 0, 100) / 100);
     return;
   }
   const auto& metrics = UITheme::getInstance().getMetrics();

@@ -67,8 +67,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   marks 1 design px (2 panel px) wide and skips marks closer than the bar is
   thick; the fill is always black. It ends straight when the bar has chapter marks and round when it has none,
   also on the Library's and the message screens' bar (`kaftProgressBar`; owner's pick, 28 Dec). The icons and labels
-  sit 2 design px in from the bar's ends, and the header status row's by as much. On B/W pages the track is a thin black line (never a dither),
-  except on four-tone panels: there the bar is black in
+  sit 2 Figma px in from the bar's ends, and the header status row's by as much.
+  On B/W pages the track is a thin black line (never a dither), except on four-tone panels: there the bar is black in
   the B/W page and its track is lightened in the smoothing pass
   (`fillRoundedOverlayGray`, `StatusBarExtras::overlayGrayTrack`). The
   reader's bar is measured from the glass edge, not the board's bottom inset, like the tab bar, and Kaft ignores the

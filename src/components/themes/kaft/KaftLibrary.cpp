@@ -432,10 +432,8 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   renderer.maskRoundedRectOutsideCorners(front.x, front.y, front.width, front.height, radius);
   layout.front = front;
 
-  // Progress bar. A small value still shows a stub as long as the bar is thick.
   const int barY = frontY + coverH + gap;
-  const int progressW = coverW * std::clamp(spec.progress, 0, 100) / 100;
-  kaftProgressBar(renderer, Rect(frontX, barY, coverW, barH), progressW > 0 ? std::max(progressW, barH) : 0);
+  kaftProgressBar(renderer, Rect(frontX, barY, coverW, barH), coverW * std::clamp(spec.progress, 0, 100) / 100);
 
   // Title, author, caption: centred under the bar.
   int y = barY + barH + gap;

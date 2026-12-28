@@ -41,7 +41,7 @@ class OpdsSettingsActivity final : public UiListActivity {
   static constexpr int MAX_MENU_ITEMS = 7;
   freeink::ui::ListItem fieldRowItems[MAX_MENU_ITEMS]{};
 
-  // Masked "Name: ******" display text for the two custom header rows.
+  // Masked "Name: ••••••" display text for the two custom header rows.
   // fieldRowItems[i].value points here, so these must outlive each render
   // (unlike Name/URL/Username, which point directly into editServer's fields).
   std::string headerDisplayBuf[OpdsServer::MAX_CUSTOM_HEADERS];
