@@ -86,17 +86,24 @@ void ActivityManager::renderTaskTrampoline(void* param) {
 void ActivityManager::renderTaskLoop() {
   while (true) {
     const uint32_t wakes = ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+#if CROSSPOINT_GRAY_UI
     // Read after the wake: a render that comes in between has its own wake.
     const bool settleOnly = settleRequested.exchange(false) && wakes == 1;
+#else
+    (void)wakes;
+#endif
     // Acquire the lock before reading currentActivity to avoid a TOCTOU race
     // where the main task deletes the activity between the null-check and render().
     RenderLock lock;
     if (currentActivity) {
       HalPowerManager::Lock powerLock;  // Ensure we don't go into low-power mode while rendering
+#if CROSSPOINT_GRAY_UI
       if (settleOnly) {
-        renderer.settleSoftEdges();
+        // Checked again: a frame shown since the request starts the wait anew.
+        if (renderer.softEdgesDue(millis())) renderer.settleSoftEdges();
         continue;
       }
+#endif
       // Night mode is a global output polarity applied to every activity.
       // The sleep screen forces normal polarity itself (SleepActivity).
       display.setInverted(SETTINGS.screenInverted != 0);
@@ -346,11 +353,14 @@ void ActivityManager::loop() {
     if (renderTaskHandle) {
       xTaskNotify(renderTaskHandle, 1, eIncrement);
     }
-  } else if (renderTaskHandle && !settleRequested && renderer.softEdgesDue(millis())) {
-    // No tap to answer: draw the soft edges that quick frames left behind.
+  }
+#if CROSSPOINT_GRAY_UI
+  // No tap to answer: draw the soft edges that quick frames left behind.
+  else if (renderTaskHandle && !settleRequested && renderer.softEdgesDue(millis())) {
     settleRequested = true;
     xTaskNotify(renderTaskHandle, 1, eIncrement);
   }
+#endif
 }
 
 void ActivityManager::exitActivity(const RenderLock& lock) {

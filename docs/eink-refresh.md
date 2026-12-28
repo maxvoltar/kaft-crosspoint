@@ -69,12 +69,15 @@ from. "Read in code" is not the same as "seen on a reader".
   frames, a key press takes 13 to 14 phases instead of 26 to 27, and opening or
   closing a menu or a screen 14 to 16 instead of 25 to 27. At about 20 ms per phase
   that is about 0.27 s and 0.32 s instead of 0.54 s (calculated).
-- Every fast gray frame is a quick one, except a page turn: a page should not
-  change again while someone reads it. The renderer decides this in
-  `displayGrayFrame()`, so a screen has nothing to do for it.
-- 2 s after the last quick frame, `settleSoftEdges()` shows the same image again and
-  only the waiting pixels move. It leaves resting black alone, so text does not
-  get heavier from it. `ActivityManager::loop()` asks for it.
+- Every fast gray frame is a quick one, except a page turn, so that pages do not
+  change again while someone reads on. The first page of a book and the page after a
+  menu closes are quick: their edges are drawn 2 s later. The renderer decides this
+  in `displayGrayFrame()`, so a screen has nothing to do for it. A frame that nothing
+  follows (the last screen kept during sleep) calls `completeNextFrame()` first.
+- 2 s after the last quick frame, `settleSoftEdges()` shows the same image again. Only
+  the waiting pixels change tone. Resting white gets its usual small top-up, resting
+  black none (except in night mode), so text does not get heavier.
+  `ActivityManager::loop()` asks for it.
 - More than 1/64 of the panel waiting (a list with covers): the frame is an ordinary one.
 - The panel's power takes about 85 ms to come up. It stays on 1 s after a frame
   and 3 s after a quick one, because pauses while typing are longer than 1 s.
@@ -110,7 +113,8 @@ from. "Read in code" is not the same as "seen on a reader".
 1. X4 Pro drive per pixel: `python3 freeink-sdk/libs/display/FreeInkDisplay/test/host/run_pro.py`
    (`testUc8179HeldGray`).
 2. Plus frame choice: `run_epdiy_policy.py` in the same folder.
-3. Plus frame time on the reader: the serial line `tuned quick frame: ... ms`.
+3. Plus frame time on the reader: the serial line `tuned quick frame: ... ms`
+   (`tuned quick hold` for a menu over a page, `tuned hold` for the edges drawn later).
    Do not open the serial port unasked, it restarts the Plus.
 4. On the reader: type a word, open and close the reading menu, walk through
    Settings, and look for blinks, ghosts under grays and uneven edges.

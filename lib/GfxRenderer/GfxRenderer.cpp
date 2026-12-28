@@ -1206,9 +1206,11 @@ bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode, co
   if (pageCovered_) holdInkNextFrame();
   // FAST drives the pixels that changed; the cleanup modes drive every pixel.
   const bool fast = refreshMode == HalDisplay::FAST_REFRESH;
-  const bool pageTurn = std::exchange(pageTurnFrame_, false);
+  const bool pageTurn = barePageNext_ && barePageShown_;
+  barePageShown_ = std::exchange(barePageNext_, false);
+  const bool complete = std::exchange(completeNext_, false) || pageTurn;
 #if !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
-  if (fast && !pageTurn) display.quickNextFrame();
+  if (fast && !complete) display.quickNextFrame();
 #endif
   const auto show = [&]() {
     if (asyncOk && display.supportsAsyncRefresh()) return display.displayGray16ImageAsync(grayImage_, fast);
@@ -2694,22 +2696,24 @@ void GfxRenderer::holdInkNextFrame() const {
 
 bool GfxRenderer::softEdgesDue(const unsigned long now) const {
   // Tune here: how long after the last quick frame its soft edges are drawn.
-  static constexpr unsigned long kSettleMs = 2000;
-  return softEdgesLeft_ && now - quickFrameMs_ >= kSettleMs;
+  static constexpr long kSettleMs = 2000;
+  return softEdgesLeft_ && static_cast<long>(now - quickFrameMs_) >= kSettleMs;
 }
 
 void GfxRenderer::settleSoftEdges() const {
 #if !defined(SIMULATOR)
   // Another frame may have reached the panel since, also from outside the renderer.
   if (!softEdgesLeft_.exchange(false) || !display.slowPixelsLeft()) return;
-  holdInkNextFrame();  // only the edges move: black gets no top-up
-  display.displayGray16Image(grayImage_, true);
+  holdInkNextFrame();  // for the edges only: black gets no top-up
+  if (display.displayGray16Image(grayImage_, true)) return;
+  LOG_ERR("GFX", "soft edges failed; drawing every pixel");
+  display.displayGray16Image(grayImage_, false);
 #endif
 }
 
 void GfxRenderer::uncoverPage() const {
   if (pageCovered_) holdInkNextFrame();
-  pageTurnFrame_ = bookPageShown_ && !pageCovered_;
+  barePageNext_ = true;
   bookPageShown_ = true;
   pageCovered_ = false;
 }

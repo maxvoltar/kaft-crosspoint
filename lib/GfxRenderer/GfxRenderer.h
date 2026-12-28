@@ -112,7 +112,10 @@ class GfxRenderer {
   bool displayHeld_ = false;
   mutable bool bookPageShown_ = false;  // see uncoverPage()
   mutable bool pageCovered_ = false;    // see markPageCovered()
-  mutable bool pageTurnFrame_ = false;  // the next gray frame goes from one bare page to another
+  // A gray frame that follows a bare book page with another one is a page turn.
+  mutable bool barePageNext_ = false;
+  mutable bool barePageShown_ = false;
+  mutable bool completeNext_ = false;  // see completeNextFrame()
   // See softEdgesDue().
   mutable std::atomic<bool> softEdgesLeft_{false};
   mutable std::atomic<unsigned long> quickFrameMs_{0};
@@ -548,10 +551,12 @@ class GfxRenderer {
   // Call before showing the book page with nothing over it.
   void uncoverPage() const;
   // The book is closed.
-  void leaveBookPage() const { bookPageShown_ = pageCovered_ = false; }
+  void leaveBookPage() const { bookPageShown_ = pageCovered_ = barePageShown_ = false; }
   // On a 16-level panel every fast gray frame but a page turn is a quick one:
   // a few soft edges may keep their old tone. Once input has paused, softEdgesDue()
   // turns true and settleSoftEdges() draws them, from the image last shown.
+  // completeNextFrame(): draw them in the next frame, because nothing follows it.
+  void completeNextFrame() const { completeNext_ = true; }
   bool softEdgesDue(unsigned long now) const;
   void settleSoftEdges() const;
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15
@@ -573,6 +578,7 @@ class GfxRenderer {
   void leaveBookPage() const {}
   bool softEdgesDue(unsigned long) const { return false; }
   void settleSoftEdges() const {}
+  void completeNextFrame() const {}
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the
