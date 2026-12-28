@@ -1012,7 +1012,7 @@ index 00000000..eb35a2e5
 +                    str(p / 'test.cpp'), '-o', str(p / 'test'), '-lpthread'], check=True)
 +    subprocess.run([str(p / 'test')], check=True)
 diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
-index fd5dfe70..df38c8cc 100644
+index fd5dfe70..3c2d2a9c 100644
 --- a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
 +++ b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
 @@ -32,16 +32,16 @@ struct EpdBus {};
@@ -1133,7 +1133,7 @@ index fd5dfe70..df38c8cc 100644
 + queue(44);drawError=EPD_DRAW_EMPTY_LINE_QUEUE;assert(!drawFront(g_queuedDraw));
 + assert(calls=="AF" && selected==&tunedWave && g_resyncPending && memcmp(backFb,frontFb,sizeof(backFb)));settle();
 + queue(45);pass.hasJoined=true;drawError=EPD_DRAW_EMPTY_LINE_QUEUE;assert(!drawFront(g_queuedDraw));
-+ assert(calls=="AC" && selected==&tunedWave && g_resyncPending);settle();pass.close();
++ assert(calls=="ACR" && selected==&tunedWave && g_resyncPending);settle();pass.close();
 + // A frame that the caller waits for has nothing to join it: the ordinary call.
 + first[46]=0xF0;calls.clear();
 + assert(driver.quickNextFrame() && driver.displayGray16Image(bus,first,true,true) && calls=="F" && pass.opened==3);
