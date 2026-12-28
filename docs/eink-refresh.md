@@ -89,8 +89,8 @@ from. "Read in code" is not the same as "seen on a reader".
 - Only the keyboard uses this. Its frames are shown without waiting
   (`displayBufferAsync()`), so the next tap is read and drawn meanwhile. Other screens
   still wait for their frame, and so does the keyboard in night mode.
-- If the panel's data stream fails after a key has joined, the frame is drawn again on
-  every pixel, with a flash.
+- If the panel's data stream fails after a key has joined, the screen is cleared and
+  drawn again, with a flash.
 - The panel's power takes about 85 ms to come up. It stays on 1 s after a frame
   and 3 s after a quick one, because pauses while typing are longer than 1 s.
 

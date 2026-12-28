@@ -2699,7 +2699,7 @@ void GfxRenderer::holdInkNextFrame() const {
 bool GfxRenderer::softEdgesDue(const unsigned long now) const {
   // Tune here: how long after the last quick frame its soft edges are drawn.
   static constexpr long kSettleMs = 2000;
-  return softEdgesLeft_ && static_cast<long>(now - quickFrameMs_) >= kSettleMs;
+  return softEdgesLeft_ && static_cast<long>(now - quickFrameMs_) >= kSettleMs && !refreshBusy();
 }
 
 void GfxRenderer::settleSoftEdges() const {

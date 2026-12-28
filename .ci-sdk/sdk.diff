@@ -51,7 +51,7 @@ index b7ab0bfe..80e449e1 100644
    // The glass no longer shows a B/W frame, so no stored baseline matches it.
    _shadowValid = false;
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-index 908078be..2fc62313 100644
+index 908078be..63f7a9cf 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 @@ -1,5 +1,7 @@
@@ -254,21 +254,20 @@ index 908078be..2fc62313 100644
          return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
        case Draw::TunedClean: {
          // The frame from before the boot (the sleep cover) showed through a
-@@ -599,6 +673,13 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -599,6 +673,12 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    };
    enum EpdDrawError err = run();
    const int64_t drawnUs = esp_timer_get_time();
 +  if (err != EPD_DRAW_SUCCESS && quick && g_join && g_join->joined()) {
 +    // A joined pixel can be on its way back to its old tone: half driven, and yet
-+    // the same in both buffers. Only driving every pixel is sure to draw it.
-+    how = Draw::Gc16All;
-+    epd_hl_waveform(&g_hl, &MY_WAVEFORM);
++    // the same in both buffers. Clear the screen and draw every pixel.
++    how = Draw::TunedClean;
 +    g_resyncPending = true;  // unless the redraw below succeeds
 +  }
    if (err & EPD_DRAW_EMPTY_LINE_QUEUE) {
      // A line-stream fault aborts the waveform partway, leaving pixels half
      // driven. EPDiy only records a frame as drawn when it succeeds, so running
-@@ -616,8 +697,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -616,8 +696,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
      err = run();
      epd_set_lcd_pixel_clock_MHz(busMHz);
      // Still failing: drive every pixel on the next frame.
@@ -278,7 +277,7 @@ index 908078be..2fc62313 100644
        if (clean) g_firstFrameAllPixels = true;
      }
    }
-@@ -662,17 +743,21 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -662,17 +742,21 @@ bool drawFront(Draw how, const bool grayApprox = false) {
  // panel scans; displayFinish() drains the flight. The facade serializes
  // display calls, so this task's queue has a single producer.
  // The rails' hold/drop is the driver's power-off timer's job (see kPowerHoldUs).
@@ -302,7 +301,7 @@ index 908078be..2fc62313 100644
      xSemaphoreGive(g_passDone);
    }
  }
-@@ -710,10 +795,77 @@ bool queuePass(Draw how, bool grayApprox) {
+@@ -710,10 +794,77 @@ bool queuePass(Draw how, bool grayApprox) {
    g_queuedDraw = how;
    g_queuedGrayApprox = grayApprox;
    g_passInFlight = true;
@@ -380,7 +379,7 @@ index 908078be..2fc62313 100644
  }  // namespace
  
  void epdiyGc16AreaNextFrame(int x, int y, int width, int height) {
-@@ -797,6 +949,7 @@ void EpdiyDriver::begin(EpdBus& bus) {
+@@ -797,6 +948,7 @@ void EpdiyDriver::begin(EpdBus& bus) {
    // from before the boot.
    epd_hl_set_all_white(&g_hl);
    if (!ensurePassTask()) LOG_ERR(TAG, "pass task unavailable; refreshes stay blocking");
@@ -388,7 +387,7 @@ index 908078be..2fc62313 100644
    g_firstFrameAllPixels = true;
    g_glassFromBeforeBoot = true;
  }
-@@ -980,17 +1133,21 @@ bool EpdiyDriver::getGray16Levels(uint8_t (*paths)[3]) const {
+@@ -980,17 +1132,21 @@ bool EpdiyDriver::getGray16Levels(uint8_t (*paths)[3]) const {
  #endif
  }
  
@@ -412,7 +411,7 @@ index 908078be..2fc62313 100644
  bool EpdiyDriver::slowPixelsLeft() const { return g_slowPixelsLeft; }
  
  bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool inverted) {
-@@ -1010,6 +1167,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+@@ -1010,6 +1166,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
    return shown && (g_glassMatchesFront || duApprox);
  }
  
@@ -449,10 +448,10 @@ index cd3e694e..6ad0f679 100644
    // paths[0] (white) holds the top-up for unchanged pixels instead: its first
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp
 new file mode 100644
-index 00000000..bd0406bf
+index 00000000..b6f8bfe2
 --- /dev/null
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,243 @@
 +#include "EpdiyJoin.h"
 +
 +#if FREEINK_DRIVER_EPDIY
@@ -502,6 +501,7 @@ index 00000000..bd0406bf
 +
 +void EpdiyJoin::setState(const State state) {
 +  const Guard guard(lock_);
++  joined_ = false;
 +  state_ = state;
 +}
 +
@@ -697,7 +697,7 @@ index 00000000..bd0406bf
 +#endif  // FREEINK_DRIVER_EPDIY
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h
 new file mode 100644
-index 00000000..36a71045
+index 00000000..83573abe
 --- /dev/null
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h
 @@ -0,0 +1,97 @@
@@ -740,7 +740,7 @@ index 00000000..36a71045
 +  void expect() { setState(State::Expected); }
 +  void close() { setState(State::Closed); }
 +  bool expected() const { return state_ == State::Expected; }
-+  // After the pass: whether a change joined it.
++  // Whether a change joined the pass, until close().
 +  bool joined() const { return joined_; }
 +
 +  // The pass. present[to << 4 | from]: the pairs in the difference image.
@@ -1012,7 +1012,7 @@ index 00000000..eb35a2e5
 +                    str(p / 'test.cpp'), '-o', str(p / 'test'), '-lpthread'], check=True)
 +    subprocess.run([str(p / 'test')], check=True)
 diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
-index fd5dfe70..1980574f 100644
+index fd5dfe70..df38c8cc 100644
 --- a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
 +++ b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
 @@ -32,16 +32,16 @@ struct EpdBus {};
@@ -1057,7 +1057,7 @@ index fd5dfe70..1980574f 100644
 + bool isOpen=false,joining=false,fits=true,topUp=false,hasJoined=false;int wants=0,announced=0,opened=0;
 + static EpdiyJoin* create(){return nullptr;}
 + void expect(){++announced;isOpen=true;}
-+ void close(){isOpen=false;}
++ void close(){isOpen=hasJoined=false;}
 + bool expected() const {return isOpen;}
 + bool joined() const {return hasJoined;}
 + void open(const EpdWaveformPhases*,const bool* present){++opened;assert(present[0xFF]);}
@@ -1129,11 +1129,11 @@ index fd5dfe70..1980574f 100644
 + queue(43);assert(drawFront(g_queuedDraw));
 + assert(calls=="AAAAA" && pass.opened==1 && !memcmp(backFb,frontFb,sizeof(backFb)));settle();
 + // A line fault: the redraw is an ordinary quick frame, but once a change has
-+ // joined, only driving every pixel is right.
++ // joined, only a cleared screen is a sure start.
 + queue(44);drawError=EPD_DRAW_EMPTY_LINE_QUEUE;assert(!drawFront(g_queuedDraw));
 + assert(calls=="AF" && selected==&tunedWave && g_resyncPending && memcmp(backFb,frontFb,sizeof(backFb)));settle();
 + queue(45);pass.hasJoined=true;drawError=EPD_DRAW_EMPTY_LINE_QUEUE;assert(!drawFront(g_queuedDraw));
-+ assert(calls=="AF" && selected==&MY_WAVEFORM && g_resyncPending);settle();pass.hasJoined=false;
++ assert(calls=="AC" && selected==&tunedWave && g_resyncPending);settle();pass.close();
 + // A frame that the caller waits for has nothing to join it: the ordinary call.
 + first[46]=0xF0;calls.clear();
 + assert(driver.quickNextFrame() && driver.displayGray16Image(bus,first,true,true) && calls=="F" && pass.opened==3);

@@ -133,6 +133,8 @@ class HalDisplay {
   void displayBufferAsync(RefreshMode mode = RefreshMode::FAST_REFRESH);
   // Block until a pending deferred refresh completes (no-op when none is).
   void waitRefreshComplete();
+  // displayBufferAsync()'s frame is still being drawn.
+  bool refreshBusy() { return einkDisplay.refreshBusy(); }
   // True when displayBufferAsync() genuinely overlaps (panel driver defers);
   // false where it falls back to a blocking refresh.
   bool supportsAsyncRefresh() const;
@@ -216,8 +218,6 @@ class HalDisplay {
   // same image shown again draws.
   void quickNextFrame() { einkDisplay.quickNextFrame(); }
   bool slowPixelsLeft() const { return einkDisplay.slowPixelsLeft(); }
-  // displayBufferAsync()'s frame is still being drawn.
-  bool refreshBusy() { return einkDisplay.refreshBusy(); }
 #endif
 #if CROSSPOINT_GRAY_UI
   // Three numbers per level (0 = white .. 15 = darkest) that say how the panel
