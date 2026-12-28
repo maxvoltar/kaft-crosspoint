@@ -55,10 +55,11 @@ int trackFont(const GfxRenderer& r, const Rect& tr, const char* label) {
 // level 5), the minus and plus icon/tertiary, label and value text/primary.
 #if CROSSPOINT_GRAY_UI_4TONE
 constexpr int DISABLED_FILL_LEVEL = KaftShade::SECONDARY;
-constexpr int DISABLED_ICON_LEVEL = KaftShade::SECONDARY;  // icon/tertiary is the plate's own gray in four tones
+int disabledIconLevel() { return KaftShade::SECONDARY; }  // icon/tertiary is the plate's own gray in four tones
 #else
 constexpr int DISABLED_FILL_LEVEL = 5;
-constexpr int DISABLED_ICON_LEVEL = KaftShade::TERTIARY;  // icon/tertiary
+// icon/tertiary; one step stronger at night, where the plate is a middle gray
+int disabledIconLevel() { return display.isInverted() ? KaftShade::SECONDARY : KaftShade::TERTIARY; }
 #endif
 
 // A flat gray block: black, then tinted (the plate way); a dither where there are no grays.
@@ -146,8 +147,6 @@ void centredText(const GfxRenderer& r, const Rect& box, const int y, const char*
 }
 }  // namespace
 
-constexpr int KAFT_PLATE_LEVEL = KaftShade::PLACEHOLDER;  // surface/placeholder on paper
-
 // A rounded plate in black (`dark`) or the light button gray. Gray frames draw
 // black for smooth corners, then tint it to the design's gray.
 void kaftPlate(const GfxRenderer& r, const Rect& rc, const int radius, const bool left, const bool right,
@@ -161,7 +160,7 @@ void kaftPlate(const GfxRenderer& r, const Rect& rc, const int radius, const boo
     } else {
       r.fillRect(rc.x, rc.y, rc.width, rc.height, true);
     }
-    if (!dark) r.tintGray(rc.x, rc.y, rc.width, rc.height, KAFT_PLATE_LEVEL);
+    if (!dark) r.tintGray(rc.x, rc.y, rc.width, rc.height, KaftShade::placeholder());
     return;
   }
 #endif
@@ -262,8 +261,8 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
     const bool locked = i == 1 && state.autoWarmth;
     if (locked) {
       disabledTrack(renderer, tr, tr(STR_AUTO_WARMTH), state.percent[i]);
-      iconLevel(renderer, icon_cc_minus, layout.minus[i], DISABLED_ICON_LEVEL);
-      iconLevel(renderer, icon_cc_plus, layout.plus[i], DISABLED_ICON_LEVEL);
+      iconLevel(renderer, icon_cc_minus, layout.minus[i], disabledIconLevel());
+      iconLevel(renderer, icon_cc_plus, layout.plus[i], disabledIconLevel());
     } else {
       const int fill = tr.width * std::clamp(state.percent[i], 0, 100) / 100;
       if (fill > 0) renderer.fillRect(tr.x, tr.y, fill, tr.height, true);

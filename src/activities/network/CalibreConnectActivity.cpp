@@ -205,7 +205,7 @@ void CalibreConnectActivity::renderRunningKaft() const {
                       renderer.truncatedText(UI_10_FONT_ID, step, textW, EpdFontFamily::REGULAR).c_str());
     lineY += D(22);
   }
-  kaftGrayFill(renderer, safe.x, y + setupHeight - D(1), safe.width, D(1), KaftShade::DIVIDER);
+  kaftGrayFill(renderer, safe.x, y + setupHeight - D(1), safe.width, D(1), KaftShade::divider());
   y += setupHeight;
 
   BaseTheme::ListRowSpec status{tr(STR_CALIBRE_STATUS)};

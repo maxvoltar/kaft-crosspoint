@@ -431,7 +431,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   The warmth button toggles 0% and the last warm value. Everything below the
   panel is dimmed with sparse black dots, one panel pixel in 4
   (`GfxRenderer::veilDots`, the owner's dot-pattern test of 20 Dec: pure black
-  and white, so no gray pass for the dim; it was a 20% `veilGray`). Icons:
+  and white, so no gray pass for the dim; it was a 20% `veilGray`). With inverted
+  colors black dots would show white and lighten, so there it dims toward black: one
+  pixel in 4 stays, the rest turn to paper (Figma overlay/primary, 75% at night). Icons:
   `controlCenterIcons.h`, made by `scripts/make_screen_art.py`.
   The panel has 3 square tiles (sleep device, invert colors, Bluetooth; the
   Bluetooth tile only when compiled in): refresh, orientation and the touch
@@ -785,8 +787,8 @@ themes still list it at the end). Order:
   designed sleep screen, as Dark did. These sub-screens are `SettingsGroup` pages of `SettingsActivity`.
   Where the device can wake itself (the Plus and the X4 Pro; see "Sleep clock" below) Show also offers Clock, second,
   with "Uses a little more battery" under it (`ButtonChoiceActivity::setSubtitles`). With Clock chosen,
-  the page shows Clock style, Light or Dark (`sleepClockDark`), instead of Picture size, and on the
-  Plus Book cover in the digits (`sleepClockCover`).
+  the page shows Clock style, Light or Dark (`sleepClockDark`), instead of Picture size, and
+  Book cover in the digits (`sleepClockCover`).
 - Controls: Button mapping ("N options", one per button), Haptic feedback ("On touch, low"), which
   opens Vibrate and Intensity.
 - Library: Use book metadata, Refresh library ("Tap to refresh"). Not on the device any more (still
@@ -1083,7 +1085,7 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   `src/components/KaftShade.h`, after Figma's UI tokens). On a 16-gray panel
   each token has the design's finer level (placeholder 1, divider 3, track 4,
   tertiary 6, secondary 10, strong 13); on a four-tone panel the nearest of
-  Figma's "4 shades" (0, 5, 10, 15). List row icons are icon/secondary, and
+  Figma's "4 shades" (0, 5, 10, 15), except the two darker ones named below. List row icons are icon/secondary, and
   icon/primary on a highlighted row; the missing-cover icons are
   icon/secondary (`drawRowIcon`, `kaftBookCover`). `CROSSPOINT_GRAY_UI_4TONE` (in
   `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Figma's "Gray"
@@ -1092,7 +1094,11 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   values. The panel itself rounds any other level (text edges, covers, veils)
   as 0-2 white, 3-7 light, 8-12 dark, 13-15 black (`displayGray4Frame`), so
   levels 1 and 2 show as white on the X4 Pro. Night frames in Figma set
-  "4 shades" to its warm Dark mode.
+  "4 shades" to its warm Dark mode. Two tokens are asked for at draw time because
+  inverted colors need another level: `KaftShade::placeholder()` (plates; level 4 on the
+  Plus, as level 1 inverted is all but black) and `KaftShade::divider()`. Dividers and
+  the second layer of icons (`ICON_TERTIARY`) are dark gray on the X4 Pro, where the
+  light gray is too faint for thin shapes (owner's feedback, 27 Dec).
 - Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
   (text edges included) goes to the nearest tone, flat (`displayGray4Frame` in
   `lib/GfxRenderer/GfxRenderer.cpp`). A new screen or a change in more than
@@ -1118,8 +1124,9 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   are a straight port), with strokes 10% thicker (`STROKE`, owner's pick, 26 Dec).
   On the X4 Pro the digits' edge pixels take the panel's two grays by how much of
   them the digit covers (`DigitRows`), so each update is a black-and-white
-  refresh, then a short gray pass. KOReader's Book cover in the digits is left
-  out on the X4 Pro (owner's call, 21 Dec). The device sleeps
+  refresh, then a short gray pass. Book cover in the digits (owner's request, 27 Dec)
+  goes the same way: the cover is dithered to the four tones, without the paper's own
+  tone, inside the strokes (`coverRow`). It costs a read from the card every minute. The device sleeps
   with an ESP timer set for a second past the next minute (`armWake`). At boot,
   before anything else, `wakeIfDue` handles a timer wake: it reads the RTC,
   updates only the digits that changed (`showChanged`; a clean refresh of all

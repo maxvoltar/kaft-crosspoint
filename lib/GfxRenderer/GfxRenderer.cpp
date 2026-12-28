@@ -869,9 +869,31 @@ static constexpr uint8_t kGrayUiLevels[16][3] = {
 };
 #endif
 
+#if CROSSPOINT_GRAY_UI_4TONE
+namespace {
+// An inverted four-tone panel takes no grays, so a gray frame is composed in
+// the panel's own polarity and shown with the inversion held.
+struct PanelPolarityScope {
+  HalDisplay& display;
+  const bool inverted;
+  explicit PanelPolarityScope(HalDisplay& display) : display(display), inverted(display.isInverted()) {
+    if (inverted) display.holdInversion(true);
+  }
+  ~PanelPolarityScope() {
+    if (inverted) display.holdInversion(false);
+  }
+  PanelPolarityScope(const PanelPolarityScope&) = delete;
+  PanelPolarityScope& operator=(const PanelPolarityScope&) = delete;
+};
+}  // namespace
+#endif
+
 bool GfxRenderer::grayFrameSupported() const {
-  return display.supportsGray16Image() ||
-         display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Overlay).supported();
+  if (display.supportsGray16Image()) return true;
+#if CROSSPOINT_GRAY_UI_4TONE
+  const PanelPolarityScope polarity(display);
+#endif
+  return display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Overlay).supported();
 }
 
 bool GfxRenderer::beginGrayFrame() const {
@@ -901,12 +923,7 @@ bool GfxRenderer::beginGrayFrame() const {
 namespace {
 // Four-tone panel: pictures are dithered between its tones (inks 0, 5, 10, 15)
 // with a 4x4 ordered pattern, so covers keep their shading.
-int ditherFourTone(const int lum, const int x, const int y) {
-  static constexpr uint8_t kBayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-  const int scaled = (255 - lum) * 3;  // 0 .. 765, one tone step per 255
-  const int step = (scaled % 255) * 16 / 255 > kBayer[y & 3][x & 3] ? 1 : 0;
-  return std::min(scaled / 255 + step, 3) * 5;
-}
+int ditherFourTone(const int lum, const int x, const int y) { return (3 - ditherPanelLevel(lum, x, y)) * 5; }
 }  // namespace
 
 // Same placement as the bitmap draw that just ran: display row and column,
@@ -950,7 +967,7 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
 #if CROSSPOINT_GRAY_UI_4TONE
 // True when the frame about to be shown differs from the last four-tone frame
 // on the panel in few enough rows for the overlay path. Updates the checksums.
-bool GfxRenderer::smallGray4Change() const {
+bool GfxRenderer::smallGray4Change(const bool inverted) const {
   // Tune here: a change in more rows than this takes a Direct (flashing) frame.
   static constexpr int kDirectChangedRowsPercent = 25;
   if (!grayRowHash_) {
@@ -961,8 +978,8 @@ bool GfxRenderer::smallGray4Change() const {
   }
   int changed = 0;
   for (int py = 0; py < panelHeight; ++py) {
-    // FNV-1a over the row's levels, then its framebuffer bytes.
-    uint32_t h = 2166136261u;
+    // FNV-1a over the row's levels, then its framebuffer bytes. The other polarity changes every row.
+    uint32_t h = 2166136261u ^ (inverted ? 1u : 0u);
     const uint8_t* ink = grayInk_ + static_cast<size_t>(py) * panelWidth;
     for (int px = 0; px < panelWidth; ++px) h = (h ^ ink[px]) * 16777619u;
     const uint8_t* fb = frameBuffer + static_cast<size_t>(py) * panelWidthBytes;
@@ -985,6 +1002,13 @@ bool GfxRenderer::scrollSettleDue(const unsigned long now) const {
 #endif
 
 bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) const {
+#if CROSSPOINT_GRAY_UI_4TONE
+  // Night mode: the tones are complemented here, not by the display.
+  const PanelPolarityScope polarity(display);
+  const uint8_t flip = polarity.inverted ? 0xFF : 0x00;
+#else
+  static constexpr uint8_t flip = 0x00;
+#endif
   // grayImage_ (panel pixels / 2 bytes) holds the saved framebuffer and both
   // gray planes: 3 x 1/8 byte per pixel.
   const bool grays = display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Overlay).supported();
@@ -999,7 +1023,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   const bool scroll = scrollFrame_.exchange(false);
   if (direct) {
     // Every frame shown records its rows, a clean (non-fast) one included.
-    const bool small = smallGray4Change();
+    const bool small = smallGray4Change(polarity.inverted);
     if (settleFrame_.exchange(false)) {
       // Clean up after scrolling: one Direct frame.
       // Test: a scroll step is a Direct frame itself, so none is owed after it.
@@ -1028,6 +1052,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
       uint64_t ink;
       memcpy(&ink, inkRow + px, 8);
       if (ink == kAllFollow) {  // plain black and white
+        frameBuffer[rowByte + (px >> 3)] ^= flip;
         if (direct) {
           // Absolute planes carry every pixel, black and white included.
           lsb[rowByte + (px >> 3)] = frameBuffer[rowByte + (px >> 3)];
@@ -1042,9 +1067,10 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
         // track) round to white. To keep them visible, lower kLightFrom to 1.
         static constexpr int kLightFrom = 3;
         const int ink = grayUnder(px + k, py);
-        const int tone = ink < kLightFrom ? 0 : ink < 8 ? 1 : ink < 13 ? 2 : 3;
+        const int drawn = ink < kLightFrom ? 0 : ink < 8 ? 1 : ink < 13 ? 2 : 3;
+        const int tone = flip ? 3 - drawn : drawn;
         const uint8_t bit = 0x80 >> k;
-        // Without a gray pass (night mode), light goes to white, dark to black.
+        // Without a gray pass, light goes to white, dark to black.
         if (tone == 0 || (!grays && tone == 1)) base |= bit;  // a set bit is white
         if (direct) {
           // Absolute planes (LSB, MSB): black 00, dark 10, light 01, white 11.
@@ -1167,7 +1193,8 @@ bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode, co
 
 bool GfxRenderer::displayGray16Bitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight,
                                       const float cropX, const float cropY, const bool mirrorEdges) const {
-  return drawGray16Bitmap(bitmap, x, y, maxWidth, maxHeight, cropX, cropY, mirrorEdges) && showGray16Image(false);
+  return display.supportsGray16Image() &&
+         drawGray16Bitmap(bitmap, x, y, maxWidth, maxHeight, cropX, cropY, mirrorEdges) && showGray16Image(false);
 }
 
 uint8_t* GfxRenderer::gray16Image() const {
@@ -1200,7 +1227,10 @@ bool GfxRenderer::drawGray16Bitmap(const Bitmap& bitmap, int x, int y, int maxWi
     if (std::abs(maxHeight - bitmap.getHeight()) <= 1) maxHeight = bitmap.getHeight();
     return drawGray16Bitmap(bitmap, x, y, maxWidth, maxHeight, cropX, cropY, mirrorEdges);
   }
-  if (!display.supportsGray16Image() || display.isInverted()) return false;
+  if (display.isInverted()) return false;
+#if !CROSSPOINT_GRAY_UI_4TONE
+  if (!display.supportsGray16Image()) return false;
+#endif
 
   // Where the luminance comes from.
   Bitmap copy(bitmap.source(), false, false, bitmap.dataEnd());
@@ -2649,6 +2679,21 @@ void GfxRenderer::veilDots(int x, int y, int width, int height) const {
   const int px1 = std::min(std::max(ax, bx) + 1, static_cast<int>(panelWidth));
   const int py0 = std::max(std::min(ay, by), 0);
   const int py1 = std::min(std::max(ay, by) + 1, static_cast<int>(panelHeight));
+  // Night mode dims toward black, the paper there: all but the grid's pixels
+  // turn to paper (Figma overlay/primary: 30% black by day, 75% at night).
+  if (display.isInverted()) {
+    for (int py = py0; py < py1; ++py) {
+      const int kept = (py & 1) * 2;
+      uint8_t* fbRow = frameBuffer + static_cast<size_t>(py) * panelWidthBytes;
+      uint8_t* inkRow = grayFrameActive_ ? grayInk_ + static_cast<size_t>(py) * panelWidth : nullptr;
+      for (int px = px0; px < px1; ++px) {
+        if ((px & 3) == kept) continue;
+        fbRow[px >> 3] |= static_cast<uint8_t>(0x80u >> (px & 7));  // set bit = paper
+        if (inkRow) inkRow[px] = GRAY_FOLLOWS_FB;
+      }
+    }
+    return;
+  }
   // Dots every 4th pixel of a row, each dotted row shifted by 2: an even
   // diamond grid.
   for (int py = py0; py < py1; ++py) {

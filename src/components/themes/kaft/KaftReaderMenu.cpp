@@ -30,7 +30,6 @@ constexpr int ROW_H = 56;
 constexpr int SUB_ROW = 40;  // sub-header first line; the header is this + 8 padding + 1 border
 constexpr int PLATE_RADIUS = 8;
 constexpr int SECONDARY_LEVEL = KaftShade::SECONDARY;  // text/secondary
-constexpr int DIVIDER_LEVEL = KaftShade::DIVIDER;   // border/subtle
 constexpr int DISABLED_LEVEL = KaftShade::TERTIARY;  // text/tertiary
 // A disabled tile's icon and label: in four tones text/tertiary is the tile's own gray.
 constexpr int TILE_DISABLED_LEVEL = CROSSPOINT_GRAY_UI_4TONE ? KaftShade::SECONDARY : DISABLED_LEVEL;
@@ -245,7 +244,7 @@ void kaftReaderSubHeader(const GfxRenderer& r, const Rect& rc, const char* title
     const int w = r.getTextWidth(HEADER_VALUE_FONT, value, BOLD);
     centredY(r, HEADER_VALUE_FONT, text, rc.x + rc.width - kaftReaderPx(r, 12) - w, value, SECONDARY_LEVEL, BOLD);
   }
-  kaftGrayFill(r, rc.x, rc.y + rc.height - divider, rc.width, divider, DIVIDER_LEVEL);
+  kaftGrayFill(r, rc.x, rc.y + rc.height - divider, rc.width, divider, KaftShade::divider());
 }
 
 int kaftReaderSliderHeight(const GfxRenderer& r) { return kaftReaderPx(r, SLIDER_H); }
@@ -291,7 +290,7 @@ void kaftReaderSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel
 
   if (divider) {
     const int line = std::max(1, kaftReaderPx(r, 1));
-    kaftGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, DIVIDER_LEVEL);
+    kaftGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, KaftShade::divider());
   }
 }
 
@@ -323,7 +322,7 @@ void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, cons
   const int body = rc.height - (divider ? line : 0);
   const Rect text(rc.x, rc.y, rc.width, body);
   const int lead = child ? kaftReaderPx(r, LEAD) : 0;
-  if (child) icon(r, icon_k_child, Rect(rc.x + pad, rc.y, kaftReaderPx(r, 24), body), KaftShade::TERTIARY);
+  if (child) icon(r, icon_k_child, Rect(rc.x + pad, rc.y, kaftReaderPx(r, 24), body), MASK_SECONDARY_LEVEL);
   const int labelX = rc.x + pad + lead;
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
   if (value && *value) {
@@ -334,7 +333,7 @@ void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, cons
     const int w = r.getTextWidth(VALUE_FONT, shown, BOLD);
     centredY(r, VALUE_FONT, text, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
   }
-  if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, DIVIDER_LEVEL);
+  if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, KaftShade::divider());
 }
 
 // Detail rows: a first line (label, value or toggle) and up to three lines of
@@ -380,7 +379,7 @@ void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label
   const int pad = kaftReaderPx(r, PAD);
   const Rect first(rc.x, rc.y + pad, rc.width, kaftReaderPx(r, DETAIL_FIRST_LINE));
   const int labelX = rc.x + pad + (child ? kaftReaderPx(r, LEAD) : 0);
-  if (child) icon(r, icon_k_child, Rect(rc.x + pad, first.y, kaftReaderPx(r, 24), first.height), KaftShade::TERTIARY);
+  if (child) icon(r, icon_k_child, Rect(rc.x + pad, first.y, kaftReaderPx(r, 24), first.height), MASK_SECONDARY_LEVEL);
   centredY(r, LABEL_FONT, first, labelX, label, 0, BOLD);
   if (toggle) {
     kaftReaderToggle(r, kaftReaderToggleRect(r, first), on);
@@ -394,7 +393,7 @@ void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label
   detailLines(r, rc, first.y + first.height, detail, toggle, child);
   if (divider) {
     const int line = std::max(1, kaftReaderPx(r, 1));
-    kaftGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, DIVIDER_LEVEL);
+    kaftGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, KaftShade::divider());
   }
 }
 
@@ -444,7 +443,7 @@ void kaftReaderRadioRow(const GfxRenderer& r, const Rect& rc, const char* label,
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
   if (hasDetail) detailLines(r, rc, text.y + text.height, detail, false, true);
-  if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, DIVIDER_LEVEL);
+  if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, KaftShade::divider());
 }
 
 namespace {
@@ -499,7 +498,7 @@ void kaftReaderCaption(const GfxRenderer& r, const Rect& rc, const char* text) {
 }
 
 void kaftReaderRule(const GfxRenderer& r, const Rect& rc) {
-  kaftGrayFill(r, rc.x, rc.y, rc.width, rc.height, DIVIDER_LEVEL);
+  kaftGrayFill(r, rc.x, rc.y, rc.width, rc.height, KaftShade::divider());
 }
 
 void kaftReaderButton(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label) {
@@ -575,7 +574,7 @@ Rect kaftReaderKeypadKeyRect(const GfxRenderer& r, const Rect& panel, const int 
 
 void kaftReaderKeypad(const GfxRenderer& r, const Rect& panel, const bool deleteShown, const char* confirmLabel,
                       const int pressed) {
-  kaftGrayFill(r, panel.x, panel.y, panel.width, panel.height, KaftShade::PLACEHOLDER);
+  kaftGrayFill(r, panel.x, panel.y, panel.width, panel.height, KaftShade::placeholder());
   const int radius = kaftReaderPx(r, PLATE_RADIUS);
   for (int key = 0; key < 12; ++key) {
     if (key == 9 && !deleteShown) continue;

@@ -23,7 +23,6 @@ constexpr int KEY_RADIUS = 8;     // design px
 constexpr int PANEL_PADDING = 8;  // design px
 constexpr int ICON_SIZE = 18;     // design px, shift and backspace glyphs
 constexpr int BORDER = 2;         // design px, active shift and mode keys
-constexpr int PANEL_LEVEL = KaftShade::PLACEHOLDER;  // surface/placeholder on paper
 constexpr int CHAR_FONT = UI_KEY_FONT_ID;    // Allo Medium 20 px
 constexpr int CONTROL_FONT = UI_10_FONT_ID;  // Allo 15 px; drawn bold for the design's SemiBold
 
@@ -195,7 +194,7 @@ void KaftTheme::drawKeyboard(const GfxRenderer& renderer, const fui::Rect& panel
   const int border = designToLogical(renderer, BORDER);
   const int columns = columnCount(*spec.layout);
 
-  kaftGrayFill(renderer, pan.x, pan.y, pan.width, pan.height, PANEL_LEVEL);
+  kaftGrayFill(renderer, pan.x, pan.y, pan.width, pan.height, KaftShade::placeholder());
   const Grid grid{pan.x + pad, pan.y + pad, pan.width - 2 * pad, rowH, gap, columns};
 
   int flatIndex = 0;

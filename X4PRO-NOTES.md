@@ -58,13 +58,22 @@ Kaft gray is a tone the X4 Pro can show.
     asks for one Direct frame, which flashes once to clear what the overlay
     steps left on the panel. kaft.md's "a scroll step is one fast refresh"
     holds for the steps; the clean-up frame comes after them.
+- **Inverted colors** use the same four tones and the same two paths. The panel driver
+  takes no grays from an inverted display, so `displayGray4Frame` turns the tones over
+  itself and shows the frame with the inversion held (`FreeInkDisplay::holdInversion`).
+  Before this, inverted screens were black and white only, with dithered plates and
+  hard edges. Inverted book pages still are black and white.
 - **Light icons keep their shape.** A light gray icon's soft edge would round
   to paper, so on this panel its edge pixels take the full light tone
   (`plotCoverage`); light icons keep their stroke width.
 - **UI is never dithered.** Book covers are the exception: on a four-tone panel
   they are dithered between the four tones (`recordBitmapGray`, and
   `drawGrayImage` for the Reading tab's kept covers), so they keep their
-  shading.
+  shading. The dither aims at how light the panel's tones really are
+  (`imageGrayLevels`, `ditherPanelLevel`), not at even steps.
+- **The gray pass is what makes the grays.** Every gray is first drawn black, then the
+  pass lightens it, which is why a small change looks darker for a moment. Without the
+  pass there are no gray plates, smooth edges or cover shading.
 - **Book pages** keep CrossPoint's path, tuned for this panel: a
   black-and-white page, then a gray pass that smooths text edges. Kaft's
   progress bar is black in the black-and-white page; its light track is
@@ -97,8 +106,9 @@ Kaft gray is a tone the X4 Pro can show.
 
 ## Sleep clock
 
-The X4 Pro has the Clock sleep screen, as the Plus does, without the book
-cover in the digits. It uses ESP32-S3 deep sleep and the BM8563 clock. Every minute an ESP timer wakes it;
+The X4 Pro has the Clock sleep screen, as the Plus does, with the book
+cover in the digits as an option. It uses ESP32-S3 deep sleep and the BM8563
+clock. Every minute an ESP timer wakes it;
 `sleepclock::wakeIfDue` (first thing in `setup()`) redraws the digits that
 changed with a fast black-and-white refresh and a short gray pass for smooth
 edges, then sleeps again without starting the rest of the firmware. Once an
@@ -108,7 +118,9 @@ To check on the device: how long a wake takes and what it costs a day, the
 timer's drift (the ESP's RC clock can be a few percent off; it aims a second
 past the minute), that the update after a reset leaves no ghost and does not
 flash the whole screen, that the edges of digits that did not change keep the
-same gray over an hour, and that the power key still wakes it normally.
+same gray over an hour, and that the power key still wakes it normally. With
+the book cover in the digits: that the cover joins up across old and new
+digits, and what the card read every minute costs the battery.
 
 ## Building
 

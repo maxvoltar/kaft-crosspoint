@@ -185,7 +185,7 @@ class GfxRenderer {
   // (displayGray4Frame). Invalid after any other kind of panel update.
   mutable uint32_t* grayRowHash_ = nullptr;
   mutable bool grayRowHashValid_ = false;
-  bool smallGray4Change() const;
+  bool smallGray4Change(bool inverted) const;
   // Scroll steps (markScrollFrame) take the overlay path even when most rows
   // changed; a Direct frame (markSettleFrame, or any new screen) clears the
   // ghost they may leave.
