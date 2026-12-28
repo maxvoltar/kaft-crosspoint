@@ -30,6 +30,7 @@ class BookDetailsActivity final : public UiListActivity {
   void drawChrome() override;
   UIIcon rowIcon(int index) const override;
   bool rowValueMedium(int) const override { return true; }
+  uint8_t rowSubtitleLines() const override;
   bool themedPartialRow() const override { return true; }
 
  private:

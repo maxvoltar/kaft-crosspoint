@@ -41,7 +41,8 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Base-owned row action; subclass-registered actions start at ACTION_USER.
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
   static constexpr freeink::ui::ActionId ACTION_SWIPE_DELETE = 2;
-  static constexpr freeink::ui::ActionId ACTION_USER = 3;
+  static constexpr freeink::ui::ActionId ACTION_PART = 3;  // a part of a themed row (ThemedRowOptions::partAction)
+  static constexpr freeink::ui::ActionId ACTION_USER = 4;
 
   UiListActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput,
                  bool wantsTouchLongPress = false);
@@ -104,6 +105,11 @@ class UiListActivity : public Activity, protected UiAppHost {
   virtual BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const {
     return BaseTheme::ListRowSpec::Cover::None;
   }
+  // Parts of row `index`: segments, or an `into` cell. After enableRowParts() (in onEnter), a tap on one
+  // calls onRowPart.
+  virtual void rowParts(int index, BaseTheme::ListRowSpec& spec) const {}
+  virtual void onRowPart(int value) {}
+  void enableRowParts();
   // Row `index` stands for several books: sets the covers behind its own and their count.
   virtual void rowStack(int index, BaseTheme::ListRowSpec& spec) const {}
   // Wrap limit of a themed row's subtitle (1 = truncate on one line).
@@ -143,6 +149,7 @@ class UiListActivity : public Activity, protected UiAppHost {
 
  private:
   static void screenTrampoline(UiScreen& screen, void* user);
+  static void rowPartTrampoline(const freeink::ui::ActionEvent& event, void* user);
   static void rowActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
   // Named apart from UiAppHost::routeTouch so the host overload stays visible
   // (not name-hidden) to subclasses with extra touch surfaces.
@@ -155,6 +162,7 @@ class UiListActivity : public Activity, protected UiAppHost {
 #endif
 
   const bool wantsTouchLongPress;
+  bool rowParts_ = false;
   // Height of the list band and of one drawn row at the last build (render task writes).
   std::atomic<int> listHeight_{0};
   std::atomic<int> rowPitch_{0};  // 0: not measured (the SDK list)

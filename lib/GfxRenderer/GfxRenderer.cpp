@@ -2569,7 +2569,8 @@ void GfxRenderer::tintGray(int x, int y, int width, int height, const int level)
         continue;
       }
 #endif
-      if (under > 0) grayInk_[py * panelWidth + px] = static_cast<uint8_t>((under * level + 7) / 15);
+      // At least 1: a tint for gray text must not wipe the light plate under it.
+      if (under > 0) grayInk_[py * panelWidth + px] = static_cast<uint8_t>(std::max(1, (under * level + 7) / 15));
     }
   }
 }

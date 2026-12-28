@@ -145,6 +145,8 @@ class PluginCatalogActivity final : public CatalogActivity {
   std::vector<PluginRef> installedPlugins;
   bool pluginHubAvailable = false;
   bool showPluginHubInstallRow = false;
+  // Rows above the installed plugins: the on/off switch, and the Plugin Hub install row while it shows.
+  int pickerPrefixRows() const { return showPluginHubInstallRow ? 2 : 1; }
   bool ignoreHubInstallerBackRelease = false;
   OptionPopup pluginHubPopup;
   bool rootMode = false;

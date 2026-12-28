@@ -119,9 +119,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                            StrId::STR_CAT_READER)
            .withTextSettings());
 #if CROSSPOINT_VECTOR_FONTS
-  emit(SettingInfo::Enum(StrId::STR_PUBLISHER_FONTS, &CrossPointSettings::publisherFonts,
-                         {StrId::STR_STATE_OFF, StrId::STR_PUBLISHER_FONTS_ACCENTS, StrId::STR_PUBLISHER_FONTS_ALL},
-                         "publisherFonts", StrId::STR_CAT_READER)
+  emit(SettingInfo::Toggle(StrId::STR_PUBLISHER_FONTS, &CrossPointSettings::publisherFonts, "bookFonts",
+                           StrId::STR_CAT_READER)
            .withTextSettings());
 #endif
   emit(SettingInfo::Toggle(StrId::STR_FOCUS_READING, &CrossPointSettings::focusReadingEnabled, "focusReadingEnabled",
@@ -138,7 +137,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_EXTRA_SPACING, &CrossPointSettings::extraParagraphSpacing,
                            "extraParagraphSpacing", StrId::STR_CAT_READER)
            .withTextSettings());
-  emit(SettingInfo::Value(StrId::STR_PARAGRAPH_INDENTATION, &CrossPointSettings::paragraphIndentSpaces, {0, 5, 1},
+  emit(SettingInfo::Value(StrId::STR_PARAGRAPH_INDENTATION, &CrossPointSettings::paragraphIndentSpaces,
+                          {0, CrossPointSettings::PARAGRAPH_INDENT, CrossPointSettings::PARAGRAPH_INDENT},
                           "paragraphIndentSpaces", StrId::STR_CAT_READER)
            .withTextSettings());
 #if CROSSPOINT_VECTOR_FONTS
@@ -211,7 +211,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
     emit(SettingInfo::Toggle(StrId::STR_BACK_SHORT_TO_FILE_BROWSER, &CrossPointSettings::backShortToFileBrowser,
                              "backShortToFileBrowser", StrId::STR_CAT_CONTROLS));
 
-  // Persisted here; set from the Connectivity -> Plugins popup.
+  // Persisted here; set from Settings > Plugins.
   emit(SettingInfo::Toggle(StrId::STR_PLUGINS, &CrossPointSettings::pluginsEnabled, "pluginsEnabled").withWebHidden());
   emit(SettingInfo::Toggle(StrId::STR_PLUGIN_HUB, &CrossPointSettings::pluginHubPromptHidden, "pluginHubPromptHidden")
            .withWebHidden());
@@ -236,6 +236,10 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                            "removeReadBooksFromRecents", StrId::STR_CAT_SYSTEM));
   emit(SettingInfo::Toggle(StrId::STR_MOVE_FINISHED_TO_READ, &CrossPointSettings::moveFinishedToReadFolder,
                            "moveFinishedToReadFolder", StrId::STR_CAT_SYSTEM));
+
+  // Category-less: the Books folder row of the Library settings writes it.
+  emit(SettingInfo::String(StrId::STR_BOOKS_FOLDER, &SETTINGS.booksFolder[0], sizeof(SETTINGS.booksFolder),
+                           "booksFolder"));
 
   // Category-less: the Sleep screen group's Choose picture row writes it.
   emit(SettingInfo::String(StrId::STR_CHOOSE_PICTURE, &SETTINGS.sleepPicture[0], sizeof(SETTINGS.sleepPicture),

@@ -110,6 +110,7 @@ class DictionaryDefinitionActivity final : public Activity {
   StrId message = StrId::STR_DICT_NOT_FOUND;
   unsigned long messageTime = 0;
   bool messageVisible = false;
+  std::string missingWord;  // Kaft: a word looked up from here that has no definition, shown on its own page
   bool initialLayoutFailed = false;
   ButtonNavigator buttonNavigator;
 };

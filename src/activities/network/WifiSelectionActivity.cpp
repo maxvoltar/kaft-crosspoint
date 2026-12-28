@@ -31,9 +31,11 @@ namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_SCAN = 2;
 
-// Bottom of the Kaft header and MAC row: where the screen below them starts.
-int belowMacRow(const GfxRenderer& renderer, const ThemeMetrics& metrics) {
-  return metrics.topPadding + metrics.headerHeight + GUI.rowListMinHeight(renderer);
+// Kaft: the area between the header and the MAC address, which sits in a bar at the bottom like the
+// file browser's path.
+Rect contentArea(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics) {
+  const int top = metrics.topPadding + metrics.headerHeight;
+  return Rect(screen.x, top, screen.width, screen.y + screen.height - GUI.breadcrumbBarHeight(renderer) - top);
 }
 
 // Leading signal icon of a network row (Kaft).
@@ -95,7 +97,8 @@ bool WifiSelectionActivity::onlyHiddenRow() const {
 // Top of that bottom row (its divider is drawn above it, not below).
 int WifiSelectionActivity::bottomRowTop() const {
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  return safe.y + safe.height - (GUI.rowListMinHeight(renderer) - designToLogical(renderer, 1));
+  const Rect area = contentArea(renderer, safe, UITheme::getInstance().getMetrics());
+  return area.y + area.height - (GUI.rowListMinHeight(renderer) - designToLogical(renderer, 1));
 }
 
 void WifiSelectionActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
@@ -484,7 +487,7 @@ void WifiSelectionActivity::promptPasswordEntry() {
   startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_ENTER_WIFI_PASSWORD),
                                                                  "",  // No initial text
                                                                  64,  // Max password length
-                                                                 InputType::Text),
+                                                                 InputType::Credential),
                          [this](const ActivityResult& result) {
                            if (result.isCancelled) {
                              state = WifiSelectionState::NETWORK_LIST;
@@ -507,7 +510,7 @@ void WifiSelectionActivity::promptHiddenSsid() {
   auto keyboard = std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_ENTER_WIFI_SSID),
                                                           "",  // No initial text
                                                           32,  // Max SSID length (IEEE 802.11: 32 bytes)
-                                                          InputType::Text);
+                                                          InputType::Credential);
   keyboard->setHeaderValue(tr(STR_SSID_LABEL));  // Kaft: the secondary value at the right of the header
   startActivityForResult(std::move(keyboard),
                          [this](const ActivityResult& result) {
@@ -944,15 +947,17 @@ void WifiSelectionActivity::render(RenderLock&&) {
   // full-width rect at metrics.topPadding that every other caller uses; the
   // safe-area `screen` would inset it twice.
   GUI.drawValueHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                      tr(STR_WIFI_NETWORKS), countStr);
-  const Rect macBand{screen.x, metrics.topPadding + metrics.headerHeight, screen.width,
-                     GUI.hasRowList() ? GUI.rowListMinHeight(renderer) : metrics.tabBarHeight};
+                      tr(STR_WIFI), countStr);
   if (GUI.hasRowList()) {
-    // Kaft: the MAC is a list row (label left, address right) above the networks.
-    const BaseTheme::ListRowSpec macRow{tr(STR_MAC_ADDRESS), nullptr, cachedMacAddress.c_str()};
-    GUI.drawRowListRow(renderer, macBand, macRow, /*highlight=*/false);
+    const Rect area = contentArea(renderer, screen, metrics);
+    BaseTheme::BreadcrumbLayout unused;
+    GUI.drawBreadcrumbBar(renderer,
+                          Rect{0, area.y + area.height, renderer.getScreenWidth(), GUI.breadcrumbBarHeight(renderer)},
+                          cachedMacLabel.c_str(), "/", unused);
   } else {
-    GUI.drawSubHeader(renderer, macBand, cachedMacLabel.c_str());
+    GUI.drawSubHeader(renderer,
+                      Rect{screen.x, metrics.topPadding + metrics.headerHeight, screen.width, metrics.tabBarHeight},
+                      cachedMacLabel.c_str());
   }
 
   switch (state) {
@@ -1006,18 +1011,17 @@ void WifiSelectionActivity::listScreen(UiScreen& screen, void* user) {
 void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  // Content below the header + MAC band, above the legend line.
+  // Content below the header, above the MAC bar (Kaft); or below the MAC band, above the legend line.
   const bool themed = GUI.hasRowList();
-  const int macBandHeight =
-      themed ? GUI.rowListMinHeight(renderer) : metrics.tabBarHeight + metrics.verticalSpacing;
+  const int macBandHeight = themed ? 0 : metrics.tabBarHeight + metrics.verticalSpacing;
+  const int bottomBand = themed ? GUI.breadcrumbBarHeight(renderer) : metrics.verticalSpacing * 2;
   const bool hiddenOnly = onlyHiddenRow();
-  screen.setContentMarginFromScreen(fui::Insets{
-      static_cast<int16_t>(hiddenOnly ? bottomRowTop()
-                                      : safe.y + metrics.topPadding + metrics.headerHeight + macBandHeight),
-      static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
-      static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) +
-                           (hiddenOnly ? 0 : metrics.verticalSpacing * 2)),
-      static_cast<int16_t>(safe.x)});
+  screen.setContentMarginFromScreen(
+      fui::Insets{static_cast<int16_t>(hiddenOnly ? bottomRowTop()
+                                                  : safe.y + metrics.topPadding + metrics.headerHeight + macBandHeight),
+                  static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
+                  static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + bottomBand),
+                  static_cast<int16_t>(safe.x)});
 
   if (networks.empty()) {
     screen.centeredText(tr(STR_NO_NETWORKS), screen.theme().bodyText);
@@ -1080,7 +1084,7 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
 void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMetrics* metrics) {
   renderUi();
   if (onlyHiddenRow()) {
-    const int top = belowMacRow(renderer, *metrics);
+    const int top = contentArea(renderer, *screen, *metrics).y;
     const int rowTop = bottomRowTop();
     const int line = designToLogical(renderer, 1);
     kaftGrayFill(renderer, screen->x, rowTop - line, screen->width, line, KaftShade::divider());
@@ -1110,10 +1114,9 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
 
 void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetrics* metrics) const {
   if (GUI.hasRowList() && state == WifiSelectionState::CONNECTING) {
-    // Kaft: the Wi-Fi icon, "Connecting" and the network name, under the header and MAC row.
-    const int top = belowMacRow(renderer, *metrics);
-    drawStatusMessage(renderer, Rect{screen->x, top, screen->width, screen->y + screen->height - top},
-                      tr(STR_CONNECTING), selectedSSID.c_str(), 0, MessageIcon::Wifi);
+    // Kaft: the Wi-Fi icon, "Connecting" and the network name.
+    drawStatusMessage(renderer, contentArea(renderer, *screen, *metrics), tr(STR_CONNECTING), selectedSSID.c_str(), 0,
+                      MessageIcon::Wifi);
     return;
   }
   constexpr int MAX_STATUS_LINES = 2;
@@ -1169,10 +1172,9 @@ void WifiSelectionActivity::renderConnected(const Rect* screen, const ThemeMetri
 
 void WifiSelectionActivity::renderConnectionFailed(const Rect* screen, const ThemeMetrics* metrics) const {
   if (GUI.hasRowList()) {
-    // Kaft: the crossed-out Wi-Fi icon, "Connection failed" and the reason, under the header and MAC row.
-    const int top = belowMacRow(renderer, *metrics);
-    drawStatusMessage(renderer, Rect{screen->x, top, screen->width, screen->y + screen->height - top},
-                      tr(STR_CONNECTION_FAILED), connectionError.c_str(), 0, MessageIcon::WifiFailed);
+    // Kaft: the crossed-out Wi-Fi icon, "Connection failed" and the reason.
+    drawStatusMessage(renderer, contentArea(renderer, *screen, *metrics), tr(STR_CONNECTION_FAILED),
+                      connectionError.c_str(), 0, MessageIcon::WifiFailed);
     return;
   }
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);

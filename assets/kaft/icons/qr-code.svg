@@ -1,0 +1,10 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" d="M4 3H10C10.55 3 11 3.45 11 4V10C11 10.55 10.55 11 10 11H4C3.45 11 3 10.55 3 10V4C3 3.45 3.45 3 4 3ZM5 5V9H9V5H5Z" fill="#20201F"/>
+<path fill-rule="evenodd" d="M14 3H20C20.55 3 21 3.45 21 4V10C21 10.55 20.55 11 20 11H14C13.45 11 13 10.55 13 10V4C13 3.45 13.45 3 14 3ZM15 5V9H19V5H15Z" fill="#20201F"/>
+<path fill-rule="evenodd" d="M4 13H10C10.55 13 11 13.45 11 14V20C11 20.55 10.55 21 10 21H4C3.45 21 3 20.55 3 20V14C3 13.45 3.45 13 4 13ZM5 15V19H9V15H5Z" fill="#20201F"/>
+<path d="M13 13H16V16H13V13Z" fill="#20201F"/>
+<path d="M18 13H21V16H18V13Z" fill="#20201F"/>
+<path d="M15.5 15.5H18.5V18.5H15.5V15.5Z" fill="#20201F"/>
+<path d="M13 18H16V21H13V18Z" fill="#20201F"/>
+<path d="M18 18H21V21H18V18Z" fill="#20201F"/>
+</svg>

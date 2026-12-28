@@ -11,8 +11,9 @@
 class FileBrowserActivity final : public UiListActivity {
  public:
   // Books = standard reader browser. The pickers return a path via ActivityResult: PickFirmware shows only
-  // .bin files, PickPicture only pictures the sleep screen can draw.
-  enum class Mode { Books, PickFirmware, PickPicture };
+  // .bin files, PickPicture only pictures the sleep screen can draw, PickFolder only folders, which a tap
+  // chooses and the cell at their right edge opens.
+  enum class Mode { Books, PickFirmware, PickPicture, PickFolder };
 
  private:
   // File actions
@@ -76,6 +77,9 @@ class FileBrowserActivity final : public UiListActivity {
   void drawChrome() override;
   void drawFooter() override;
   void activateSelected();
+  void openFolder(int index);
+  void rowParts(int index, BaseTheme::ListRowSpec& spec) const override;
+  void onRowPart(int value) override { openFolder(value); }
   // Themes with a breadcrumb bar draw the path there; the header shows the folder's name.
   bool pathInBar() const;
   // A tap on an ancestor in the breadcrumb bar opens that folder.

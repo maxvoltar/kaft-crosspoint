@@ -141,7 +141,7 @@ void OpdsSettingsActivity::handleSelection(const int selected) {
       }
     };
     startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_USERNAME),
-                                                                   editServer.username, 63, InputType::Text),
+                                                                   editServer.username, 63, InputType::Credential),
                            handler);
   } else if (selected == 3) {
     // Password
@@ -154,7 +154,7 @@ void OpdsSettingsActivity::handleSelection(const int selected) {
       }
     };
     startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_PASSWORD),
-                                                                   editServer.password, 63, InputType::Text),
+                                                                   editServer.password, 63, InputType::Credential),
                            handler);
   } else if (selected == CUSTOM_HEADER_1_INDEX || selected == CUSTOM_HEADER_2_INDEX) {
     // Custom Header 1 or 2 - single "Name: Value" line, parsed on save.
@@ -169,9 +169,9 @@ void OpdsSettingsActivity::handleSelection(const int selected) {
         requestUpdate();
       }
     };
-    startActivityForResult(
-        std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, I18N.get(label), prefill, 160, InputType::Text),
-        handler);
+    startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, I18N.get(label), prefill, 160,
+                                                                   InputType::Credential),
+                           handler);
   } else if (selected == BASE_ITEMS && !isNewServer) {
     // Delete flow is only available for existing servers, and asks first, as other deletes do.
     auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_SERVER),

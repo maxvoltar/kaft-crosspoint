@@ -256,21 +256,21 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Kaft sleep clock: white digits on black.
   uint8_t sleepClockDark = 0;
   // Kaft sleep clock: the book's cover inside the digits (16-level panels only).
-  uint8_t sleepClockCover = 0;
+  uint8_t sleepClockCover = 1;
   // Status bar settings
   // Page numbers in the status bar: 0 hidden, 1 chapter, PAGE_NUMBERS_BOOK book.
   static constexpr uint8_t PAGE_NUMBERS_BOOK = 2;
-  uint8_t statusBarChapterPageCount = 1;
-  uint8_t statusBarBookProgressPercentage = 1;
-  uint8_t statusBarProgressBar = HIDE_PROGRESS;
-  uint8_t statusBarProgressBarThickness = PROGRESS_BAR_NORMAL;
+  uint8_t statusBarChapterPageCount = PAGE_NUMBERS_BOOK;
+  uint8_t statusBarBookProgressPercentage = 0;
+  uint8_t statusBarProgressBar = BOOK_PROGRESS;
+  uint8_t statusBarProgressBarThickness = PROGRESS_BAR_THIN;
   // Chapter boundary ticks on the book progress bar (1 = on). Kept while the bar is chapter or hidden.
   uint8_t statusBarChapterMarks = 1;
-  uint8_t statusBarTitle = CHAPTER_TITLE;
+  uint8_t statusBarTitle = BOOK_TITLE;
   uint8_t statusBarBattery = 1;
   uint8_t xtcStatusBarMode = XTC_STATUS_BAR_HIDE;
   // Clock display in status bar (any board whose RTC probe succeeds)
-  uint8_t statusBarClock = STATUS_BAR_CLOCK_HIDE;
+  uint8_t statusBarClock = STATUS_BAR_CLOCK_LEFT;
   // LEGACY, kept for migration only: quarter-hour UTC offset biased by 48
   // (48 = UTC+0). Superseded by clockTimezone; read once by
   // timezones::activeIndex() when clockTimezone is unset.
@@ -289,7 +289,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t clockHasBeenSynced = 0;
   // Text rendering settings
   uint8_t extraParagraphSpacing = 1;
-  uint8_t paragraphIndentSpaces = 2;
+  // Paragraph indentation is on (PARAGRAPH_INDENT spaces) or off (0).
+  static constexpr uint8_t PARAGRAPH_INDENT = 5;
+  uint8_t paragraphIndentSpaces = PARAGRAPH_INDENT;
   static constexpr uint8_t WORD_SPACING_MIN = 50;
   static constexpr uint8_t WORD_SPACING_MAX = 200;
   static constexpr uint8_t WORD_SPACING_STEP = 25;
@@ -330,7 +332,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // available size (and persists the snap) whenever the family changes.
   uint8_t fontPointSize = DEFAULT_FONT_POINT_SIZE;
   uint8_t lineSpacing = LINE_SPACING_120;
-  uint8_t paragraphAlignment = JUSTIFIED;
+  uint8_t paragraphAlignment = BOOK_STYLE;
   // Auto-sleep timeout setting (default 10 minutes). Legacy sleepTimeout enum values are migration-only.
   uint8_t sleepTimeoutMinutes = 10;
   // E-ink refresh frequency (default 15 pages)
@@ -370,8 +372,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   }
   // Use book's embedded CSS styles for EPUB rendering (1 = enabled, 0 = disabled)
   uint8_t embeddedStyle = 1;
-  // Book-embedded @font-face fonts (PublisherFonts); PSRAM boards only.
-  uint8_t publisherFonts = 1;
+  // All text in the book's own @font-face fonts (1) or in the reader's font (0); PSRAM boards only.
+  uint8_t publisherFonts = 0;
   // Focus Reading - emphasizes the first part of words with bold
   uint8_t focusReadingEnabled = 0;
   // SD card font family name (empty = use built-in fontFamily). Sized for any
@@ -413,6 +415,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Show the title and author read from inside each book rather than its
   // filename. Users can disable this to make index rebuilds skip EPUB parsing.
   uint8_t libraryUseMetadata = 1;
+  // The Library lists the books in this folder and below.
+  char booksFolder[256] = "/";
   // Kaft Library: Unread and Finished as a list or a grid of covers (LIBRARY_VIEW_*)
   enum LIBRARY_VIEW : uint8_t { LIBRARY_VIEW_LIST = 0, LIBRARY_VIEW_GRID = 1 };
   uint8_t libraryView = LIBRARY_VIEW_LIST;
@@ -429,8 +433,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Master reader-touch toggle on boards with a touch controller.
   uint8_t touchReaderControls = TOUCH_READER_ON;
   // Which gestures turn the page in each direction (PAGE_TURN_GESTURE).
-  uint8_t pageTurnGesture = SWIPE_ONLY;
-  uint8_t previousPageGesture = SWIPE_ONLY;
+  uint8_t pageTurnGesture = TAP_AND_SWIPE;
+  uint8_t previousPageGesture = TAP_AND_SWIPE;
   // Touch zone layout (TAP_TARGETS).
   uint8_t tapTargets = TAP_TARGETS_COLUMNS;
   // Frontlight quick-panel state. Category-less SettingsList entries persist
@@ -445,7 +449,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Auto warmth (Settings > Display > Auto warmth, src/util/AutoWarmth.h): the warmth follows the
   // clock. Hours are 0-23 local time; levels 0-100 like frontlightWarmth.
   uint8_t autoWarmthEnabled = 0;
-  uint8_t autoWarmthDayLevel = 25;    // from the reset time until the transition starts
+  uint8_t autoWarmthDayLevel = 30;    // from the reset time until the transition starts
   uint8_t autoWarmthStartHour = 18;   // the warmth starts rising
   uint8_t autoWarmthPeakHour = 22;    // the peak level is reached
   uint8_t autoWarmthPeakLevel = 100;  // held until the reset time
@@ -471,8 +475,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   bleturner::Config ble;
 
   static constexpr uint8_t MIN_SLEEP_TIMEOUT_MINUTES = 1;
-  static constexpr uint8_t SLEEP_TIMEOUT_NEVER_MINUTES = 31;
-  static constexpr uint8_t MAX_SLEEP_TIMEOUT_MINUTES = SLEEP_TIMEOUT_NEVER_MINUTES;
+  static constexpr uint8_t SLEEP_TIMEOUT_NEVER_MINUTES = 31;  // exactly 31: larger values are times
+  static constexpr uint8_t MAX_SLEEP_TIMEOUT_MINUTES = 60;
 
   // Callback to resolve SD card font IDs. Set by SdCardFontSystem::begin().
   // Returns font ID or 0 if not found.
@@ -504,7 +508,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   int getReaderFontId(uint8_t pointSize) const;
 
   // Drop the SD font selection and fall back to the built-in family. The reader
-  // point size comes back into BUILTIN_READER_SIZES with it, since that is
+  // point size comes back into BUILTIN_READER_POINT_SIZES with it, since that is
   // the only set a built-in family ships — otherwise the settings UI would keep
   // offering a size nothing renders at. Both fields are persisted in one write.
   void clearSdFontFamily();

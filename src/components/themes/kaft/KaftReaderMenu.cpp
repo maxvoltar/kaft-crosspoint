@@ -197,8 +197,17 @@ void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, co
   const int radius = kaftReaderPx(r, PLATE_RADIUS);
   kaftPlate(r, rc, radius, true, true, false);
   const int textW = rc.width - 2 * kaftReaderPx(r, 8);
-  const TileLines labelLines = tileLabelLines(r, TILE_FONT, label, textW, BOLD);
   const bool hasSub = sub && *sub;
+  // Landscape on a small reader leaves two lines: with a value under it, the label is cut to one.
+  const bool oneLine = hasSub && r.getScreenWidth() > r.getScreenHeight();
+  TileLines labelLines;
+  if (oneLine) {
+    labelLines.count = 1;
+    snprintf(labelLines.line[0], sizeof(labelLines.line[0]), "%s",
+             r.truncatedText(TILE_FONT, label, textW, BOLD).c_str());
+  } else {
+    labelLines = tileLabelLines(r, TILE_FONT, label, textW, BOLD);
+  }
   const TileLines subLines = hasSub ? wrapLines(r, TILE_FONT, sub, textW, BOLD) : TileLines{};
   const int subCount = hasSub ? 1 : 0;
   const int lh = r.getLineHeight(SMALL);

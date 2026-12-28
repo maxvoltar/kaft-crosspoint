@@ -90,10 +90,24 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     const fui::Rect row{area.x, static_cast<int16_t>(y + rowOffset), area.width,
                         static_cast<int16_t>(height - rowOffset)};
     fui::State state = selected ? fui::StateSelected : fui::StateNormal;
-    if (props.action != fui::NO_ACTION && item.enabled) {
-      // A clipped preview takes taps on its visible part only.
-      const fui::Rect hit =
-          partial ? fui::Rect{row.x, row.y, row.width, static_cast<int16_t>(area.bottom() - row.y)} : row;
+    // A clipped preview takes taps on its visible part only.
+    const auto visible = [&](const Rect& r) {
+      const int bottom = std::min<int>(r.y + r.height, area.bottom());
+      return fui::Rect{static_cast<int16_t>(r.x), static_cast<int16_t>(r.y), static_cast<int16_t>(r.width),
+                       static_cast<int16_t>(std::max(0, bottom - r.y))};
+    };
+    const Rect whole(row.x, row.y, row.width, row.height);
+    const Rect into = spec.into ? GUI.rowListIntoRect(renderer, whole) : Rect();
+    if (options.partAction != fui::NO_ACTION) {
+      for (int s = 0; s < spec.segmentCount; ++s) {
+        const fui::Rect hit = visible(GUI.rowListSegmentRect(renderer, whole, s, spec.segmentCount));
+        if (hit.height > 0) frame.hit(hit, options.partAction, static_cast<int16_t>(s), fui::InputTouch);
+      }
+      const fui::Rect hit = visible(into);
+      if (hit.height > 0) frame.hit(hit, options.partAction, item.actionValue, fui::InputTouch);
+    }
+    if (props.action != fui::NO_ACTION && item.enabled && spec.segmentCount == 0) {
+      const fui::Rect hit = visible(Rect(row.x, row.y, row.width - into.width, row.height));
       if (hit.height > 0)
         frame.hit(hit, props.action, item.actionValue, partial ? fui::InputTouch : props.inputMask, state);
     }

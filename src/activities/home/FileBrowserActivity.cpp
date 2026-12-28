@@ -5,6 +5,7 @@
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <LibraryBuilder.h>
 #include <Memory.h>
 #include <Utf8.h>
 
@@ -36,6 +37,7 @@ namespace fui = freeink::ui;
 namespace {
 constexpr unsigned long GO_HOME_MS = 1000;
 constexpr size_t NAME_BUFFER_SIZE = 500;
+constexpr const char* WHOLE_CARD = "/";  // the entry of a folder picker that stands for the card itself
 
 std::string getBookCachePath(const std::string& path) {
   const char* prefix = nullptr;
@@ -154,6 +156,7 @@ void FileBrowserActivity::loadFiles() {
       files.emplace_back(std::string(fileNameBuffer.get()) + "/");
     } else {
       std::string_view filename{fileNameBuffer.get()};
+      if (mode == Mode::PickFolder) continue;
       if (mode == Mode::PickFirmware) {
         // Firmware picker: only show .bin files.
         if (FsHelpers::checkFileExtension(filename, ".bin")) {
@@ -172,6 +175,8 @@ void FileBrowserActivity::loadFiles() {
   }
   root.close();
   FsHelpers::sortFileList(files);
+  // At the top a folder picker also offers the card itself.
+  if (mode == Mode::PickFolder && basepath == "/") files.insert(files.begin(), WHOLE_CARD);
 }
 
 // fui::ListProps::rowProvider — formats row `index` from files[index] into the
@@ -187,6 +192,7 @@ void FileBrowserActivity::provideRow(void* ctx, const uint16_t index, fui::ListI
   if (index >= self->files.size()) return;
   const std::string& entry = self->files[index];
   formatFileName(entry, self->rowNameBuf, sizeof(self->rowNameBuf));
+  if (entry == WHOLE_CARD) snprintf(self->rowNameBuf, sizeof(self->rowNameBuf), "%s", tr(STR_SD_CARD));
   item.label = self->rowNameBuf;
   // With extensions hidden the row has no value column, so the name gets the full width. A name that is only an
   // extension (".epub", " .epub") keeps it, or the row would have no visible text.
@@ -238,6 +244,7 @@ void FileBrowserActivity::prewarmRowGlyphs(const int start) {
 
 void FileBrowserActivity::onEnter() {
   UiListActivity::onEnter();
+  if (mode != Mode::Books) enableRowParts();
 
   fileNameBuffer = makeUniqueNoThrow<char[]>(NAME_BUFFER_SIZE);
   if (!fileNameBuffer) {
@@ -361,6 +368,8 @@ void FileBrowserActivity::onRowLongPress(const int index) {
   app.clearTapFlash();
   if (mode == Mode::Books) {
     showEntryActions();
+  } else if (mode == Mode::PickFolder && !GUI.hasRowList()) {
+    openFolder(nav.selected);  // these themes draw no cell that goes into a folder
   } else {
     activateSelected();
   }
@@ -382,36 +391,43 @@ void FileBrowserActivity::activateSelected() {
   const std::string& entry = files[nav.selected];
   bool isDirectory = (entry.back() == '/');
 
-  // Pickers: select file -> return path; navigate into directories normally.
-  if (mode != Mode::Books && !isDirectory) {
-    std::string cleanBasePath = basepath;
-    if (cleanBasePath.back() != '/') cleanBasePath += "/";
-    ActivityResult res{FilePathResult{cleanBasePath + entry}};
+  // Pickers: a file, or the folder when one is asked for, returns its path; otherwise a folder opens.
+  if (mode != Mode::Books && isDirectory == (mode == Mode::PickFolder)) {
+    std::string picked = basepath;
+    if (picked.back() != '/') picked += "/";
+    if (entry != WHOLE_CARD) picked += isDirectory ? entry.substr(0, entry.size() - 1) : entry;
+    ActivityResult res{FilePathResult{std::move(picked)}};
     res.isCancelled = false;
     setResult(std::move(res));
     finish();
     return;
   }
 
-  // buildScreen() runs on the render task and reads basepath plus `files`
-  // through the row provider; mutate only under the render lock.
-  RenderLock lock(*this);
-  // A file open can fail and leave this screen up, so only a directory change edits basepath.
-  std::string dir = basepath;
-  if (dir.back() != '/') dir += "/";
-
   if (isDirectory) {
-    basepath = dir + entry.substr(0, entry.length() - 1);
+    openFolder(nav.selected);
+    return;
+  }
+  onSelectBook((basepath.back() == '/' ? basepath : basepath + "/") + entry);
+}
+
+void FileBrowserActivity::openFolder(const int index) {
+  if (index < 0 || index >= listCount() || files[index].back() != '/' || files[index] == WHOLE_CARD) return;
+  {
+    // buildScreen() runs on the render task and reads basepath plus `files`
+    // through the row provider; mutate only under the render lock.
+    RenderLock lock(*this);
+    if (basepath.back() != '/') basepath += "/";
+    basepath += files[index].substr(0, files[index].size() - 1);
     loadFiles();
     nav.selected = 0;
     nav.top = 0;
-    lock.unlock();
-    requestUpdate();
-  } else {
-    const std::string fullPath = dir + entry;
-    lock.unlock();  // onSelectBook launches an activity; don't hold the lock across it
-    onSelectBook(fullPath);
   }
+  requestUpdate();
+}
+
+// Pickers: folders end in a cell that goes into them.
+void FileBrowserActivity::rowParts(const int index, BaseTheme::ListRowSpec& spec) const {
+  spec.into = mode != Mode::Books && files[index].back() == '/' && files[index] != WHOLE_CARD;
 }
 
 void FileBrowserActivity::showEntryActions() {
@@ -426,18 +442,15 @@ void FileBrowserActivity::showEntryActions() {
   snprintf(fileNameBuffer.get(), NAME_BUFFER_SIZE, "%.*s", nameLength, entry.c_str());
   utf8ComposeNfcInPlace(fileNameBuffer.get());
 
-  const char* fileActionOptions[] = {tr(STR_OPEN), tr(STR_DELETE), tr(STR_RENAME)};
+  const char* fileActionOptions[] = {tr(STR_RENAME), tr(STR_DELETE)};
   RenderLock lock(*this);
-  optionPopup.show("", fileNameBuffer.get(), fileActionOptions, 3, /*currentIndex=*/0,
-                   [this](const int index) {
-                     if (index == 0) {
-                       activateSelected();
-                     } else if (index == 1) {
-                       deleteSelected();
-                     } else if (index == 2) {
-                       startRename();
-                     }
-                   });
+  optionPopup.show("", fileNameBuffer.get(), fileActionOptions, 2, /*currentIndex=*/-1, [this](const int index) {
+    if (index == 0) {
+      startRename();
+    } else if (index == 1) {
+      deleteSelected();
+    }
+  });
   lock.unlock();
   requestUpdate();
 }
@@ -463,6 +476,7 @@ void FileBrowserActivity::deleteSelected() {
     }
 
     LOG_DBG("FileBrowser", "Deleted successfully");
+    if (fullPath.back() == '/' || library::isLibraryBookFile(fullPath)) library::markLibraryIndexDirty();
     {
       RenderLock lock(*this);
       loadFiles();
@@ -682,6 +696,16 @@ void FileBrowserActivity::renameSelectedFolder(const std::string& oldPath, const
     return;
   }
   for (const std::string& rel : inside) moveBookState(oldPath + "/" + rel, newPath + "/" + rel);
+  library::markLibraryIndexDirty();
+  // The Library's folder, or one it is in, follows its new name.
+  const std::string booksFolder = SETTINGS.booksFolder;
+  if (booksFolder == oldPath || booksFolder.rfind(oldPath + "/", 0) == 0) {
+    const std::string moved = newPath + booksFolder.substr(oldPath.size());
+    if (moved.size() < sizeof(SETTINGS.booksFolder)) {
+      snprintf(SETTINGS.booksFolder, sizeof(SETTINGS.booksFolder), "%s", moved.c_str());
+      SETTINGS.saveToFile();
+    }
+  }
 
   {
     RenderLock lock(*this);
@@ -734,10 +758,11 @@ UIIcon FileBrowserActivity::rowIcon(const int index) const {
   return UIIcon::FileOther;
 }
 
-// Kaft: folder rows end in a right-pointing triangle in icon/tertiary.
+// Kaft: folder rows end in a right-pointing triangle in icon/tertiary, in pickers in a cell (rowParts).
 UIIcon FileBrowserActivity::rowTrailingIcon(const int index) const {
   const std::string& name = files[index];
-  return GUI.hasRowList() && !name.empty() && name.back() == '/' ? UIIcon::NextTertiary : UIIcon::None;
+  return GUI.hasRowList() && mode == Mode::Books && !name.empty() && name.back() == '/' ? UIIcon::NextTertiary
+                                                                                        : UIIcon::None;
 }
 
 bool FileBrowserActivity::pathInBar() const { return GUI.hasBreadcrumbBar(); }
@@ -794,6 +819,12 @@ bool FileBrowserActivity::handleButtons() {
   if (mode == Mode::Books && mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, GO_HOME_MS)) {
     app.clearTapFlash();
     showEntryActions();
+    return true;
+  }
+
+  // Buttons cannot reach the cell that goes into a folder.
+  if (mode == Mode::PickFolder && mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, GO_HOME_MS)) {
+    openFolder(nav.selected);
     return true;
   }
 
@@ -948,7 +979,7 @@ void FileBrowserActivity::drawFooter() {
   // In a picker, Confirm on a file returns the path to the caller (not "open"); show
   // STR_SELECT instead. Directories in the same picker still descend, so keep STR_OPEN there.
   const bool selectingFile = mode != Mode::Books && !files.empty() && nav.selected >= 0 && nav.selected < listCount() &&
-                             files[nav.selected].back() != '/';
+                             (mode == Mode::PickFolder || files[nav.selected].back() != '/');
   const char* confirmLabel = files.empty() ? "" : (selectingFile ? tr(STR_SELECT) : tr(STR_OPEN));
   const auto labels = mappedInput.mapLabels(backLabel, confirmLabel, files.empty() ? "" : tr(STR_DIR_UP),
                                             files.empty() ? "" : tr(STR_DIR_DOWN));

@@ -248,9 +248,8 @@ void KaftTheme::drawTextField(const GfxRenderer& renderer, const Rect rect, cons
   drawRing(renderer, rect, designToLogical(renderer, KEY_RADIUS), designToLogical(renderer, BORDER));
 }
 
-// The 40 design px clear button: surface/placeholder plate, r 8, with the 24 px clear icon centred.
+// The 24 design px clear icon, centred in its 40 px touch target (Figma 460:78162).
 void KaftTheme::drawTextFieldClear(const GfxRenderer& renderer, const Rect button) const {
-  kaftPlate(renderer, button, designToLogical(renderer, KEY_RADIUS), true, true, false);
   const int icon = designToLogical(renderer, 24);
   drawMaskArt(renderer, icon_k_clear, KAFT_ICON_SRC, button.x + (button.width - icon) / 2,
               button.y + (button.height - icon) / 2, icon, true);

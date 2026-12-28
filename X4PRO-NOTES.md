@@ -91,8 +91,8 @@ Kaft gray is a tone the X4 Pro can show.
   (`src/ReaderFontSizes.*`): "12pt" looks like 12pt printed on paper. The stored
   setting keeps CrossPoint's unit, so a reader's text size does not change
   after updating. The smallest size is about 4 real points on each board.
-  The built-in Allo takes every stored size from 12 to 18
-  (`BUILTIN_READER_SIZES`), so the X4 Pro steps 8, 9, 10, 11, 12 pt.
+  The built-in Allo goes from 4 to 22 real points, one at a time
+  (`builtinReaderSize`).
 - At a UI scale other than 1.0, built-in fonts are enlarged by
   `lib/GfxRenderer/ScaledFont.cpp`. It reads glyphs through `glyphAt()`,
   because the build packs built-in glyph tables.

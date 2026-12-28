@@ -1,19 +1,30 @@
 #include "SettingsListActivity.h"
 
+#include <BlePageTurner.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <I18n.h>
+#include <KOReaderCredentialStore.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <TrustedTime.h>
+#include <WiFi.h>
 
 #include <algorithm>
 #include <utility>
 
+#include "BleSettingsActivity.h"
 #include "CrossPointSettings.h"
+#include "KOReaderSettingsActivity.h"
 #include "MappedInputManager.h"
 #include "SettingsActivity.h"
+#include "SilentRestart.h"
+#include "WifiCredentialStore.h"
 #include "activities/home/FileBrowserActivity.h"
+#include "activities/network/WifiSelectionActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
 #include "components/MaskIcon.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
@@ -25,12 +36,17 @@ namespace {
 constexpr int16_t ICON_SIZE = 32;
 // Fallback list icons (themes without designed rows), indexed by SettingsSection.
 constexpr const freeink::Icon* SECTION_ICONS[SETTINGS_SECTION_COUNT] = {
-    &icon_settings_32, &icon_smartphone_32, &icon_pointer_32, &icon_library_32, &icon_wifi_32,
+    &icon_settings_32,
+    &icon_smartphone_32,
+    &icon_pointer_32,
+    &icon_library_32,
 };
 // Designed row icons, indexed by SettingsSection.
 constexpr UIIcon SECTION_UI_ICONS[SETTINGS_SECTION_COUNT] = {
-    UIIcon::SettingsSystem, UIIcon::SettingsDisplay, UIIcon::SettingsControls, UIIcon::SettingsLibrary,
-    UIIcon::SettingsWifi,
+    UIIcon::SettingsSystem,
+    UIIcon::SettingsDisplay,
+    UIIcon::SettingsControls,
+    UIIcon::SettingsLibrary,
 };
 constexpr int VERSION_BAND = 52;  // design px: the version row under the list
 }  // namespace
@@ -45,7 +61,7 @@ void SettingsListActivity::onEnter() {
   rebuildRows();
 }
 
-// One plugin directory scan; on entering and after Connectivity (where plugins are switched on or off).
+// One plugin directory scan; on entering and after Plugins (where they are switched on or off).
 void SettingsListActivity::countPlugins() {
   pluginCount_ = std::to_string(PluginLocations::scanPlugins().size());
 }
@@ -67,6 +83,12 @@ UIIcon SettingsListActivity::rowIcon(const int index) const {
       return UIIcon::SettingsFiles;
     case Row::Plugins:
       return UIIcon::SettingsPlugins;
+    case Row::Wifi:
+      return UIIcon::SettingsWifi;
+    case Row::Bluetooth:
+      return UIIcon::SettingsBluetooth;
+    case Row::Sync:
+      return UIIcon::SettingsSync;
     case Row::Section:
       return SECTION_UI_ICONS[static_cast<size_t>(rowSections_[index])];
   }
@@ -81,9 +103,9 @@ int SettingsListActivity::rowOf(const SettingsSection section) const {
 }
 
 // Rebuilds rows; call when entering and after a child returns (the UI
-// language or the plugin switch may have changed).
+// language, a switch or the sync account may have changed).
 void SettingsListActivity::rebuildRows() {
-  static_assert(MAX_ROWS == SETTINGS_SECTION_COUNT + 2, "Files, Plugins and one row per section");
+  static_assert(MAX_ROWS == SETTINGS_SECTION_COUNT + 5, "The rows below and one row per section");
   rowCount_ = 0;
   const auto add = [this](const Row kind, const char* label, const freeink::Icon& icon) -> fui::ListItem& {
     const int i = rowCount_++;
@@ -99,10 +121,17 @@ void SettingsListActivity::rebuildRows() {
   // Browse files is the only way into the file browser on touch.
   add(Row::Files, tr(STR_BROWSE_FILES), icon_folder_32);
   // Kaft has no Home menu, so this row is the only way into Plugins.
-  if (SETTINGS.pluginsEnabled) {
-    auto& plugins = add(Row::Plugins, tr(STR_PLUGINS), icon_blocks_32);
-    plugins.value = pluginCount_.c_str();
+  auto& plugins = add(Row::Plugins, tr(STR_PLUGINS), icon_blocks_32);
+  plugins.value = SETTINGS.pluginsEnabled ? pluginCount_.c_str() : tr(STR_STATE_OFF);
+  add(Row::Wifi, tr(STR_WIFI), icon_wifi_32);
+  if (bleturner::status().compiledIn) {
+    auto& bluetooth = add(Row::Bluetooth, tr(STR_BLUETOOTH), icon_bluetooth_32);
+    const bool linked = SETTINGS.ble.enabled && bleturner::status().connected && SETTINGS.ble.peerName[0];
+    bluetooth.value = linked ? SETTINGS.ble.peerName : SETTINGS.ble.enabled ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
   }
+  syncUser_ = KOREADER_STORE.getUsername();
+  auto& sync = add(Row::Sync, tr(STR_KOREADER_SYNC), icon_refresh_cw_32);
+  if (!syncUser_.empty()) sync.value = syncUser_.c_str();
   for (size_t s = 0; s < SETTINGS_SECTION_COUNT; ++s) {
     add(Row::Section, I18N.get(SETTINGS_SECTION_TITLES[s]), *SECTION_ICONS[s]);
     rowSections_[rowCount_ - 1] = static_cast<SettingsSection>(s);
@@ -174,10 +203,71 @@ void SettingsListActivity::activateIndex(const int index) {
         LOG_ERR("SETTINGS", "OOM: PluginCatalogActivity");
       }
       return;
+    case Row::Wifi:
+      openWifi();
+      return;
+    case Row::Bluetooth:
+    case Row::Sync: {
+      std::unique_ptr<Activity> activity;
+      if (rowKinds_[index] == Row::Sync) {
+        activity = makeUniqueNoThrow<KOReaderSettingsActivity>(renderer, mappedInput);
+      } else {
+        activity = makeUniqueNoThrow<BleSettingsActivity>(renderer, mappedInput);
+      }
+      if (!activity) {
+        LOG_ERR("SETTINGS", "OOM: Bluetooth or sync settings");
+        return;
+      }
+      startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+        SETTINGS.saveToFile();
+        rebuildRows();
+        requestUpdate();
+      });
+      return;
+    }
     case Row::Section:
       openSection(rowSections_[index]);
       return;
   }
+}
+
+void SettingsListActivity::openWifi() {
+  auto activity = makeUniqueNoThrow<WifiSelectionActivity>(renderer, mappedInput, false);
+  if (!activity) {
+    LOG_ERR("SETTINGS", "OOM: WifiSelectionActivity");
+    return;
+  }
+  startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+    // The restart below would cut off the time request the join just sent, so wait for the time here.
+    const bool joined = WiFi.status() == WL_CONNECTED;
+    if (joined && halClock.isAvailable()) {
+      bool clockSet = false;
+#ifndef SIMULATOR  // its HalClock has no setUtc
+      clockSet = trustedtime::takeSynced() && halClock.setUtc(time(nullptr));
+#endif
+      if (!clockSet) {
+        {
+          RenderLock lock;
+          statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK));
+        }
+        clockSet = halClock.syncFromNTP();
+      }
+      if (clockSet) SETTINGS.clockHasBeenSynced = 1;
+    }
+    SETTINGS.saveToFile();
+    // Every other WiFi consumer hands the radio to a session it owns;
+    // these rows only save credentials, so nothing here would ever
+    // release the driver's heap. The scan alone brings it up, so tear
+    // down whether or not the user joined a network.
+    if (WiFi.getMode() == WIFI_MODE_NULL) return;
+    WiFi.disconnect(false);
+    delay(30);
+    // Unlike the onExit() teardowns, this runs from the loop task with
+    // no lock held; the restart popup paints straight to the panel.
+    RenderLock lock;
+    // Wi-Fi is off again after the restart, so tell the reader the join did work.
+    silentRestartToSettings(joined && WIFI_STORE.hasSavedCredential(WIFI_STORE.getLastConnectedSsid()));
+  });
 }
 
 void SettingsListActivity::openSection(const SettingsSection section, const bool openClock) {
@@ -188,9 +278,8 @@ void SettingsListActivity::openSection(const SettingsSection section, const bool
     return;
   }
   startActivityForResult(std::move(activity), [this, section](const ActivityResult&) {
-    if (section == SettingsSection::Network) countPlugins();
     rebuildRows();
-    nav.selected = rowOf(section);  // The Plugins row may have come or gone.
+    nav.selected = rowOf(section);
     // A theme change inside the section must restyle this screen too.
     resetUi();
     requestUpdate();

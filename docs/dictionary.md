@@ -55,7 +55,7 @@ On the very first lookup with a dictionary (and again whenever the `.idx` or `.s
 2. **Synonyms** — on a miss, if the dictionary ships a `.syn` file, alternate spellings and irregular forms recorded there are resolved to their headword (e.g. `oxen` → `ox`, `colour` → `color`). All the headwords a synonym points at are shown. This step is skipped if the `.sidx` sidecar could not be built (e.g. transient low memory during indexing); the dictionary otherwise stays usable, and the build is retried the next time it is opened.
 3. **Lowercase** — the index match ignores case for A–Z only. A word with capitals from the Latin-1, Latin Extended-A, Latin Extended Additional (which holds the accented Vietnamese letters, plus `Ơ` and `Ư`), Greek (U+0386–U+03AB) or Cyrillic (U+0400–U+042F) ranges, e.g. `Über`, `Việt` or `Привет` at the start of a sentence, is retried in lowercase, in the index and then in the synonyms. Capitals outside these ranges are not converted. A Greek word in all capitals keeps a regular sigma at its end (`ΟΔΟΣ` becomes `οδοσ`, not `οδος`), so it may not match.
 4. **Stemming** — still no match: common English word forms are retried automatically: possessives and plurals (`dogs` → `dog`, `stories` → `story`) and verb endings (`walked` → `walk`, `running` → `run`, `making` → `make`).
-5. **Not found** — a short popup appears. Touchscreen devices return to reading; buttons-only devices return to word selection.
+5. **Not found** — a page says there is no definition, until Back (a short popup on themes other than Kaft). Touchscreen devices return to reading; buttons-only devices return to word selection.
 
 ## Vocabulary History
 

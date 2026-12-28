@@ -18,16 +18,13 @@ enum class SettingType { TOGGLE, ENUM, ACTION, VALUE, STRING };
 enum class SettingAction {
   None,
   ClockSettings,
-  KOReaderSync,
-  Network,
-  Bluetooth,
   ClearCache,
   RefreshLibrary,
+  BooksFolder,
   HiddenBooks,
   CheckForUpdates,
   SdFirmwareUpdate,
   Language,
-  Plugins,
   KeyboardLayouts,
   UiFont,
   UiFontScale,
@@ -35,7 +32,6 @@ enum class SettingAction {
   ControlsHaptic,
   OpenUiFont,
   OpenSleepScreen,
-  ChoosePicture,
   OpenAutoWarmth,
   OpenScreenOffset,
   About,
@@ -226,10 +222,10 @@ class SettingsActivity final : public UiListActivity {
   // Warmth in the Auto warmth header; the schedule can move it while the screen is open.
   std::atomic<uint8_t> shownWarmth_{0};
 
+  char nightHours_[40]{};  // under Night mode at night
+
   // Choice made on a radio list, applied when it returns (-1 = none).
   int pendingChoice_ = -1;
-  // Your own picture was chosen without a picture: the picker opens next.
-  bool pickPicture_ = false;
   std::vector<std::string> fontChoices_;
   // Sleep screen labels, for the Display row's "Cover, crop" value.
   std::span<const StrId> sleepScreenLabels_;
@@ -241,9 +237,10 @@ class SettingsActivity final : public UiListActivity {
   void openChoice(StrId title, std::vector<StrId> labels, int current, std::function<void(int)> apply,
                   int defaultIndex = -1, std::vector<std::string> subtitles = {});
   void openGroup(SettingsGroup target);
-  void openPicturePicker();
   void applyUiFont(int choice);
   void applyUiFontScale(int choice);
+  void refreshLibrary();
+  void chooseBooksFolder();
   void openValueChoice(const SettingInfo& setting);
   void openSleepTimeoutPicker();
   void confirmClearCache();

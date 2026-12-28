@@ -192,6 +192,8 @@ class KaftTheme : public BaseTheme {
                         bool highlight) const override;
   void drawRowListRow(const GfxRenderer& renderer, const Rect& row, const ListRowSpec& spec,
                       bool highlight) const override;
+  Rect rowListSegmentRect(const GfxRenderer& renderer, const Rect& row, int index, int count) const override;
+  Rect rowListIntoRect(const GfxRenderer& renderer, const Rect& row) const override;
   void drawRowListScroll(const GfxRenderer& renderer, const Rect& area, int count, int visible,
                          int first) const override;
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,

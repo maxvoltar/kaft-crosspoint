@@ -99,10 +99,8 @@ class EpubReaderActivity final : public ReaderActivity {
     LineHeight,
     WordSpacing,
     LetterSpacing,
-    Indent,
     Alignment,
     Margin,
-    Publisher,
     Dictionary,
     PageTurning,
     PageTurnOption,
@@ -120,7 +118,7 @@ class EpubReaderActivity final : public ReaderActivity {
   // pickerPage -1 = the page holding the current choice.
   int spacingPage = 0;  // Spacing & layout; kept while its option sheets are open
   int settingsPage = 0;   // Font and Advanced settings sheets
-  int pickerPage = -1;  // Font picker, Text alignment, Publisher fonts, and the other pickers
+  int pickerPage = -1;    // Navigation, Font picker, Text alignment, and the other pickers
   int pageTurningPage = 0;  // Page turning sheet; kept while its option sheets are open
   int pageTurnOption = 0;   // which PageTurning option sheet PageTurnOption shows
   int statusBarPage = 0;    // Status bar sheet; kept while its option sheets are open
@@ -265,6 +263,7 @@ class EpubReaderActivity final : public ReaderActivity {
   void showBuildPopup();
   bool applyDeferredReposition();
   void clearDeferredReposition();
+  void markFinishedAtEnd();
   bool pageTurnLocked(bool isForward);  // Caller holds RenderLock.
   void rememberCurrentContentOffset();
   bool saveProgress(int spineIndex, int currentPage, int pageCount);

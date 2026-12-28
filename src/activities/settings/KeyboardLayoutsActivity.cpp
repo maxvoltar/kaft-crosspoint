@@ -9,6 +9,7 @@
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "util/LanguageNames.h"
 
 namespace fui = freeink::ui;
 
@@ -18,7 +19,10 @@ void KeyboardLayoutsActivity::onEnter() {
   edited = false;
 
   for (int i = 0; i < keyboard_layouts::COUNT; ++i) {
-    rowItems[i].label = I18N.getLanguageName(keyboard_layouts::ALL[i].language);
+    const Language language = keyboard_layouts::ALL[i].language;
+    // Allo has no letters for some names (Hebrew, Kazakh): those go by their English name.
+    const bool drawable = !UITheme::getInstance().isKaft() || LANGUAGE_NAME_IN_UI_FONT[static_cast<size_t>(language)];
+    rowItems[i].label = drawable ? I18N.getLanguageName(language) : englishLanguageName(language);
     rowItems[i].actionValue = static_cast<int16_t>(i);
   }
 }
@@ -34,10 +38,7 @@ void KeyboardLayoutsActivity::onExit() {
 const char* KeyboardLayoutsActivity::headerTitle() const { return tr(STR_KEYBOARD_LAYOUTS); }
 
 bool KeyboardLayoutsActivity::isLocked(const uint8_t i) const {
-  const uint16_t bit = keyboard_layouts::bitAt(i);
-  if (!(workingMask & bit)) return false;
-  const uint16_t without = static_cast<uint16_t>(workingMask & ~bit);
-  return (without & keyboard_layouts::LATIN_BITS) == 0;
+  return workingMask == keyboard_layouts::bitAt(i);  // the last one stays on
 }
 
 void KeyboardLayoutsActivity::activateIndex(int index) {
@@ -72,10 +73,9 @@ void KeyboardLayoutsActivity::buildScreen(UiScreen& screen) {
   for (int i = 0; i < keyboard_layouts::COUNT; ++i) {
     const uint8_t row = static_cast<uint8_t>(i);
     GUI.setCheckboxRow(rowItems[i], (workingMask & keyboard_layouts::bitAt(row)) != 0);
-    if (isLocked(row)) {
-      rowItems[i].toggle = false;
-      rowItems[i].value = tr(STR_DEFAULT_VALUE);
-    }
+    // For finding a language whose own name you cannot read.
+    const char* english = englishLanguageName(keyboard_layouts::ALL[i].language);
+    rowItems[i].value = english[0] && rowItems[i].label != english ? english : nullptr;
   }
 
   props.items = rowItems;

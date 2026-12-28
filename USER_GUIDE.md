@@ -85,8 +85,11 @@ called `sleep` to see a random picture from that folder each time.
   centered in its case: move each edge until it lines up.
 - **Controls**: what each button does, including the power button, and
   vibration.
-- **Library**: book details and refreshing the library.
-- **Connectivity**: Wi-Fi, Bluetooth page turners, reading sync and plugins.
+- **Library**: how books are shown, the folder your books are in, hidden books
+  and refreshing the library. When you pick a folder, tap its name to choose it
+  or the triangle to look inside.
+- **Wi-Fi**, **Bluetooth**, **Progress sync** and **Plugins** each have their own
+  row at the top of Settings.
 
 ## Updates
 

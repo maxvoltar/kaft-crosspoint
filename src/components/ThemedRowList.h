@@ -18,6 +18,9 @@ struct ThemedRowOptions {
   std::function<BaseTheme::ListRowSpec::Cover(int index, const char*& path)> cover;
   // Covers behind that one, and the count, of a row that stands for several books.
   std::function<void(int index, BaseTheme::ListRowSpec& spec)> stack;
+  // Action of a tap on a part of a row: a segment (value = its index; one row of segments per list), or the
+  // `into` cell (value = the row's own).
+  freeink::ui::ActionId partAction = freeink::ui::NO_ACTION;
   uint8_t subtitleLines = 2;                      // wrap limit of a row subtitle (1 truncates)
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit
 };

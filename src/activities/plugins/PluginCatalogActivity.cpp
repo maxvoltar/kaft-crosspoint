@@ -606,10 +606,13 @@ void PluginCatalogActivity::onEnter() {
 void PluginCatalogActivity::enterPluginPicker() {
   Storage.remove(BROWSE_TMP_PATH);
   // One scan feeds both the picker list and the event-subscription refresh.
-  const std::vector<PluginLocations::Entry> entries = PluginLocations::scanPlugins();
+  // With plugins off, the list is the switch alone.
+  const bool enabled = SETTINGS.pluginsEnabled != 0;
+  const std::vector<PluginLocations::Entry> entries =
+      enabled ? PluginLocations::scanPlugins() : std::vector<PluginLocations::Entry>{};
   installedPlugins = discoverPlugins(entries);
   pluginHubAvailable = PluginHubInstallActivity::isAvailable();
-  showPluginHubInstallRow = !pluginHubAvailable && !SETTINGS.pluginHubPromptHidden;
+  showPluginHubInstallRow = enabled && !pluginHubAvailable && !SETTINGS.pluginHubPromptHidden;
   // Discovery just re-read the plugin folders; keep the event subscription
   // table in step so a plugin installed since boot starts receiving events
   // (and a removed one stops) without a restart.
@@ -647,8 +650,7 @@ void PluginCatalogActivity::enterPluginPicker() {
   state = State::PLUGIN_PICKER;
   for (size_t i = 0; i < installedPlugins.size(); ++i) {
     if (installedPlugins[i].name != pickerReturnName) continue;
-    const int prefixRows = showPluginHubInstallRow ? 1 : 0;
-    moveSelectionTo(prefixRows + static_cast<int>(i));
+    moveSelectionTo(pickerPrefixRows() + static_cast<int>(i));
     break;
   }
   requestUpdate();
@@ -656,8 +658,7 @@ void PluginCatalogActivity::enterPluginPicker() {
 
 void PluginCatalogActivity::confirmUninstallPlugin(const int pickerIndex) {
   if (state != State::PLUGIN_PICKER) return;
-  const int offset = showPluginHubInstallRow ? 1 : 0;
-  const int pluginIndex = pickerIndex - offset;
+  const int pluginIndex = pickerIndex - pickerPrefixRows();
   if (pluginIndex < 0 || pluginIndex >= static_cast<int>(installedPlugins.size())) return;
 
   const PluginRef plugin = installedPlugins[pluginIndex];
@@ -960,8 +961,7 @@ bool PluginCatalogActivity::nextRowVisible() const {
 }
 
 int PluginCatalogActivity::rowCount() const {
-  if (state == State::PLUGIN_PICKER)
-    return static_cast<int>(installedPlugins.size()) + (showPluginHubInstallRow ? 1 : 0);
+  if (state == State::PLUGIN_PICKER) return static_cast<int>(installedPlugins.size()) + pickerPrefixRows();
   if (state == State::LIST_PICKER) return static_cast<int>(manifest.browseLists.size());
   if (state != State::BROWSING) return 0;
   return static_cast<int>(items.size()) + (prevRowVisible() ? 1 : 0) + (nextRowVisible() ? 1 : 0);
@@ -1664,7 +1664,18 @@ void PluginCatalogActivity::onBackButton() {
 void PluginCatalogActivity::activateIndex(const int index) {
   if (state == State::PLUGIN_PICKER) {
     if (index < 0 || index >= rowCount()) return;
-    if (showPluginHubInstallRow && index == 0) {
+    if (index == 0) {
+      SETTINGS.pluginsEnabled = SETTINGS.pluginsEnabled ? 0 : 1;
+      // Turning plugins on brings back a dismissed Plugin Hub install row.
+      if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;
+      SETTINGS.saveToFile();
+      // Off drops every event subscription; on is covered by the scan in enterPluginPicker().
+      if (!SETTINGS.pluginsEnabled) pluginevents::refreshSubscriptions();
+      releaseRows();
+      enterPluginPicker();
+      return;
+    }
+    if (showPluginHubInstallRow && index == 1) {
       static constexpr StrId OPTIONS[] = {StrId::STR_INSTALL, StrId::STR_HIDE};
       pluginHubPopup.show(StrId::STR_PLUGIN_HUB, OPTIONS, 2, 0, [this](const int selected) {
         if (selected == 0) {
@@ -1687,8 +1698,7 @@ void PluginCatalogActivity::activateIndex(const int index) {
       requestUpdate();
       return;
     }
-    const int syntheticHubRows = showPluginHubInstallRow ? 1 : 0;
-    const PluginRef& plugin = installedPlugins[index - syntheticHubRows];
+    const PluginRef& plugin = installedPlugins[index - pickerPrefixRows()];
     const auto action = PluginLocations::pickerAction(plugin.deviceKind, !plugin.readmePath.empty());
     if (action == PluginLocations::PickerAction::Readme) {
       // A plain paged text view, not the book reader: viewing instructions must
@@ -2033,8 +2043,8 @@ std::string PluginCatalogActivity::browsingHeaderLabel() const {
 // they have one.
 bool PluginCatalogActivity::pickerRowOpens(const int index) const {
   if (state != State::PLUGIN_PICKER) return false;
-  const int prefixRows = showPluginHubInstallRow ? 1 : 0;
-  if (index < prefixRows) return index >= 0;
+  const int prefixRows = pickerPrefixRows();
+  if (index < prefixRows) return index > 0;  // the hub row; row 0 is the switch
   const size_t i = static_cast<size_t>(index - prefixRows);
   if (i >= installedPlugins.size()) return false;
   const PluginRef& plugin = installedPlugins[i];
@@ -2054,8 +2064,7 @@ UIIcon PluginCatalogActivity::rowIcon(const int index) const {
     return entry && entry->isDir ? UIIcon::FileFolder : UIIcon::None;
   }
   if (state != State::PLUGIN_PICKER || !GUI.hasRowList()) return UIIcon::None;
-  const int prefixRows = showPluginHubInstallRow ? 1 : 0;
-  return index < prefixRows ? UIIcon::None : UIIcon::SettingsPlugins;
+  return index < pickerPrefixRows() ? UIIcon::None : UIIcon::SettingsPlugins;
 }
 
 UIIcon PluginCatalogActivity::rowTrailingIcon(const int index) const {
@@ -2077,15 +2086,11 @@ void PluginCatalogActivity::buildBrowsingScreen(UiScreen& screen) {
   }
 
   if (rowItems.empty() && GUI.hasRowList()) {
-    // Figma "No plugins": the message screen under the header, no button.
-    const bool picker = state == State::PLUGIN_PICKER;
-    drawMessageScreen(renderer, picker ? MessageIcon::Plugins : MessageIcon::List, tr(STR_ERROR_TITLE),
-                      picker ? tr(STR_NO_PLUGINS_INSTALLED) : tr(STR_NO_ENTRIES), nullptr, true);
+    drawMessageScreen(renderer, MessageIcon::List, tr(STR_ERROR_TITLE), tr(STR_NO_ENTRIES), nullptr, true);
     return;
   }
   if (rowItems.empty()) {
-    screen.centeredText(state == State::PLUGIN_PICKER ? tr(STR_NO_PLUGINS_INSTALLED) : tr(STR_NO_ENTRIES),
-                        screen.theme().bodyText);
+    screen.centeredText(tr(STR_NO_ENTRIES), screen.theme().bodyText);
     return;
   }
 
@@ -2139,6 +2144,8 @@ void PluginCatalogActivity::rebuildRowItems() {
   if (state == State::PLUGIN_PICKER) {
     // Kaft draws the trailing triangle itself (rowTrailingIcon), so it gets no ">" value.
     const char* const chevron = GUI.hasRowList() ? nullptr : ">";
+    addRow(tr(STR_PLUGINS));
+    GUI.setCheckboxRow(rowItems.back(), SETTINGS.pluginsEnabled != 0);
     if (showPluginHubInstallRow) addRow(tr(STR_PLUGIN_HUB), tr(STR_PLUGIN_HUB_DESCRIPTION), chevron);
     for (const auto& plugin : installedPlugins) {
       //   None       -> web-only hint; chevron only with a readme
@@ -2157,6 +2164,7 @@ void PluginCatalogActivity::rebuildRowItems() {
           break;
       }
     }
+    if (!installedPlugins.empty()) rowItems[pickerPrefixRows()].sectionHeading = tr(STR_INSTALLED_PLUGINS);
   } else if (state == State::LIST_PICKER) {
     for (const auto& list : manifest.browseLists) addRow(list.title.c_str());
   } else {

@@ -6,6 +6,7 @@
 
 #include "components/UiAppHost.h"
 #include "components/themes/BaseTheme.h"
+#include "util/BookNames.h"
 
 class GfxRenderer;
 class MappedInputManager;
@@ -64,6 +65,7 @@ class EndOfBookOptions : private UiAppHost {
   // Written by the render task in loadOnce(), immutable afterwards; the main task only
   // reads it after isLoaded is observed true (acquire), so no further locking is needed.
   std::vector<std::string> names;
+  std::vector<BookName> bookNames;  // Kaft: per suggestion its title and author
   // Main-task selection updates may overlap a repaint on the render task.
   std::atomic<int> selector{0};
   std::atomic<bool> isLoaded{false};

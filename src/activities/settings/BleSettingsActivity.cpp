@@ -67,7 +67,7 @@ void BleSettingsActivity::loop() {
 const char* BleSettingsActivity::headerTitle() const {
   switch (view) {
     case View::Menu:
-      return tr(STR_BT_PAGE_TURNER);
+      return tr(STR_BLUETOOTH);
     case View::Scan:
       return tr(STR_BT_SCAN);
     case View::Paired:
@@ -75,7 +75,7 @@ const char* BleSettingsActivity::headerTitle() const {
     case View::Mapping:
       return tr(STR_BT_MAP_BUTTONS);
   }
-  return tr(STR_BT_PAGE_TURNER);
+  return tr(STR_BLUETOOTH);
 }
 
 void BleSettingsActivity::showView(const View target) {

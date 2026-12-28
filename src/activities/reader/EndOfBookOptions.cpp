@@ -68,6 +68,12 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
     resetUi();
     app.on(ACTION_ROW, &EndOfBookOptions::onRowEvent, this);
     app.setScreen(&EndOfBookOptions::listScreen, this);
+    if (GUI.hasRowList()) {
+      std::vector<std::string> paths;
+      paths.reserve(names.size());
+      for (size_t i = 0; i < names.size(); ++i) paths.push_back(fullPath(i));
+      bookNames = lookUpBookNames(paths);
+    }
     buildRowItems();
     if (GUI.hasRowList()) findCovers();
   }
@@ -120,7 +126,7 @@ void EndOfBookOptions::buildRowItems() {
   rowCount = 0;
   for (const auto& name : names) {
     if (rowCount >= MAX_ROWS) break;
-    rowLabels[rowCount] = displayName(name);
+    rowLabels[rowCount] = rowCount < bookNames.size() ? bookNames[rowCount].title : displayName(name);
     fui::ListItem item;
     item.label = rowLabels[rowCount].c_str();
     item.actionValue = static_cast<int16_t>(rowCount);
@@ -325,6 +331,9 @@ void EndOfBookOptions::renderKaft(GfxRenderer& r) {
       const int titleW = r.getTextWidth(kFont, title.c_str(), EpdFontFamily::BOLD);
       const int textY = coverY + coverH + D(8) + (lineH - r.getLineHeight(kFont)) / 2;
       r.drawText(kFont, x + (cellW - titleW) / 2, textY, title.c_str(), true, EpdFontFamily::BOLD);
+      const std::string author = r.truncatedText(kFont, bookNames[i].author.c_str(), cellW);
+      const int authorW = r.getTextWidth(kFont, author.c_str());
+      r.drawText(kFont, x + (cellW - authorW) / 2, textY + lineH, author.c_str());
       if (cursor && static_cast<int>(i) == selected) {
         const int m = D(4);
         r.drawRoundedRect(x - m, coverY - m, cellW + 2 * m, coverH + D(8) + 2 * lineH + 2 * m, std::max(1, D(2)), D(8),

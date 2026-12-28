@@ -153,11 +153,12 @@ int KaftTheme::statusBarReserve(const bool textLane, const int barPx) const {
 namespace {
 // Folded page corner (Figma "Bookmark", 32 design px), flush with the top-right
 // viewable edge. Normal colours: a 2 px outline (left and bottom edges with a
-// rounded bottom-left corner, plus the fold line) and the folded-away triangle
-// filled with ink. Inverted colours (Figma 269:61712): only the lower-left
+// rounded bottom-left corner, plus the fold line) around paper, and the
+// folded-away triangle filled with ink. Inverted colours (Figma 269:61712): only the lower-left
 // triangle under the diagonal, filled, with the rounded corner; the output is
 // inverted, so it shows light on the dark page.
-void drawBookmarkCorner(const GfxRenderer& renderer, const int insetTop, const int insetRight) {
+// In a page's gray pass (`grayPass`) every pixel is cleared, so the page's gray does not show through.
+void drawBookmarkCorner(const GfxRenderer& renderer, const int insetTop, const int insetRight, const bool grayPass) {
   const int s = designToLogical(renderer, 32);
   const float u = 32.0f / static_cast<float>(s);  // design px per logical px
   const int x0 = renderer.getScreenWidth() - insetRight - s;
@@ -183,7 +184,10 @@ void drawBookmarkCorner(const GfxRenderer& renderer, const int insetTop, const i
         const float dx = 4.0f - x, dy = y - 28.0f;
         inside = dx * dx + dy * dy <= 4.0f;
       }
-      if (inside) continue;
+      if (inside) {
+        renderer.drawPixel(x0 + px, y0 + py, grayPass);  // paper over the page's text
+        continue;
+      }
       // Above the fold: the ink triangle.
       renderer.drawPixel(x0 + px, y0 + py, true);
     }
@@ -223,6 +227,10 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   // track: no dither, and no gray frame needed.
   const bool overlayTrack = bar && extras && extras->overlayGrayTrack;
   const bool grayPass = renderer.getRenderMode() != GfxRenderer::BW;
+  // A bookmarked reader page shows a folded corner at its top right instead of a status-bar icon.
+  if (isPageBookmarked && paddingBottom == 0) {
+    drawBookmarkCorner(renderer, orientedTop, orientedRight, grayPass && extras && extras->overlayGrayTrack);
+  }
   const auto drawProgress = [&]() {
     if (!bar) return;
     size_t progress;
@@ -303,8 +311,6 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   const bool clockLeft = clockOn && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT &&
                          halClock.formatTime(clock, sizeof(clock), sb.clock12h);
   if (clockLeft) left += drawText(renderer, left, top, clock) + ITEM_GAP;
-  // A bookmarked reader page shows a folded corner at its top right instead of a status-bar icon.
-  if (isPageBookmarked && paddingBottom == 0) drawBookmarkCorner(renderer, orientedTop, orientedRight);
 
   // Right: clock, book percentage, page count, laid out right to left.
   const bool showPages = sb.showChapterPageCount;

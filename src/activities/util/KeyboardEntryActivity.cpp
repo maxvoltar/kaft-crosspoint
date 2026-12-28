@@ -246,9 +246,11 @@ void KeyboardEntryActivity::onEnter() {
   cursorPos = text.length();
   // URL layers are EN-arranged app tables; everything else opens on the UI
   // language's layout, or on an enabled one if the user switched that off.
-  layoutId = inputType == InputType::Url ? fui::KeyboardLayoutId::QwertyEn : keyboard_layouts::startingLayout();
+  const bool needsLatin = inputType != InputType::Text;
+  layoutId =
+      inputType == InputType::Url ? fui::KeyboardLayoutId::QwertyEn : keyboard_layouts::startingLayout(needsLatin);
   // The key only earns its slot in the bottom row with somewhere to go.
-  const uint16_t enabledLayouts = keyboard_layouts::enabled();
+  const uint16_t enabledLayouts = keyboard_layouts::enabled(needsLatin);
   showLangKey = (enabledLayouts & (enabledLayouts - 1)) != 0;
   shifted = false;
   symbols = false;
@@ -495,7 +497,7 @@ bool KeyboardEntryActivity::activateValue(const int16_t value, const bool longPr
     case fui::QWERTY_KEY_LANG: {
       delPressCount = 0;
       hintVisible = false;
-      const fui::KeyboardLayoutId nextId = keyboard_layouts::next(layoutId);
+      const fui::KeyboardLayoutId nextId = keyboard_layouts::next(layoutId, inputType != InputType::Text);
       // The non-Latin tables draw the key even with one layout enabled; a
       // full-screen e-ink repaint for an unchanged keyboard costs a second.
       if (nextId == layoutId) return false;

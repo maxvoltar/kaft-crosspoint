@@ -9,6 +9,8 @@
 #include <string_view>
 
 #include "CrossPointSettings.h"
+#include "HiddenBooksStore.h"
+#include "ReadStateStore.h"
 
 namespace {
 constexpr size_t NAME_BUFFER_SIZE = 500;
@@ -68,6 +70,8 @@ std::vector<std::string> NextBookFinder::findNextBooks(const std::string& curren
     if (!FsHelpers::naturalLess(currentName, name)) {
       continue;
     }
+    const std::string path = folder == "/" ? "/" + name : folder + "/" + name;
+    if (READ_STATE.isFinished(path) || HIDDEN_BOOKS.isHidden(path)) continue;
     // Bounded insertion sort: keep the maxCount lowest-ordering candidates
     if (result.size() >= maxCount && !less(name, result.back())) {
       continue;

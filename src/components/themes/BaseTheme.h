@@ -173,13 +173,15 @@ enum UIIcon {
   SettingsControls,
   SettingsLibrary,
   SettingsWifi,
+  SettingsBluetooth,
+  SettingsSync,
   FileFolder,  // file browser rows (Kaft: secondary-gray icons per file kind)
   FileBook,
   FileImage,
   FileFont,
   FileOther,
   KaftMark,      // the built-in font's mark in font lists (Kaft logo)
-  BookInSeries,  // Kaft: the indented "Book in series" row of Book details
+  BookInSeries,  // Kaft: an indented row that belongs to the one above, such as "Book in series"
   Globe,         // Kaft: the remote side of the sync result (other themes draw the book)
   NextTertiary,  // Kaft: the Next triangle in icon/tertiary, at the end of folder rows
   ClippingRow,   // Kaft: clippings list rows
@@ -666,6 +668,12 @@ class BaseTheme {
     bool stacked = false;
     StackCover behind[STACK_BEHIND];
     int count = 0;  // in a black badge by the title; 0 = none
+    // Joined choices in place of the title, such as Light | Dark.
+    static constexpr int MAX_SEGMENTS = 3;
+    const char* segments[MAX_SEGMENTS] = {};
+    int segmentCount = 0;
+    int segmentCurrent = -1;
+    bool into = false;  // a cell at the right edge with its own tap, which goes into the folder
   };
   // Height to make list cover thumbs at (as readingShelfThumbHeight); 0 = no covers.
   virtual int listCoverThumbHeight(const GfxRenderer&) const { return 0; }
@@ -687,6 +695,11 @@ class BaseTheme {
   virtual int rowListHeadingHeight(const GfxRenderer&) const { return 0; }
   // `highlight` paints the focus plate. `row` includes the heading band, if any.
   virtual void drawRowListRow(const GfxRenderer&, const Rect& /*row*/, const ListRowSpec&, bool /*highlight*/) const {}
+  // Tap areas inside a row: choice `index` of its segments, and its `into` cell.
+  virtual Rect rowListSegmentRect(const GfxRenderer&, const Rect& /*row*/, int /*index*/, int /*count*/) const {
+    return Rect();
+  }
+  virtual Rect rowListIntoRect(const GfxRenderer&, const Rect& /*row*/) const { return Rect(); }
   // Scroll indicator over the rows in `area`: `visible` of `count` rows are shown, from row `first`.
   virtual void drawRowListScroll(const GfxRenderer&, const Rect& /*area*/, int /*count*/, int /*visible*/,
                                  int /*first*/) const {}

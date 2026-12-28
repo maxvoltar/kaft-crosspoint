@@ -390,10 +390,9 @@ void SdCardFontSystem::ensureReaderFontLoaded(GfxRenderer& renderer, const bool 
     if (!currentFamily.empty()) {
       unloadCpfonts(renderer);
     }
-    // Back on a built-in family, which exists only at BUILTIN_READER_SIZES:
+    // Back on a built-in family, which exists only at builtinReaderSize():
     // a size inherited from an SD family has to come back into that set.
-    snapFontPointSizeTo(snapToNearestPointSize(BUILTIN_READER_SIZES, std::size(BUILTIN_READER_SIZES),
-                                               SETTINGS.fontPointSize));
+    snapFontPointSizeTo(builtinReaderSize(SETTINGS.fontPointSize));
     return;
   }
 
@@ -1035,8 +1034,7 @@ void SdCardFontSystem::loadBundledReaderTtf(GfxRenderer& renderer) {
   // An SD reader face that is loaded (vector or .cpfont) keeps precedence.
   if (!ttfFamily_.empty() || !manager_.currentFamilyName().empty()) return;
   // Built-in sizes only, as with the Noto faces this replaces.
-  snapFontPointSizeTo(
-      snapToNearestPointSize(BUILTIN_READER_SIZES, std::size(BUILTIN_READER_SIZES), SETTINGS.fontPointSize));
+  snapFontPointSizeTo(builtinReaderSize(SETTINGS.fontPointSize));
   const uint8_t size = SETTINGS.fontPointSize;
   if (readerBundledAllo_ && ttf_ && ttfPointSize_ == size) return;
 

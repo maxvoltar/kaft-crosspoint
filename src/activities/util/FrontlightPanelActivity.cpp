@@ -23,6 +23,7 @@
 #include "components/icons/listIcons.h"
 #include "components/icons/readerToolbarIcons.h"
 #include "util/AutoWarmth.h"
+#include "util/LightSteps.h"
 #include "util/SlideSwitch.h"
 
 namespace fui = freeink::ui;
@@ -52,19 +53,17 @@ constexpr int16_t kGrabberHeight = 5;     // fui::SheetProps default, mirrored h
 constexpr int16_t kSliderRowHeight = 56;  // the pill itself (finger-sized)
 constexpr int16_t kQuickControlSize = kSliderRowHeight;
 constexpr int16_t kQuickIconSize = 32;
-// One percent per press, on the -/+ buttons and on the physical Left/Right keys
-// alike (both repeat while held), so a level can be set exactly.
-constexpr int BRIGHTNESS_STEP = 1;
+// One step of util/LightSteps.h per press, on the -/+ buttons and on the physical
+// Left/Right keys alike (both repeat while held). The sign is the direction.
+constexpr int LIGHT_STEP = 1;
 // The dimmest setting is 1%, not 0: turning the light off is what the lamp
 // button next to the slider is for, so a 0% "on" level would only be a second,
 // worse way to reach the same place.
 constexpr uint8_t MIN_BRIGHTNESS = 1;
 
-uint8_t percentFromPermille(const int16_t permille) {
-  int value = (static_cast<int>(permille) * 100 + 500) / 1000;
-  if (value < 0) value = 0;
-  if (value > 100) value = 100;
-  return static_cast<uint8_t>(value);
+uint8_t warmthFromPermille(const int16_t permille) {
+  constexpr int steps = 100 / lightsteps::WARMTH_STEP;
+  return static_cast<uint8_t>(std::clamp((permille * steps + 500) / 1000, 0, steps) * lightsteps::WARMTH_STEP);
 }
 }  // namespace
 
@@ -134,7 +133,7 @@ constexpr bool kSliderRedrawOnChange = CROSSPOINT_GRAY_UI_4TONE;
 void FrontlightPanelActivity::onBrightnessEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   if (event.dragPermille < 0) return;
-  const uint8_t next = std::max(MIN_BRIGHTNESS, percentFromPermille(event.dragPermille));
+  const uint8_t next = lightsteps::brightnessAt(event.dragPermille);
   const bool turnOn = !self->lightOn && !slideSwitchOwnsLight();
   if (kSliderRedrawOnChange && next == self->brightness && !turnOn) return;
   self->brightness = next;
@@ -150,7 +149,7 @@ void FrontlightPanelActivity::onBrightnessEvent(const fui::ActionEvent& event, v
 void FrontlightPanelActivity::onWarmthEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   if (event.dragPermille < 0) return;
-  const uint8_t next = percentFromPermille(event.dragPermille);
+  const uint8_t next = warmthFromPermille(event.dragPermille);
   if (kSliderRedrawOnChange && next == self->warmth) return;
   self->warmth = next;
   if (self->warmth > 0) warmRestore = self->warmth;
@@ -235,11 +234,9 @@ void FrontlightPanelActivity::runTile(const int idx) {
 }
 
 void FrontlightPanelActivity::adjustBrightness(const int delta) {
-  int next = static_cast<int>(brightness) + delta;
-  if (next < MIN_BRIGHTNESS) next = MIN_BRIGHTNESS;
-  if (next > 100) next = 100;
+  const uint8_t next = lightsteps::nextBrightness(brightness, delta > 0);
   if (next == brightness) return;
-  brightness = static_cast<uint8_t>(next);
+  brightness = next;
   Frontlight.setBrightness(brightness);
   if (!lightOn && !slideSwitchOwnsLight()) {
     lightOn = true;
@@ -251,11 +248,9 @@ void FrontlightPanelActivity::adjustBrightness(const int delta) {
 
 void FrontlightPanelActivity::adjustWarmth(const int delta) {
   if (GUI.hasControlCenter() && warmthFollowsSchedule()) return;
-  int next = static_cast<int>(warmth) + delta;
-  if (next < 0) next = 0;
-  if (next > 100) next = 100;
+  const uint8_t next = lightsteps::nextWarmth(warmth, delta > 0);
   if (next == warmth) return;
-  warmth = static_cast<uint8_t>(next);
+  warmth = next;
   if (warmth > 0) warmRestore = warmth;
   Frontlight.setWarmth(warmth);
   requestUpdate();
@@ -352,10 +347,8 @@ void FrontlightPanelActivity::loop() {
     return;
   }
 
-  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left},
-                                       [this] { adjustBrightness(-BRIGHTNESS_STEP); });
-  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right},
-                                       [this] { adjustBrightness(BRIGHTNESS_STEP); });
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this] { adjustBrightness(-LIGHT_STEP); });
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [this] { adjustBrightness(LIGHT_STEP); });
 }
 
 int FrontlightPanelActivity::computePanelBottom() const {
@@ -401,12 +394,13 @@ void FrontlightPanelActivity::addSliderRow(UiScreen& screen, const char* label, 
   // constructed defaults, which already match the panel's card language.
   rowProps.label = label;
   rowProps.value = pct;
-  rowProps.sliderValue = value;
+  // Brightness steps are uneven, so its thumb sits at the step, where a drag would pick it.
+  rowProps.sliderValue = sliderAction == ACTION_BRIGHTNESS ? lightsteps::brightnessPermille(value) / 10 : value;
   rowProps.sliderAction = sliderAction;
   rowProps.decrement = stepAction;
   rowProps.increment = stepAction;
-  rowProps.decrementValue = -BRIGHTNESS_STEP;
-  rowProps.incrementValue = BRIGHTNESS_STEP;
+  rowProps.decrementValue = -LIGHT_STEP;
+  rowProps.incrementValue = LIGHT_STEP;
   if (showToggle) {
     // Lamp on/off after the +: the sliders set the level, this kills the light
     // outright. Filled glyph = on, outline = off.
@@ -469,8 +463,8 @@ void FrontlightPanelActivity::buildThemedPanel(UiScreen& screen) {
       continue;
     }
     frame.hit(fr(ccLayout.track[i]), static_cast<fui::ActionId>(sliders[i]), 0, kTouch | fui::InputDrag);
-    frame.hit(fr(ccLayout.minus[i]), static_cast<fui::ActionId>(steps[i]), -BRIGHTNESS_STEP, kTouch);
-    frame.hit(fr(ccLayout.plus[i]), static_cast<fui::ActionId>(steps[i]), BRIGHTNESS_STEP, kTouch);
+    frame.hit(fr(ccLayout.minus[i]), static_cast<fui::ActionId>(steps[i]), -LIGHT_STEP, kTouch);
+    frame.hit(fr(ccLayout.plus[i]), static_cast<fui::ActionId>(steps[i]), LIGHT_STEP, kTouch);
     if (ccLayout.toggle[i].width > 0) {
       frame.hit(fr(ccLayout.toggle[i]), static_cast<fui::ActionId>(toggles[i]), 0, kTouch);
     }

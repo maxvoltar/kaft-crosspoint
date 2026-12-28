@@ -8,19 +8,27 @@
 #include "BoardFontSizes.h"
 #include "components/UITheme.h"
 
+namespace {
+std::vector<uint8_t> vectorSizes() {
+  std::vector<uint8_t> sizes(MAX_VECTOR_READER_POINT_SIZE - MIN_VECTOR_READER_POINT_SIZE + 1);
+  std::iota(sizes.begin(), sizes.end(), MIN_VECTOR_READER_POINT_SIZE);
+  return sizes;
+}
+}  // namespace
+
 std::vector<uint8_t> readerFontPointSizes(const SdCardFontRegistry* registry, const char* sdFamilyName) {
   if (registry && sdFamilyName && sdFamilyName[0] != '\0') {
     if (const auto* family = registry->findFamily(sdFamilyName)) {
-      if (family->vector) {
-        std::vector<uint8_t> sizes(MAX_VECTOR_READER_POINT_SIZE - MIN_VECTOR_READER_POINT_SIZE + 1);
-        std::iota(sizes.begin(), sizes.end(), MIN_VECTOR_READER_POINT_SIZE);
-        return sizes;
-      }
+      if (family->vector) return vectorSizes();
       auto sizes = family->availableSizes();
       if (!sizes.empty()) return sizes;
     }
   }
-  return {std::begin(BUILTIN_READER_SIZES), std::end(BUILTIN_READER_SIZES)};
+#if CROSSPOINT_ALLO_ONLY_UI
+  return vectorSizes();
+#else
+  return {std::begin(BUILTIN_READER_POINT_SIZES), std::end(BUILTIN_READER_POINT_SIZES)};
+#endif
 }
 
 uint8_t snapToNearestPointSize(const uint8_t* sizes, const size_t count, const uint8_t pt) {

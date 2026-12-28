@@ -1,6 +1,5 @@
 #include "SettingsActivity.h"
 
-#include <BlePageTurner.h>
 #include <BoardConfig.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -8,12 +7,9 @@
 #include <HalDisplay.h>
 #include <HalFrontlight.h>
 #include <HalStorage.h>
-#include <KOReaderCredentialStore.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
-#include <TrustedTime.h>
-#include <WiFi.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -22,13 +18,11 @@
 #include <utility>
 
 #include "AboutActivity.h"
-#include "BleSettingsActivity.h"
 #include "ButtonChoiceActivity.h"
 #include "ButtonMappingActivity.h"
 #include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
 #include "HiddenBooksStore.h"
-#include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
 #include "MappedInputManager.h"
 #include "OtaUpdateActivity.h"
@@ -36,11 +30,9 @@
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
-#include "SilentRestart.h"
-#include "WifiCredentialStore.h"
+#include "SleepScreenActivity.h"
 #include "activities/home/FileBrowserActivity.h"
 #include "activities/library/HiddenBooksActivity.h"
-#include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
@@ -51,7 +43,9 @@
 #include "fontIds.h"
 #include "util/AutoWarmth.h"
 #include "util/BookCacheUtils.h"
-#include "util/PluginEvents.h"
+#include "util/BooksFolder.h"
+#include "util/LanguageNames.h"
+#include "util/LightSteps.h"
 #include "util/ScreenInsets.h"
 #include "util/SleepClock.h"
 
@@ -123,41 +117,9 @@ bool isAutoWarmthLevel(const SettingInfo& s) {
   return s.valuePtr == &CrossPointSettings::autoWarmthDayLevel || s.valuePtr == &CrossPointSettings::autoWarmthPeakLevel;
 }
 
-// Kaft's sleep screen labels, indexed by SLEEP_SCREEN_MODE. Only Book cover, Clock, Your own
-// picture and Leave the page are offered (kaftSleepScreenChoices); the others never stay saved on Kaft.
-std::vector<StrId> kaftSleepScreenLabels() {
-  std::vector<StrId> labels(CrossPointSettings::SLEEP_SCREEN_MODE_COUNT, StrId::STR_SLEEP_BOOK_COVER);
-  labels[CrossPointSettings::CLOCK] = StrId::STR_SLEEP_CLOCK;
-  labels[CrossPointSettings::CUSTOM] = StrId::STR_SLEEP_OWN_PICTURE;
-  labels[CrossPointSettings::TRANSPARENT_CUSTOM] = StrId::STR_SLEEP_OWN_PICTURE;
-  labels[CrossPointSettings::QUICK_RESUME] = StrId::STR_SLEEP_LEAVE_PAGE;
-  return labels;
-}
-
-// The clock only where the device wakes itself to redraw it (util/SleepClock.h).
-std::vector<uint8_t> kaftSleepScreenChoices() {
-  std::vector<uint8_t> choices = {CrossPointSettings::COVER};
-  if (sleepclock::supported()) choices.push_back(CrossPointSettings::CLOCK);
-  choices.push_back(CrossPointSettings::CUSTOM);
-  choices.push_back(CrossPointSettings::QUICK_RESUME);
-  return choices;
-}
-
 bool isCoverSleepScreen() {
   return SETTINGS.sleepScreen == CrossPointSettings::COVER || SETTINGS.sleepScreen == CrossPointSettings::COVER_CUSTOM ||
          SETTINGS.sleepScreen == CrossPointSettings::COVER_TRANSPARENT;
-}
-
-// What Your own picture shows now (SleepActivity::renderCustomSleepScreen): the file's name, or the
-// sleep folder's. Empty when there is none.
-std::string sleepPictureName() {
-  const char* path = SETTINGS.sleepPicture;
-  if (strcmp(path, CrossPointSettings::SLEEP_PICTURE_FOLDER) != 0) {
-    if (path[0] == '\0' || !Storage.exists(path)) path = "/sleep.bmp";
-    if (!Storage.exists(path)) path = CrossPointSettings::SLEEP_PICTURE_FOLDER;
-  }
-  if (!Storage.exists(path)) path = "/.sleep";
-  return Storage.exists(path) ? strrchr(path, '/') + 1 : "";
 }
 
 // "Low" after another value reads "low": a leading capital followed by a
@@ -186,35 +148,6 @@ bool isToggle(const SettingInfo& setting) {
 // screen, a list row everywhere else.
 bool updatesAsButton(const MappedInputManager& input) {
   return !BoardConfig::isPicco() && input.hasTouch() && GUI.hasRowList();
-}
-
-// The Language list's second label: the English name, for finding a language whose own name you
-// cannot read. Also the row label of a language whose own name Allo cannot draw. Left in English
-// on purpose, so not in the translation files. Empty for English and Orangutan, whose own names
-// already say it.
-struct EnglishName {
-  Language language;
-  const char* name;
-};
-constexpr EnglishName ENGLISH_LANGUAGE_NAMES[] = {
-    {Language::AR, "Arabic"},     {Language::AZ, "Azerbaijani"}, {Language::BE, "Belarusian"},
-    {Language::BG, "Bulgarian"},  {Language::BS, "Bosnian"},     {Language::CA, "Catalan"},
-    {Language::CAV, "Valencian"}, {Language::CS, "Czech"},       {Language::DA, "Danish"},
-    {Language::DE, "German"},     {Language::ES, "Spanish"},     {Language::FA, "Persian"},
-    {Language::FI, "Finnish"},    {Language::FR, "French"},      {Language::HE, "Hebrew"},
-    {Language::HU, "Hungarian"},  {Language::ID, "Indonesian"},  {Language::IT, "Italian"},
-    {Language::KK, "Kazakh"},     {Language::LT, "Lithuanian"},  {Language::NB, "Norwegian"},
-    {Language::NL, "Dutch"},      {Language::P2, "Portuguese (Portugal)"},{Language::PL, "Polish"},
-    {Language::PT, "Portuguese (Brazil)"},{Language::RO, "Romanian"},    {Language::RU, "Russian"},
-    {Language::SI, "Slovenian"},  {Language::SK, "Slovak"},      {Language::SV, "Swedish"},
-    {Language::TR, "Turkish"},    {Language::UK, "Ukrainian"},   {Language::VI, "Vietnamese"},
-};
-
-const char* englishLanguageName(const Language language) {
-  for (const auto& entry : ENGLISH_LANGUAGE_NAMES) {
-    if (entry.language == language) return entry.name;
-  }
-  return "";
 }
 
 // Device-only action rows added per section, beyond the shared list.
@@ -317,32 +250,6 @@ void SettingsActivity::rebuildSettings() {
           break;
         case SettingsGroup::SleepScreen:
           take(&CrossPointSettings::sleepScreen, StrId::STR_SHOW);
-          if (UITheme::getInstance().isKaft()) {
-            // Three plain choices (useKaftSleepScreens), and the picture's size for the two with a picture.
-            if (!settings.empty() && settings.back().valuePtr == &CrossPointSettings::sleepScreen) {
-              settings.back().staticEnumValues = {};
-              settings.back().enumValues = kaftSleepScreenLabels();
-            }
-            if (SETTINGS.sleepScreen == CrossPointSettings::CLOCK) {
-              // Light or dark, as in Kaft for KOReader (which also offers the cover inside the digits).
-              takeAny(&CrossPointSettings::sleepClockDark);
-              if (sleepclock::coverSupported()) takeAny(&CrossPointSettings::sleepClockCover);
-            } else if (SETTINGS.sleepScreen == CrossPointSettings::COVER) {
-              take(&CrossPointSettings::sleepBookCoverSize, StrId::STR_PICTURE_SIZE);
-            } else if (SETTINGS.sleepScreen == CrossPointSettings::CUSTOM) {
-              addAction(StrId::STR_CHOOSE_PICTURE, SettingAction::ChoosePicture);
-              take(&CrossPointSettings::sleepScreenCoverMode, StrId::STR_PICTURE_SIZE);
-              if (!settings.empty() && settings.back().valuePtr == &CrossPointSettings::sleepScreenCoverMode) {
-                settings.back().enumValues = {StrId::STR_PICTURE_SHOW_ALL, StrId::STR_PICTURE_FILL};
-              }
-            }
-            skip([](const SettingInfo& s) {
-              return s.valuePtr == &CrossPointSettings::sleepScreenCoverMode ||
-                     s.valuePtr == &CrossPointSettings::sleepBookCoverSize ||
-                     s.valuePtr == &CrossPointSettings::sleepScreenCoverFilter;
-            });
-            break;
-          }
           // Fit and filter only change a cover sleep screen.
           if (isCoverSleepScreen()) {
             take(&CrossPointSettings::sleepScreenCoverMode, StrId::STR_SLEEP_COVER_FIT);
@@ -400,6 +307,7 @@ void SettingsActivity::rebuildSettings() {
       // takeRest() adds no undesigned rows on Kaft, so the list/grid choice is taken by name.
       take(&CrossPointSettings::libraryView);
       take(&CrossPointSettings::libraryUseMetadata);
+      addAction(StrId::STR_BOOKS_FOLDER, SettingAction::BooksFolder);
       addAction(StrId::STR_HIDDEN_BOOKS, SettingAction::HiddenBooks);
       addAction(StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);
       // No rows on Kaft (still saved and on the web page): the Library shelves ignore the two recent-list
@@ -410,13 +318,6 @@ void SettingsActivity::rebuildSettings() {
                s.valuePtr == &CrossPointSettings::moveFinishedToReadFolder;
       });
       takeRest();
-      break;
-
-    case SettingsSection::Network:
-      addAction(StrId::STR_WIFI_NETWORKS, SettingAction::Network);
-      if (bleturner::status().compiledIn) addAction(StrId::STR_BT_PAGE_TURNER, SettingAction::Bluetooth);
-      addAction(StrId::STR_KOREADER_SYNC, SettingAction::KOReaderSync);
-      addAction(StrId::STR_PLUGINS, SettingAction::Plugins);
       break;
 
     case SettingsSection::End:
@@ -501,7 +402,7 @@ void SettingsActivity::drawChrome() {
   const uint8_t warmth = Frontlight.warmth();
   shownWarmth_ = warmth;
   char value[8];
-  snprintf(value, sizeof(value), "%u%%", warmth);
+  lightsteps::warmthText(value, sizeof(value), warmth);
   const auto& metrics = UITheme::getInstance().getMetrics();
   GUI.drawValueHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
                       headerTitle(), value);
@@ -533,41 +434,7 @@ void SettingsActivity::openChoice(const StrId title, std::vector<StrId> labels, 
   activity->setValues(std::move(values));
   activity->setSubtitles(std::move(subtitles));
   startActivityForResult(std::move(activity), [this](const ActivityResult&) {
-    if (std::exchange(pickPicture_, false)) {
-      openPicturePicker();
-      return;
-    }
     SETTINGS.saveToFile();
-    rebuildSettings();
-    requestUpdate();
-  });
-}
-
-// Your own picture: a picture anywhere on the card. One in the sleep folder stands for the whole
-// folder, which shows a random picture each time.
-void SettingsActivity::openPicturePicker() {
-  const bool chosen = SETTINGS.sleepPicture[0] != '\0' && Storage.exists(SETTINGS.sleepPicture);
-  auto picker = makeUniqueNoThrow<FileBrowserActivity>(renderer, mappedInput, chosen ? SETTINGS.sleepPicture : "/",
-                                                       FileBrowserActivity::Mode::PickPicture);
-  if (!picker) {
-    LOG_ERR("SET", "OOM: picture picker");
-    return;
-  }
-  startActivityForResult(std::move(picker), [this](const ActivityResult& result) {
-    const auto* picked = result.isCancelled ? nullptr : std::get_if<FilePathResult>(&result.data);
-    if (picked) {
-      const std::string folder = FsHelpers::extractFolderPath(picked->path);
-      // FAT names are case-insensitive.
-      const bool random = strcasecmp(folder.c_str(), "/sleep") == 0 || strcasecmp(folder.c_str(), "/.sleep") == 0;
-      const char* path = random ? CrossPointSettings::SLEEP_PICTURE_FOLDER : picked->path.c_str();
-      if (strlen(path) < sizeof(SETTINGS.sleepPicture)) {
-        snprintf(SETTINGS.sleepPicture, sizeof(SETTINGS.sleepPicture), "%s", path);
-        SETTINGS.sleepScreen = CrossPointSettings::CUSTOM;
-        SETTINGS.saveToFile();
-      } else {
-        LOG_ERR("SET", "picture path too long: %u", static_cast<unsigned>(strlen(path)));
-      }
-    }
     rebuildSettings();
     requestUpdate();
   });
@@ -593,7 +460,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
   }
 
   const auto& setting = settings[selectedSetting];
-  const bool sleepScreenChanged = setting.valuePtr == &CrossPointSettings::sleepScreen;
 
   if (setting.nameId == StrId::STR_TIME_TO_SLEEP) {
     openSleepTimeoutPicker();
@@ -602,40 +468,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
 
   if (isAutoWarmthHour(setting) || isAutoWarmthLevel(setting)) {
     openValueChoice(setting);
-    return;
-  }
-
-  if (sleepScreenChanged && UITheme::getInstance().isKaft()) {
-    const std::vector<uint8_t> choices = kaftSleepScreenChoices();
-    std::vector<StrId> labels;
-    std::vector<std::string> subtitles;
-    int current = 0;
-    for (size_t i = 0; i < choices.size(); ++i) {
-      labels.push_back(kaftSleepScreenLabels()[choices[i]]);
-      // The clock wakes the device every minute.
-      subtitles.emplace_back(choices[i] == CrossPointSettings::CLOCK ? tr(STR_SLEEP_CLOCK_BATTERY) : "");
-      if (SETTINGS.sleepScreen == choices[i]) current = static_cast<int>(i);
-    }
-    openChoice(
-        setting.nameId, std::move(labels), current,
-        [this, choices](const int idx) {
-          // As in Kaft for KOReader: with no picture yet, it is chosen once there is one.
-          if (choices[idx] == CrossPointSettings::CUSTOM && sleepPictureName().empty()) {
-            pickPicture_ = true;
-          } else {
-            SETTINGS.sleepScreen = choices[idx];
-          }
-        },
-        -1, std::move(subtitles));
-    return;
-  }
-
-  if (setting.valuePtr == &CrossPointSettings::sleepScreenCoverMode && UITheme::getInstance().isKaft()) {
-    // Fill first, as for the book cover; the stored order is fit, crop.
-    openChoice(setting.nameId, {StrId::STR_PICTURE_FILL, StrId::STR_PICTURE_SHOW_ALL},
-               SETTINGS.sleepScreenCoverMode == CrossPointSettings::CROP ? 0 : 1, [](const int idx) {
-                 SETTINGS.sleepScreenCoverMode = idx == 0 ? CrossPointSettings::CROP : CrossPointSettings::FIT;
-               });
     return;
   }
 
@@ -698,10 +530,15 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         openGroup(SettingsGroup::UiFont);
         return;
       case SettingAction::OpenSleepScreen:
+        if (UITheme::getInstance().isKaft()) {
+          if (auto activity = makeUniqueNoThrow<SleepScreenActivity>(renderer, mappedInput)) {
+            startActivityForResult(std::move(activity), resultHandler);
+          } else {
+            LOG_ERR("SETTINGS", "OOM: SleepScreenActivity");
+          }
+          return;
+        }
         openGroup(SettingsGroup::SleepScreen);
-        return;
-      case SettingAction::ChoosePicture:
-        openPicturePicker();
         return;
       case SettingAction::OpenAutoWarmth:
         openGroup(SettingsGroup::AutoWarmth);
@@ -720,73 +557,15 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           LOG_ERR("SETTINGS", "OOM: ClockSettingsActivity");
         }
         break;
-      case SettingAction::KOReaderSync:
-        startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::Network: {
-        auto activity = makeUniqueNoThrow<WifiSelectionActivity>(renderer, mappedInput, false);
-        if (!activity) {
-          LOG_ERR("SETTINGS", "OOM: WifiSelectionActivity");
-          return;
-        }
-        startActivityForResult(std::move(activity), [this](const ActivityResult&) {
-          // The restart below would cut off the time request the join just sent, so wait for the time here.
-          const bool joined = WiFi.status() == WL_CONNECTED;
-          if (joined && halClock.isAvailable()) {
-            bool clockSet = false;
-#ifndef SIMULATOR  // its HalClock has no setUtc
-            clockSet = trustedtime::takeSynced() && halClock.setUtc(time(nullptr));
-#endif
-            if (!clockSet) {
-              {
-                RenderLock lock;
-                statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK));
-              }
-              clockSet = halClock.syncFromNTP();
-            }
-            if (clockSet) SETTINGS.clockHasBeenSynced = 1;
-          }
-          SETTINGS.saveToFile();
-          // Every other WiFi consumer hands the radio to a session it owns;
-          // these rows only save credentials, so nothing here would ever
-          // release the driver's heap. The scan alone brings it up, so tear
-          // down whether or not the user joined a network.
-          if (WiFi.getMode() == WIFI_MODE_NULL) return;
-          WiFi.disconnect(false);
-          delay(30);
-          // Unlike the onExit() teardowns, this runs from the loop task with
-          // no lock held; the restart popup paints straight to the panel.
-          RenderLock lock;
-          // Wi-Fi is off again after the restart, so tell the reader the join did work.
-          silentRestartToSettings(joined && WIFI_STORE.hasSavedCredential(WIFI_STORE.getLastConnectedSsid()));
-        });
-        break;
-      }
-      case SettingAction::Bluetooth: {
-        auto activity = makeUniqueNoThrow<BleSettingsActivity>(renderer, mappedInput);
-        if (!activity) {
-          LOG_ERR("SETTINGS", "OOM: BleSettingsActivity");
-          return;
-        }
-        startActivityForResult(std::move(activity), resultHandler);
-        break;
-      }
       case SettingAction::ClearCache:
         confirmClearCache();
         return;
-      case SettingAction::RefreshLibrary: {
-        // Blocking, like the Library screen's own rebuild: the walk needs the
-        // card to itself, so the render task stays locked out.
-        RenderLock lock;
-        statusline::show(renderer, tr(STR_STATUS_FINDING_BOOKS));
-        library::BuildStats stats;
-        const bool ok = library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0);
-        if (!ok) LOG_ERR("SET", "library index build failed");
-        statusline::set(ok ? tr(STR_LIBRARY_REBUILD_DONE) : tr(STR_LIBRARY_REBUILD_FAILED), statusline::Tone::Note,
-                        statusline::NOTE_MS);
-        requestUpdate();
+      case SettingAction::RefreshLibrary:
+        refreshLibrary();
         break;
-      }
+      case SettingAction::BooksFolder:
+        chooseBooksFolder();
+        return;
       case SettingAction::CheckForUpdates:
         startActivityForResult(std::make_unique<OtaUpdateActivity>(renderer, mappedInput), resultHandler);
         break;
@@ -905,16 +684,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         });
         return;
       }
-      case SettingAction::Plugins:
-        openChoice(StrId::STR_PLUGINS, {StrId::STR_ENABLED, StrId::STR_DISABLED}, SETTINGS.pluginsEnabled ? 0 : 1,
-                   [](const int idx) {
-                     SETTINGS.pluginsEnabled = idx == 0 ? 1 : 0;
-                     // Turning plugins on brings back a dismissed Plugin Hub install row.
-                     if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;
-                     // Applies to event delivery now, not after a reboot.
-                     pluginevents::refreshSubscriptions();
-                   });
-        return;
       case SettingAction::HiddenBooks:
         if (auto activity = makeUniqueNoThrow<HiddenBooksActivity>(renderer, mappedInput)) {
           startActivityForResult(std::move(activity), resultHandler);
@@ -951,30 +720,72 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
   nav.selected = keep;
 }
 
-// Auto warmth hours and levels: a radio list of every hour, or of levels in 10% steps.
+// Blocking, like the Library screen's own rebuild: the walk needs the
+// card to itself, so the render task stays locked out.
+void SettingsActivity::refreshLibrary() {
+  RenderLock lock;
+  statusline::show(renderer, tr(STR_STATUS_FINDING_BOOKS));
+  library::BuildStats stats;
+  const bool ok = library::buildLibraryIndex(booksFolderOnCard(), stats, SETTINGS.libraryUseMetadata != 0);
+  if (!ok) LOG_ERR("SET", "library index build failed");
+  statusline::set(ok ? tr(STR_LIBRARY_REBUILD_DONE) : tr(STR_LIBRARY_REBUILD_FAILED), statusline::Tone::Note,
+                  statusline::NOTE_MS);
+  requestUpdate();
+}
+
+void SettingsActivity::chooseBooksFolder() {
+  // Opens the folder it is in, so the one in use is in the list.
+  auto picker = makeUniqueNoThrow<FileBrowserActivity>(
+      renderer, mappedInput, FsHelpers::extractFolderPath(booksFolderOnCard()), FileBrowserActivity::Mode::PickFolder);
+  if (!picker) {
+    LOG_ERR("SET", "OOM: folder picker");
+    return;
+  }
+  startActivityForResult(std::move(picker), [this](const ActivityResult& result) {
+    const auto* picked = result.isCancelled ? nullptr : std::get_if<FilePathResult>(&result.data);
+    if (!picked || picked->path == SETTINGS.booksFolder) return;
+    if (picked->path.size() >= sizeof(SETTINGS.booksFolder)) {
+      LOG_ERR("SET", "folder path too long: %u", static_cast<unsigned>(picked->path.size()));
+      return;
+    }
+    snprintf(SETTINGS.booksFolder, sizeof(SETTINGS.booksFolder), "%s", picked->path.c_str());
+    SETTINGS.saveToFile();
+    rebuildRowItems();
+    refreshLibrary();
+  });
+}
+
+// Auto warmth hours and levels: a radio list of every hour, or of the levels 0 to 10.
 void SettingsActivity::openValueChoice(const SettingInfo& setting) {
   const auto field = setting.valuePtr;
   const bool hour = isAutoWarmthHour(setting);
   std::vector<std::string> options;
+  std::vector<uint8_t> values;
+  const int now = SETTINGS.*field;
+  const int step = std::max<int>(setting.valueRange.step, 1);
+  for (int v = setting.valueRange.min; v <= setting.valueRange.max; v += step) {
+    // A saved level between two steps keeps a row of its own.
+    if (now > v - step && now < v) values.push_back(static_cast<uint8_t>(now));
+    values.push_back(static_cast<uint8_t>(v));
+  }
+  int current = 0;
   char buf[16];
-  for (int v = setting.valueRange.min; v <= setting.valueRange.max; v += setting.valueRange.step) {
+  for (const uint8_t v : values) {
+    if (v == now) current = static_cast<int>(options.size());
     if (hour) {
-      autowarmth::formatHour(static_cast<uint8_t>(v), buf, sizeof(buf));
+      autowarmth::formatHour(v, buf, sizeof(buf));
     } else {
-      snprintf(buf, sizeof(buf), "%d%%", v);
+      lightsteps::warmthText(buf, sizeof(buf), v);
     }
     options.emplace_back(buf);
   }
-  const int step = setting.valueRange.step > 0 ? setting.valueRange.step : 1;
-  const int min = setting.valueRange.min;
   pendingChoice_ = -1;
   auto activity = makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, setting.nameId, std::move(options),
-                                                          (SETTINGS.*field - min + step / 2) / step,
-                                                          [this](const int idx) { pendingChoice_ = idx; });
+                                                          current, [this](const int idx) { pendingChoice_ = idx; });
   if (!activity) return;
-  startActivityForResult(std::move(activity), [this, field, min, step](const ActivityResult&) {
-    if (pendingChoice_ >= 0) {
-      SETTINGS.*field = static_cast<uint8_t>(min + pendingChoice_ * step);
+  startActivityForResult(std::move(activity), [this, field, values = std::move(values)](const ActivityResult&) {
+    if (pendingChoice_ >= 0 && pendingChoice_ < static_cast<int>(values.size())) {
+      SETTINGS.*field = values[pendingChoice_];
       SETTINGS.saveToFile();
       autowarmth::onSettingsChanged();
     }
@@ -1057,9 +868,9 @@ void SettingsActivity::applyUiFontScale(const int choice) {
 
 // Time to sleep: a radio list of common times and Never, plus the saved time if it is another one.
 void SettingsActivity::openSleepTimeoutPicker() {
-  static constexpr uint8_t PRESETS[] = {1, 2, 5, 10, 15, 20, 30, CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES};
+  static constexpr uint8_t PRESETS[] = {1, 2, 5, 10, 15, 30, 60, CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES};
   std::vector<uint8_t> minutes(std::begin(PRESETS), std::end(PRESETS));
-  const uint8_t saved = std::min(SETTINGS.sleepTimeoutMinutes, CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES);
+  const uint8_t saved = SETTINGS.sleepTimeoutMinutes;
   if (std::find(minutes.begin(), minutes.end(), saved) == minutes.end()) {
     minutes.insert(std::upper_bound(minutes.begin(), minutes.end() - 1, saved), saved);
   }
@@ -1068,7 +879,7 @@ void SettingsActivity::openSleepTimeoutPicker() {
   int current = 0;
   for (const uint8_t m : minutes) {
     if (m == saved) current = static_cast<int>(labels.size());
-    if (m >= CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES) {
+    if (m == CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES) {
       labels.emplace_back(tr(STR_SLEEP_NEVER));
     } else {
       char buf[24];
@@ -1102,8 +913,10 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       return std::to_string(SETTINGS.uiFontScale) + "%";
     case SettingAction::RefreshLibrary:
       return tr(STR_TAP_TO_REFRESH);
-    case SettingAction::ChoosePicture:
-      return sleepPictureName();
+    case SettingAction::BooksFolder: {
+      const std::string folder = booksFolderOnCard();
+      return folder == "/" ? tr(STR_SD_CARD) : folder.substr(folder.rfind('/') + 1);
+    }
     case SettingAction::HiddenBooks:
       return std::to_string(HIDDEN_BOOKS.getBooks().size());
     case SettingAction::OpenScreenOffset: {
@@ -1122,11 +935,11 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       autowarmth::formatHour(SETTINGS.autoWarmthStartHour, from, sizeof(from));
       autowarmth::formatHour(SETTINGS.autoWarmthPeakHour, to, sizeof(to));
       // The warmth the light is at now, which the schedule moves, not the saved one.
-      snprintf(buf, sizeof(buf), "%s \xe2\x80\x93 %s, %d%%", from, to, Frontlight.warmth());  // en dash
+      char now[8];
+      lightsteps::warmthText(now, sizeof(now), Frontlight.warmth());
+      snprintf(buf, sizeof(buf), "%s \xe2\x80\x93 %s, %s", from, to, now);  // en dash
       return buf;
     }
-    case SettingAction::Plugins:
-      return SETTINGS.pluginsEnabled ? tr(STR_ENABLED) : tr(STR_DISABLED);
     case SettingAction::Language:
       return I18N.getLanguageName(I18N.getLanguage());
     case SettingAction::KeyboardLayouts: {
@@ -1154,9 +967,7 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       return text;
     }
     case SettingAction::OpenSleepScreen: {
-      if (UITheme::getInstance().isKaft() && SETTINGS.sleepScreen < CrossPointSettings::SLEEP_SCREEN_MODE_COUNT) {
-        return I18N.get(kaftSleepScreenLabels()[SETTINGS.sleepScreen]);
-      }
+      if (UITheme::getInstance().isKaft()) return I18N.get(SleepScreenActivity::modeLabel(SETTINGS.sleepScreen));
       const auto labels = sleepScreenLabels_;
       std::string text = SETTINGS.sleepScreen < labels.size() ? I18N.get(labels[SETTINGS.sleepScreen]) : "";
       if (isCoverSleepScreen()) {
@@ -1164,12 +975,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       }
       return text;
     }
-    case SettingAction::Bluetooth:
-      if (!SETTINGS.ble.enabled) return tr(STR_STATE_OFF);
-      if (bleturner::status().connected && SETTINGS.ble.peerName[0]) return SETTINGS.ble.peerName;
-      return tr(STR_STATE_ON);
-    case SettingAction::KOReaderSync:
-      return KOREADER_STORE.getUsername();
     default:
       break;
   }
@@ -1190,11 +995,11 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       return buf;
     }
     if (isAutoWarmthLevel(setting)) {
-      snprintf(buf, sizeof(buf), "%u%%", static_cast<unsigned>(SETTINGS.*(setting.valuePtr)));
+      lightsteps::warmthText(buf, sizeof(buf), SETTINGS.*(setting.valuePtr));
       return buf;
     }
     if (setting.nameId == StrId::STR_TIME_TO_SLEEP) {
-      if (SETTINGS.sleepTimeoutMinutes >= CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES) {
+      if (SETTINGS.sleepTimeoutMinutes == CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES) {
         return tr(STR_SLEEP_NEVER);
       }
       snprintf(buf, sizeof(buf), tr(STR_SLEEP_TIMER_VALUE_FORMAT),
@@ -1220,6 +1025,14 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
       const bool checked = setting.valuePtr ? SETTINGS.*(setting.valuePtr) != 0 : setting.valueGetter() != 0;
       rowValues_[i].clear();
       GUI.setCheckboxRow(rowItems_[i], checked);
+      if (setting.valuePtr == &CrossPointSettings::autoWarmthNightMode) {
+        // What counts as night: from the peak to the reset time.
+        char from[12], to[12];
+        autowarmth::formatHour(SETTINGS.autoWarmthPeakHour, from, sizeof(from));
+        autowarmth::formatHour(SETTINGS.autoWarmthResetHour, to, sizeof(to));
+        snprintf(nightHours_, sizeof(nightHours_), tr(STR_HOURS_FROM_TO), from, to);
+        rowItems_[i].subtitle = nightHours_;
+      }
     } else {
       rowValues_[i] = settingValueText(setting);
       rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();

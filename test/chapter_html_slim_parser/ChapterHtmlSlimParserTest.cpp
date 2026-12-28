@@ -2622,9 +2622,9 @@ TEST(ParagraphIndentation, ReducesOnlyFirstLineAvailableWidth) {
 
 TEST(ParagraphIndentation, MigratesLegacySettingsAndClampsWidths) {
   EXPECT_EQ(migrateParagraphIndentSpaces(false, 0, true), 0);
-  EXPECT_EQ(migrateParagraphIndentSpaces(false, 0, false), 2);
+  EXPECT_EQ(migrateParagraphIndentSpaces(false, 0, false), 5);
   EXPECT_EQ(migrateParagraphIndentSpaces(true, 0, false), 0);
-  EXPECT_EQ(migrateParagraphIndentSpaces(true, 2, true), 2);
+  EXPECT_EQ(migrateParagraphIndentSpaces(true, 2, true), 5);
   EXPECT_EQ(migrateParagraphIndentSpaces(true, 5, false), 5);
   EXPECT_EQ(migrateParagraphIndentSpaces(true, -1, false), 0);
   EXPECT_EQ(migrateParagraphIndentSpaces(true, 300, false), 5);

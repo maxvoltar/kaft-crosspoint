@@ -10,7 +10,8 @@
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
 
-enum class InputType { Text, Password, Url };
+// Credential: shown as typed, but like Password and Url it always offers a Latin layout.
+enum class InputType { Text, Credential, Password, Url };
 
 // Text entry on the FreeInkUI keyboard component: the SDK layout tables and
 // keyboard() do the key rendering and hit-rect registration, InteractionBuffer

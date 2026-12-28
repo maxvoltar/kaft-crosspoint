@@ -131,6 +131,7 @@ KAFT_ICONS = [
     ("icon_k_childTertiary_mask", "child-tertiary"),
     ("icon_k_screenshot_mask", "screenshot"),
     ("icon_k_plugins_mask", "plugins"),
+    ("icon_k_qrCode_mask", "qr-code"),
     ("icon_k_clearCache_mask", "clear-cache"),
     ("icon_k_radioChecked_mask", "radio-checked"),
     ("icon_k_radioUnchecked_mask", "radio-unchecked"),

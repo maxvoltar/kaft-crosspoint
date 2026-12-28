@@ -8,6 +8,7 @@
 
 #include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
+#include "NoDefinitionPage.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
 
@@ -137,6 +138,10 @@ void DictionaryWordSelectActivity::loop() {
     performLookup();
     return;
   }
+  if (popup == Popup::NotFound && GUI.hasRowList()) {
+    if (noDefinitionPageClosed(mappedInput)) finish();
+    return;
+  }
   if (popup == Popup::NotFound || popup == Popup::Error) {
     if (millis() - popupTime >= POPUP_DURATION_MS) {
       statusline::clear();
@@ -147,6 +152,11 @@ void DictionaryWordSelectActivity::loop() {
 }
 
 void DictionaryWordSelectActivity::render(RenderLock&&) {
+  if (popup == Popup::NotFound && GUI.hasRowList()) {
+    statusline::clear();
+    drawNoDefinitionPage(renderer, lookupText.c_str());
+    return;
+  }
   renderer.clearScreen();
 
   auto* fcm = renderer.getFontCacheManager();

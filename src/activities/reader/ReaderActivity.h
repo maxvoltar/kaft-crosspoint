@@ -54,6 +54,8 @@ class ReaderActivity : public Activity {
   virtual bool remoteShortcut(bool /*readerMenu*/) { return false; }
   virtual bool isAtEndOfBook() const = 0;
   virtual void onReturnFromEndOfBook() {}
+  // The end of the book is a Kaft screen with grays, not a page.
+  bool wantsGrayFrame() const override { return isAtEndOfBook(); }
 
   virtual void renderBook() = 0;
   virtual void applyInitialOrientation();

@@ -141,7 +141,7 @@ can delete a family stored in a subfolder.
 ### Plugins
 
 The Plugins page shows the web settings cards of installed SD-card plugins.
-Its navigation link appears only while **Settings > Connectivity > Plugins** is
+Its navigation link appears only while **Settings > Plugins** is
 enabled on the device. See [SD-card plugins](./sd-plugins.md).
 
 ## Command Line Use

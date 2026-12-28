@@ -29,13 +29,13 @@ uint16_t layoutBit(const freeink::ui::KeyboardLayoutId id) {
 
 }  // namespace
 
-uint16_t enabled() {
+uint16_t enabled(const bool needsLatin) {
   // Drop bits naming no layout: the mask comes from a hand-editable file and
   // survives downgrades, so it can carry bits this build does not have. Left
   // in, such a mask would read as "configured" while enabling nothing.
   const uint16_t configured = static_cast<uint16_t>(SETTINGS.keyboardLayouts & ALL_BITS);
   if (configured != 0) {
-    if (configured & LATIN_BITS) return configured;
+    if (!needsLatin || (configured & LATIN_BITS)) return configured;
     return static_cast<uint16_t>(configured | layoutBit(freeink::ui::KeyboardLayoutId::QwertyEn));
   }
   // Unconfigured: the UI language's layout plus English. An English UI collapses
@@ -44,15 +44,15 @@ uint16_t enabled() {
                                layoutBit(freeink::ui::KeyboardLayoutId::QwertyEn));
 }
 
-freeink::ui::KeyboardLayoutId startingLayout() {
+freeink::ui::KeyboardLayoutId startingLayout(const bool needsLatin) {
   const freeink::ui::KeyboardLayoutId preferred = forLanguage(I18N.getLanguage());
-  if (enabled() & layoutBit(preferred)) return preferred;
+  if (enabled(needsLatin) & layoutBit(preferred)) return preferred;
   // Switched off: opening on it anyway would ignore a deliberate choice.
-  return next(preferred);
+  return next(preferred, needsLatin);
 }
 
-freeink::ui::KeyboardLayoutId next(const freeink::ui::KeyboardLayoutId current) {
-  const uint16_t mask = enabled();
+freeink::ui::KeyboardLayoutId next(const freeink::ui::KeyboardLayoutId current, const bool needsLatin) {
+  const uint16_t mask = enabled(needsLatin);
   const uint8_t from = indexOf(current);
   // A current layout the table does not list still has to lead somewhere.
   const uint8_t start = from < COUNT ? from : 0;

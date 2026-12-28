@@ -223,6 +223,9 @@ bool ReaderActivity::handleEndOfBookMenu(const bool suppressConfirmRelease) {
       return true;
     case EndOfBookOptions::Action::LastPage:
       onReturnFromEndOfBook();
+#if CROSSPOINT_GRAY_UI
+      disableFastInitialRefresh();  // the first page cleans the screen's grays
+#endif
       requestUpdate();
       return true;
     case EndOfBookOptions::Action::Redraw:

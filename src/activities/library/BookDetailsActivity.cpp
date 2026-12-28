@@ -18,6 +18,7 @@
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"
+#include "components/MaskIcon.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "util/BookProgress.h"
@@ -48,9 +49,9 @@ std::string languageLabel(const std::string& tag) {
   return tag;
 }
 
-// The start of a description on one line, for the two lines its row has room for.
+// A description as one paragraph, for its row.
 std::string descriptionExcerpt(const std::string& description, const bool html) {
-  constexpr size_t MAX_EXCERPT = 240;
+  constexpr size_t MAX_EXCERPT = 2400;
   constexpr char HEADING = '\x01';
   const std::string plain = html ? htmlToPlainText(description, HEADING) : description;
   std::string out;
@@ -191,6 +192,13 @@ void BookDetailsActivity::activateIndex(const int index) {
     return;
   }
   startActivityForResult(std::move(viewer), nullptr);
+}
+
+// The description shows in full, or as much as one screen holds; a tap opens the rest.
+uint8_t BookDetailsActivity::rowSubtitleLines() const {
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+  const int room = safe.height - GUI.tallSegmentedHeaderHeight(renderer) - designToLogical(renderer, 72);
+  return static_cast<uint8_t>(std::clamp(room / designToLogical(renderer, 20), 2, 60));
 }
 
 const char* BookDetailsActivity::headerTitle() const { return tr(STR_BOOK_DETAILS); }

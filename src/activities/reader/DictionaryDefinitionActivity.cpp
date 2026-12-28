@@ -17,6 +17,7 @@
 
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
+#include "NoDefinitionPage.h"
 #include "ReaderUtils.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/StatusLine.h"
@@ -435,6 +436,7 @@ void DictionaryDefinitionActivity::navigateDefinition(const bool back) {
         recover(StrId::STR_DICT_READ_FAILED);
         break;
       case Dictionary::LookupResult::NotFound:
+        if (GUI.hasRowList()) missingWord = word;
         recover(StrId::STR_DICT_NOT_FOUND);
         break;
       case Dictionary::LookupResult::LowMemory:
@@ -602,6 +604,16 @@ void DictionaryDefinitionActivity::loop() {
     navigateDefinition(false);
     return;
   }
+  if (!missingWord.empty()) {
+    if (!noDefinitionPageClosed(mappedInput)) return;
+    {
+      RenderLock lock(*this);
+      missingWord.clear();
+      messageVisible = false;
+    }
+    requestUpdate();
+    return;
+  }
   if (messageVisible && millis() - messageTime >= MESSAGE_DURATION_MS) {
     RenderLock lock(RenderLock::Mode::Try);
     if (lock.ownsLock()) {
@@ -705,6 +717,11 @@ void DictionaryDefinitionActivity::drawBody(const int fontId, const int x, const
 }
 
 void DictionaryDefinitionActivity::render(RenderLock&&) {
+  if (!missingWord.empty() && messageVisible) {
+    statusline::clear();
+    drawNoDefinitionPage(renderer, missingWord.c_str());
+    return;
+  }
   const int currentPage = std::atomic_ref(content.currentPage).load();
   const int totalPages = content.totalPages;
   renderer.clearScreen();

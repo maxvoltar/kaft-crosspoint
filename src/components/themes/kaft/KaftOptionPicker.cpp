@@ -26,15 +26,15 @@ constexpr int SUBTITLE_LEVEL = KaftShade::SECONDARY;  // text/secondary
 
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
-// Options that delete or forget something get a trash icon before the label.
+// Options that delete or forget something get a trash icon before the label, a new series a plus.
 // Matched by label so the shared OptionPopup needs no flag; callers pass the
 // bare tr(STR_DELETE) / tr(STR_FORGET_BUTTON) / tr(STR_CLEAR_BUTTON) (the reading cache) /
 // tr(STR_REMOVE_FROM_DEVICE) (the book sheet).
-bool isDeleteAction(const std::string& label) {
+const MaskArt* optionIcon(const std::string& label) {
   for (const char* text : {tr(STR_DELETE), tr(STR_FORGET_BUTTON), tr(STR_CLEAR_BUTTON), tr(STR_REMOVE_FROM_DEVICE)}) {
-    if (label == text) return true;
+    if (label == text) return &icon_k_trash;
   }
-  return false;
+  return label == tr(STR_NEW_SERIES) ? &icon_k_add : nullptr;
 }
 
 struct Header {
@@ -156,7 +156,7 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
     const bool current = index == spec.current;
     kaftPlate(renderer, rc, radius, true, true, current);
     const int textY = rc.y + (rc.height - renderer.getLineHeight(PILL_FONT)) / 2;
-    if (isDeleteAction(spec.options[index])) {
+    if (const MaskArt* art = optionIcon(spec.options[index])) {
       // 18 px icon, 4 px gap, label: centred as one group.
       const int icon = D(renderer, 18);
       const int gap = D(renderer, 4);
@@ -164,7 +164,7 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
                                                        labelWidth - icon - gap, EpdFontFamily::BOLD);
       const int groupW = icon + gap + renderer.getTextWidth(PILL_FONT, label.c_str(), EpdFontFamily::BOLD);
       const int gx = rc.x + (rc.width - groupW) / 2;
-      drawMaskArt(renderer, icon_k_trash, KAFT_ICON_SRC, gx, rc.y + (rc.height - icon) / 2, icon, !current);
+      drawMaskArt(renderer, *art, KAFT_ICON_SRC, gx, rc.y + (rc.height - icon) / 2, icon, !current);
       renderer.drawText(PILL_FONT, gx + icon + gap, textY, label.c_str(), !current, EpdFontFamily::BOLD);
     } else {
       const std::string label =

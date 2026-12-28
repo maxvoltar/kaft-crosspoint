@@ -30,12 +30,12 @@ inline constexpr uint8_t COUNT = sizeof(ALL) / sizeof(ALL[0]);
 static_assert(COUNT <= 16, "keyboard layout mask is uint16_t");
 
 inline constexpr uint16_t bitAt(const uint8_t i) { return static_cast<uint16_t>(1u << i); }
-// Symbol layers have no Latin letters, so credentials and URLs require at
-// least one of these layouts to remain enabled.
+// Symbol layers have no Latin letters, so a password or address field (`needsLatin`) also offers
+// English when none of these layouts is enabled.
 inline constexpr uint16_t LATIN_BITS = bitAt(0) | bitAt(1) | bitAt(2) | bitAt(3);
 
-uint16_t enabled();
-freeink::ui::KeyboardLayoutId startingLayout();
-freeink::ui::KeyboardLayoutId next(freeink::ui::KeyboardLayoutId current);
+uint16_t enabled(bool needsLatin = false);
+freeink::ui::KeyboardLayoutId startingLayout(bool needsLatin);
+freeink::ui::KeyboardLayoutId next(freeink::ui::KeyboardLayoutId current, bool needsLatin);
 
 }  // namespace keyboard_layouts

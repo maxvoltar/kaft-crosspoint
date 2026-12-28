@@ -38,6 +38,17 @@ void UiListActivity::screenTrampoline(UiScreen& screen, void* user) {
   static_cast<UiListActivity*>(user)->buildScreen(screen);
 }
 
+void UiListActivity::enableRowParts() {
+  rowParts_ = true;
+  app.on(ACTION_PART, &UiListActivity::rowPartTrampoline, this);
+}
+
+void UiListActivity::rowPartTrampoline(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<UiListActivity*>(user);
+  self->app.clearTapFlash();
+  self->onRowPart(event.value);
+}
+
 void UiListActivity::rowActionTrampoline(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<UiListActivity*>(user);
   if (event.value < 0 || event.value >= self->listCount()) return;
@@ -277,7 +288,11 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, con
   options.muted = [this](const int index) { return rowMuted(index); };
   options.valueMedium = [this](const int index) { return rowValueMedium(index); };
   options.cover = [this](const int index, const char*& path) { return rowCover(index, path); };
-  options.stack = [this](const int index, BaseTheme::ListRowSpec& spec) { rowStack(index, spec); };
+  options.stack = [this](const int index, BaseTheme::ListRowSpec& spec) {
+    rowStack(index, spec);
+    rowParts(index, spec);
+  };
+  if (rowParts_) options.partAction = ACTION_PART;
   options.subtitleLines = rowSubtitleLines();
   options.partialRow = themedPartialRow();
   drawThemedRows(screen, props, options);

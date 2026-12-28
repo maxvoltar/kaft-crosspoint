@@ -6,26 +6,27 @@
 #include "SettingsSection.h"
 #include "activities/UiListActivity.h"
 
-// Settings root (Figma "Settings"): Browse files, Plugins (while the plugin
-// system is on), then one row per SettingsSection, each opening a
+// Settings root (Figma "Settings"): Browse files, Plugins, Wi-Fi, Bluetooth and
+// Progress sync, then one row per SettingsSection, each opening a
 // SettingsActivity with that group's settings. The version sits at the bottom.
 class SettingsListActivity final : public UiListActivity {
-  // Section opened on the first loop pass (End = none), e.g. returning to
-  // Network after the Wi-Fi rows' silent restart.
+  // Section opened on the first loop pass (End = none).
   SettingsSection pendingSection;
   bool pendingClock;  // then Clock too (General only), after the clock sync's silent restart
 
-  enum class Row : uint8_t { Files, Plugins, Section };
-  static constexpr size_t MAX_ROWS = SETTINGS_SECTION_COUNT + 2;
+  enum class Row : uint8_t { Files, Plugins, Wifi, Bluetooth, Sync, Section };
+  static constexpr size_t MAX_ROWS = SETTINGS_SECTION_COUNT + 5;
 
   std::array<freeink::ui::ListItem, MAX_ROWS> rowItems_{};
   std::array<Row, MAX_ROWS> rowKinds_{};
   std::array<SettingsSection, MAX_ROWS> rowSections_{};
   int rowCount_ = 0;
   std::string pluginCount_;
+  std::string syncUser_;
 
   void rebuildRows();
   void countPlugins();
+  void openWifi();
   void openSection(SettingsSection section, bool openClock = false);
   int rowOf(SettingsSection section) const;
 

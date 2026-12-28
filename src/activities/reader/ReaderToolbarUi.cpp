@@ -185,6 +185,7 @@ int ReaderToolbarUi::segmentBlockHeight(const GfxRenderer& r, const bool fullScr
 }
 
 int ReaderToolbarUi::rowHeight(const GfxRenderer& r, const Item& it) {
+  if (it.kind == Kind::Button) return px(r, GAP * 2) + px(r, BUTTON_H) + px(r, PAD);
   if (!it.detail || !*it.detail) return kaftReaderRowHeight(r);
   int t = 0, rt = 0, b = 0, l = 0;
   r.getOrientedViewableTRBL(&t, &rt, &b, &l);
@@ -371,6 +372,20 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   const ::Rect dock =
       full ? ::Rect(0, 0, W, std::max(0, r.getScreenHeight() - sheet_.bottomReserve)) : UITheme::getBottomDock(r, total);
   const int sheetTop = dock.y;
+  if (full) {
+    // Go to %: the keypad stands on the screen's foot, the field in the middle of what is left.
+    int fieldBottom = dock.height;
+    for (int i = sheet_.count - 1; i >= 0; --i) {
+      Item& it = sheet_.items[i];
+      if (it.kind == Kind::Keypad) {
+        it.rect.y = static_cast<int16_t>(dock.height - bottomInset - it.rect.height);
+        fieldBottom = it.rect.y;
+      } else if (it.kind == Kind::NumberField) {
+        const int top = subY + subH;
+        it.rect.y = static_cast<int16_t>(top + (fieldBottom - top - it.rect.height) / 2);
+      }
+    }
+  }
 
   // Header band.
   // At HEADER_STATUS_TOP below the bezel offset, where every other Kaft screen has it.

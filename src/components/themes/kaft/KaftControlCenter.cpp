@@ -11,11 +11,12 @@
 
 #include "CrossPointSettings.h"
 #include "KaftTheme.h"
+#include "UiFontIds.h"
 #include "components/MaskIcon.h"
 #include "components/icons/controlCenterIcons.h"
 #include "components/icons/statusBarIcons.h"
-#include "UiFontIds.h"
 #include "fontIds.h"
+#include "util/LightSteps.h"
 
 namespace {
 constexpr int FONT = UI_10_FONT_ID;
@@ -78,13 +79,10 @@ void grayBlock(const GfxRenderer& r, const int x, const int y, const int w, cons
 }
 
 // Label and value in a track: ink on the gray, paper over the black fill.
-void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const int percent) {
-  char value[8];
-  snprintf(value, sizeof(value), "%d%%", percent);
+void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const char* value, const int fill) {
   const int pad = D(r, TRACK_PAD);
   const int font = trackFont(r, tr, label);
   const int valueX = tr.x + tr.width - pad - r.getTextWidth(font, value, BOLD);
-  const int fill = tr.width * std::clamp(percent, 0, 100) / 100;
   const auto clip = r.getClipRect();
   r.setClipRect(tr.x + fill, tr.y, tr.width - fill, tr.height);
   textAt(r, font, tr.x + pad, tr, label, true);
@@ -96,14 +94,11 @@ void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const in
 }
 
 // The same, disabled: the fill in fill/track gray, label and value in text/primary on both sides of it.
-void disabledTrack(const GfxRenderer& r, const Rect& tr, const char* label, const int percent) {
-  const int fill = tr.width * std::clamp(percent, 0, 100) / 100;
+void disabledTrack(const GfxRenderer& r, const Rect& tr, const char* label, const char* value, const int fill) {
   grayBlock(r, tr.x, tr.y, fill, tr.height, DISABLED_FILL_LEVEL);
 #if CROSSPOINT_GRAY_UI_4TONE
-  trackText(r, tr, label, percent);  // the four-tone fill is dark, so its text turns to paper
+  trackText(r, tr, label, value, fill);  // the four-tone fill is dark, so its text turns to paper
 #else
-  char value[8];
-  snprintf(value, sizeof(value), "%d%%", percent);
   const int pad = D(r, TRACK_PAD);
   const int font = trackFont(r, tr, label);
   textAt(r, font, tr.x + pad, tr, label, true);
@@ -259,14 +254,21 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
     kaftPlate(renderer, tr, radius, false, false, false);
     kaftPlate(renderer, layout.plus[i], radius, false, true, false);
     const bool locked = i == 1 && state.autoWarmth;
+    const int percent = std::clamp(state.percent[i], 0, 100);
+    char value[8];
+    if (i == 0) {
+      snprintf(value, sizeof(value), "%d%%", percent);
+    } else {
+      lightsteps::warmthText(value, sizeof(value), percent);
+    }
+    const int fill = tr.width * (i == 0 ? lightsteps::brightnessPermille(percent) : percent * 10) / 1000;
     if (locked) {
-      disabledTrack(renderer, tr, tr(STR_AUTO_WARMTH), state.percent[i]);
+      disabledTrack(renderer, tr, tr(STR_AUTO_WARMTH), value, fill);
       iconLevel(renderer, icon_cc_minus, layout.minus[i], disabledIconLevel());
       iconLevel(renderer, icon_cc_plus, layout.plus[i], disabledIconLevel());
     } else {
-      const int fill = tr.width * std::clamp(state.percent[i], 0, 100) / 100;
       if (fill > 0) renderer.fillRect(tr.x, tr.y, fill, tr.height, true);
-      trackText(renderer, tr, i == 0 ? tr(STR_BRIGHTNESS) : tr(STR_WARMTH), state.percent[i]);
+      trackText(renderer, tr, i == 0 ? tr(STR_BRIGHTNESS) : tr(STR_WARMTH), value, fill);
       icon(renderer, icon_cc_minus, layout.minus[i], true);
       icon(renderer, icon_cc_plus, layout.plus[i], true);
     }

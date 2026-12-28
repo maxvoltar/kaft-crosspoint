@@ -230,7 +230,13 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   const bool hasSavedWidth = indentSpaces.is<int>();
   const int savedWidth = hasSavedWidth ? indentSpaces.as<int>() : 0;
   paragraphIndentSpaces = migrateParagraphIndentSpaces(hasSavedWidth, savedWidth, extraParagraphSpacing != 0);
-  if (!hasSavedWidth || savedWidth < 0 || savedWidth > 5) needsResave = true;
+  if (!hasSavedWidth || savedWidth != paragraphIndentSpaces) needsResave = true;
+
+  // "publisherFonts" had a third choice, for headings and accents only. Only "all text" carries over.
+  if (doc["bookFonts"].isNull() && doc["publisherFonts"].is<int>()) {
+    publisherFonts = doc["publisherFonts"].as<int>() == 2 ? 1 : 0;
+    needsResave = true;
+  }
 
   // Older files stored one combined touch mode under "touchReaderControls":
   // 0=off, 1=tap, 2=swipe, 3=inverted tap. Split it into the master toggle
@@ -398,8 +404,8 @@ ReaderRenderSpec CrossPointSettings::readerRenderSpec(const uint16_t viewportWid
   spec.embeddedStyle = embeddedStyle != 0;
   spec.focusReadingEnabled = focusReadingEnabled != 0;
 #if CROSSPOINT_VECTOR_FONTS
-  if (spec.embeddedStyle && publisherFonts <= static_cast<uint8_t>(PublisherFonts::All)) {
-    spec.publisherFonts = static_cast<PublisherFonts>(publisherFonts);
+  if (spec.embeddedStyle && publisherFonts) {
+    spec.publisherFonts = PublisherFonts::All;
   }
 #endif
   return spec;
@@ -410,9 +416,8 @@ float CrossPointSettings::getReaderLineCompression() const {
 }
 
 unsigned long CrossPointSettings::getSleepTimeoutMs() const {
-  if (sleepTimeoutMinutes >= SLEEP_TIMEOUT_NEVER_MINUTES) return 0UL;
-  const uint8_t minutes =
-      std::clamp(sleepTimeoutMinutes, MIN_SLEEP_TIMEOUT_MINUTES, static_cast<uint8_t>(SLEEP_TIMEOUT_NEVER_MINUTES - 1));
+  if (sleepTimeoutMinutes == SLEEP_TIMEOUT_NEVER_MINUTES) return 0UL;
+  const uint8_t minutes = std::clamp(sleepTimeoutMinutes, MIN_SLEEP_TIMEOUT_MINUTES, MAX_SLEEP_TIMEOUT_MINUTES);
   return static_cast<unsigned long>(minutes) * 60UL * 1000UL;
 }
 
@@ -456,7 +461,7 @@ void CrossPointSettings::useKaftSleepScreens() {
 
 void CrossPointSettings::clearSdFontFamily() {
   sdFontFamilyName[0] = '\0';
-  fontPointSize = snapToNearestPointSize(BUILTIN_READER_SIZES, std::size(BUILTIN_READER_SIZES), fontPointSize);
+  fontPointSize = builtinReaderSize(fontPointSize);
   saveToFile();
 }
 
@@ -470,11 +475,11 @@ int CrossPointSettings::getReaderFontId(const uint8_t pointSize) const {
     // Fall through to built-in if SD font not found
   }
 
-  // A built-in family only exists at BUILTIN_READER_SIZES, so a size
+  // A built-in family only exists at builtinReaderSize(), so a size
   // carried over from an SD family may not be one of them. ensureLoaded()
   // normally persists the snap; snap again here (without allocating — this runs
   // in the page render loop) so rendering is correct even before it has run.
-  const uint8_t pt = snapToNearestPointSize(BUILTIN_READER_SIZES, std::size(BUILTIN_READER_SIZES), pointSize);
+  const uint8_t pt = builtinReaderSize(pointSize);
 #if CROSSPOINT_ALLO_ONLY_UI
   // Metalio's built-in reader font is Allo, loaded as a TTF face per size (no
   // Noto ids exist here). ensureLoaded() has bound it before rendering.

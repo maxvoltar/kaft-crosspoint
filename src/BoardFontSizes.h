@@ -28,4 +28,8 @@ inline constexpr uint8_t MIN_VECTOR_READER_POINT_SIZE =
     BoardConfig::DEFAULT_DEVICE.pixelsPerInch == 0
         ? 8
         : static_cast<uint8_t>(4.0f * BoardConfig::DEFAULT_DEVICE.pixelsPerInch / RASTER_POINTS_DPI + 0.5f);
-inline constexpr uint8_t MAX_VECTOR_READER_POINT_SIZE = scaledFontPointSize(22);
+// 22 real points where the density is known.
+inline constexpr uint8_t MAX_VECTOR_READER_POINT_SIZE =
+    BoardConfig::DEFAULT_DEVICE.pixelsPerInch == 0
+        ? scaledFontPointSize(22)
+        : static_cast<uint8_t>(22.0f * BoardConfig::DEFAULT_DEVICE.pixelsPerInch / RASTER_POINTS_DPI + 0.5f);

@@ -17,6 +17,7 @@
 #include "UiFontIds.h"
 #include "components/MaskIcon.h"
 #include "components/icons/kaftIcons.h"
+#include "components/icons/statusBarIcons.h"
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO
 #include "components/icons/buttonDeviceArt.h"
 #endif
@@ -38,6 +39,8 @@ constexpr int DESC_LINE = 20;
 constexpr int DESC_MIN_ROW = 80;
 constexpr int HEADING_BAND = 32;  // section label above a row, then its divider
 constexpr int TOGGLE_W = 40;      // Figma "Toggle", as in the reader menu
+constexpr int SEGMENTS_ROW = 72;  // 40 with 16 above and below, no divider
+constexpr int INTO_W = 57;        // Figma 679:29857: the cell that goes into a folder, with its line
 constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "List Item", Cover)
 constexpr int LIST_STACK_STEP = 4;  // a series' covers in that box, across (kaftRowCover)
 constexpr int COVER_H = 48;
@@ -113,6 +116,10 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_settingsLibrary;
     case UIIcon::SettingsWifi:
       return &icon_k_settingsWifi;
+    case UIIcon::SettingsBluetooth:
+      return &icon_bluetooth;
+    case UIIcon::SettingsSync:
+      return &icon_k_refresh;
     case UIIcon::FileFolder:
       return &icon_k_fileFolder;
     case UIIcon::FileBook:
@@ -267,9 +274,6 @@ void kaftScrollThumb(const GfxRenderer& r, const int right, const int top, const
   const int hidden = count - visible;
   const int thumbY = y + (h - thumbH) * std::clamp(first, 0, hidden) / hidden;
   r.fillRoundedRect(thumbX, thumbY, thumbW, thumbH, thumbW / 2, Color::Black);
-#if CROSSPOINT_GRAY_UI
-  r.tintGray(thumbX, thumbY, thumbW, thumbH, KaftShade::STRONG);
-#endif
 }
 
 void KaftTheme::drawRowListScroll(const GfxRenderer& renderer, const Rect& area, const int count, const int visible,
@@ -427,6 +431,7 @@ int KaftTheme::rowListHeadingHeight(const GfxRenderer& r) const { return D(r, HE
 
 int KaftTheme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, const int width) const {
   const int heading = spec.heading ? rowListHeadingHeight(r) : 0;
+  if (spec.segmentCount > 0) return heading + D(r, SEGMENTS_ROW);
   const int noDivider = spec.divider ? 0 : D(r, 1);
   const bool cover = spec.cover != ListRowSpec::Cover::None;
   // A cover row keeps the two-line height when the author is missing.
@@ -497,6 +502,14 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     kaftGrayFill(r, full.x, full.y + band, full.width, divider, KaftShade::divider());
     row = Rect(full.x, full.y + band + divider, full.width, full.height - band - divider);
   }
+  if (spec.segmentCount > 0) {
+    if (highlight) kaftPlate(r, row, 0, false, false, false);
+    for (int i = 0; i < spec.segmentCount; ++i) {
+      kaftReaderSegment(r, rowListSegmentRect(r, row, i, spec.segmentCount), spec.segments[i], i == spec.segmentCurrent,
+                        i == 0, i == spec.segmentCount - 1, nullptr);
+    }
+    return;
+  }
   const int body = row.height - (spec.divider ? divider : 0);
 
   if (highlight) kaftPlate(r, Rect(row.x, row.y, row.width, body), 0, false, false, false);
@@ -517,6 +530,14 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 
   const int textX = row.x + textInset(r, art != nullptr, cover);
   int textRight = row.x + row.width - pad;
+  if (spec.into) {
+    const Rect cell = rowListIntoRect(r, row);
+    const int size = D(r, ICON);
+    kaftGrayFill(r, cell.x, row.y, divider, body, KaftShade::divider());
+    drawRowIcon(r, UIIcon::Next, *iconArt(UIIcon::Next), cell.x + (cell.width - size) / 2, row.y + (body - size) / 2,
+                size, highlight);
+    textRight = cell.x - D(r, ICON_GAP);
+  }
   if (spec.toggle) {
     // Centred on the title line: the whole row, or the first line of a row with a description.
     const Rect line =
@@ -545,9 +566,10 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     const int font = spec.valueMedium ? UI_VALUE_FONT_ID : FONT;
     const auto style = spec.valueMedium ? BOLD : EpdFontFamily::REGULAR;
     const int valueH = r.getLineHeight(font);
-    // A long value gives way to the title: cut with an ellipsis, never drawn over it.
+    // A long value gives way to the title, but keeps a third of the row, so a long title cannot
+    // squeeze away a file's extension or a book's status.
     const int room = textRight - textX - r.getTextWidth(FONT, spec.title, BOLD) - D(r, ICON_GAP);
-    const std::string shown = r.truncatedText(font, spec.value, std::max(room, 0), style);
+    const std::string shown = r.truncatedText(font, spec.value, std::max(room, (textRight - textX) / 3), style);
     const int w = r.getTextWidth(font, shown.c_str(), style);
     const int x = textRight - w;
     // On the title line: the whole row, or the first line of a row with a description.
@@ -577,6 +599,20 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   }
 
   if (spec.divider) kaftGrayFill(r, row.x, row.y + body, row.width, divider, KaftShade::divider());
+}
+
+Rect KaftTheme::rowListSegmentRect(const GfxRenderer& r, const Rect& row, const int index, const int count) const {
+  const int pad = D(r, PAD);
+  const int gap = std::max(1, D(r, 2));
+  const int span = row.width - 2 * pad + gap;
+  const int x0 = span * index / count;
+  const int x1 = span * (index + 1) / count - gap;
+  return Rect(row.x + pad + x0, row.y + pad, x1 - x0, D(r, SEGMENTS_ROW) - 2 * pad);
+}
+
+Rect KaftTheme::rowListIntoRect(const GfxRenderer& r, const Rect& row) const {
+  const int w = D(r, INTO_W);
+  return Rect(row.x + row.width - w, row.y, w, row.height);
 }
 
 // Figma "Check for updates" button: the #d0cec9 plate, 8 px corners, label/status (14 px Medium) centred.

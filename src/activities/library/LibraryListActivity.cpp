@@ -45,6 +45,7 @@
 #include "util/BookCacheUtils.h"
 #include "util/BookProgress.h"
 #include "util/BookThumbs.h"
+#include "util/BooksFolder.h"
 
 namespace fui = freeink::ui;
 
@@ -210,7 +211,7 @@ void LibraryListActivity::closeIndex() {
 
 bool LibraryListActivity::rebuildIndex() {
   library::BuildStats stats;
-  const bool ok = library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0);
+  const bool ok = library::buildLibraryIndex(booksFolderOnCard(), stats, SETTINGS.libraryUseMetadata != 0);
   if (!ok) {
     LOG_ERR("LIB", "index build failed");
     return false;
@@ -396,7 +397,7 @@ void LibraryListActivity::showRecentBookOptions(const int entry) {
   const char* STORE_OPTIONS[] = {tr(STR_OPEN), tr(STR_REMOVE_FROM_RECENTS), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
   const char* INDEX_OPTIONS[] = {tr(STR_OPEN), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
   app.clearTapFlash();
-  optionPopup.show(tr(STR_LIBRARY), title.c_str(), isStoreRow ? STORE_OPTIONS : INDEX_OPTIONS, isStoreRow ? 4 : 3, 0,
+  optionPopup.show(tr(STR_LIBRARY), title.c_str(), isStoreRow ? STORE_OPTIONS : INDEX_OPTIONS, isStoreRow ? 4 : 3, -1,
                    [this, path, title, isStoreRow](const int choice) {
                      swallowHeldReleases();
                      switch (choice) {
@@ -2150,7 +2151,7 @@ void LibraryListActivity::showBookSheet(const std::string& path, const std::stri
   options[count] = tr(STR_REMOVE_FROM_DEVICE);
   actions[count++] = Action::Remove;
   app.clearTapFlash();
-  optionPopup.show(title.c_str(), author.c_str(), options, count, 0,
+  optionPopup.show(title.c_str(), author.c_str(), options, count, -1,
                    [this, path, title, author, actions, count](const int choice) {
                      swallowHeldReleases();
                      if (choice < 0 || choice >= count) return;

@@ -50,7 +50,7 @@ int NetworkModeSelectionActivity::listCount() const { return rowCount_; }
 
 UIIcon NetworkModeSelectionActivity::rowIcon(const int index) const { return rowIcons_[index]; }
 
-const char* NetworkModeSelectionActivity::headerTitle() const { return tr(STR_FILE_TRANSFER); }
+const char* NetworkModeSelectionActivity::headerTitle() const { return tr(STR_ADD_BOOKS); }
 
 void NetworkModeSelectionActivity::activateIndex(const int index) {
   // Selection leaves this screen; a lingering flash would gray an unrelated
