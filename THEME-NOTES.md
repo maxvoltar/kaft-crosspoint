@@ -451,7 +451,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `controlCenterIcons.h`, made by `scripts/make_screen_art.py`.
   The panel has 3 square tiles (sleep device, invert colors, Bluetooth; the
   Bluetooth tile only when compiled in): refresh, orientation and the touch
-  reader controls tile of the generic sheet are left out on Kaft.
+  reader controls tile of the generic sheet are left out on Kaft. An off tile's icon is black, as in the
+  reader menu (owner's pick, 28 Dec): the plate alone, light or black, tells off from on.
   Auto warmth on (and able to run: `autowarmth::target() >= 0`, so warm light and a synced clock):
   the warmth row is drawn disabled, as in Figma 269:61240. The label reads "Auto warmth", the fill is
   fill/track (#acaaa7, gray level 5, a local constant: `KaftShade::TRACK` is the lighter #c4c2be), the

@@ -22,7 +22,7 @@ namespace {
 constexpr int FONT = UI_10_FONT_ID;
 constexpr int SMALL = UI_SMALL_FONT_ID;  // Allo 14 px Medium: tile labels and status lines
 constexpr auto BOLD = EpdFontFamily::BOLD;
-constexpr int TILE_GRAY_LEVEL = KaftShade::SECONDARY;  // text/secondary: the status line and icon of an off tile
+constexpr int TILE_GRAY_LEVEL = KaftShade::SECONDARY;  // text/secondary: the status line of an off tile
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 // `ink` false is paper ink on a dark plate; the secondary gray of two-tone icons
@@ -168,8 +168,8 @@ void kaftPlate(const GfxRenderer& r, const Rect& rc, const int radius, const boo
 }
 
 // A quick-setting tile: icon, then the label (one or two lines) and an optional
-// status line, centred. Off tiles show the icon and status in the secondary
-// gray; on tiles are black with paper ink.
+// status line, centred. Off tiles are light with a black icon and label, and the
+// status in the secondary gray; on tiles are black with paper ink.
 void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const MaskArt& art, const char* label,
               const char* status, const bool on) {
   kaftPlate(r, rc, radius, true, true, on);
@@ -179,13 +179,7 @@ void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const Mask
   const TileLabel lines = splitTileLabel(label);
   const int lineCount = lines.count + (status != nullptr ? 1 : 0);
   const int top = rc.y + (rc.height - (iconSize + gap + lineCount * lineH)) / 2;
-#if CROSSPOINT_GRAY_UI
-  const MaskArt grayIcon{nullptr, nullptr, art.ink};
-  icon(r, on ? art : grayIcon, Rect(rc.x, top, rc.width, iconSize), !on);
-#else
-  // A dithered icon would fade into the dithered plate.
   icon(r, art, Rect(rc.x, top, rc.width, iconSize), !on);
-#endif
 
   int y = top + iconSize + gap;
   for (int i = 0; i < lines.count; ++i) {
