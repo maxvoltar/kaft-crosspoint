@@ -211,9 +211,11 @@ class HalDisplay {
   }
   // The next fast 16-level image does not reinforce pixels that stay black.
   void holdInkNextFrame() { einkDisplay.holdInkNextFrame(); }
-  // The next fast 16-level image is for a key press; true = show it again once
-  // input pauses, for the edge pixels it may leave behind.
-  bool quickNextFrame() { return einkDisplay.quickNextFrame(); }
+  // The next fast 16-level image answers a tap: quick, where the panel can.
+  // slowPixelsLeft() then says whether it left edge pixels behind, which the
+  // same image shown again draws.
+  void quickNextFrame() { einkDisplay.quickNextFrame(); }
+  bool slowPixelsLeft() const { return einkDisplay.slowPixelsLeft(); }
 #endif
 #if CROSSPOINT_GRAY_UI
   // Three numbers per level (0 = white .. 15 = darkest) that say how the panel

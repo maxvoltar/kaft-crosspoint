@@ -136,10 +136,6 @@ class KeyboardEntryActivity : public Activity {
   std::atomic<bool> flashPending{false};
   std::atomic<unsigned long> flashShownAt{0};
   std::atomic<bool> flashClearDue{false};
-  // Set by render() after a quick frame (GfxRenderer::quickNextFrame); loop()
-  // asks for one ordinary frame once typing has been quiet for SETTLE_IDLE_MS.
-  std::atomic<bool> settlePending{false};
-  std::atomic<unsigned long> quickShownAt{0};
 
   int delPressCount = 0;
   bool hintVisible = false;
@@ -217,7 +213,6 @@ class KeyboardEntryActivity : public Activity {
   // Quiet time after a flashed frame before the key is drawn normal again. Each
   // e-ink refresh takes about a second, so a clear frame between taps would double the wait.
   static constexpr uint16_t FLASH_IDLE_MS = 600;
-  static constexpr uint16_t SETTLE_IDLE_MS = 2000;
 
   // App-specific key id: toggles the URL snippet panel (URL fields only).
   static constexpr int16_t URL_PANEL_KEY = -3;
