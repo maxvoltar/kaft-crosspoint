@@ -35,18 +35,19 @@ from. "Read in code" is not the same as "seen on a reader".
 
 ## What each reader does now
 
-**X4 Pro with the UC8179 controller** (`displayGray4Frame`, `Uc8179Driver`)
+**X4 Pro with a UC8179 or UC8279 controller** (`displayGray4Frame`, `Uc8179Driver`,
+`Uc8279X4Driver`). On the UC8279, Held passes have not been tried on a reader yet.
 
 | Pass | When | Looks like |
 | --- | --- | --- |
 | Held | Up to 60% of the pixels change | Only changed pixels move |
-| Direct | More than that, unknown content, a scroll step, a requested clean refresh, or 200% added up since the last clean one and this change is 10% or more | One full flash, about 1.2 s (log) |
+| Direct | More than that, unknown content, a scroll step, a requested clean refresh, or 200% added up since the last clean one and this change is 10% or more | One full flash, about 1.2 s (log, UC8179) |
 
 - The tones on the glass are kept in the driver (PSRAM).
   `grayChangePercent()` compares a new frame with them. It also knows a book
   page and a black and white frame, so a menu can open over a page without a flash.
 - A Held frame has two waveforms: one to white or black (25 frames), one that
-  lifts changed grays (6 frames). A gray gets the same drive as on the older
+  lifts changed grays (6 frames, 7 on some UC8279 panels). A gray gets the same drive as on the older
   overlay path (host test, from white). Whether it matches a gray drawn by Direct
   has to be judged on the reader.
 - A page's soft edges stay as they are while nothing right beside them changes,
@@ -55,9 +56,12 @@ from. "Read in code" is not the same as "seen on a reader".
 - Known: after a text setting changes in an open sheet, closing the sheet can leave
   the page's edges a little dark until the next page. To be judged on the reader.
 - Scrolling flashes once per step on purpose: the owner tried it and kept it.
-- X4 Pro batches with the UC8279 still use the older overlay path and count
-  lines (`smallGray4Change`). They need the same change. An SSD1677 panel has
-  neither Direct nor Held and always takes the overlay path.
+- On the UC8279 a Held pass gives light and dark gray the same drive, as the overlay
+  path does there. After a change the two may look the same, and different from grays
+  drawn by Direct. Judge this on the reader.
+- Both drivers share `X4ProHeldGray.h`: the tones on the glass and what to drive.
+- Counting lines (`smallGray4Change`) is only used when the memory for Held could not
+  be allocated. An SSD1677 panel has neither Direct nor Held and always takes the overlay path.
 
 **Metalio E-Ink 4 Plus** (`EpdiyDriver`, `my_waveform_tuned_set`)
 
@@ -124,7 +128,7 @@ from. "Read in code" is not the same as "seen on a reader".
 ## How to check a change
 
 1. X4 Pro drive per pixel: `python3 freeink-sdk/libs/display/FreeInkDisplay/test/host/run_pro.py`
-   (`testUc8179HeldGray`).
+   (`testUc8179HeldGray`, `testUc8279HeldGray`).
 2. Plus frame choice: `run_epdiy_policy.py` in the same folder. Overlapping key
    presses: `run_epdiy_join.py` checks the drive of every pixel.
 3. Plus frame time on the reader: the serial line `tuned quick frame: ... ms`

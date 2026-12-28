@@ -968,7 +968,7 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
 #if CROSSPOINT_GRAY_UI_4TONE
 // True when the frame about to be shown differs from the last four-tone frame
 // on the panel in few enough rows for the overlay path. Updates the checksums.
-// Only for controllers without a Held pass, which measures the change itself.
+// Only used when the driver has no memory for Held passes.
 bool GfxRenderer::smallGray4Change(const bool inverted) const {
   // Tune here: a change in more rows than this takes a Direct (flashing) frame.
   static constexpr int kDirectChangedRowsPercent = 25;

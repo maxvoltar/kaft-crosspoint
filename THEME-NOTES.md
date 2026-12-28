@@ -1143,12 +1143,13 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   light gray is too faint for thin shapes (owner's feedback, 27 Dec).
 - Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
   (text edges included) goes to the nearest tone, flat (`displayGray4Frame` in
-  `lib/GfxRenderer/GfxRenderer.cpp`). On the UC8179 a change of up to 60% of
+  `lib/GfxRenderer/GfxRenderer.cpp`). A change of up to 60% of
   the pixels (`kHeldChangedPercent`, measured by `grayChangePercent`) is a Held
-  pass: it drives only pixels that change, so grays elsewhere do not blink. A
+  pass: it drives only pixels that change, so grays elsewhere do not blink (UC8179 and
+  UC8279; not yet tried on a UC8279 reader). A
   larger change, a screen the driver does not know, a requested clean refresh, or a
   change of 10% or more once Held passes add up to 200% uses the panel's Direct gray waveform: clean,
-  one full flash. The UC8279 batches have no Held pass yet: there a change in more
+  one full flash. Without the memory for Held passes, a change in more
   than 25% of panel rows (`kDirectChangedRowsPercent`, `smallGray4Change`) is
   Direct, and a smaller one uses the overlay path (B/W base, then a gray pass),
   which takes every gray back to black. Scroll steps are marked
