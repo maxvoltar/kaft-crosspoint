@@ -32,6 +32,8 @@ jobs:
         pio_env: ${{ fromJSON(inputs.envs || '["metalio_eink4_plus", "x4pro"]') }}
     env:
       PIO_ENV: ${{ matrix.pio_env }}
+      # The Sticky builds its core from source, which breaks with 6.2.0 (see ci.yml).
+      PIO_CORE_VERSION: ${{ matrix.pio_env == 'sticky' && '6.1.19' || '6.2.0' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -52,7 +54,7 @@ jobs:
       # Same PlatformIO setup as ci.yml.
       - name: Install PlatformIO Core
         run: |
-          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.2.0.zip
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v${PIO_CORE_VERSION}.zip
           uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
             "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
             "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
@@ -69,7 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           pio pkg install -e "$PIO_ENV"
-          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.2.0"
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==${PIO_CORE_VERSION}"
           ~/.platformio/penv/bin/pio --version
 
       - name: Build Kaft
