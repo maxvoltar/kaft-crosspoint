@@ -3411,7 +3411,7 @@ void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
 #if CROSSPOINT_GRAY_UI
   if (grayFrameActive_ && displayGrayFrame(refreshMode)) return;
   // A B/W frame was drawn: the recorded levels may no longer match it.
-  if (!grayFrameActive_) grayInkCurrent_ = false;
+  if (!grayFrameActive_) grayInkCurrent_ = barePageShown_ = false;
 #endif
   forgetGray4Frame();
 #if CROSSPOINT_GRAY_UI_4TONE
@@ -3435,7 +3435,7 @@ void GfxRenderer::displayBufferAsync(HalDisplay::RefreshMode refreshMode) const 
   refreshMode = applyPromotedRefresh(refreshMode);
 #if CROSSPOINT_GRAY_UI
   if (grayFrameActive_ && displayGrayFrame(refreshMode, /*asyncOk=*/true)) return;
-  if (!grayFrameActive_) grayInkCurrent_ = false;
+  if (!grayFrameActive_) grayInkCurrent_ = barePageShown_ = false;
 #endif
   forgetGray4Frame();
   // The async path has no turn-off-screen hook, which the sunlight fading fix

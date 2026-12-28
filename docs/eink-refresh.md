@@ -70,8 +70,8 @@ from. "Read in code" is not the same as "seen on a reader".
   closing a menu or a screen 14 to 16 instead of 25 to 27. At about 20 ms per phase
   that is about 0.27 s and 0.32 s instead of 0.54 s (calculated).
 - Every fast gray frame is a quick one, except a page turn, so that pages do not
-  change again while someone reads on. The first page of a book and the page after a
-  menu closes are quick: their edges are drawn 2 s later. The renderer decides this
+  change again while someone reads on. The first page of a book, or of a chapter that
+  had to be prepared, and the page after a menu closes are quick: their edges are drawn 2 s later. The renderer decides this
   in `displayGrayFrame()`, so a screen has nothing to do for it. A frame that nothing
   follows (the last screen kept during sleep) calls `completeNextFrame()` first.
 - 2 s after the last quick frame, `settleSoftEdges()` shows the same image again. Only
