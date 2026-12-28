@@ -123,6 +123,7 @@ struct Input { bool touch = false, back = false, confirm = false, outsideTap = f
 };
 struct Popup {
   bool active = true;
+  static inline std::atomic<int> openCount{0};
   std::atomic<int> selectedIndex{0};
   int pendingScroll = 0;
   bool followSelection = false;

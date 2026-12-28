@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "BookSeriesStore.h"
+#include "BookTitleStore.h"
 #include "ClippingStore.h"
 #include "HiddenBooksStore.h"
 
@@ -107,6 +108,7 @@ bool removeBookFile(const std::string& path) {
   // A new book at this path starts without them.
   HIDDEN_BOOKS.show(path);
   BOOK_SERIES.clear(path);
+  BOOK_TITLES.clear(path);
   if (!cachePath.empty() && Storage.exists(cachePath.c_str()) && !Storage.removeDir(cachePath.c_str())) {
     LOG_ERR("BookCache", "Failed to clear cache after deleting book: %s", cachePath.c_str());
   }

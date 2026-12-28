@@ -6,6 +6,9 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <utility>
+
+#include "BookTitleStore.h"
 
 namespace {
 std::string fileTitle(const std::string& path) {
@@ -17,7 +20,8 @@ std::string fileTitle(const std::string& path) {
 }
 }  // namespace
 
-std::vector<BookName> lookUpBookNames(const std::vector<std::string>& paths, const bool useIndex) {
+// As the Library index has them, without the titles the reader typed.
+static std::vector<BookName> ownBookNames(const std::vector<std::string>& paths, const bool useIndex) {
   constexpr size_t BATCH = library::LibraryIndexFile::MAX_IDENTITY_LOOKUPS;
   std::vector<BookName> names(paths.size());
   for (size_t i = 0; i < paths.size(); ++i) names[i].title = fileTitle(paths[i]);
@@ -52,5 +56,11 @@ std::vector<BookName> lookUpBookNames(const std::vector<std::string>& paths, con
       if (!index->readAuthor(record, name.author)) name.author.clear();
     }
   }
+  return names;
+}
+
+std::vector<BookName> lookUpBookNames(const std::vector<std::string>& paths, const bool useIndex) {
+  auto names = ownBookNames(paths, useIndex);
+  for (size_t i = 0; i < paths.size(); ++i) names[i].title = BOOK_TITLES.shown(paths[i], std::move(names[i].title));
   return names;
 }

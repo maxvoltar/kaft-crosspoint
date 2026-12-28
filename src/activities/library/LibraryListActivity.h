@@ -132,6 +132,9 @@ class LibraryListActivity final : public UiTabListActivity {
   // fileName, when asked for, is the on-card name the row's icon derives from
   // (the display title may come from metadata and carry no extension).
   bool rowTextFor(int entry, std::string& title, std::string& author, std::string* fileName = nullptr);
+  bool ownRowTextFor(int entry, std::string& title, std::string& author, std::string* fileName = nullptr);
+  void addSeriesNumber(int entry, std::string& title) const;
+  const std::string* typedTitle(const library::ClixRecord& record, std::string& path);
   uint32_t titleInitialFor(int entry);
   bool buildGroupStarts();
   int groupForBook(int bookEntry) const;
@@ -292,8 +295,8 @@ class LibraryListActivity final : public UiTabListActivity {
   bool pathForSortRow(uint16_t row, std::string& path);
   void openBookSheet(int entry);
   void openFrontBookSheet();
-  void showBookSheet(const std::string& path, const std::string& title, const std::string& author);
-  void openBookDetails(const std::string& title, const std::string& author, const std::string& path);
+  void showBookSheet(const std::string& path, const std::string& ownTitle, const std::string& author);
+  void openBookDetails(const std::string& ownTitle, const std::string& author, const std::string& path);
   void openFrontlight();
 
   // --- Series (Figma 594:95017, 338:60307, 594:95356, 594:96008) --------------

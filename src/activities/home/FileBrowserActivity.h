@@ -82,6 +82,7 @@ class FileBrowserActivity final : public UiListActivity {
   void onRowPart(int value) override { openFolder(value); }
   // Themes with a breadcrumb bar draw the path there; the header shows the folder's name.
   bool pathInBar() const;
+  int breadcrumbHeight() const;
   // A tap on an ancestor in the breadcrumb bar opens that folder.
   bool handleBreadcrumbTap();
   // Opens `path`; the folder we came from is selected when it is below it.

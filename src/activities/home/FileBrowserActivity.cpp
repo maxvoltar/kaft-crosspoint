@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "BookSeriesStore.h"
+#include "BookTitleStore.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -605,6 +606,7 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
   READ_STATE.updatePath(oldPath, newPath);
   HIDDEN_BOOKS.updatePath(oldPath, newPath);
   BOOK_SERIES.updatePath(oldPath, newPath);
+  BOOK_TITLES.updatePath(oldPath, newPath);
   syncEngine::sleepBookMoved(oldPath, newPath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;
@@ -663,6 +665,7 @@ void moveBookState(const std::string& oldPath, const std::string& newPath) {
   READ_STATE.updatePath(oldPath, newPath);
   HIDDEN_BOOKS.updatePath(oldPath, newPath);
   BOOK_SERIES.updatePath(oldPath, newPath);
+  BOOK_TITLES.updatePath(oldPath, newPath);
   syncEngine::sleepBookMoved(oldPath, newPath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;
@@ -766,6 +769,9 @@ UIIcon FileBrowserActivity::rowTrailingIcon(const int index) const {
 }
 
 bool FileBrowserActivity::pathInBar() const { return GUI.hasBreadcrumbBar(); }
+
+// The top level has no path to show: the header already names it.
+int FileBrowserActivity::breadcrumbHeight() const { return basepath == "/" ? 0 : GUI.breadcrumbBarHeight(renderer); }
 
 bool FileBrowserActivity::handleBreadcrumbTap() {
   int x = 0;
@@ -873,7 +879,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   int bottomInset = listBottomInset();
   if (pathInBar()) {
     const Rect content = UITheme::getContentArea(renderer);
-    bottomInset += renderer.getScreenHeight() - (content.y + content.height) + GUI.breadcrumbBarHeight(renderer);
+    bottomInset += renderer.getScreenHeight() - (content.y + content.height) + breadcrumbHeight();
   }
   screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                 static_cast<int16_t>(bottomInset), 0});
@@ -961,10 +967,14 @@ void FileBrowserActivity::drawChrome() {
     // The path bar sits on the bottom edge of the content; an empty folder shows its message
     // between the header and the bar.
     const Rect content = UITheme::getContentArea(renderer);
-    const int barH = GUI.breadcrumbBarHeight(renderer);
+    const int barH = breadcrumbHeight();
     const int hints = UITheme::getInstance().getMetrics().buttonHintsHeight;  // 0 on touch boards
     const int barY = content.y + content.height - hints - barH;
-    GUI.drawBreadcrumbBar(renderer, Rect{0, barY, pageWidth, barH}, tr(STR_SD_CARD), basepath.c_str(), crumbs);
+    if (barH > 0) {
+      GUI.drawBreadcrumbBar(renderer, Rect{0, barY, pageWidth, barH}, tr(STR_SD_CARD), basepath.c_str(), crumbs);
+    } else {
+      crumbs.count = 0;
+    }
     if (files.empty()) {
       const int top = metrics.topPadding + metrics.headerHeight;
       GUI.drawEmptyState(renderer, Rect{content.x, top, content.width, barY - top}, BaseTheme::EmptyIcon::File,

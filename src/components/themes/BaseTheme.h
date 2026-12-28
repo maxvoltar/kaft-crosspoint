@@ -578,6 +578,7 @@ class BaseTheme {
     enum class Mode : uint8_t { Stack, NothingReading, Welcome };
     Mode mode = Mode::Stack;
     const RecentBook* front = nullptr;
+    const char* title = nullptr;  // the front book's title as shown
     // Neighbours in the carousel, nearest first, drawn faded behind the front:
     // later books peek out on the right, earlier ones on the left.
     const RecentBook* right[2] = {};

@@ -21,6 +21,7 @@
 #include <string_view>
 
 #include "BookSeriesStore.h"
+#include "BookTitleStore.h"
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
 #include "HiddenBooksStore.h"
@@ -809,6 +810,11 @@ void LibraryListActivity::applyFilter() {
       matches[matchCount++] = static_cast<uint16_t>(row);
       continue;
     }
+    if (const std::string* typed = typedTitle(record, path);
+        typed && library::matchesQuery(library::fold(*typed), needle)) {
+      matches[matchCount++] = static_cast<uint16_t>(row);
+      continue;
+    }
     // The stored fold covers the title only, so the author has to be read and
     // folded here. That is the search most worth having: the reader who knows
     // the author usually also knows where the book is, while "emily" finding
@@ -821,6 +827,11 @@ void LibraryListActivity::applyFilter() {
   filtered = std::move(matches);
   filteredCount = matchCount;
   if (byShelf && query.empty()) groupShelfSeries();
+}
+
+// The title typed for a book, or nullptr; `path` is scratch.
+const std::string* LibraryListActivity::typedTitle(const library::ClixRecord& record, std::string& path) {
+  return !BOOK_TITLES.empty() && index.readPath(record, path) ? BOOK_TITLES.find(path) : nullptr;
 }
 
 // The series a book is in: as set by hand, else as the index has it (the book's
@@ -906,22 +917,24 @@ void LibraryListActivity::listSeriesBooks() {
 }
 
 // The shelf's books of each series with more than one book on the device
-// become one entry, placed by the series name among the other titles. The
-// scratch arrays are fallible and the shelf stays a list of single books when
-// they do not fit.
+// become one entry, placed by the series name among the other titles. A book
+// with a typed title moves to that title's place the same way. The scratch
+// arrays are fallible and the shelf stays a list of single books when they do
+// not fit.
 void LibraryListActivity::groupShelfSeries() {
   if (!seriesCollected) collectSeries();
   const uint16_t n = filteredCount;
-  if (seriesBookCount == 0 || n == 0 || !filtered) return;
+  if ((seriesBookCount == 0 && BOOK_TITLES.empty()) || n == 0 || !filtered) return;
 
-  // Which shelf entries stay single books. `filtered` is in title order, as
+  // Which shelf entries stay where they are. `filtered` is in title order, as
   // are the rows of seriesBooks.
-  auto single = makeUniqueNoThrow<bool[]>(n);
-  if (!single) {
+  enum class Place : uint8_t { Stays, InSeries, Renamed };
+  auto place = makeUniqueNoThrow<Place[]>(n);
+  if (!place) {
     LOG_ERR("LIB", "cannot allocate %u-byte series grouping", static_cast<unsigned>(n));
     return;
   }
-  std::fill_n(single.get(), n, true);
+  std::fill_n(place.get(), n, Place::Stays);
   uint16_t inSeries = 0;
   uint16_t seriesCount = 0;
   const auto onThisShelf = [&](const uint16_t row) -> int {
@@ -936,22 +949,36 @@ void LibraryListActivity::groupShelfSeries() {
     for (int i = 0; i < count; i++) {
       const int pos = onThisShelf(books[i].row);
       if (pos < 0) continue;
-      single[pos] = false;
+      place[pos] = Place::InSeries;
       inSeries++;
       any = true;
     }
     if (any) seriesCount++;
   }
-  if (inSeries == 0) return;
+  std::string path;
+  uint16_t renamed = 0;
+  if (!BOOK_TITLES.empty()) {
+    for (uint16_t i = 0; i < n; i++) {
+      library::ClixRecord record{};
+      const uint16_t ordinal = index.ordinalForRow(sortOrder, filtered[i]);
+      if (place[i] != Place::Stays || ordinal == 0xFFFF || !index.readRecord(ordinal, record)) continue;
+      if (!typedTitle(record, path)) continue;
+      place[i] = Place::Renamed;
+      renamed++;
+    }
+  }
+  if (inSeries == 0 && renamed == 0) return;
 
+  // An entry that takes its place by another name: a series, or a renamed book.
   struct Group {
-    std::string fold;  // the series name as the title sort compares it
-    uint16_t row;      // its first book
-    uint32_t hash;
-    uint16_t count;  // its books on this shelf
+    std::string fold;  // the name as the title sort compares it
+    uint16_t row;      // the book, or the series' first one
+    uint32_t hash;     // of the series; 0 for a book
+    uint16_t count;    // the series' books on this shelf
   };
-  auto groups = makeUniqueNoThrow<Group[]>(seriesCount);
-  const uint16_t entries = static_cast<uint16_t>(n - inSeries + seriesCount);
+  const uint16_t groupTotal = static_cast<uint16_t>(seriesCount + renamed);
+  auto groups = makeUniqueNoThrow<Group[]>(groupTotal);
+  const uint16_t entries = static_cast<uint16_t>(n - inSeries + seriesCount);  // renamed books stay in n
   auto rows = makeUniqueNoThrow<uint16_t[]>(entries);
   auto hashes = makeUniqueNoThrow<uint32_t[]>(entries);
   auto counts = makeUniqueNoThrow<uint16_t[]>(entries);
@@ -978,22 +1005,33 @@ void LibraryListActivity::groupShelfSeries() {
       group.fold = library::fold(series);
     }
   }
-  std::sort(groups.get(), groups.get() + seriesCount,
+  for (uint16_t i = 0; i < n && renamed > 0; i++) {
+    if (place[i] != Place::Renamed) continue;
+    Group& group = groups[g++];
+    group.row = filtered[i];
+    group.hash = 0;
+    group.count = 0;
+    library::ClixRecord record{};
+    const uint16_t ordinal = index.ordinalForRow(sortOrder, group.row);
+    if (ordinal == 0xFFFF || !index.readRecord(ordinal, record)) continue;
+    if (const std::string* typed = typedTitle(record, path)) group.fold = library::fold(*typed);
+  }
+  std::sort(groups.get(), groups.get() + groupTotal,
             [](const Group& a, const Group& b) { return a.fold != b.fold ? a.fold < b.fold : a.row < b.row; });
 
-  // Merge the single books (already in title order) with the series by name.
+  // Merge the other books (already in title order) with these by name.
   uint16_t out = 0;
   uint16_t next = 0;
   for (uint16_t i = 0; i <= n; i++) {
-    if (i < n && !single[i]) continue;
+    if (i < n && place[i] != Place::Stays) continue;
     std::string_view title;
     library::ClixRecord record{};
     if (i < n) {
       const uint16_t ordinal = index.ordinalForRow(sortOrder, filtered[i]);
       if (ordinal != 0xFFFF && index.readRecord(ordinal, record)) title = std::string_view(record.fold, record.foldLen);
     }
-    while (next < seriesCount && (i == n || std::string_view(groups[next].fold) < title)) {
-      rows[out] = groups[next].row;  // the entry shows its first book's author and cover
+    while (next < groupTotal && (i == n || std::string_view(groups[next].fold) < title)) {
+      rows[out] = groups[next].row;  // a series shows its first book's author and cover
       hashes[out] = groups[next].hash;
       counts[out++] = groups[next].count;
       next++;
@@ -1113,10 +1151,31 @@ void LibraryListActivity::rebuildActionTrampoline(const fui::ActionEvent&, void*
   static_cast<LibraryListActivity*>(user)->promptRebuildIndex();
 }
 
+// The title as shown: the one the reader typed, else the book's own.
+bool LibraryListActivity::rowTextFor(const int entry, std::string& title, std::string& author, std::string* fileName) {
+  if (!ownRowTextFor(entry, title, author, fileName)) return false;
+  std::string path;
+  if (!BOOK_TITLES.empty() && !seriesEntry(entry) && pathForRow(entry, path)) {
+    if (const std::string* typed = BOOK_TITLES.find(path)) title = *typed;
+  }
+  return true;
+}
+
+// The book's number in the open series goes before its title: "2. Title".
+void LibraryListActivity::addSeriesNumber(const int entry, std::string& title) const {
+  int count = 0;
+  const SeriesBook* books = booksOfSeries(openSeries, count);  // the list's rows, in order
+  if (entry >= count || !std::isfinite(books[entry].number)) return;
+  char number[16];
+  formatSeriesNumber(books[entry].number, number, sizeof(number));
+  title.insert(0, std::string(number) + ". ");
+}
+
 // Title and author for one entry, read straight from the index. Only ever
 // called for rows about to be drawn, so at most a screenful of strings exists
 // at once.
-bool LibraryListActivity::rowTextFor(const int entry, std::string& title, std::string& author, std::string* fileName) {
+bool LibraryListActivity::ownRowTextFor(const int entry, std::string& title, std::string& author,
+                                        std::string* fileName) {
   title.clear();
   author.clear();
   if (fileName) fileName->clear();
@@ -1338,6 +1397,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
       }
     } else {
       if (!rowTextFor(entry, title, author, &rowFile)) continue;
+      if (openSeries != 0) addSeriesNumber(entry, title);
       uint32_t initial = 0;
       bool startsGroup = false;
       if (authorGrouped) {
@@ -2097,7 +2157,7 @@ void LibraryListActivity::openBookSheet(const int entry) {
   std::string path;
   std::string title;
   std::string author;
-  if (!pathForRow(entry, path) || !rowTextFor(entry, title, author)) return;
+  if (!pathForRow(entry, path) || !ownRowTextFor(entry, title, author)) return;
   showBookSheet(path, title, author);
 }
 
@@ -2114,8 +2174,9 @@ void LibraryListActivity::openFrontBookSheet() {
 // The book sheet: read state, hiding, details, removal. The read-state option names the
 // opposite of the book's state, so Finished offers Mark as unread. A book on the
 // Reading shelf offers both: finished, or back to Unread.
-void LibraryListActivity::showBookSheet(const std::string& path, const std::string& title,
+void LibraryListActivity::showBookSheet(const std::string& path, const std::string& ownTitle,
                                         const std::string& author) {
+  const std::string title = BOOK_TITLES.shown(path, ownTitle);
   enum class Action { Finished, Unread, AddToSeries, LeaveSeries, Hide, Details, Remove };
   const bool finished = READ_STATE.isFinished(path);
   bool reading = false;
@@ -2152,7 +2213,7 @@ void LibraryListActivity::showBookSheet(const std::string& path, const std::stri
   actions[count++] = Action::Remove;
   app.clearTapFlash();
   optionPopup.show(title.c_str(), author.c_str(), options, count, 0,
-                   [this, path, title, author, actions, count](const int choice) {
+                   [this, path, title, ownTitle, author, actions, count](const int choice) {
                      swallowHeldReleases();
                      if (choice < 0 || choice >= count) return;
                      switch (actions[choice]) {
@@ -2177,7 +2238,7 @@ void LibraryListActivity::showBookSheet(const std::string& path, const std::stri
                          refreshShelves();
                          break;
                        case Action::Details:
-                         openBookDetails(title, author, path);
+                         openBookDetails(ownTitle, author, path);
                          break;
                        case Action::Remove:
                          promptDeleteBookByPath(path, title);
@@ -2302,14 +2363,17 @@ void LibraryListActivity::pickSeriesNumber(const std::string& path, const std::s
   requestUpdate();
 }
 
-void LibraryListActivity::openBookDetails(const std::string& title, const std::string& author,
+void LibraryListActivity::openBookDetails(const std::string& ownTitle, const std::string& author,
                                           const std::string& path) {
-  auto details = makeUniqueNoThrow<BookDetailsActivity>(renderer, mappedInput, path, title, author);
+  auto details = makeUniqueNoThrow<BookDetailsActivity>(renderer, mappedInput, path, ownTitle, author);
   if (!details) {
     LOG_ERR("LIB", "OOM: book details");
     return;
   }
-  startActivityForResult(std::move(details), [this](const ActivityResult&) { swallowHeldReleases(); });
+  startActivityForResult(std::move(details), [this](const ActivityResult& result) {
+    swallowHeldReleases();
+    if (!result.isCancelled) refreshShelves();  // the title or the number changed
+  });
 }
 
 void LibraryListActivity::openFrontlight() {
@@ -2525,6 +2589,7 @@ void LibraryListActivity::drawKaftChrome() {
   }
   const auto& books = RECENT_BOOKS.getBooks();
   BaseTheme::ReadingShelfSpec shelf;
+  std::string frontTitle;
   const bool noBooks = !index.isOpen() ? books.empty() : index.bookCount() == 0;
   const size_t frontIdx = readingCount > 0 ? readingIdx[readingFront] : 0;
   if (noBooks) {
@@ -2533,6 +2598,8 @@ void LibraryListActivity::drawKaftChrome() {
     shelf.mode = BaseTheme::ReadingShelfSpec::Mode::NothingReading;
   } else {
     shelf.front = &books[frontIdx];
+    frontTitle = BOOK_TITLES.shown(shelf.front->path, shelf.front->title);
+    shelf.title = frontTitle.c_str();
     shelf.progressText = progressText[0] ? progressText : nullptr;
     shelf.byline = readingByline.empty() ? nullptr : readingByline.c_str();
     shelf.progress = progressPercent;

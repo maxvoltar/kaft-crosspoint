@@ -140,7 +140,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `hasBreadcrumbBar` / `drawBreadcrumbBar`, 57 px, 15 px SemiBold names with chevrons). A path that
   fits shows at natural width; a longer one keeps the last name whole and gives the others equal
   shares, cut with "…"; more than five pieces drop the middle folders behind a "more" icon (a tap
-  on it opens the nearest hidden folder). Tapping an ancestor opens it. An empty folder shows the
+  on it opens the nearest hidden folder). Tapping an ancestor opens it. The top level has no bar
+  (`FileBrowserActivity::breadcrumbHeight`). An empty folder shows the
   96 px file icon and "No files found" (`EmptyIcon::File`).
 - Library home (Figma "Library — reading now"): on Kaft the Library is the
   home screen (`ActivityManager::goHome`; `HomeActivity` is removed). `BaseTheme`
@@ -150,8 +151,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   40 px, in a 72 px band where the tab bar was) and `drawReadingShelf`
   (`kaft/KaftLibrary.cpp`: a carousel of the Reading books, most recent
   first and in front, no wrap; up to two neighbours peek out on each side,
-  faded toward paper 25% / 50% as in Figma. Covers and the progress bar have
-  rounded corners; cover art gets a tone curve (level^1.5) because it reads
+  faded toward paper 25% / 50% as in Figma. The stack keeps 24 px free above and
+  below (`PAD`); the front cover grows to 194 x 291 for it when the text is short.
+  Covers and the progress bar have rounded corners; cover art gets a tone curve (level^1.5) because it reads
   dark on the panel. Under the cover: title, author and "Page X of Y (Z%)",
   or "N% read" until the book has been opened on this firmware. Welcome
   text on an empty card). Taps between the header and the bottom band open
@@ -217,7 +219,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   as much as one screen holds, and a tap opens all of it in `DictionaryDefinitionActivity`, as on the OPDS
   book page.
   The book does not say how many books its series has, so "Book in series" shows the position only
-  ("1", not "1 of 4"). The Information / Chapters control is the header's second row
+  ("1", not "1 of 4"), or "Not set". Title and "Book in series" end in the Next triangle and can be
+  changed. Title opens the keyboard; the typed title is kept by `BookTitleStore`
+  (`/.crosspoint/titles.json`) and only changes what is shown: the Library (search finds the book by
+  it, and Unread and Finished place it by it), the Reading shelf, the reader's menu and status bar, End of book and Hidden
+  books. An empty title gives the book's own back. The number opens `BookNumberActivity`, a full screen with
+  Go to %'s number field and keypad (0 to 999), and is kept by `BookSeriesStore`.
+  The Information / Chapters control is the header's second row
   (`SegmentedHeaderSpec::tall`, `tallSegmentedHeaderHeight`: a 105 px header, 40 px control at
   y=52, rows from y=147). Chapters swaps the rows for the book's chapter list, built by
   `TocRowWindow` (`activities/reader/`), the same row builder the reader's chapter list uses; the
@@ -318,7 +326,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `ListRowSpec::behind`), its first book's author, and a black badge with the
   number of its books on this shelf (`kaftCountBadge`). Tap opens the series'
   own list (`openSeriesFor`; `drawValueHeader` with "4 books"): every book of
-  it by number, with Finished, a percentage or Unread (`rowValueFor`; the
+  it by number, the number before its title ("2. The Sign of the Four",
+  `addSeriesNumber`), with Finished, a percentage or Unread (`rowValueFor`; the
   grid's third line, `valueLine`); Back returns. Holding a series does nothing.
   Reading shows "Series 2 of 4 by Author" in place of the author
   (`refreshReadingByline`, `ReadingShelfSpec::byline`).

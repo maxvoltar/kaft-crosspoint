@@ -31,7 +31,9 @@ int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 constexpr int COVER_W = 183;  // front cover, design px; the others are scaled from it
 constexpr int COVER_H = 275;
-constexpr int PAD = 32;       // design px above and below the stack
+constexpr int COVER_MAX_H = 291;  // a short text block leaves the front cover this much, so PAD holds
+constexpr int COVER_MAX_W = 194;
+constexpr int PAD = 24;       // design px above and below the stack
 constexpr int GAP = 16;       // cover to bar, bar to text
 constexpr int BAR_H = 8;      // thick progress bar
 constexpr int TEXT_W = 278;   // text block width
@@ -143,7 +145,7 @@ const uint8_t* kaftCoverToneLut() { return coverLuts().lut[0]; }
 // enough height that a 2:3 cover is as wide as the front slot; smaller slots
 // scale the art down.
 int KaftTheme::readingShelfThumbHeight(const GfxRenderer& renderer) const {
-  return (D(renderer, COVER_W) * 5 + 2) / 3;
+  return (D(renderer, COVER_MAX_W) * 5 + 2) / 3;
 }
 
 // Figma "Unread: empty" and friends: the content area is a centred column with 32 px padding,
@@ -313,7 +315,8 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   const int barH = D(renderer, BAR_H);
 
   // Text block height: title (up to two lines), author, progress caption.
-  const auto titleLines = renderer.wrappedText(UI_12_FONT_ID, spec.front->title.c_str(), textW, 2, EpdFontFamily::BOLD);
+  const auto titleLines = renderer.wrappedText(UI_12_FONT_ID, spec.title ? spec.title : spec.front->title.c_str(),
+                                               textW, 2, EpdFontFamily::BOLD);
   const char* byline = spec.byline ? spec.byline : spec.front->author.c_str();
   const bool hasAuthor = byline[0] != '\0';
   const bool hasCaption = spec.progressText && spec.progressText[0];
@@ -329,8 +332,7 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   // at full size) also has to fit the width, for narrower screens.
   constexpr int STACK_W = 311;
   const int widthCoverH = area.width * COVER_W / STACK_W * COVER_H / COVER_W;
-  const int coverH =
-      std::max(D(renderer, 60), std::min({D(renderer, COVER_H), avail - fixed, widthCoverH}));
+  const int coverH = std::max(D(renderer, 60), std::min({D(renderer, COVER_MAX_H), avail - fixed, widthCoverH}));
   const int coverW = coverH * D(renderer, COVER_W) / D(renderer, COVER_H);
   const int scale = coverH * 1000 / D(renderer, COVER_H);  // permille of the design size
   const int stackH = coverH + fixed;

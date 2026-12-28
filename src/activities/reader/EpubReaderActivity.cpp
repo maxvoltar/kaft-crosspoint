@@ -39,6 +39,7 @@
 #include "../../util/BookmarkFile.h"
 #include "BookFontSystem.h"
 #include "BookSeriesStore.h"
+#include "BookTitleStore.h"
 #include "BookmarkEntry.h"
 #include "ChapterBuildGate.h"
 #include "ClipSelectionActivity.h"
@@ -237,6 +238,7 @@ void moveFinishedBookToReadFolder(const std::string& srcPath, const std::string&
   READ_STATE.updatePath(srcPath, dstPath);
   HIDDEN_BOOKS.updatePath(srcPath, dstPath);
   BOOK_SERIES.updatePath(srcPath, dstPath);
+  BOOK_TITLES.updatePath(srcPath, dstPath);
   syncEngine::sleepBookMoved(srcPath, dstPath);
   if (APP_STATE.openEpubPath == srcPath) {
     APP_STATE.openEpubPath = dstPath;
@@ -2917,7 +2919,7 @@ void EpubReaderActivity::renderStatusBar() const {
     }
     title = epub ? statusTitle : tr(STR_UNNAMED);
   } else if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::BOOK_TITLE) {
-    title = epub ? epub->getTitle() : "";
+    title = epub ? BOOK_TITLES.shown(epub->getPath(), epub->getTitle()) : "";
   }
 
   BaseTheme::StatusBarExtras extras;
@@ -4416,7 +4418,7 @@ void EpubReaderActivity::renderOverlay() {
 #endif
   ReaderToolbarUi::Sheet& sheet = toolbarUi->sheet();
   sheet.clear();
-  sheet.headerTitle = epub->getTitle();
+  sheet.headerTitle = BOOK_TITLES.shown(epub->getPath(), epub->getTitle());
   buildMenuSheet(sheet, bookPercentFor(chapterPosition()));
   // A sheet that got shorter (Spacing page flip) must not leave the cursor past its last item.
   if (sheet.cursor >= sheet.count) sheet.cursor = sheet.count - 1;

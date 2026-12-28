@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "BookTitleStore.h"
 #include "CrossPointSettings.h"
 #include "ProgressFile.h"
 #include "ReadStateStore.h"
@@ -75,7 +76,10 @@ XtcReaderActivity::StatusBarInfo XtcReaderActivity::getStatusBarInfo() const {
   const auto sb = SETTINGS.statusBarSpec();
   const int bookPageCount = static_cast<int>(xtc->getPageCount());
   const int bookPage = static_cast<int>(currentPage) + 1;
-  std::string title = sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::BOOK_TITLE ? xtc->getTitle() : "";
+  std::string title;
+  if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::BOOK_TITLE) {
+    title = BOOK_TITLES.shown(bookPath, xtc->getTitle());
+  }
 
   if (!xtc->hasChapters()) {
     return StatusBarInfo{bookPage, bookPageCount, std::move(title)};

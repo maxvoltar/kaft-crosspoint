@@ -22,6 +22,9 @@ Press and hold a book to mark it as finished or unread, add it to a series,
 hide it, see its details or remove it from the device. Hidden books are listed
 in Settings > Library > Hidden books.
 
+In the details, tap Title to change how the book is named on this device, or
+Book in series to set its number. An empty title brings back the book's own.
+
 The icons at the top open the light controls, Add books and Settings.
 
 ## Adding books
