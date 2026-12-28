@@ -142,6 +142,8 @@ void show(GfxRenderer& renderer, const char* text, const Tone tone, const Where 
   if (headerOnScreen) renderer.setOrientation(headerOrientation);
   renderer.fillRect(slot.rect.x, slot.rect.y, slot.rect.width, slot.rect.height, false);
   drawText(renderer, slot.rect, slot.fontId, text, tone);
+  // Only the strip changes on the panel, so the icon would keep the state from before the radio started.
+  if (headerOnScreen) GUI.redrawStatusLineIcon(renderer);
   renderer.setOrientation(orientation);
   markDrawn();
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);

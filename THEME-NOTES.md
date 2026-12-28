@@ -117,9 +117,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   because only a scaled mask gets gray edges: a mask drawn at its own size stays hard-edged. The 96 design px icons
   of the empty and message screens likewise (288 px for the 4 Plus's 192, 192 px for the X4 Pro's 140).
 - Wi-Fi icon in the header status row (`wifiIcon` in `KaftStatusBar.cpp`): black parts show the signal, in the same
-  four levels as the network list, read when the row is drawn (a change of strength alone redraws nothing). Off and
-  on-without-a-network share the crossed-out off icon, because all gray is the weakest signal. The reader's own hotspot
-  shows the full icon.
+  four levels as the network list, read when the row is drawn or a status line is painted in it (a change of strength
+  alone redraws nothing). With the radio on and no connection (looking, joining, or after a drop) all parts are gray
+  (owner's pick, 28 Dec). Off is crossed out. The reader's own hotspot shows the full icon.
 - Reader status bar and the top status row of list screens: `KaftStatusBar.cpp`
   (`KaftTheme::drawStatusBar`, `drawHeaderStatusRow`). The 16-level grays are
   flat tones (`CROSSPOINT_GRAY_UI_FULL_TONE` in `platformio.ini`;

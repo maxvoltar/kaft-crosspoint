@@ -145,6 +145,7 @@ class KaftTheme : public BaseTheme {
   // Centre of the header status row, between the battery and the radios (KaftStatusBar.cpp).
   Rect statusLineSlot(const GfxRenderer& renderer) const override;
   int statusLineFont() const override;
+  void redrawStatusLineIcon(const GfxRenderer& renderer) const override;
   int navBarHeight(const GfxRenderer& renderer) const override;
   void drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::ui::Rect& band) const override;
   // Figma "Header" (KaftHeader.cpp) and "List Item" (KaftList.cpp).

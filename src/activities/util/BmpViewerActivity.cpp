@@ -194,6 +194,7 @@ void BmpViewerActivity::onEnter() {
   // The decode has no real progress to count; the image replaces the line when it shows.
   statusline::show(renderer, tr(STR_STATUS_OPENING_IMAGE));
   statusline::clear();
+  statusline::bookPageDrawn();  // the image screen has no header row
   if (FsHelpers::hasPngExtension(filePath) || FsHelpers::hasJpgExtension(filePath)) {
     renderer.clearScreen();
     if (!renderImage()) {

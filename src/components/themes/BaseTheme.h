@@ -394,6 +394,8 @@ class BaseTheme {
   // message replaces the clock, and its font. An empty rect: the theme has none (pill fallback).
   virtual Rect statusLineSlot(const GfxRenderer&) const { return Rect{}; }
   virtual int statusLineFont() const { return 0; }
+  // Redraws the header row's Wi-Fi icon in its current state, after a status line was painted in that row.
+  virtual void redrawStatusLineIcon(const GfxRenderer&) const {}
   // Logical pixels of the bottom tab bar (NavTabBar), 0 = the theme has none.
   virtual int navBarHeight(const GfxRenderer&) const { return 0; }
   virtual void drawHeaderStatusRow(const GfxRenderer&, const freeink::ui::Rect&) const {}

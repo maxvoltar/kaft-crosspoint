@@ -97,14 +97,15 @@ const MaskArt& batteryIcon(const int percent, const bool charging) {
 }
 
 // The arcs and dot show the signal, read each time the row is drawn: a change of strength alone never
-// redraws it. A radio on without a network has no signal to show, so it looks the same as off. The
-// reader's own hotspot is full.
+// redraws it. A radio on without a network, so also while it looks for one or joins, is all gray. Off is
+// crossed out. The reader's own hotspot is full.
 const MaskArt& wifiIcon() {
   const wifi_mode_t mode = WiFi.getMode();
   if (mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA) return icon_wifi100;
-  if (mode == WIFI_MODE_NULL || WiFi.status() != WL_CONNECTED) return icon_wifiOff;
+  if (mode == WIFI_MODE_NULL) return icon_wifiOff;
+  if (WiFi.status() != WL_CONNECTED) return icon_wifi00;
   const int32_t rssi = WiFi.RSSI();
-  if (rssi == 0) return icon_wifiOff;  // the connection dropped just now
+  if (rssi == 0) return icon_wifi00;  // the connection dropped just now
   switch (wifiSignal(rssi)) {
     case WifiSignal::Full:
       return icon_wifi100;
@@ -395,6 +396,8 @@ int iconWidth(const MaskArt& art) {
 
 // The header status row's status line slot, as last drawn (statusLineSlot before any header).
 Rect lastStatusLineSlot;
+// That row's Wi-Fi icon box, wide enough for each of them. Empty before any header.
+Rect lastWifiIcon;
 
 // Centre strip of the header status row: as wide as fits evenly between the battery (with "100%")
 // and the widest set of radio icons, so the text never moves when an icon comes or goes. Its top is
@@ -421,6 +424,13 @@ Rect KaftTheme::statusLineSlot(const GfxRenderer& renderer) const {
 }
 
 int KaftTheme::statusLineFont() const { return FONT; }
+
+void KaftTheme::redrawStatusLineIcon(const GfxRenderer& renderer) const {
+  const Rect& rc = lastWifiIcon;
+  if (rc.width <= 0) return;
+  renderer.fillRect(rc.x - 1, rc.y, rc.width + 2, rc.height, false);  // 1 px more for rounding
+  drawIcon(renderer, wifiIcon(), rc.x + rc.width, rc.y, true);
+}
 
 void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::ui::Rect& band) const {
   const int corner = BoardConfig::ACTIVE.cornerRadius;
@@ -472,4 +482,6 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
     right -= ITEM_GAP;
   }
   drawIcon(renderer, wifiIcon(), right, rowY, true);
+  const int wifiWidth = std::max(iconWidth(icon_wifi66), iconWidth(icon_wifiOff));
+  lastWifiIcon = Rect(right - wifiWidth, rowY, wifiWidth, ROW);
 }
