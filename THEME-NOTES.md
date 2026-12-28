@@ -783,8 +783,8 @@ themes still list it at the end). Order:
   designed sleep screen, as Dark did. These sub-screens are `SettingsGroup` pages of `SettingsActivity`.
   Where the device can wake itself (the Plus and the X4 Pro; see "Sleep clock" below) Show also offers Clock, second,
   with "Uses a little more battery" under it (`ButtonChoiceActivity::setSubtitles`). With Clock chosen,
-  the page shows Clock style, Light or Dark (`sleepClockDark`), instead of Picture size, and on the
-  Plus Book cover in the digits (`sleepClockCover`).
+  the page shows Clock style, Light or Dark (`sleepClockDark`), instead of Picture size, and
+  Book cover in the digits (`sleepClockCover`).
 - Controls: Button mapping ("N options", one per button), Haptic feedback ("On touch, low"), which
   opens Vibrate and Intensity.
 - Library: Use book metadata, Refresh library ("Tap to refresh"). Not on the device any more (still
@@ -1081,7 +1081,7 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   `src/components/KaftShade.h`, after Figma's UI tokens). On a 16-gray panel
   each token has the design's finer level (placeholder 1, divider 3, track 4,
   tertiary 6, secondary 10, strong 13); on a four-tone panel the nearest of
-  Figma's "4 shades" (0, 5, 10, 15). List row icons are icon/secondary, and
+  Figma's "4 shades" (0, 5, 10, 15), except the two darker ones named below. List row icons are icon/secondary, and
   icon/primary on a highlighted row; the missing-cover icons are
   icon/secondary (`drawRowIcon`, `kaftBookCover`). `CROSSPOINT_GRAY_UI_4TONE` (in
   `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Figma's "Gray"

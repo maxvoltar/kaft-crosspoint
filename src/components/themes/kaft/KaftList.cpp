@@ -26,7 +26,7 @@
 namespace {
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
-constexpr int VALUE_LEVEL = KaftShade::SECONDARY;     // text/secondary
+constexpr int VALUE_LEVEL = KaftShade::SECONDARY;  // text/secondary
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 constexpr int ROW = 56;       // single-line row, without its divider
@@ -42,7 +42,7 @@ constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "Lis
 constexpr int LIST_STACK_STEP = 4;  // a series' covers in that box, across (kaftRowCover)
 constexpr int COVER_H = 48;
 constexpr int COVER_RADIUS = 4;
-constexpr int COVER_ICON = 18;    // placeholder icon
+constexpr int COVER_ICON = 18;                          // placeholder icon
 constexpr int ICON_LEVEL = KaftShade::SECONDARY;        // icon/secondary: row and cover placeholder icons
 constexpr int HIGHLIGHT_ICON_LEVEL = KaftShade::INK;  // icon/primary: row icons on the highlight
 

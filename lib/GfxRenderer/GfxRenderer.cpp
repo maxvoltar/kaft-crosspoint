@@ -967,7 +967,7 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
 #if CROSSPOINT_GRAY_UI_4TONE
 // True when the frame about to be shown differs from the last four-tone frame
 // on the panel in few enough rows for the overlay path. Updates the checksums.
-bool GfxRenderer::smallGray4Change() const {
+bool GfxRenderer::smallGray4Change(const bool inverted) const {
   // Tune here: a change in more rows than this takes a Direct (flashing) frame.
   static constexpr int kDirectChangedRowsPercent = 25;
   if (!grayRowHash_) {
@@ -978,8 +978,8 @@ bool GfxRenderer::smallGray4Change() const {
   }
   int changed = 0;
   for (int py = 0; py < panelHeight; ++py) {
-    // FNV-1a over the row's levels, then its framebuffer bytes.
-    uint32_t h = 2166136261u;
+    // FNV-1a over the row's levels, then its framebuffer bytes. The other polarity changes every row.
+    uint32_t h = 2166136261u ^ (inverted ? 1u : 0u);
     const uint8_t* ink = grayInk_ + static_cast<size_t>(py) * panelWidth;
     for (int px = 0; px < panelWidth; ++px) h = (h ^ ink[px]) * 16777619u;
     const uint8_t* fb = frameBuffer + static_cast<size_t>(py) * panelWidthBytes;
@@ -1023,7 +1023,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   const bool scroll = scrollFrame_.exchange(false);
   if (direct) {
     // Every frame shown records its rows, a clean (non-fast) one included.
-    const bool small = smallGray4Change();
+    const bool small = smallGray4Change(polarity.inverted);
     if (settleFrame_.exchange(false)) {
       // Clean up after scrolling: one Direct frame.
       // Test: a scroll step is a Direct frame itself, so none is owed after it.
