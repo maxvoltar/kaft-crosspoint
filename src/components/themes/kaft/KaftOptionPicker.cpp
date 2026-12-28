@@ -12,6 +12,7 @@
 
 #include "KaftTheme.h"
 #include "components/MaskIcon.h"
+#include "components/icons/controlCenterIcons.h"
 #include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 
@@ -34,7 +35,7 @@ const MaskArt* optionIcon(const std::string& label) {
   for (const char* text : {tr(STR_DELETE), tr(STR_FORGET_BUTTON), tr(STR_CLEAR_BUTTON), tr(STR_REMOVE_FROM_DEVICE)}) {
     if (label == text) return &icon_k_trash;
   }
-  return label == tr(STR_NEW_SERIES) ? &icon_k_add : nullptr;
+  return label == tr(STR_NEW_SERIES) ? &icon_cc_plus : nullptr;
 }
 
 struct Header {
@@ -164,7 +165,8 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
                                                        labelWidth - icon - gap, EpdFontFamily::BOLD);
       const int groupW = icon + gap + renderer.getTextWidth(PILL_FONT, label.c_str(), EpdFontFamily::BOLD);
       const int gx = rc.x + (rc.width - groupW) / 2;
-      drawMaskArt(renderer, *art, KAFT_ICON_SRC, gx, rc.y + (rc.height - icon) / 2, icon, !current);
+      drawMaskArt(renderer, *art, art == &icon_cc_plus ? CC_ICON_SRC : KAFT_ICON_SRC, gx, rc.y + (rc.height - icon) / 2,
+                  icon, !current);
       renderer.drawText(PILL_FONT, gx + icon + gap, textY, label.c_str(), !current, EpdFontFamily::BOLD);
     } else {
       const std::string label =

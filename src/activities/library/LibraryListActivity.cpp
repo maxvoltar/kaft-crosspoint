@@ -397,7 +397,7 @@ void LibraryListActivity::showRecentBookOptions(const int entry) {
   const char* STORE_OPTIONS[] = {tr(STR_OPEN), tr(STR_REMOVE_FROM_RECENTS), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
   const char* INDEX_OPTIONS[] = {tr(STR_OPEN), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
   app.clearTapFlash();
-  optionPopup.show(tr(STR_LIBRARY), title.c_str(), isStoreRow ? STORE_OPTIONS : INDEX_OPTIONS, isStoreRow ? 4 : 3, -1,
+  optionPopup.show(tr(STR_LIBRARY), title.c_str(), isStoreRow ? STORE_OPTIONS : INDEX_OPTIONS, isStoreRow ? 4 : 3, 0,
                    [this, path, title, isStoreRow](const int choice) {
                      swallowHeldReleases();
                      switch (choice) {
@@ -2151,7 +2151,7 @@ void LibraryListActivity::showBookSheet(const std::string& path, const std::stri
   options[count] = tr(STR_REMOVE_FROM_DEVICE);
   actions[count++] = Action::Remove;
   app.clearTapFlash();
-  optionPopup.show(title.c_str(), author.c_str(), options, count, -1,
+  optionPopup.show(title.c_str(), author.c_str(), options, count, 0,
                    [this, path, title, author, actions, count](const int choice) {
                      swallowHeldReleases();
                      if (choice < 0 || choice >= count) return;
@@ -2228,7 +2228,7 @@ void LibraryListActivity::pickSeries(const std::string& path) {
   std::sort(names.begin(), names.end(),
             [](const std::string& a, const std::string& b) { return library::fold(a) < library::fold(b); });
   names.insert(names.begin(), tr(STR_NEW_SERIES));
-  optionPopup.show(StrId::STR_ADD_TO_SERIES, names, -1, [this, path, names](const int choice) {
+  optionPopup.show(StrId::STR_ADD_TO_SERIES, names, names.size() > 1 ? 0 : -1, [this, path, names](const int choice) {
     swallowHeldReleases();
     if (choice < 0 || choice >= static_cast<int>(names.size())) return;
     if (choice == 0) {
@@ -2293,8 +2293,8 @@ void LibraryListActivity::pickSeriesNumber(const std::string& path, const std::s
     labels.emplace_back(label);
     options.push_back(labels.back().c_str());
   }
-  optionPopup.show(series.c_str(), tr(STR_SERIES_WHICH_BOOK), options.data(), static_cast<int>(options.size()), -1,
-                   [this, path, series, numbers](const int choice) {
+  optionPopup.show(series.c_str(), tr(STR_SERIES_WHICH_BOOK), options.data(), static_cast<int>(options.size()),
+                   options.size() > 1 ? 0 : -1, [this, path, series, numbers](const int choice) {
                      swallowHeldReleases();
                      if (choice < 0 || choice >= static_cast<int>(numbers.size())) return;
                      setBookSeries(path, series, static_cast<float>(numbers[static_cast<size_t>(choice)]));

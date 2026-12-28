@@ -444,7 +444,7 @@ void FileBrowserActivity::showEntryActions() {
 
   const char* fileActionOptions[] = {tr(STR_RENAME), tr(STR_DELETE)};
   RenderLock lock(*this);
-  optionPopup.show("", fileNameBuffer.get(), fileActionOptions, 2, /*currentIndex=*/-1, [this](const int index) {
+  optionPopup.show("", fileNameBuffer.get(), fileActionOptions, 2, /*currentIndex=*/0, [this](const int index) {
     if (index == 0) {
       startRename();
     } else if (index == 1) {

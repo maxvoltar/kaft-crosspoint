@@ -230,7 +230,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - No swipe actions (owner's call): rows have no swipe-to-delete. The
   long-press sheets have these actions instead: Remove from device (Library
   book sheet), Rename and Delete (Files, Bookmarks). A sheet never lists what a plain tap already does (owner's
-  rule), so neither has Open, and no action is filled black. `UiListActivity::handleSwipeDeleteInput` does nothing under
+  rule), so neither has Open. The first action is black unless it is the only one, as in Kaft for
+  KOReader. `UiListActivity::handleSwipeDeleteInput` does nothing under
   Kaft; CrossPoint's swipe-to-delete code stays in place so updates merge
   cleanly.
 - Delete is instant (owner's call: "Instant, no confirm"): Remove from device

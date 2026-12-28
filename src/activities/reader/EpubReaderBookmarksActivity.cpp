@@ -188,7 +188,7 @@ void EpubReaderBookmarksActivity::showBookmarkActions() {
     return;
   }
   const StrId options[] = {StrId::STR_RENAME, StrId::STR_DELETE};
-  confirmPopup.show(StrId::STR_BOOKMARK_OPTION, options, 2, -1, [this](const int idx) {
+  confirmPopup.show(StrId::STR_BOOKMARK_OPTION, options, 2, 0, [this](const int idx) {
     if (idx == 0) {
       startRename();
     } else if (idx == 1) {
