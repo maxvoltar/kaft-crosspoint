@@ -49,9 +49,11 @@ from. "Read in code" is not the same as "seen on a reader".
   lifts changed grays (6 frames). A gray gets the same drive as on the older
   overlay path (host test, from white). Whether it matches a gray drawn by Direct
   has to be judged on the reader.
-- A page's soft edges stay as they are while nothing in the same 8 pixels changes,
+- A page's soft edges stay as they are while nothing right beside them changes,
   and are drawn fully where something new covers them. When the page returns, what
   stayed is held (`X4ProTextAa::recordFrame`).
+- Known: after a text setting changes in an open sheet, closing the sheet can leave
+  the page's edges a little dark until the next page. To be judged on the reader.
 - Scrolling flashes once per step on purpose: the owner tried it and kept it.
 - X4 Pro batches with the UC8279 still use the older overlay path and count
   lines (`smallGray4Change`). They need the same change. An SSD1677 panel has
