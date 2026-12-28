@@ -36,29 +36,12 @@ Each token has a 16-gray value for the Plus and a four-tone value (0, 5, 10,
 Kaft gray is a tone the X4 Pro can show.
 
 - **Kaft screens** are drawn as gray frames, then converted to the panel's four
-  tones in `GfxRenderer::displayGray4Frame`, in one of two ways:
-  - A new screen, a big change or a clean refresh uses the panel's Direct gray
-    waveform: all four tones in one clean pass, but the whole screen flashes.
-  - A small change on the same screen (a tap, a highlight, a key, a slider
-    step) uses the overlay path: a differential black-and-white base, then a
-    gray pass. No flash. Over a big change it would leave a ghost of the old
-    screen in gray areas, which is why big changes take Direct.
-  - "Big" means more than `kDirectChangedRowsPercent` (25%) of panel rows
-    changed, from one checksum per row of the last frame shown
-    (`smallGray4Change`). Any other panel update (a book page, the sleep
-    screen) resets the checksums, so the next Kaft frame takes Direct.
-  - After a Direct frame, the driver keeps that frame's black-and-white base
-    (`resumeAfterDirectGray` in the SDK's `Uc8179Driver.cpp`), so the next
-    overlay frame continues from it instead of a full clear.
-  - A scroll step moves most rows, so by row count it would take Direct. Lists
-    mark their scroll steps instead (`GfxRenderer::markScrollFrame`, when the
-    view of the same list moved: the shared list, the Wi-Fi list, option
-    sheets), and those take the overlay path, so scrolling does not flash.
-    About 1.2 s after the last step (`kScrollSettleMs`), `ActivityManager::loop`
-    asks for one Direct frame, which flashes once to clear what the overlay
-    steps left on the panel. kaft.md's "a scroll step is one fast refresh"
-    holds for the steps; the clean-up frame comes after them.
-- **Inverted colors** use the same four tones and the same two paths. The panel driver
+  tones in `GfxRenderer::displayGray4Frame`. A change of up to 60% of the pixels
+  drives only the pixels that change, without a flash. A new screen, a scroll step
+  or a clean refresh uses the panel's Direct gray waveform: all four tones in one
+  clean pass, but the whole screen flashes. The rules, the numbers and what the
+  other X4 Pro controllers do are in [docs/eink-refresh.md](docs/eink-refresh.md).
+- **Inverted colors** use the same four tones and the same paths. The panel driver
   takes no grays from an inverted display, so `displayGray4Frame` turns the tones over
   itself and shows the frame with the inversion held (`FreeInkDisplay::holdInversion`).
   Before this, inverted screens were black and white only, with dithered plates and
@@ -146,10 +129,10 @@ the X4 Pro experimental while it is slow.
 
 ## Open
 
-- **Speed.** Every Kaft frame used to be a flashing Direct frame; small
-  changes now take the faster overlay path. If screens still feel slow,
-  library loading is the next suspect. The 25% threshold is to be tuned on
-  the device.
+- **Speed.** Every Kaft frame used to be a flashing Direct frame; most
+  changes now drive only the pixels that change. If screens still feel slow,
+  library loading is the next suspect. The 60% limit is to be tuned on the
+  device.
 - **Glass size.** 4.26" is the Xteink X4 family's size, not confirmed for the
   X4 Pro. At 4.3" the density is 217 and the scale stays 1.1.
 - **Other PSRAM boards** get Kaft too, but only the Plus and the X4 Pro have a

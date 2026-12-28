@@ -162,8 +162,8 @@ void ActivityManager::loop() {
   }
 
 #if CROSSPOINT_GRAY_UI_4TONE
-  // Once scrolling has stopped, one clean frame clears what the no-flash
-  // scroll steps left behind.
+  // Once scrolling has stopped, one clean frame clears what scroll steps shown
+  // without a flash left behind. Not due while every step is a Direct frame.
   if (currentActivity && renderer.scrollSettleDue(millis())) {
     renderer.markSettleFrame();
     requestUpdate();

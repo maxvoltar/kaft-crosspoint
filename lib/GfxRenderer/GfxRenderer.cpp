@@ -1091,7 +1091,6 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
     }
     if (settleFrame_.exchange(false)) {
       // Clean up after scrolling: one Direct frame.
-      // Test: a scroll step is a Direct frame itself, so none is owed after it.
     } else if (refreshMode == HalDisplay::FAST_REFRESH && small && !scroll) {
       direct = false;
     }
@@ -3387,6 +3386,9 @@ void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
   if (!grayFrameActive_) grayInkCurrent_ = false;
 #endif
   forgetGray4Frame();
+#if CROSSPOINT_GRAY_UI_4TONE
+  if (refreshMode != HalDisplay::FAST_REFRESH) heldChangeSum_ = 0;
+#endif
   display.displayBuffer(refreshMode, fadingFix);
 }
 

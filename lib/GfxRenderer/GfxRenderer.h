@@ -186,11 +186,11 @@ class GfxRenderer {
   mutable uint32_t* grayRowHash_ = nullptr;
   mutable bool grayRowHashValid_ = false;
   bool smallGray4Change(bool inverted) const;
-  // Percent of the screen redrawn by Held passes since the last Direct frame.
+  // Percent of the screen redrawn by Held passes since the last clean refresh
+  // (Direct, Half or Full). Book pages in between do not clean it.
   mutable int heldChangeSum_ = 0;
-  // Scroll steps (markScrollFrame) take the overlay path even when most rows
-  // changed; a Direct frame (markSettleFrame, or any new screen) clears the
-  // ghost they may leave.
+  // Scroll steps (markScrollFrame) are Direct frames. The settle frame below is
+  // for a scroll step that is not, which currently never happens.
   mutable std::atomic<bool> scrollFrame_{false};
   mutable std::atomic<bool> settleFrame_{false};
   mutable std::atomic<bool> scrollGhost_{false};
@@ -235,7 +235,6 @@ class GfxRenderer {
 #if CROSSPOINT_GRAY_UI_4TONE
   void forgetGray4Frame() const {
     grayRowHashValid_ = false;
-    heldChangeSum_ = 0;
     scrollFrame_ = false;
     scrollGhost_ = false;
     settleFrame_ = false;
@@ -394,10 +393,9 @@ class GfxRenderer {
   // Always returns logical UI units, independent of the render task's PhysicalScope.
   void tapToLogical(float nx, float ny, int& outX, int& outY) const;
   void displayBuffer(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
-  // Four-tone panels (X4 Pro): the next fast frame is a scroll step. It takes
-  // the no-flash overlay path however many rows moved (Direct still when no
-  // earlier frame is recorded); markSettleFrame() then asks for one clean
-  // Direct frame once scrolling has stopped (scrollSettleDue). No-ops elsewhere.
+  // Four-tone panels (X4 Pro): the next fast frame is a scroll step, shown as
+  // one Direct frame. scrollSettleDue() and markSettleFrame() would clean up
+  // after a scroll step shown without a flash. No-ops elsewhere.
 #if CROSSPOINT_GRAY_UI_4TONE
   void markScrollFrame() const { scrollFrame_ = true; }
   bool scrollSettleDue(unsigned long now) const;
@@ -548,7 +546,7 @@ class GfxRenderer {
   // The book is closed.
   void leaveBookPage() const { bookPageShown_ = pageCovered_ = false; }
   // The gray frame about to be shown answers a key press: make it quick. True =
-  // some soft edges may keep their old gray, so show the same screen again,
+  // some soft edges may keep their old tone, so show the same screen again,
   // without this call, once input pauses (free when nothing was left).
   bool quickNextFrame() const;
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15

@@ -8,7 +8,8 @@ from. "Read in code" is not the same as "seen on a reader".
 ## Rules
 
 1. **Drive only what changes.** A pixel that keeps its tone gets no drive, also
-   when it is gray. A whole-screen effect for a small change is a bug.
+   when it is gray. A whole-screen effect for a small change is a bug. The small
+   top-ups for resting white and black on the Plus are deliberate.
 2. **Measure a change by area, not by lines.** Panel lines run from top to
    bottom in portrait, so one wide, low change touches every line. Opening
    Settings changes 13% of the pixels and 100% of the lines.
@@ -24,7 +25,11 @@ from. "Read in code" is not the same as "seen on a reader".
    that make the frame long for a later frame (`quickNextFrame()`).
 7. **Grays stay.** No fix may trade a gray for black and white or for dots,
    unless the designer chose that.
-8. **Say what was measured.** The simulator shows how much a frame changes and
+8. **Know what the framebuffer hides.** A book page's soft edges are gray on the
+   glass but black in the frame of a menu over it. Treating the two as equal
+   leaves faint letter outlines in black areas, or makes text heavier each time
+   a menu closes.
+9. **Say what was measured.** The simulator shows how much a frame changes and
    host tests show the drive of each pixel. Only a person with the reader can
    judge ghosts, tones and speed.
 
@@ -35,22 +40,29 @@ from. "Read in code" is not the same as "seen on a reader".
 | Pass | When | Looks like |
 | --- | --- | --- |
 | Held | Up to 60% of the pixels change | Only changed pixels move |
-| Direct | More than that, unknown content, a scroll step, or 200% added up and this change is 10% or more | One full flash, about 1.2 s (log) |
+| Direct | More than that, unknown content, a scroll step, a requested clean refresh, or 200% added up since the last clean one and this change is 10% or more | One full flash, about 1.2 s (log) |
 
-- The tones on the glass are kept in the driver (four planes in PSRAM).
+- The tones on the glass are kept in the driver (PSRAM).
   `grayChangePercent()` compares a new frame with them. It also knows a book
   page and a black and white frame, so a menu can open over a page without a flash.
 - A Held frame has two waveforms: one to white or black (25 frames), one that
-  lifts changed grays (6 frames). It uses the doses of the older overlay path,
-  so a tone is the same whichever way it was drawn (host test in `test_pro.cpp`).
+  lifts changed grays (6 frames). A gray gets the same drive as on the older
+  overlay path (host test, from white). Whether it matches a gray drawn by Direct
+  has to be judged on the reader.
+- A page's soft edges stay as they are while nothing in the same 8 pixels changes,
+  and are drawn fully where something new covers them. When the page returns, what
+  stayed is held (`X4ProTextAa::recordFrame`).
+- Scrolling flashes once per step on purpose: the owner tried it and kept it.
 - X4 Pro batches with the UC8279 still use the older overlay path and count
-  lines (`smallGray4Change`). They need the same change.
+  lines (`smallGray4Change`). They need the same change. An SSD1677 panel has
+  neither Direct nor Held and always takes the overlay path.
 
 **Metalio E-Ink 4 Plus** (`EpdiyDriver`, `my_waveform_tuned_set`)
 
 - The gray table has two stages. Everything that starts or ends white, or ends
-  black, is done in the first. Only gray to another gray needs the second, and a
-  handful of such pixels (soft edges) doubled every frame.
+  black, is done in the first. Only a change to a gray from another gray, or from
+  black to some grays, needs the second. A handful of such pixels (soft edges)
+  doubled every frame.
 - A quick frame leaves those pixels for later. With the real table and simulator
   frames of typing, a key press takes 13 to 14 phases instead of 26 to 27. At
   about 20 ms per phase that is about 0.27 s instead of 0.54 s (calculated).

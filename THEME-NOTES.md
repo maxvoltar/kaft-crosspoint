@@ -651,7 +651,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `FLASH_IDLE_MS` without taps. `I2cBusLock` raises the holder's priority during
   I2C transfers so taps still register during an e-ink refresh. On the Plus the
   frames that press and release a key are quick ones (`GfxRenderer::quickNextFrame`,
-  half as long): a few soft edge pixels keep their old gray, and one ordinary frame
+  about half as long, calculated): a few soft edge pixels keep their old tone, and one ordinary frame
   after `SETTLE_IDLE_MS` brings them along. See `docs/eink-refresh.md`.
   The text field (Figma "Rename file"): `KeyboardEntryActivity::kaftField()` holds the
   geometry (48 design px box 32 below the header and 32 in from the sides, text 14 in,
@@ -1142,8 +1142,8 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   `lib/GfxRenderer/GfxRenderer.cpp`). On the UC8179 a change of up to 60% of
   the pixels (`kHeldChangedPercent`, measured by `grayChangePercent`) is a Held
   pass: it drives only pixels that change, so grays elsewhere do not blink. A
-  larger change, a screen the driver does not know, or a change of 10% or more
-  once Held passes add up to 200% uses the panel's Direct gray waveform: clean,
+  larger change, a screen the driver does not know, a requested clean refresh, or a
+  change of 10% or more once Held passes add up to 200% uses the panel's Direct gray waveform: clean,
   one full flash. The UC8279 batches have no Held pass yet: there a change in more
   than 25% of panel rows (`kDirectChangedRowsPercent`, `smallGray4Change`) is
   Direct, and a smaller one uses the overlay path (B/W base, then a gray pass),
