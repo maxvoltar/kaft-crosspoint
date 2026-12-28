@@ -15,6 +15,16 @@
 
 #include "CrossPointSettings.h"
 
+// The book's cover inside the digits: 16 levels on the Plus, four dithered tones on the X4 Pro.
+#if CROSSPOINT_GRAY_UI && (FREEINK_DEVICE_X4PRO || (FREEINK_DEVICE_METALIO_EINK4_PLUS && !defined(SIMULATOR)))
+#include <BitmapHelpers.h>
+#include <HalStorage.h>
+#include <esp_heap_caps.h>
+#define SLEEP_CLOCK_COVER 1
+#else
+#define SLEEP_CLOCK_COVER 0
+#endif
+
 #if KAFT_SLEEP_CLOCK && !defined(SIMULATOR)
 #include <BoardConfig.h>
 #include <HalGPIO.h>
@@ -22,15 +32,12 @@
 #include <XteinkDetect.h>
 #include <esp_sleep.h>
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
-#include <HalStorage.h>
 #include <MetalioEInk4PlusBoard.h>
-#include <esp_heap_caps.h>
 namespace freeink {
 // EpdiyDriver.cpp
 void epdiyGc16AreaNextFrame(int x, int y, int width, int height);
 void epdiyGlassGray16(const uint8_t* levels);
 }  // namespace freeink
-#define SLEEP_CLOCK_COVER CROSSPOINT_GRAY_UI
 #endif
 #define SLEEP_CLOCK_WAKES 1
 #else
@@ -39,9 +46,6 @@ void epdiyGlassGray16(const uint8_t* levels);
 
 #if SLEEP_CLOCK_WAKES
 extern GfxRenderer renderer;  // main.cpp
-#endif
-#ifndef SLEEP_CLOCK_COVER
-#define SLEEP_CLOCK_COVER 0
 #endif
 
 namespace sleepclock {
@@ -433,6 +437,101 @@ class DigitRows {
   int width_;
 };
 
+#if SLEEP_CLOCK_COVER
+// --- The cover inside the digits -----------------------------------------------------------------
+// The cover fills digitsArea() and shows only inside the strokes, on paper (white, or black when
+// dark). Images are the panel's 16-level layout: 4 bpp, 0 = white, left pixel in the high nibble.
+
+constexpr char COVER_FILE[] = "/.crosspoint/sleep-clock-cover.bin";
+uint8_t* coverLevels = nullptr;  // PSRAM; the wakes read it back from COVER_FILE
+
+size_t imageBytes(const GfxRenderer& r) { return static_cast<size_t>(r.getDisplayWidth() / 2) * r.getDisplayHeight(); }
+
+uint8_t levelAt(const uint8_t* image, int stride, int px, int py) {
+  return (image[py * stride + (px >> 1)] >> ((px & 1) ? 0 : 4)) & 0x0F;
+}
+
+bool allocCover(const GfxRenderer& r) {
+  if (!coverLevels) coverLevels = static_cast<uint8_t*>(heap_caps_malloc(imageBytes(r), MALLOC_CAP_SPIRAM));
+  return coverLevels != nullptr;
+}
+
+// Keeps the cover drawn in r.gray16Image() for the wakes.
+bool keepCover(const GfxRenderer& r) {
+  if (!r.gray16Image() || !allocCover(r)) return false;
+  memcpy(coverLevels, r.gray16Image(), imageBytes(r));
+  // Tones close to the paper move away from it, so the digits keep their edges (as on KOReader).
+  uint8_t lut[16];
+  for (int level = 0; level < 16; ++level) {
+    int v = 255 - level * 17;
+#if CROSSPOINT_GRAY_UI_4TONE
+    // The paper's own tone stays out of the dither, or the edges would break up into dots.
+    if (state.dark ? v < 128 : v > 128) {
+      const int limit = g_panelGrayLevels[state.dark ? 1 : 2];
+      v = state.dark ? limit + v * (128 - limit) / 128 : 128 + (v - 128) * (limit - 128) / 127;
+    }
+    // Rounded away from the paper, for the same reason.
+    lut[level] = static_cast<uint8_t>((255 - v + (state.dark ? 0 : 16)) / 17);
+#else
+    if (state.dark ? v < 96 : v > 160) v = state.dark ? 48 + v / 2 : 160 + (v - 160) / 2;
+    lut[level] = static_cast<uint8_t>((255 - v + 8) / 17);
+#endif
+  }
+  for (size_t i = 0; i < imageBytes(r); ++i) {
+    const uint8_t byte = coverLevels[i];
+    coverLevels[i] = static_cast<uint8_t>(lut[byte >> 4] << 4 | lut[byte & 0x0F]);
+  }
+  HalFile file;
+  if (!Storage.openFileForWrite("CLK", COVER_FILE, file)) return false;
+  const bool written = file.write(coverLevels, imageBytes(r)) == imageBytes(r);
+  file.close();
+  return written;
+}
+
+// A wake: the cover from the card. The card is shut again before sleep.
+bool loadCover(const GfxRenderer& r) {
+  if (!allocCover(r) || !Storage.begin()) return false;
+  HalFile file;
+  bool read = false;
+  if (Storage.openFileForRead("CLK", COVER_FILE, file)) {
+    size_t got = 0;
+    for (int n = 1; got < imageBytes(r) && n > 0; got += n) n = file.read(coverLevels + got, imageBytes(r) - got);
+    read = got == imageBytes(r);
+    file.close();
+  }
+  Storage.prepareForDeepSleep();
+  return read;
+}
+
+#if CROSSPOINT_GRAY_UI_4TONE
+// One row of a digit in the panel's tones, the cover showing through its strokes.
+void coverRow(const GfxRenderer& r, const Layout& l, DigitRows& rows, int slot, int y, uint8_t* out) {
+  rows.ink(y, out);
+  const int stride = r.getDisplayWidth() / 2;
+  const int paper = state.dark ? 0 : 255;
+  for (int x = 0; x < l.digitW; ++x) {
+    if (out[x] == 0) {
+      out[x] = state.dark ? BLACK : WHITE;
+      continue;
+    }
+    int px, py;
+    r.panelPoint(l.x(slot) + x, l.y(slot) + y, px, py);
+    const int cover = 255 - levelAt(coverLevels, stride, px, py) * 17;
+    out[x] = ditherPanelLevel(paper + (cover - paper) * out[x] / 255, px, py);
+  }
+}
+#endif
+#endif
+
+// One row of the digit in `slot`, as tones.
+void toneRow([[maybe_unused]] const GfxRenderer& r, [[maybe_unused]] const Layout& l, DigitRows& rows,
+             [[maybe_unused]] int slot, int y, uint8_t* out) {
+#if SLEEP_CLOCK_COVER && CROSSPOINT_GRAY_UI_4TONE
+  if (state.cover) return coverRow(r, l, rows, slot, y, out);
+#endif
+  rows.row(y, out);
+}
+
 // The frames an update is made of. BASE: the black-and-white frame, every gray in black. LSB and
 // MSB: the masks of the gray pass, which then lightens the dark grays (both) and light grays (MSB).
 enum class Plane : uint8_t { BASE, LSB, MSB };
@@ -463,7 +562,7 @@ void drawDigit(const GfxRenderer& r, const Layout& l, const Tones& tones, int sl
   DigitRows rows(digit, l, tones);
   std::vector<uint8_t> row(l.digitW);
   for (int y = 0; y < l.digitH; ++y) {
-    rows.row(y, row.data());
+    toneRow(r, l, rows, slot, y, row.data());
     for (uint8_t& px : row) px = isBlack(static_cast<Tone>(px), plane) != inverted;
     drawRow(r, l.x(slot), l.y(slot) + y, row);
   }
@@ -512,66 +611,11 @@ void cleanChangedNextFrame(const GfxRenderer& r, const Layout& l, const uint8_t 
 }
 #endif
 
-#if SLEEP_CLOCK_COVER
-// --- The cover inside the digits (16-level panels) -----------------------------------------------
-// The cover fills digitsArea() and shows only inside the strokes, on paper (white, or black when
-// dark). Images are the panel's 16-level layout: 4 bpp, 0 = white, left pixel in the high nibble.
-
-constexpr char COVER_FILE[] = "/.crosspoint/sleep-clock-cover.bin";
-uint8_t* coverLevels = nullptr;  // PSRAM; the wakes read it back from COVER_FILE
-
-size_t imageBytes(const GfxRenderer& r) { return static_cast<size_t>(r.getDisplayWidth() / 2) * r.getDisplayHeight(); }
-
-uint8_t levelAt(const uint8_t* image, int stride, int px, int py) {
-  return (image[py * stride + (px >> 1)] >> ((px & 1) ? 0 : 4)) & 0x0F;
-}
-
+#if SLEEP_CLOCK_COVER && FREEINK_DEVICE_METALIO_EINK4_PLUS
 void setLevel(uint8_t* image, int stride, int px, int py, uint8_t level) {
   uint8_t& byte = image[py * stride + (px >> 1)];
   const int shift = (px & 1) ? 0 : 4;
   byte = static_cast<uint8_t>((byte & ~(0x0F << shift)) | (level << shift));
-}
-
-bool allocCover(const GfxRenderer& r) {
-  if (!coverLevels) coverLevels = static_cast<uint8_t*>(heap_caps_malloc(imageBytes(r), MALLOC_CAP_SPIRAM));
-  return coverLevels != nullptr;
-}
-
-// Keeps the cover drawn in r.gray16Image() for the wakes.
-bool keepCover(const GfxRenderer& r) {
-  if (!r.gray16Image() || !allocCover(r)) return false;
-  memcpy(coverLevels, r.gray16Image(), imageBytes(r));
-  // Tones close to the paper move away from it, so the digits keep their edges (as on KOReader).
-  uint8_t lut[16];
-  for (int level = 0; level < 16; ++level) {
-    int v = 255 - level * 17;
-    if (state.dark ? v < 96 : v > 160) v = state.dark ? 48 + v / 2 : 160 + (v - 160) / 2;
-    lut[level] = static_cast<uint8_t>((255 - v + 8) / 17);
-  }
-  for (size_t i = 0; i < imageBytes(r); ++i) {
-    const uint8_t byte = coverLevels[i];
-    coverLevels[i] = static_cast<uint8_t>(lut[byte >> 4] << 4 | lut[byte & 0x0F]);
-  }
-  HalFile file;
-  if (!Storage.openFileForWrite("CLK", COVER_FILE, file)) return false;
-  const bool written = file.write(coverLevels, imageBytes(r)) == imageBytes(r);
-  file.close();
-  return written;
-}
-
-// A wake: the cover from the card. The card is shut again before sleep.
-bool loadCover(const GfxRenderer& r) {
-  if (!allocCover(r) || !Storage.begin()) return false;
-  HalFile file;
-  bool read = false;
-  if (Storage.openFileForRead("CLK", COVER_FILE, file)) {
-    size_t got = 0;
-    for (int n = 1; got < imageBytes(r) && n > 0; got += n) n = file.read(coverLevels + got, imageBytes(r) - got);
-    read = got == imageBytes(r);
-    file.close();
-  }
-  Storage.prepareForDeepSleep();
-  return read;
 }
 
 void composeDigit(const GfxRenderer& r, const Layout& l, int slot, int digit, uint8_t* image) {
@@ -613,7 +657,7 @@ void showChangedCover(const GfxRenderer& r, const Layout& l, const uint8_t digit
 // The whole clock with a clean refresh.
 void showAll(const GfxRenderer& r, const Layout& l, const uint8_t digits[4]) {
   static constexpr bool ALL[4] = {true, true, true, true};
-#if SLEEP_CLOCK_COVER
+#if SLEEP_CLOCK_COVER && FREEINK_DEVICE_METALIO_EINK4_PLUS
   if (state.cover && r.gray16Image()) {
     composeAll(r, l, digits, r.gray16Image());
     r.showGray16Image(false);
@@ -647,8 +691,8 @@ void drawDigitOnGlass(const GfxRenderer& r, const Layout& l, const Tones& tones,
   DigitRows shownRows(shown, l, tones), nextRows(next, l, tones);
   std::vector<uint8_t> row(l.digitW), nextRow(l.digitW);
   for (int y = 0; y < l.digitH; ++y) {
-    shownRows.row(y, row.data());
-    nextRows.row(y, nextRow.data());
+    toneRow(r, l, shownRows, slot, y, row.data());
+    toneRow(r, l, nextRows, slot, y, nextRow.data());
     for (int x = 0; x < l.digitW; ++x) {
       const bool gray = row[x] == DARK || row[x] == LIGHT;
       row[x] = gray ? nextRow[x] == WHITE : row[x] == BLACK;
@@ -660,7 +704,7 @@ void drawDigitOnGlass(const GfxRenderer& r, const Layout& l, const Tones& tones,
 // Only the digits that changed, with no flash. The panel lost its memory in deep sleep, so it is
 // given what the glass shows first.
 void showChanged(const GfxRenderer& r, const Layout& l, const uint8_t digits[4]) {
-#if SLEEP_CLOCK_COVER
+#if SLEEP_CLOCK_COVER && FREEINK_DEVICE_METALIO_EINK4_PLUS
   if (state.cover) return showChangedCover(r, l, digits);
 #endif
   const Tones tones = tonesFor(r);
@@ -759,7 +803,9 @@ void digitsArea(const GfxRenderer& r, int& x, int& y, int& width, int& height) {
 }
 
 bool coverSupported() {
-#if SLEEP_CLOCK_COVER
+#if SLEEP_CLOCK_COVER && CROSSPOINT_GRAY_UI_4TONE
+  return supported();
+#elif SLEEP_CLOCK_COVER
   return supported() && display.supportsGray16Image();
 #else
   return false;
@@ -837,6 +883,12 @@ void wakeIfDue() {
 
   bool full = t.tm_hour != state.fullHour;
 #if SLEEP_CLOCK_COVER
+#if CROSSPOINT_GRAY_UI_4TONE
+  // Setup has not run: the dither needs the panel's tones.
+  uint8_t panelLevels[4];
+  display.imageGrayLevels(panelLevels);
+  setPanelGrayLevels(panelLevels);
+#endif
   if (state.cover && !loadCover(renderer)) {
     state.cover = 0;  // plain digits from now on, drawn whole
     full = true;

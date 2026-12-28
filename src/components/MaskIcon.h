@@ -25,7 +25,7 @@ struct MaskArt {
 // Panel gray levels of the secondary layers: Figma icon/tertiary and
 // icon/secondary. The same fraction of the way from the icon's colour to its
 // plate, so they also work as paper ink on black.
-constexpr int MASK_SECONDARY_LEVEL = KaftShade::TERTIARY;
+constexpr int MASK_SECONDARY_LEVEL = KaftShade::ICON_TERTIARY;
 constexpr int MASK_DARK_LEVEL = KaftShade::SECONDARY;
 
 // Draws the gray layers, then the ink over them. `black` false is paper ink (on a

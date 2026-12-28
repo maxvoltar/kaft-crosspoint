@@ -3,7 +3,7 @@
 class GfxRenderer;
 
 // Kaft's sleep clock: hours above minutes filling the sleep screen, the same design as Kaft for
-// KOReader. On the Plus it can also show the book's cover inside the digits. Only on devices that
+// KOReader. It can also show the book's cover inside the digits. Only on devices that
 // wake themselves from deep sleep with a battery-backed clock. The Plus deep sleeps only for this
 // clock (HalPowerManager::sleepWithRailsOn); its other sleep screens cut the power. The simulator
 // draws the clock but does not wake.
@@ -18,7 +18,8 @@ namespace sleepclock {
 // True where the Clock sleep screen is offered.
 bool supported();
 
-// True where the clock can show the book's cover inside the digits (16-level panels).
+// True where the clock can show the book's cover inside the digits (16-level and four-tone
+// panels).
 bool coverSupported();
 
 // The box the four digits fill together, inside the Screen offset: the cover is scaled to fill it.

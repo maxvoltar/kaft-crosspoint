@@ -139,6 +139,9 @@ class HalDisplay {
   // applied by the display driver while sending it to the panel.
   void setInverted(bool inverted);
   bool isInverted() const;
+  // While held, frames are already in the panel's polarity and grays work as in
+  // normal polarity (FreeInkDisplay::holdInversion). Around one frame only.
+  void holdInversion(bool hold);
 
   // Power management
   void deepSleep();

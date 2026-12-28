@@ -27,7 +27,6 @@ namespace {
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr int VALUE_LEVEL = KaftShade::SECONDARY;     // text/secondary
-constexpr int DIVIDER_LEVEL = KaftShade::DIVIDER;  // border/subtle
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 constexpr int ROW = 56;       // single-line row, without its divider
@@ -44,7 +43,6 @@ constexpr int LIST_STACK_STEP = 4;  // a series' covers in that box, across (kaf
 constexpr int COVER_H = 48;
 constexpr int COVER_RADIUS = 4;
 constexpr int COVER_ICON = 18;    // placeholder icon
-constexpr int COVER_LEVEL = KaftShade::PLACEHOLDER;  // surface/placeholder
 constexpr int ICON_LEVEL = KaftShade::SECONDARY;        // icon/secondary: row and cover placeholder icons
 constexpr int HIGHLIGHT_ICON_LEVEL = KaftShade::INK;  // icon/primary: row icons on the highlight
 
@@ -143,17 +141,12 @@ bool ownColors(const UIIcon icon) {
 void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y,
                  const int size, const bool highlighted) {
   if (icon == UIIcon::NextTertiary) {
-    drawMaskIcon(r, art.dark, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true, KaftShade::TERTIARY);
+    drawMaskIcon(r, art.dark, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true, MASK_SECONDARY_LEVEL);
     return;
   }
   if (!ownColors(icon) && art.ink) {
     drawMaskIcon(r, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true,
                  highlighted ? HIGHLIGHT_ICON_LEVEL : ICON_LEVEL);
-    return;
-  }
-  // In four tones the highlight has the light layer's own gray, so that layer goes one shade darker there.
-  if (highlighted && KaftShade::TERTIARY == KaftShade::PLACEHOLDER && art.gray && !art.dark) {
-    drawMaskArt(r, MaskArt{art.ink, nullptr, art.gray}, KAFT_ICON_SRC, x, y, size, true);
     return;
   }
   drawMaskArt(r, art, KAFT_ICON_SRC, x, y, size, true);
@@ -173,7 +166,7 @@ void coverFill(const GfxRenderer& r, const int x, const int y, const int w, cons
 #if CROSSPOINT_GRAY_UI
   if (r.isGrayFrame()) {
     r.fillRect(x, y, w, h, true);
-    r.tintGray(x, y, w, h, COVER_LEVEL);
+    r.tintGray(x, y, w, h, KaftShade::placeholder());
     return;
   }
 #endif
@@ -424,7 +417,7 @@ int KaftTheme::rowListMinHeight(const GfxRenderer& r) const { return D(r, ROW) +
 
 void KaftTheme::drawRowPager(const GfxRenderer& r, const Rect& rect, const char* text, const bool prevEnabled,
                              const bool nextEnabled) const {
-  kaftGrayFill(r, rect.x, rect.y, rect.width, D(r, 1), DIVIDER_LEVEL);
+  kaftGrayFill(r, rect.x, rect.y, rect.width, D(r, 1), KaftShade::divider());
   kaftReaderPager(r, Rect(rect.x, rect.y + D(r, 1), rect.width, rect.height - D(r, 1)), text, prevEnabled,
                   nextEnabled);
 }
@@ -480,7 +473,7 @@ int kaftSyncBlock(const GfxRenderer& r, const Rect& area, const UIIcon icon, con
                       D(r, 8) + ring, true);
   }
   y += button.height + pad;
-  if (divider) kaftGrayFill(r, area.x, y, area.width, D(r, 1), DIVIDER_LEVEL);
+  if (divider) kaftGrayFill(r, area.x, y, area.width, D(r, 1), KaftShade::divider());
   return y + D(r, 1) - area.y;
 }
 
@@ -501,7 +494,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 #if CROSSPOINT_GRAY_UI
     r.tintGray(x, y, std::min(full.width - 2 * pad, r.getTextWidth(FONT, spec.heading, BOLD)), lineH, VALUE_LEVEL);
 #endif
-    kaftGrayFill(r, full.x, full.y + band, full.width, divider, DIVIDER_LEVEL);
+    kaftGrayFill(r, full.x, full.y + band, full.width, divider, KaftShade::divider());
     row = Rect(full.x, full.y + band + divider, full.width, full.height - band - divider);
   }
   const int body = row.height - (spec.divider ? divider : 0);
@@ -583,7 +576,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 #endif
   }
 
-  if (spec.divider) kaftGrayFill(r, row.x, row.y + body, row.width, divider, DIVIDER_LEVEL);
+  if (spec.divider) kaftGrayFill(r, row.x, row.y + body, row.width, divider, KaftShade::divider());
 }
 
 // Figma "Check for updates" button: the #d0cec9 plate, 8 px corners, label/status (14 px Medium) centred.
@@ -649,7 +642,7 @@ void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* t
   constexpr float SIDE_PAD = 16.0f;
   const float leftExtra = BADGE + d.leftGap;
   const float rightExtra = d.rightGap + BADGE;
-  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), DIVIDER_LEVEL);
+  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), KaftShade::divider());
   // The words (drawEmptyState: a title of up to two 24 px lines, 4 px gap, 18 px line) sit 16 px under
   // the drawing, which then keeps less space around it than the design's drawing alone.
   constexpr int WORDS_H = 2 * 24 + 4 + 18;
@@ -685,6 +678,6 @@ void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* t
   if (!title || area.height < D(r, 80)) return;
   const EmptyIcon icon = area.height < D(r, 200) ? EmptyIcon::None : EmptyIcon::Button;
   drawEmptyState(r, Rect(area.x, area.y, area.width, area.height - D(r, 1)), icon, title, body);
-  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), DIVIDER_LEVEL);
+  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), KaftShade::divider());
 }
 #endif
