@@ -38,6 +38,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   does not either (`FrontlightPanelActivity::loop`); the Plus build no longer
   waits 250 ms for USB serial at start, and the SDK reads touch once the
   controller has settled instead of blocking 300 ms.
+- Quick taps on the Plus: the touch controller stays at its full scan rate while the
+  reader is awake (`InputManager::startPlusTouch()` in the SDK). By default it slows
+  down when nobody touches it, and a tap has to be seen twice to count. Uses about 4 mA
+  more by the controller's datasheet; `prepareForDeepSleep()` lets it slow down again.
 - UI font size, 75–125% (Settings > Display > UI font size):
   `uiFontScale` in `src/CrossPointSettings.h`, applied in
   `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPointSize`).
