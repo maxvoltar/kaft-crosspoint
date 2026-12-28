@@ -223,6 +223,8 @@ class KaftTheme : public BaseTheme {
   void drawTextField(const GfxRenderer& renderer, Rect rect, int textWidth, bool cursorMode = false,
                      int contentStartX = 0, int contentWidth = 0) const override;
   void drawTextFieldClear(const GfxRenderer& renderer, Rect button) const override;
+  void drawTextFieldCheckbox(const GfxRenderer& renderer, Rect row, const char* label, bool checked,
+                             bool selected) const override;
   void drawKeyboardHint(const GfxRenderer& renderer, Rect band, const char* text) const override;
   int keyboardPanelHeight(const GfxRenderer& renderer, int rows) const override;
   void drawKeyboard(const GfxRenderer& renderer, const freeink::ui::Rect& panel, const KeyboardDrawSpec& spec,

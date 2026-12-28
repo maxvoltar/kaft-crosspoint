@@ -724,6 +724,9 @@ class BaseTheme {
                              int contentStartX = 0, int contentWidth = 0) const;
   // Keyboard screen (Kaft): the clear button's plate and icon in `button`, and the hint in the band above the keys.
   virtual void drawTextFieldClear(const GfxRenderer&, Rect /*button*/) const {}
+  // Kaft: the Show password checkbox row under a password field; `selected` is button focus.
+  virtual void drawTextFieldCheckbox(const GfxRenderer&, Rect /*row*/, const char* /*label*/, bool /*checked*/,
+                                     bool /*selected*/) const {}
   virtual void drawKeyboardHint(const GfxRenderer&, Rect /*band*/, const char* /*text*/) const {}
   virtual bool showsFileIcons() const { return false; }
   // Thumb generation height for home covers; 0 means use metrics.homeCoverHeight.

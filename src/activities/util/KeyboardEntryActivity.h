@@ -168,16 +168,15 @@ class KeyboardEntryActivity : public Activity {
   bool activateValue(int16_t value, bool longPress);
   bool clearAllOrAltOnSelected();
 
-  // Kaft's field has a clear button (Figma "Rename"): shown while there is text, not for passwords.
+  // Kaft's field has a clear button (Figma "Rename"): shown while there is text.
   bool showsClearButton() const;
-  freeink::ui::Rect clearButtonRect() const;
   // Kaft's one-line field (Figma "Rename file"): geometry shared by drawing and hit testing.
   struct KaftField {
     freeink::ui::Rect box;
     freeink::ui::Rect clear;
+    freeink::ui::Rect showPassword;  // checkbox row; empty without a password or room
     int textLeft = 0;
     int textRight = 0;
-    int toggleWidth = 0;
   };
   struct KaftView {
     int start = 0;

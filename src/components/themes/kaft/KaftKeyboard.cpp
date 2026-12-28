@@ -255,6 +255,25 @@ void KaftTheme::drawTextFieldClear(const GfxRenderer& renderer, const Rect butto
               button.y + (button.height - icon) / 2, icon, true);
 }
 
+// 24 design px radio mark and its label, as on Kaft for KOReader. Button focus is an ink plate.
+void KaftTheme::drawTextFieldCheckbox(const GfxRenderer& renderer, const Rect row, const char* label,
+                                      const bool checked, const bool selected) const {
+  const int font = UI_10_FONT_ID;
+  const int icon = designToLogical(renderer, 24);
+  const int textX = row.x + designToLogical(renderer, 36);
+  const std::string line = renderer.truncatedText(font, label, row.x + row.width - textX, EpdFontFamily::BOLD);
+  if (selected) {
+    const int pad = designToLogical(renderer, 8);
+    const int width = textX - row.x + renderer.getTextWidth(font, line.c_str(), EpdFontFamily::BOLD) + 2 * pad;
+    renderer.fillRoundedRect(row.x - pad, row.y, width, row.height, designToLogical(renderer, KEY_RADIUS),
+                             Color::Black);
+  }
+  drawMaskArt(renderer, checked ? icon_k_radioChecked : icon_k_radioUnchecked, KAFT_ICON_SRC, row.x,
+              row.y + (row.height - icon) / 2, icon, !selected);
+  renderer.drawText(font, textX, row.y + (row.height - renderer.getLineHeight(font)) / 2, line.c_str(), !selected,
+                    EpdFontFamily::BOLD);
+}
+
 // Allo Regular 14 in text/secondary, centred in the band above the keys.
 void KaftTheme::drawKeyboardHint(const GfxRenderer& renderer, const Rect band, const char* text) const {
   const int font = UI_SMALL_FONT_ID;

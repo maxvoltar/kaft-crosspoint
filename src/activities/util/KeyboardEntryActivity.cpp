@@ -613,9 +613,11 @@ constexpr int KAFT_FIELD_TOP = 32;     // below the header
 constexpr int KAFT_FIELD_SIDE = 32;    // from the screen edge
 constexpr int KAFT_FIELD_HEIGHT = 48;
 constexpr int KAFT_FIELD_INSET = 14;   // box edge to text
-constexpr int KAFT_TEXT_GAP = 8;       // text to clear button or password toggle
+constexpr int KAFT_TEXT_GAP = 8;       // text to clear button
 constexpr int KAFT_CLEAR_BOX = 40;
 constexpr int KAFT_CLEAR_PAD = 4;      // clear button from the box's right and top
+constexpr int KAFT_CHECK_GAP = 8;      // field to the Show password row
+constexpr int KAFT_CHECK_HEIGHT = 40;
 constexpr int KAFT_CARET_HEIGHT = 28;
 constexpr int KAFT_HINT_BAND = 50;
 
@@ -673,9 +675,7 @@ int KeyboardEntryActivity::lineBreakEnd(std::string& s, const int start, const i
   return best < firstCharEnd ? firstCharEnd : best;
 }
 
-bool KeyboardEntryActivity::showsClearButton() const {
-  return GUI.hasKeyboard() && inputType != InputType::Password && !text.empty();
-}
+bool KeyboardEntryActivity::showsClearButton() const { return GUI.hasKeyboard() && !text.empty(); }
 
 // Figma "Rename file" field: a 48 design px box 32 below the header and 32 in
 // from the sides; text 14 in from its edge; the clear button a 40 design px
@@ -697,20 +697,17 @@ KeyboardEntryActivity::KaftField KeyboardEntryActivity::kaftField() const {
                       static_cast<int16_t>(clear), static_cast<int16_t>(clear)};
   g.textLeft = g.box.x + inset;
   const int gap = designToLogical(renderer, KAFT_TEXT_GAP);
+  g.textRight = showsClearButton() ? g.clear.x - gap : g.box.x + g.box.width - inset;
   if (inputType == InputType::Password) {
-    const int toggle = std::max(renderer.getTextWidth(fieldFont(), "[abc]", fieldStyle()),
-                                renderer.getTextWidth(fieldFont(), "[•••]", fieldStyle()));
-    g.toggleWidth = toggle;
-    g.textRight = g.box.x + g.box.width - inset - toggle - gap;
-  } else if (showsClearButton()) {
-    g.textRight = g.clear.x - gap;
-  } else {
-    g.textRight = g.box.x + g.box.width - inset;
+    const int rowY = g.box.y + g.box.height + designToLogical(renderer, KAFT_CHECK_GAP);
+    const int rowHeight = designToLogical(renderer, KAFT_CHECK_HEIGHT);
+    // Landscape on a small screen has no room between the field and the keys; the row is left out there.
+    if (rowY + rowHeight <= keyboardRect().y) {
+      g.showPassword = fui::Rect{g.box.x, static_cast<int16_t>(rowY), g.box.width, static_cast<int16_t>(rowHeight)};
+    }
   }
   return g;
 }
-
-fui::Rect KeyboardEntryActivity::clearButtonRect() const { return kaftField().clear; }
 
 // The slice of the text the one-line field shows: from the start while the
 // caret fits, else scrolled so the caret sits at the right end.
@@ -760,7 +757,7 @@ bool KeyboardEntryActivity::kaftCursorFromPoint(const int x, const int y, size_t
   return true;
 }
 
-// Box, clear button, one line of text with its caret, and the password toggle.
+// Box, clear button, one line of text with its caret, and the Show password checkbox.
 void KeyboardEntryActivity::drawKaftField(std::string& displayText) {
   const KaftField g = kaftField();
   const bool isPassword = inputType == InputType::Password;
@@ -823,31 +820,23 @@ void KeyboardEntryActivity::drawKaftField(std::string& displayText) {
     renderer.fillRect(cursorX, g.box.y + (g.box.height - caretH) / 2, designToLogical(renderer, 2), caretH, true);
   }
 
-  if (isPassword) {
-    const char* label = passwordVisible ? "[•••]" : "[abc]";
-    const int w = renderer.getTextWidth(font, label, style);
-    const int x = g.box.x + g.box.width - designToLogical(renderer, KAFT_FIELD_INSET) - w;
-    if (cursorMode && togglePos) {
-      renderer.fillRect(x - 2, lineY, w + 5, lineHeight, true);
-      renderer.drawText(font, x, lineY, label, false, style);
-    } else {
-      renderer.drawText(font, x, lineY, label, true, style);
-    }
+  const fui::Rect& row = g.showPassword;
+  const bool hasRow = row.height > 0;
+  if (hasRow) {
+    GUI.drawTextFieldCheckbox(renderer, Rect{row.x, row.y, row.width, row.height}, tr(STR_SHOW_PASSWORD),
+                              passwordVisible, cursorMode && togglePos);
   }
 
   if (hintVisible && cursorMode && !text.empty()) {
     const int hintLh = renderer.getLineHeight(SMALL_FONT_ID);
-    int y = g.box.y + g.box.height + designToLogical(renderer, 16);
+    const fui::Rect& above = hasRow ? row : g.box;
+    const int y = above.y + above.height + designToLogical(renderer, hasRow ? KAFT_CHECK_GAP : 16);
     if (isPassword && togglePos) {
-      renderer.drawCenteredText(
-          SMALL_FONT_ID, y, passwordVisible ? tr(STR_KB_HINT_TOGGLE_HIDE_PASSWORD) : tr(STR_KB_HINT_TOGGLE_SHOW_PASSWORD),
-          true);
-      renderer.drawCenteredText(SMALL_FONT_ID, y + hintLh, tr(STR_KB_HINT_RETURN_CURSOR), true);
+      renderer.drawCenteredText(SMALL_FONT_ID, y, tr(STR_KB_HINT_RETURN_CURSOR), true);
     } else {
       renderer.drawCenteredText(SMALL_FONT_ID, y, tr(STR_KB_HINT_MOVE_CURSOR), true);
       if (isPassword) {
-        renderer.drawCenteredText(SMALL_FONT_ID, y + hintLh,
-                                  passwordVisible ? tr(STR_KB_HINT_HIDE_PASSWORD) : tr(STR_KB_HINT_SHOW_PASSWORD), true);
+        renderer.drawCenteredText(SMALL_FONT_ID, y + hintLh, tr(STR_KB_HINT_REACH_SHOW_PASSWORD), true);
       }
     }
   }
@@ -962,9 +951,19 @@ void KeyboardEntryActivity::loop() {
   int ty = 0;
 
   size_t touchedCursorPos = 0;
-  if (mappedInput.wasScreenTapped(tx, ty) && !accentOpen && showsClearButton()) {
-    const fui::Rect r = clearButtonRect();
-    if (tx >= r.x && tx < r.x + r.width && ty >= r.y && ty < r.y + r.height) {
+  if (GUI.hasKeyboard() && !accentOpen && mappedInput.wasScreenTapped(tx, ty)) {
+    const auto hit = [&](const fui::Rect& r) {
+      return tx >= r.x && tx < r.x + r.width && ty >= r.y && ty < r.y + r.height;
+    };
+    const KaftField field = kaftField();
+    if (hit(field.showPassword)) {
+      haptic_feedback::touchAction();
+      passwordVisible = !passwordVisible;
+      touchRouter.reset();
+      requestUpdate();
+      return;
+    }
+    if (showsClearButton() && hit(field.clear)) {
       haptic_feedback::touchAction();
       text.clear();
       cursorPos = 0;
@@ -1077,7 +1076,8 @@ void KeyboardEntryActivity::loop() {
     downHeld = true;
     if (cursorMode) {
       togglePos = false;
-      passwordVisible = false;
+      // Kaft's checkbox keeps its state.
+      if (!GUI.hasKeyboard()) passwordVisible = false;
       cursorMode = false;
       hintVisible = false;
       downLongHandled = true;
@@ -1467,8 +1467,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   }
 
   // Figma: one hint in the band above the keys, where long-press letters have variants.
-  if (GUI.hasKeyboard() && usesKaftEnglish() && !symbols && !accentOpen && !cursorMode) {
-    const int band = designToLogical(renderer, KAFT_HINT_BAND);
+  const int band = designToLogical(renderer, KAFT_HINT_BAND);
+  // On a low screen the Show password row can reach into the band; the hint gives way.
+  const fui::Rect passwordRow = kaftField().showPassword;
+  const bool bandFree = passwordRow.y + passwordRow.height <= kbRect.y - band;
+  if (GUI.hasKeyboard() && usesKaftEnglish() && !symbols && !accentOpen && !cursorMode && bandFree) {
     GUI.drawKeyboardHint(renderer, Rect{content.x, kbRect.y - band, content.width, band},
                          tr(STR_KB_HINT_SPECIAL_CHARS));
   }

@@ -266,7 +266,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `moveBookState`). A failed cache or bookmark move only logs: the book is already in place and
   rebuilds its cache. The Rename screen (Figma "Rename file") shows the current name in quotes at the
   right of the header (`KeyboardEntryActivity::setHeaderValue`) and a clear button in the field
-  (24 px `clear.svg`, tap empties the text; shown on Kaft while there is text, not for passwords;
+  (24 px `clear.svg`, tap empties the text; shown on Kaft while there is text;
   `showsClearButton`). The field is the designed rounded box (see Keyboard below).
 - Scrolling full-screen lists (owner's call: only sheets that cover part of
   the screen turn pages). A swipe scrolls as far as the finger moved, in whole
@@ -658,9 +658,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `drawKeyboardHint` (Allo Regular 14, secondary gray, centred in the 50 design px band
   above the keys; shown on the English letter layer). The text is one line in Allo Medium
   20 (`UI_KEY_FONT_ID`, Bold style), scrolled so the caret stays in view; the caret is 2 x 28.
-  Passwords keep the `[abc]` / `[•••]` toggle inside the box at the right, with no clear
-  button. The old tips list is not drawn on Kaft; the button-user cursor hints sit under
-  the box. Other themes keep their underline field.
+  Password fields have a Show password checkbox row under the box (40 high, 8 below, tap
+  anywhere on it; `drawTextFieldCheckbox`; Kaft for KOReader has the same row). It is left out
+  where the keys leave no room, as in landscape on the X4 Pro. The old tips list is not drawn
+  on Kaft; the button-user cursor hints sit under the box or that row. Other themes keep their underline field.
 - Settings cleanup: Settings no longer lists what the reader menu or control
   panel owns. The text settings, Reading orientation, Tap targets and Invert
   colors rows are hidden on the device (`showOnDevice` in
