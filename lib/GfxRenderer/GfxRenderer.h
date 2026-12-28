@@ -212,7 +212,7 @@ class GfxRenderer {
   void composeGrayImageRows(int y0, int y1) const;
   // The same frame on a four-tone panel (X4 Pro): each level goes to the
   // nearest tone, flat: a Direct frame for a new screen; for a smaller change a
-  // Held pass, or the B/W base plus gray pass on controllers without one.
+  // Held pass, or the B/W base plus gray pass where Held is not available.
   bool displayGray4Frame(HalDisplay::RefreshMode refreshMode) const;
   // A 16-level panel, or a four-tone one that takes a gray pass.
   bool grayFrameSupported() const;
