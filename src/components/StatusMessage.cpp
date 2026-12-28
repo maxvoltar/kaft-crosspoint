@@ -8,9 +8,9 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "UiFontIds.h"
-#include "components/KaftShade.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
+#include "components/themes/kaft/KaftTheme.h"
 #include "fontIds.h"
 
 namespace {
@@ -118,25 +118,14 @@ StatusConfirm statusConfirmInput(const GfxRenderer& renderer, MappedInputManager
 
 void drawStatusProgress(GfxRenderer& renderer, const Rect& area, const int y, const int percent) {
   if (UITheme::getInstance().isKaft()) {
-    // The Library card's bar, without a percent label: rounded, black up to a straight edge, track gray after it.
+    // The Library card's bar, without a percent label.
     const int pad = designToLogical(renderer, SIDE_PAD);
     const int h = designToLogical(renderer, KAFT_BAR_H);
     const int w = std::min(designToLogical(renderer, KAFT_BAR_W), area.width - 2 * pad);
     const int x = area.x + (area.width - w) / 2;
     const int top = y + pad;
-    const int r = h / 2;
     const int progressW = w * std::clamp(percent, 0, 100) / 100;
-    const int fillW = progressW > 0 ? std::max(progressW, h) : 0;  // a small value still shows a stub
-#if CROSSPOINT_GRAY_UI
-    if (renderer.isGrayFrame()) {
-      renderer.fillRoundedRect(x, top, w, h, r, Color::Black);
-      renderer.tintGray(x + fillW, top, w - fillW, h, KaftShade::TRACK);
-      return;
-    }
-#endif
-    renderer.fillRoundedRect(x, top, w, h, r, Color::LightGray);
-    const bool full = fillW >= w;
-    if (fillW > 0) renderer.fillRoundedRect(x, top, fillW, h, r, true, full, true, full, Color::Black);
+    kaftProgressBar(renderer, Rect(x, top, w, h), progressW > 0 ? std::max(progressW, h) : 0);
     return;
   }
   const auto& metrics = UITheme::getInstance().getMetrics();

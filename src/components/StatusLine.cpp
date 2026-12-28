@@ -95,12 +95,12 @@ Rect readerTitleLane() { return titleLane; }
 
 void drawText(const GfxRenderer& renderer, const Rect& rect, const int fontId, const char* text, const Tone tone) {
   if (!text || !text[0] || rect.width <= 0 || rect.height <= 0) return;
-  const std::string shown = renderer.truncatedText(fontId, text, rect.width);
-  const int w = renderer.getTextWidth(fontId, shown.c_str());
+  const std::string shown = renderer.truncatedText(fontId, text, rect.width, EpdFontFamily::BOLD);
+  const int w = renderer.getTextWidth(fontId, shown.c_str(), EpdFontFamily::BOLD);
   if (w > rect.width) return;  // even "…" does not fit
   const int x = rect.x + (rect.width - w) / 2;
   const int y = rect.y + (rect.height - renderer.getLineHeight(fontId)) / 2;
-  renderer.drawText(fontId, x, y, shown.c_str(), true);
+  renderer.drawText(fontId, x, y, shown.c_str(), true, EpdFontFamily::BOLD);
 #if CROSSPOINT_GRAY_UI
   if (tone == Tone::Working && renderer.isGrayFrame()) renderer.tintGray(x, rect.y, w, rect.height, WORKING_LEVEL);
 #else

@@ -186,7 +186,7 @@ void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
       const auto username = KOREADER_STORE.getUsername();
       rowValues_[i] = username.empty() ? tr(STR_NOT_SET) : username;
     } else if (i == IDX_PASSWORD) {
-      rowValues_[i] = KOREADER_STORE.getPassword().empty() ? tr(STR_NOT_SET) : "******";
+      rowValues_[i] = KOREADER_STORE.getPassword().empty() ? tr(STR_NOT_SET) : "••••••";
     } else if (i == IDX_SERVER_URL) {
       rowValues_[i] = KOREADER_STORE.getServerUrl();
       if (rowValues_[i].empty()) {

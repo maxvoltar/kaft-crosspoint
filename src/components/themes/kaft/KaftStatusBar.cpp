@@ -33,11 +33,13 @@ constexpr int ICON_BOX = 24;   // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;   // 8
 constexpr int ICON_GAP = 8;    // 6, battery to its percentage
 constexpr int SLASH_GAP = 3;   // 2, around the "/" of the page count
+constexpr int LABEL_INSET = 3;  // 2, icons and labels in from the progress bar's ends
 constexpr int MARK_PX = 2;     // chapter mark: 2 panel px (1 design px)
 // UI status bar (Figma "Status Bar", Variant=UI): 50 Figma px tall, 16 padding on
 // every side around the 18 px row. The band starts at HEADER_STATUS_TOP, so its
 // strip is what is left of the 50 below that.
 constexpr int HEADER_PAD = 21;  // 16
+constexpr int HEADER_SIDE = HEADER_PAD + LABEL_INSET;
 constexpr int HEADER_BAR = 67;  // 50
 constexpr int HEADER_STRIP = HEADER_BAR - BaseTheme::HEADER_STATUS_TOP;
 constexpr int FONT = UI_10_FONT_ID;
@@ -143,6 +145,25 @@ int drawText(const GfxRenderer& renderer, const int x, const int top, const char
 
 }  // namespace
 
+void kaftProgressBar(const GfxRenderer& r, const Rect& bar, const int fillW, const bool straightEnd) {
+  const int radius = bar.height / 2;
+#if CROSSPOINT_GRAY_UI
+  if (r.isGrayFrame()) {
+    // One black bar for its smooth ends, of which only the track is tinted. A round end is drawn over the track.
+    const int trackX = straightEnd ? fillW : std::max(0, fillW - radius - 1);
+    r.fillRoundedRect(bar.x, bar.y, bar.width, bar.height, radius, Color::Black);
+    r.tintGray(bar.x + trackX, bar.y, bar.width - trackX, bar.height, TRACK_LEVEL);
+    if (!straightEnd && fillW > 0) r.fillRoundedRect(bar.x, bar.y, fillW, bar.height, radius, Color::Black);
+    return;
+  }
+#endif
+  r.fillRoundedRect(bar.x, bar.y, bar.width, bar.height, radius, Color::LightGray);
+  const bool round = !straightEnd || fillW >= bar.width;
+  if (fillW > 0) {
+    r.fillRoundedRect(bar.x, bar.y, fillW, bar.height, radius, true, round, true, round, Color::Black);
+  }
+}
+
 int KaftTheme::statusBarReserve(const bool textLane, const int barPx) const {
   if (!textLane && barPx <= 0) return 0;
   // Every thickness reserves the Medium bar, so a new thickness keeps the page
@@ -238,22 +259,26 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
       progress = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) * 100 : 0;
     }
     const int barW = x1 - x0;
-    const int fillW = barW * static_cast<int>(std::min<size_t>(progress, 100)) / 100;
+    // The black part ends straight between chapter marks, else round.
+    const bool marked = sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras &&
+                        extras->chapterMarks && !extras->chapterMarks->empty();
+    int fillW = barW * static_cast<int>(std::min<size_t>(progress, 100)) / 100;
+    if (!marked && fillW > 0) fillW = std::max(fillW, thickness);  // room for both round ends
     const int radius = thickness / 2;
 #if CROSSPOINT_GRAY_UI
     if (renderer.isGrayFrame()) {
-      // One black bar with smooth round ends; only the track is tinted gray, so
-      // the filled part stays black and ends straight.
-      renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::Black);
-      renderer.tintGray(x0 + fillW, barY, barW - fillW, thickness, TRACK_LEVEL);
+      kaftProgressBar(renderer, Rect(x0, barY, barW, thickness), fillW, marked);
     } else
 #endif
         if (overlayTrack) {
       if (grayPass) {
-        // Light gray from the fill's end; the bar's round end stays round.
+        // Light gray from the fill's end; the bar's round end stays round. A round fill end is cleared from the
+        // gray again, so it keeps the black below.
+        const int trackX = marked ? fillW : std::max(0, fillW - radius - 1);
         if (fillW < barW) {
-          renderer.fillRoundedOverlayGray(x0 + fillW, barY, barW - fillW, thickness, radius, fillW == 0, true,
+          renderer.fillRoundedOverlayGray(x0 + trackX, barY, barW - trackX, thickness, radius, trackX == 0, true,
                                           /*dark=*/false);
+          if (!marked && fillW > 0) renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, Color::Black);
         }
       } else {
         renderer.fillRoundedRect(x0, barY, barW, thickness, radius, Color::Black);
@@ -265,11 +290,10 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
       const int line = std::max(1, thickness / 4);
       renderer.fillRect(x0, barY + (thickness - line) / 2, barW, line, true);
       if (fillW > 0) {
-        renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, false, true, false, Color::Black);
+        renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, true, !marked, true, !marked, Color::Black);
       }
     }
-    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras &&
-        extras->chapterMarks) {
+    if (marked) {
       // No segment narrower than the bar is thick: a short first or last
       // chapter would otherwise cut into the round ends, and close marks into
       // slivers. Marks are drawn in physical pixels so every one is as wide.
@@ -293,7 +317,9 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   }
 
   // Left: battery, its percentage, clock. Items that are off leave no gap.
-  int left = x0;
+  const int textLeft = x0 + LABEL_INSET;
+  const int textRight = x1 - LABEL_INSET;
+  int left = textLeft;
   if (sb.showBattery) {
     left += drawIcon(renderer, batteryIcon(powerManager.getBatteryPercentage(), gpio.isUsbConnected()), left, rowY);
     if (sb.showBatteryPercent) {
@@ -315,7 +341,7 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   const bool bookPages = sb.bookPageNumbers && extras && extras->bookPageCount > 0;
   // Book estimate not ready yet: show "…/…" rather than hiding the slot.
   const bool bookPending = sb.bookPageNumbers && extras && extras->bookPageCount <= 0;
-  int right = x1;
+  int right = textRight;
   if (showPages) {
     char cur[16];
     char total[12];
@@ -366,8 +392,8 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   if (!title.empty() && titleWidth > ITEM_GAP) {
     const std::string shown = renderer.truncatedText(FONT, title.c_str(), titleWidth, BOLD);
     const int w = textWidth(renderer, shown.c_str());
-    const bool leftItems = left > x0;
-    const bool rightItems = right < x1;
+    const bool leftItems = left > textLeft;
+    const bool rightItems = right < textRight;
     int x = left;
     if (leftItems == rightItems) {
       x = std::max(left, std::min((x0 + x1 - w) / 2, right - w));
@@ -420,7 +446,7 @@ Rect KaftTheme::statusLineSlot(const GfxRenderer& renderer) const {
   int t, r, b, l;
   renderer.getOrientedViewableTRBL(&t, &r, &b, &l);
   const int rowY = BoardConfig::ACTIVE.headerOffsetY + HEADER_PAD;
-  return headerStatusLineSlot(renderer, l + HEADER_PAD, renderer.getScreenWidth() - r - HEADER_PAD, rowY);
+  return headerStatusLineSlot(renderer, l + HEADER_SIDE, renderer.getScreenWidth() - r - HEADER_SIDE, rowY);
 }
 
 int KaftTheme::statusLineFont() const { return FONT; }
@@ -437,8 +463,8 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
   int t, r, b, l;
   renderer.getOrientedViewableTRBL(&t, &r, &b, &l);
   const int cornerInset = std::max(0, corner - std::min(l, r));
-  const int x0 = band.x + HEADER_PAD + cornerInset;
-  const int x1 = band.x + band.width - HEADER_PAD - cornerInset;
+  const int x0 = band.x + HEADER_SIDE + cornerInset;
+  const int x1 = band.x + band.width - HEADER_SIDE - cornerInset;
   const int rowY = band.y + HEADER_PAD - BaseTheme::HEADER_STATUS_TOP;
   const int top = textTop(renderer, rowY + ROW / 2);
 

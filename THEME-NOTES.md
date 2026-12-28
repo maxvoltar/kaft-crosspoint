@@ -65,8 +65,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and the status bar is about 20 design px with Medium (as designed), 22 with
   Thin and 18 with Thick. Kaft draws the
   marks 1 design px (2 panel px) wide and skips marks closer than the bar is
-  thick; the fill is always black with a straight end, also on the Library's
-  bar. On B/W pages the track is a thin black line (never a dither),
+  thick; the fill is always black. It ends straight when the bar has chapter marks and round when it has none,
+  also on the Library's and the message screens' bar (`kaftProgressBar`; owner's pick, 28 Dec). The icons and labels
+  sit 2 design px in from the bar's ends, and the header status row's by as much. On B/W pages the track is a thin black line (never a dither),
   except on four-tone panels: there the bar is black in
   the B/W page and its track is lightened in the smoothing pass
   (`fillRoundedOverlayGray`, `StatusBarExtras::overlayGrayTrack`). The
@@ -656,7 +657,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `drawKeyboardHint` (Allo Regular 14, secondary gray, centred in the 50 design px band
   above the keys; shown on the English letter layer). The text is one line in Allo Medium
   20 (`UI_KEY_FONT_ID`, Bold style), scrolled so the caret stays in view; the caret is 2 x 28.
-  Passwords keep the `[abc]` / `[***]` toggle inside the box at the right, with no clear
+  Passwords keep the `[abc]` / `[•••]` toggle inside the box at the right, with no clear
   button. The old tips list is not drawn on Kaft; the button-user cursor hints sit under
   the box. Other themes keep their underline field.
 - Settings cleanup: Settings no longer lists what the reader menu or control
@@ -1011,7 +1012,7 @@ patterns B and E).
   keeps a message for the next redraw (no refresh of its own); `show()` paints
   it now for work that blocks the main loop (clears the strip, draws, one fast
   refresh: on the E-Ink 4 Plus only the changed pixels move). Two tones:
-  Working (secondary gray #5c5b59) and Note (primary). A note set with
+  Working (secondary gray #5c5b59) and Note (primary). The text has the clock's weight. A note set with
   `NOTE_MS` (3 s) clears itself; on main UI screens the main loop then redraws
   so the clock comes back (`expiredSinceDrawn` in `src/main.cpp`).
 - Main UI: the message replaces the clock in the centre of the header status

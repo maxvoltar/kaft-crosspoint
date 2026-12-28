@@ -101,6 +101,9 @@ void kaftPlate(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool
 // where the frame has no grays (KaftList.cpp).
 // `extraPx` panel px are added to a line's thickness.
 void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level, int extraPx = 0);
+// A progress bar: rounded outer ends, black up to `fillW`, track gray after it (KaftStatusBar.cpp). The
+// fill's end is round, or straight where chapter marks cut the bar.
+void kaftProgressBar(const GfxRenderer& r, const Rect& bar, int fillW, bool straightEnd = false);
 // Tone curve for cover art on the panel (KaftLibrary.cpp): GfxRenderer::remapGray table.
 const uint8_t* kaftCoverToneLut();
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (KaftList.cpp).

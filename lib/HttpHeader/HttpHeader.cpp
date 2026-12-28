@@ -15,5 +15,5 @@ void parseHttpHeaderLine(const std::string_view line, HttpHeader& header) {
 std::string formatHttpHeaderLine(const HttpHeader& header, const bool maskValue) {
   if (header.name.empty()) return "";
   if (header.value.empty()) return header.name;
-  return header.name + ": " + (maskValue ? "******" : header.value);
+  return header.name + ": " + (maskValue ? "••••••" : header.value);
 }

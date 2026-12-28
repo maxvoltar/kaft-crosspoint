@@ -33,7 +33,7 @@ TEST(HttpHeaderTest, FormatsAndMasks) {
   EXPECT_EQ(formatHttpHeaderLine({"", "orphan"}), "");
   EXPECT_EQ(formatHttpHeaderLine({"X-Flag", ""}), "X-Flag");
   EXPECT_EQ(formatHttpHeaderLine({"X-Key", "secret"}), "X-Key: secret");
-  EXPECT_EQ(formatHttpHeaderLine({"X-Key", "secret"}, true), "X-Key: ******");
+  EXPECT_EQ(formatHttpHeaderLine({"X-Key", "secret"}, true), "X-Key: ••••••");
   EXPECT_EQ(formatHttpHeaderLine({"X-Flag", ""}, true), "X-Flag");
 }
 

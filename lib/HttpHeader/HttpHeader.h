@@ -15,5 +15,5 @@ struct HttpHeader {
 void parseHttpHeaderLine(std::string_view line, HttpHeader& header);
 
 // Inverse of parseHttpHeaderLine(); empty when the header is unset. With
-// maskValue, a non-empty value is replaced by "******" for display.
+// maskValue, a non-empty value is replaced by "••••••" for display.
 std::string formatHttpHeaderLine(const HttpHeader& header, bool maskValue = false);

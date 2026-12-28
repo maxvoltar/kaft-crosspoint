@@ -224,7 +224,7 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
   // Kaft rows sit flush under the header, so the Calibre hint is the URL row's description.
   if (GUI.hasRowList()) fieldRowItems[1].subtitle = tr(STR_CALIBRE_URL_HINT);
   fieldRowItems[2].value = editServer.username.empty() ? tr(STR_NOT_SET) : editServer.username.c_str();
-  fieldRowItems[3].value = editServer.password.empty() ? tr(STR_NOT_SET) : "******";
+  fieldRowItems[3].value = editServer.password.empty() ? tr(STR_NOT_SET) : "••••••";
   for (size_t i = 0; i < OpdsServer::MAX_CUSTOM_HEADERS; i++) {
     headerDisplayBuf[i] = formatHttpHeaderLine(editServer.customHeaders[i], true);
     fieldRowItems[CUSTOM_HEADER_1_INDEX + i].value =

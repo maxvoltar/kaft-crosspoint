@@ -571,6 +571,24 @@ bool KeyboardEntryActivity::clearAllOrAltOnSelected() {
   return false;
 }
 
+namespace {
+// Stands for one masked byte in Kaft's display text, so its offsets stay those of the text. Shown as a dot.
+constexpr char MASK_BYTE = '\x01';
+
+std::string withDots(const std::string& s) {
+  std::string shown;
+  shown.reserve(s.length() * 3);
+  for (const char c : s) {
+    if (c == MASK_BYTE) {
+      shown += "•";
+    } else {
+      shown += c;
+    }
+  }
+  return shown;
+}
+}  // namespace
+
 std::string KeyboardEntryActivity::displayTextForCurrentState() const {
   std::string displayText = text;
   if (inputType != InputType::Password || passwordVisible) {
@@ -580,9 +598,10 @@ std::string KeyboardEntryActivity::displayTextForCurrentState() const {
   // Keep byte offsets aligned with text, but never reveal a lone UTF-8 byte.
   const size_t revealEnd = cursorMode ? 0 : std::min(cursorPos, text.length());
   const size_t revealStart = utf8Prev(text, revealEnd);
+  const char mask = GUI.hasKeyboard() ? MASK_BYTE : '*';
   for (size_t i = 0; i < displayText.length(); i++) {
     if (i < revealStart || i >= revealEnd) {
-      displayText[i] = '*';
+      displayText[i] = mask;
     }
   }
   return displayText;
@@ -611,7 +630,9 @@ int KeyboardEntryActivity::measureRange(std::string& s, const int start, const i
   // be written there, which is exactly what the measurement needs.
   const char saved = s[end];
   s[end] = '\0';
-  const int width = renderer.getTextAdvanceX(fieldFont(), s.c_str() + start, fieldStyle());
+  const bool masked = memchr(s.c_str() + start, MASK_BYTE, end - start) != nullptr;
+  const int width = masked ? renderer.getTextAdvanceX(fieldFont(), withDots(s.c_str() + start).c_str(), fieldStyle())
+                           : renderer.getTextAdvanceX(fieldFont(), s.c_str() + start, fieldStyle());
   s[end] = saved;
   return width;
 }
@@ -678,7 +699,7 @@ KeyboardEntryActivity::KaftField KeyboardEntryActivity::kaftField() const {
   const int gap = designToLogical(renderer, KAFT_TEXT_GAP);
   if (inputType == InputType::Password) {
     const int toggle = std::max(renderer.getTextWidth(fieldFont(), "[abc]", fieldStyle()),
-                                renderer.getTextWidth(fieldFont(), "[***]", fieldStyle()));
+                                renderer.getTextWidth(fieldFont(), "[•••]", fieldStyle()));
     g.toggleWidth = toggle;
     g.textRight = g.box.x + g.box.width - inset - toggle - gap;
   } else if (showsClearButton()) {
@@ -772,23 +793,24 @@ void KeyboardEntryActivity::drawKaftField(std::string& displayText) {
       cursor > static_cast<size_t>(v.start) ? measureRange(displayText, v.start, static_cast<int>(cursor)) : 0;
   int cursorX = v.rtl ? g.textLeft + v.width - beforeWidth : g.textLeft + beforeWidth;
   if (cursorBytes > 0 && !v.rtl) {
-    const std::string through = displayText.substr(v.start, cursor - v.start) + displayCursorChar;
+    const std::string through = withDots(displayText.substr(v.start, cursor - v.start) + displayCursorChar);
     const int throughWidth = renderer.getTextAdvanceX(font, through.c_str(), style);
-    const int charAdvance = renderer.getTextAdvanceX(font, displayCursorChar, style);
+    const int charAdvance = renderer.getTextAdvanceX(font, withDots(displayCursorChar).c_str(), style);
     cursorX += throughWidth - beforeWidth - charAdvance;  // kerning with the previous letter
   }
 
   const bool blockCursor = cursorMode && !togglePos;
   if (blockCursor && isPassword && !passwordVisible && cursor >= static_cast<size_t>(v.start)) {
     // Skip the slot under the block; its real letter is drawn over the block below.
-    renderer.drawText(font, g.textLeft, lineY, displayText.substr(v.start, cursor - v.start).c_str(), true, style);
+    renderer.drawText(font, g.textLeft, lineY, withDots(displayText.substr(v.start, cursor - v.start)).c_str(), true,
+                      style);
     const int after = static_cast<int>(cursor + cursorBytes);
     if (after < v.end) {
-      renderer.drawText(font, cursorX + cursorCharWidth, lineY, displayText.substr(after, v.end - after).c_str(), true,
-                        style);
+      renderer.drawText(font, cursorX + cursorCharWidth, lineY,
+                        withDots(displayText.substr(after, v.end - after)).c_str(), true, style);
     }
   } else {
-    renderer.drawText(font, g.textLeft, lineY, lineText.c_str(), true, style);
+    renderer.drawText(font, g.textLeft, lineY, withDots(lineText).c_str(), true, style);
   }
 
   if (blockCursor) {
@@ -802,7 +824,7 @@ void KeyboardEntryActivity::drawKaftField(std::string& displayText) {
   }
 
   if (isPassword) {
-    const char* label = passwordVisible ? "[***]" : "[abc]";
+    const char* label = passwordVisible ? "[•••]" : "[abc]";
     const int w = renderer.getTextWidth(font, label, style);
     const int x = g.box.x + g.box.width - designToLogical(renderer, KAFT_FIELD_INSET) - w;
     if (cursorMode && togglePos) {
@@ -856,7 +878,7 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
   const int textLeft = content.x + effectiveMargin;
   const int toggleGap = inputType == InputType::Password ? 4 : 0;
   const int toggleReserve = inputType == InputType::Password ? std::max(renderer.getTextWidth(UI_12_FONT_ID, "[abc]"),
-                                                                        renderer.getTextWidth(UI_12_FONT_ID, "[***]")) +
+                                                                        renderer.getTextWidth(UI_12_FONT_ID, "[•••]")) +
                                                                    toggleGap
                                                              : 0;
   const int textAreaWidth = content.width - 2 * effectiveMargin - toggleReserve;
@@ -1242,7 +1264,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     const int textLeft = content.x + effectiveMargin;
     const int toggleGap = isPassword ? 4 : 0;
     const int toggleReserve = isPassword ? std::max(renderer.getTextWidth(UI_12_FONT_ID, "[abc]"),
-                                                    renderer.getTextWidth(UI_12_FONT_ID, "[***]")) +
+                                                    renderer.getTextWidth(UI_12_FONT_ID, "[•••]")) +
                                                toggleGap
                                          : 0;
     const int textAreaWidth = content.width - 2 * effectiveMargin - toggleReserve;
@@ -1352,7 +1374,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     }
 
     if (isPassword) {
-      const char* toggleLabel = passwordVisible ? "[***]" : "[abc]";
+      const char* toggleLabel = passwordVisible ? "[•••]" : "[abc]";
       const int toggleWidth = renderer.getTextWidth(UI_12_FONT_ID, toggleLabel);
       const int toggleX = content.x + content.width - effectiveMargin - toggleWidth;
       const int toggleY = inputStartY + inputHeight;
