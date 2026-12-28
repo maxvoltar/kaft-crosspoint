@@ -51,17 +51,18 @@ index b7ab0bfe..80e449e1 100644
    // The glass no longer shows a B/W frame, so no stored baseline matches it.
    _shadowValid = false;
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-index 908078be..63f7a9cf 100644
+index 908078be..88c04ad0 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-@@ -1,5 +1,7 @@
- #include "EpdiyDriver.h"
- 
-+#include "EpdiyJoin.h"
-+
+@@ -3,6 +3,8 @@
  #include <BoardConfig.h>
  
  #if FREEINK_DRIVER_EPDIY
++#include "EpdiyJoin.h"
++
+ #include <MetalioPlusEpdBoard.h>
+ #include <esp_heap_caps.h>
+ #include <esp_log.h>
 @@ -21,6 +23,7 @@
  #endif
  
@@ -697,7 +698,7 @@ index 00000000..b6f8bfe2
 +#endif  // FREEINK_DRIVER_EPDIY
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h
 new file mode 100644
-index 00000000..83573abe
+index 00000000..19f9dad4
 --- /dev/null
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h
 @@ -0,0 +1,97 @@
@@ -716,7 +717,7 @@ index 00000000..83573abe
 +
 +#include <cstdint>
 +
-+#include "PanelDriver.h"
++#include <BoardConfig.h>
 +
 +#if FREEINK_DRIVER_EPDIY
 +#include <freertos/FreeRTOS.h>
@@ -828,9 +829,21 @@ index 4da01e04..17b8e1e7 100644
    // Calibration: choose how each level of a 16-level image is driven.
    // paths[l] holds three numbers for level l (0 = white .. 15 = darkest);
    // what they mean is the driver's (see each driver). nullptr goes back to the
+diff --git a/libs/display/FreeInkDisplay/test/host/run_e1001.py b/libs/display/FreeInkDisplay/test/host/run_e1001.py
+index cff982fe..a9537dd9 100644
+--- a/libs/display/FreeInkDisplay/test/host/run_e1001.py
++++ b/libs/display/FreeInkDisplay/test/host/run_e1001.py
+@@ -73,6 +73,7 @@ public:
+   }
+   void reset(int) { ++resets; }
+   void waitBusy(const char*) {}
++  bool isBusy() const { return false; }
+   void waitRefreshComplete(const char*) {}
+   struct Txn { EpdBus* b; void writeBytes(const uint8_t* p, uint16_t n) { b->write(p, n); } };
+   Txn beginTxn() { return {this}; }
 diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_join.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_join.py
 new file mode 100644
-index 00000000..eb35a2e5
+index 00000000..2e873f27
 --- /dev/null
 +++ b/libs/display/FreeInkDisplay/test/host/run_epdiy_join.py
 @@ -0,0 +1,177 @@
@@ -858,7 +871,7 @@ index 00000000..eb35a2e5
 +#define xSemaphoreGive(m) pthread_mutex_unlock(m)
 +''',
 +    'freertos/task.h': '#pragma once\n#include <unistd.h>\n#define vTaskDelay(n) usleep(50)\n',
-+    'PanelDriver.h': '#pragma once\n#define FREEINK_DRIVER_EPDIY 1\n',
++    'BoardConfig.h': '#pragma once\n#define FREEINK_DRIVER_EPDIY 1\n',
 +    'epdiy.h': '''#pragma once
 +#include <stdint.h>
 +typedef struct {int phases; const uint8_t* luts; const int* phase_times;} EpdWaveformPhases;
@@ -1152,3 +1165,27 @@ index fd5dfe70..3c2d2a9c 100644
  with tempfile.TemporaryDirectory(prefix='epdiy-policy-') as tmp:
   p=Path(tmp);(p/'test.cpp').write_text(code)
   subprocess.run(['c++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+diff --git a/libs/display/FreeInkDisplay/test/host/run_uc8253_power.py b/libs/display/FreeInkDisplay/test/host/run_uc8253_power.py
+index 3c2ef121..b58b43fd 100644
+--- a/libs/display/FreeInkDisplay/test/host/run_uc8253_power.py
++++ b/libs/display/FreeInkDisplay/test/host/run_uc8253_power.py
+@@ -66,6 +66,7 @@ public:
+   }
+   void reset(int) {}
+   void waitBusy(const char* tag) { if (!std::strcmp(tag, " X3_DRF")) ++pollingRefreshWaits; }
++  bool isBusy() const { return false; }
+   void waitRefreshComplete(const char*) { ++interruptWaits; }
+   struct Pins { int8_t busy=0; };
+   Pins pins() const { return {}; }
+diff --git a/libs/display/FreeInkDisplay/test/host/run_uc8279.py b/libs/display/FreeInkDisplay/test/host/run_uc8279.py
+index f5103e52..267715d6 100644
+--- a/libs/display/FreeInkDisplay/test/host/run_uc8279.py
++++ b/libs/display/FreeInkDisplay/test/host/run_uc8279.py
+@@ -79,6 +79,7 @@ public:
+   }
+   void reset(int) {}
+   void waitBusy(const char*) {}
++  bool isBusy() const { return false; }
+   void waitRefreshComplete(const char*) {}
+   struct Pins { int8_t busy=0; };
+   Pins pins() const { return {}; }
