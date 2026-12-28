@@ -649,10 +649,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   placed with `UITheme::getBottomDock()`. A tapped key is drawn pressed through
   `KeyboardDrawSpec::flashValue` in the same frame as its letter, and cleared after
   `FLASH_IDLE_MS` without taps. `I2cBusLock` raises the holder's priority during
-  I2C transfers so taps still register during an e-ink refresh. On the Plus the
-  frames that press and release a key are quick ones (`GfxRenderer::quickNextFrame`,
-  about half as long, calculated): a few soft edge pixels keep their old tone, and one ordinary frame
-  after `SETTLE_IDLE_MS` brings them along. See `docs/eink-refresh.md`.
+  I2C transfers so taps still register during an e-ink refresh. On the Plus key
+  presses, menus and screen changes are quick frames (`GfxRenderer::displayGrayFrame`, a little
+  over half as long, calculated): a few soft edge pixels keep their old tone, and
+  `settleSoftEdges()` draws them 2 s later. See `docs/eink-refresh.md`.
   The text field (Figma "Rename file"): `KeyboardEntryActivity::kaftField()` holds the
   geometry (48 design px box 16 below the header and 16 in from the sides, where Figma has 32
   (owner, 28 Dec); text 14 in,

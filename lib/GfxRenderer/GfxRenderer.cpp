@@ -18,6 +18,7 @@
 #include <Utf8.h>
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 #if CROSSPOINT_GRAY_UI
@@ -1205,8 +1206,22 @@ bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode, co
   if (pageCovered_) holdInkNextFrame();
   // FAST drives the pixels that changed; the cleanup modes drive every pixel.
   const bool fast = refreshMode == HalDisplay::FAST_REFRESH;
-  if (asyncOk && display.supportsAsyncRefresh()) return display.displayGray16ImageAsync(grayImage_, fast);
-  if (display.displayGray16Image(grayImage_, fast)) return true;
+  const bool pageTurn = std::exchange(pageTurnFrame_, false);
+#if !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
+  if (fast && !pageTurn) display.quickNextFrame();
+#endif
+  const auto show = [&]() {
+    if (asyncOk && display.supportsAsyncRefresh()) return display.displayGray16ImageAsync(grayImage_, fast);
+    return display.displayGray16Image(grayImage_, fast);
+  };
+  if (show()) {
+#if !defined(SIMULATOR)
+    quickFrameMs_ = millis();
+    softEdgesLeft_ = display.slowPixelsLeft();
+#endif
+    return true;
+  }
+  if (asyncOk && display.supportsAsyncRefresh()) return false;
   // A draw the panel could not finish leaves pixels half driven. The B/W
   // fallback would show this frame's grays as solid black, so first draw the
   // gray image again, every pixel.
@@ -1221,6 +1236,7 @@ bool GfxRenderer::displayGray16Bitmap(const Bitmap& bitmap, int x, int y, int ma
 }
 
 uint8_t* GfxRenderer::gray16Image() const {
+  softEdgesLeft_ = false;  // the caller draws over the image settleSoftEdges() would show
   if (!grayImage_) {
     grayImage_ = static_cast<uint8_t*>(
         heap_caps_malloc(static_cast<size_t>(panelWidth / 2) * panelHeight, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -2676,16 +2692,24 @@ void GfxRenderer::holdInkNextFrame() const {
 #endif
 }
 
-bool GfxRenderer::quickNextFrame() const {
+bool GfxRenderer::softEdgesDue(const unsigned long now) const {
+  // Tune here: how long after the last quick frame its soft edges are drawn.
+  static constexpr unsigned long kSettleMs = 2000;
+  return softEdgesLeft_ && now - quickFrameMs_ >= kSettleMs;
+}
+
+void GfxRenderer::settleSoftEdges() const {
 #if !defined(SIMULATOR)
-  return grayFrameActive_ && display.quickNextFrame();
-#else
-  return false;
+  // Another frame may have reached the panel since, also from outside the renderer.
+  if (!softEdgesLeft_.exchange(false) || !display.slowPixelsLeft()) return;
+  holdInkNextFrame();  // only the edges move: black gets no top-up
+  display.displayGray16Image(grayImage_, true);
 #endif
 }
 
 void GfxRenderer::uncoverPage() const {
   if (pageCovered_) holdInkNextFrame();
+  pageTurnFrame_ = bookPageShown_ && !pageCovered_;
   bookPageShown_ = true;
   pageCovered_ = false;
 }

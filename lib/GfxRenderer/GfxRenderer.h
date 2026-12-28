@@ -112,6 +112,10 @@ class GfxRenderer {
   bool displayHeld_ = false;
   mutable bool bookPageShown_ = false;  // see uncoverPage()
   mutable bool pageCovered_ = false;    // see markPageCovered()
+  mutable bool pageTurnFrame_ = false;  // the next gray frame goes from one bare page to another
+  // See softEdgesDue().
+  mutable std::atomic<bool> softEdgesLeft_{false};
+  mutable std::atomic<unsigned long> quickFrameMs_{0};
   void holdInkNextFrame() const;
   uint16_t panelWidth = HalDisplay::DISPLAY_WIDTH;
   uint16_t panelHeight = HalDisplay::DISPLAY_HEIGHT;
@@ -545,10 +549,11 @@ class GfxRenderer {
   void uncoverPage() const;
   // The book is closed.
   void leaveBookPage() const { bookPageShown_ = pageCovered_ = false; }
-  // The gray frame about to be shown answers a key press: make it quick. True =
-  // some soft edges may keep their old tone, so show the same screen again,
-  // without this call, once input pauses (free when nothing was left).
-  bool quickNextFrame() const;
+  // On a 16-level panel every fast gray frame but a page turn is a quick one:
+  // a few soft edges may keep their old tone. Once input has paused, softEdgesDue()
+  // turns true and settleSoftEdges() draws them, from the image last shown.
+  bool softEdgesDue(unsigned long now) const;
+  void settleSoftEdges() const;
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15
   // black, paper included) with lut[level]: fades, tone curves.
   void remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const;
@@ -566,7 +571,8 @@ class GfxRenderer {
   void markPageCovered() const {}
   void uncoverPage() const {}
   void leaveBookPage() const {}
-  bool quickNextFrame() const { return false; }
+  bool softEdgesDue(unsigned long) const { return false; }
+  void settleSoftEdges() const {}
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the

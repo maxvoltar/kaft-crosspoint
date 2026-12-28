@@ -1226,11 +1226,6 @@ void KeyboardEntryActivity::loop() {
     flashClearDue = true;
     requestUpdate();
   }
-  if (settlePending && !flashPending && !flashClearDue && flashKey.load() == NO_FLASH_KEY &&
-      millis() - quickShownAt.load() >= SETTLE_IDLE_MS) {
-    settlePending = false;
-    requestUpdate();
-  }
 }
 
 void KeyboardEntryActivity::render(RenderLock&&) {
@@ -1498,7 +1493,6 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   // A tap wins over a due clear, so the new key is drawn pressed without a clear frame first.
   const int16_t incomingFlash = static_cast<int16_t>(flashKey.exchange(NO_FLASH_KEY));
   const bool flashedFrame = incomingFlash != NO_FLASH_KEY;
-  bool keyFrame = flashedFrame;  // draws a key pressed or released
   if (flashedFrame) {
     flashShown = incomingFlash;
     // Restart the idle timer for this flash; a stale armed timer would queue a second clear.
@@ -1506,7 +1500,6 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     flashClearDue = false;
   } else if (flashClearDue.exchange(false)) {
     flashShown = NO_FLASH_KEY;
-    keyFrame = true;
   }
 
   if (GUI.hasKeyboard()) {
@@ -1569,12 +1562,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   GUI.drawSideButtonHints(renderer, ">", "<");
 
-  const bool quick = keyFrame && GUI.hasKeyboard() && renderer.quickNextFrame();
   renderer.displayBuffer();
-  if (quick) {
-    quickShownAt = millis();
-    settlePending = true;
-  }
   // Idle-clear timing starts when this flashed frame is on the panel; loop() requests the clear.
   if (flashedFrame && GUI.hasKeyboard()) {
     flashShownAt = millis();

@@ -21,7 +21,7 @@ from. "Read in code" is not the same as "seen on a reader".
    wrong for one that does not.
 5. **Do not shorten a waveform phase to save time.** The length of a phase
    decides the gray. Use fewer phases of the same length instead.
-6. **A key press answers first and is perfect later.** Leave the few pixels
+6. **A tap is answered first and made perfect later.** Leave the few pixels
    that make the frame long for a later frame (`quickNextFrame()`).
 7. **Grays stay.** No fix may trade a gray for black and white or for dots,
    unless the designer chose that.
@@ -66,9 +66,16 @@ from. "Read in code" is not the same as "seen on a reader".
   black to some grays, needs the second. A handful of such pixels (soft edges)
   doubled every frame.
 - A quick frame leaves those pixels for later. With the real table and simulator
-  frames of typing, a key press takes 13 to 14 phases instead of 26 to 27. At
-  about 20 ms per phase that is about 0.27 s instead of 0.54 s (calculated).
-- More than 1/256 of the panel waiting: the frame is an ordinary one.
+  frames, a key press takes 13 to 14 phases instead of 26 to 27, and opening or
+  closing a menu or a screen 14 to 16 instead of 25 to 27. At about 20 ms per phase
+  that is about 0.27 s and 0.32 s instead of 0.54 s (calculated).
+- Every fast gray frame is a quick one, except a page turn: a page should not
+  change again while someone reads it. The renderer decides this in
+  `displayGrayFrame()`, so a screen has nothing to do for it.
+- 2 s after the last quick frame, `settleSoftEdges()` shows the same image again and
+  only the waiting pixels move. It leaves resting black alone, so text does not
+  get heavier from it. `ActivityManager::loop()` asks for it.
+- More than 1/64 of the panel waiting (a list with covers): the frame is an ordinary one.
 - The panel's power takes about 85 ms to come up. It stays on 1 s after a frame
   and 3 s after a quick one, because pauses while typing are longer than 1 s.
 
@@ -96,8 +103,6 @@ from. "Read in code" is not the same as "seen on a reader".
 
 ## Ideas not built
 
-- Quick frames for menus on the Plus. Menu frames in the simulator would also
-  drop from 25 to 27 phases to 14 to 16, but more soft edges would wait.
 - A per-pixel engine on the Plus, so a second key can start before the first ends.
 
 ## How to check a change
