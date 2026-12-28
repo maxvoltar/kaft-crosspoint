@@ -1565,7 +1565,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   // On a 16-level panel the key shows while the next tap is already read and drawn,
   // and that frame joins this one (see docs/eink-refresh.md).
-  if (renderer.hasGray16Panel()) {
+#if CROSSPOINT_GRAY_UI
+  const bool async = renderer.hasGray16Panel();
+#else
+  constexpr bool async = false;
+#endif
+  if (async) {
     renderer.displayBufferAsync();
   } else {
     renderer.displayBuffer();
