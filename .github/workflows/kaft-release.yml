@@ -24,10 +24,10 @@ jobs:
     permissions:
       contents: write
     strategy:
-      # One device failing must not hold back the other's file.
+      # One device failing must not hold back the others' files.
       fail-fast: false
       matrix:
-        pio_env: [metalio_eink4_plus, x4pro]
+        pio_env: [metalio_eink4_plus, x4pro, metalio_eink4, eego_a4, papermono, picco, sticky]
     env:
       PIO_ENV: ${{ matrix.pio_env }}
       # The Sticky builds its core from source, which breaks with 6.2.0 (see ci.yml).

@@ -105,6 +105,7 @@ Kaft yet.
 | --- | --- |
 | Metalio E-Ink 4 Plus | Supported. This is the device Kaft is designed and tested on. |
 | Xteink X4 Pro | Tested, and works okay. Some screens can be slow to change, but reading isn't. Its screen shows 4 gray levels instead of 16. |
+| Metalio E-Ink 4, EEGO Reader A4, M5Stack Paper Mono, BOOX Picco, Seeed reTerminal Sticky | Not tried on a real device yet. Releases have a file for each, for people who want to help test. |
 
 Kaft needs a touch screen and extra memory (PSRAM) for `.ttf` fonts. The other
 devices CrossPoint runs on are not supported and get no Kaft builds. For
@@ -189,9 +190,10 @@ to run the desktop preview and how to pull in changes from CrossPoint.
 1. Set the new version under `[kaft]` in `platformio.ini` and push.
 2. Publish a GitHub release whose tag is that version, for example `0.2.0`
    (no `v`).
-3. The "Kaft release" workflow builds the firmware for both devices and
-   attaches `kaft-<version>-metalio_eink4_plus.bin` and
-   `kaft-<version>-x4pro.bin` to the release, each with its license file.
+3. The "Kaft release" workflow builds the firmware for each device and
+   attaches it to the release as `kaft-<version>-<device>.bin`, each with its
+   license file. Mark a test version, such as `1.2.0-rc.1`, as a pre-release:
+   devices are only offered finished releases.
 
 The tag must equal the version in `platformio.ini`, or the workflow stops.
 
