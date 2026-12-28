@@ -1562,7 +1562,13 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   GUI.drawSideButtonHints(renderer, ">", "<");
 
-  renderer.displayBuffer();
+  // On a 16-level panel the key shows while the next tap is already read and drawn,
+  // and that frame joins this one (see docs/eink-refresh.md).
+  if (renderer.hasGray16Panel()) {
+    renderer.displayBufferAsync();
+  } else {
+    renderer.displayBuffer();
+  }
   // Idle-clear timing starts when this flashed frame is on the panel; loop() requests the clear.
   if (flashedFrame && GUI.hasKeyboard()) {
     flashShownAt = millis();

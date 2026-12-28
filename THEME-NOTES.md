@@ -414,7 +414,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Quick frames (E-Ink 4 Plus): key presses, menus and screen changes take a little over half
   the time of a page turn (calculated). A few soft edge pixels keep their old tone and are drawn
   2 s later: `GfxRenderer::displayGrayFrame`, `settleSoftEdges()`, asked for by
-  `ActivityManager::loop`, and `deferSlowPixels()` in `EpdiyDriver.cpp` (SDK). See `docs/eink-refresh.md`.
+  `ActivityManager::loop`, and `deferSlowPixels()` in `EpdiyDriver.cpp` (SDK). While typing, a key
+  joins the frame that still draws the last one (`joinGray16Image()`, `EpdiyJoin.cpp`, SDK).
+  See `docs/eink-refresh.md`.
 - Even text after a menu closes (E-Ink 4 Plus): a frame drives pixels that stay black a little
   more, so text that was only dimmed came back heavier than text that was under the sheet. Over a book
   page, the frames of a menu, sheet or the control panel, and the one that closes it, leave those

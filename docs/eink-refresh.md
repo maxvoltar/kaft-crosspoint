@@ -79,6 +79,15 @@ from. "Read in code" is not the same as "seen on a reader".
   black none (except in night mode), so text does not get heavier.
   `ActivityManager::loop()` asks for it.
 - More than 1/64 of the panel waiting (a list with covers): the frame is an ordinary one.
+- A key press can join the one still being drawn (`joinGray16Image()`, `EpdiyJoin.h` in
+  the SDK). While a quick frame is drawn, every pixel has a code with its own list of
+  steps. A pixel at rest starts its change at the next phase. A pixel that is moving
+  first finishes, so its gray stays right. If codes (256) or phases (96) run out, the
+  key waits for a frame of its own. With simulator frames of typing, a key needs 2 to
+  26 new codes.
+- Only the keyboard uses this. Its frames are shown without waiting
+  (`displayBufferAsync()`), so the next tap is read and drawn meanwhile. Other screens
+  still wait for their frame.
 - The panel's power takes about 85 ms to come up. It stays on 1 s after a frame
   and 3 s after a quick one, because pauses while typing are longer than 1 s.
 
@@ -106,15 +115,18 @@ from. "Read in code" is not the same as "seen on a reader".
 
 ## Ideas not built
 
-- A per-pixel engine on the Plus, so a second key can start before the first ends.
+- Overlapping frames for menus on the Plus, as the keyboard has. Those screens now count
+  on a finished frame when `displayBuffer()` returns.
 
 ## How to check a change
 
 1. X4 Pro drive per pixel: `python3 freeink-sdk/libs/display/FreeInkDisplay/test/host/run_pro.py`
    (`testUc8179HeldGray`).
-2. Plus frame choice: `run_epdiy_policy.py` in the same folder.
+2. Plus frame choice: `run_epdiy_policy.py` in the same folder. Overlapping key
+   presses: `run_epdiy_join.py` checks the drive of every pixel.
 3. Plus frame time on the reader: the serial line `tuned quick frame: ... ms`
    (`tuned quick hold` for a menu over a page, `tuned hold` for the edges drawn later).
+   `quick frame joined` is a key that did not have to wait.
    Do not open the serial port unasked, it restarts the Plus.
 4. On the reader: type a word, open and close the reading menu, walk through
    Settings, and look for blinks, ghosts under grays and uneven edges.
