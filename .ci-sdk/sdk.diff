@@ -343,7 +343,7 @@ index b3e8ab2f..5432610b 100644
    virtual bool supportsStripGrayscale() const { return grayscaleCapabilities().stripUploads; }
    // True when an ordinary deferred B/W refresh is a valid base for a
 diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
-index 68f748bc..fe002ab0 100644
+index 68f748bc..62d6043f 100644
 --- a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
 @@ -117,6 +117,30 @@ const uint8_t kGrayPreBwMid[5][43] = {
@@ -477,7 +477,19 @@ index 68f748bc..fe002ab0 100644
    if (_textAa.active()) { _textAa.stage(1, msb, 0, _h); return; }
    if (!msb) return;
    if (_absoluteInput) {
-@@ -912,8 +973,166 @@ void Uc8179Driver::finishTextPage(EpdBus& bus) {
+@@ -827,7 +888,10 @@ void Uc8179Driver::writeGrayscalePlaneStrip(EpdBus& bus, GrayPlane plane, const
+ // pass; the page after an OTP GC uses the first-page waveform.
+ void Uc8179Driver::displayTextPage(EpdBus& bus, bool turnOff) {
+   using Page = TextPagePolicy::Page;
+-  const Page page = _textPolicy.next();
++  Page page = _textPolicy.next();
++  // A closed menu is not a page turn: the periodic pass would drive the soft edges
++  // still on the glass again. It stays due for the next page.
++  if (page == Page::Periodic && _textAa.softHeld()) page = Page::Normal;
+   // The UC8179 rows are stock's conversions of these profiles; stock takes
+   // the charge doses from the profiles themselves.
+   const TextWaveform* waveform = page == Page::Clean      ? &kTextClean
+@@ -912,8 +976,172 @@ void Uc8179Driver::finishTextPage(EpdBus& bus) {
    }
  }
  
@@ -555,9 +567,15 @@ index 68f748bc..fe002ab0 100644
 +  uint8_t* const soft = softEdges();
 +  // The pixels to drive. A soft edge stays as it is while nothing around it moves:
 +  // that is the page showing through. Next to a change it is under something new.
++  // The side of a letter runs along the bytes, so the rows beside it count too.
++  const auto changed = [&](uint32_t i) { return static_cast<uint8_t>((o0[i] ^ n0[i]) | (o1[i] ^ n1[i])); };
 +  const auto driven = [&](uint32_t i) {
-+    const uint8_t d = static_cast<uint8_t>((o0[i] ^ n0[i]) | (o1[i] ^ n1[i]));
-+    return static_cast<uint8_t>(d ? d | soft[i] : 0);
++    const uint8_t d = changed(i);
++    if (!soft[i]) return d;
++    const uint32_t row = _wb;
++    const bool near = d || (i >= row && changed(i - row)) || (i + row < _bufferSize && changed(i + row)) ||
++                      (i >= 2 * row && changed(i - 2 * row)) || (i + 2 * row < _bufferSize && changed(i + 2 * row));
++    return static_cast<uint8_t>(near ? d | soft[i] : 0);
 +  };
 +  // Selector planes of the base (see kHeldBase) and of the lift (kHeldLift).
 +  enum class Plane : uint8_t { Base0, Base1, Lift0, Lift1, White };
@@ -644,7 +662,7 @@ index 68f748bc..fe002ab0 100644
    if (_textAa.active()) {
      displayTextPage(bus, turnOff);
      return;
-@@ -935,6 +1154,11 @@ void Uc8179Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, con
+@@ -935,6 +1163,11 @@ void Uc8179Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, con
      bus.cmd(CMD_DISPLAY_REFRESH);
      bus.waitBusy(" 8179_DIRECT_GRAY_DRF");
      _directGrayOnPanel = true;
@@ -718,10 +736,10 @@ index 501206aa..07ba2d1d 100644
    }
    void beginGrayscale(EpdBus& bus, const uint8_t* fb, GrayscaleMode mode, RefreshMode fallback, bool turnOff) override;
 diff --git a/libs/display/FreeInkDisplay/src/driver/X4ProTextAa.h b/libs/display/FreeInkDisplay/src/driver/X4ProTextAa.h
-index 23943e1b..07508d9f 100644
+index 23943e1b..6cdb0117 100644
 --- a/libs/display/FreeInkDisplay/src/driver/X4ProTextAa.h
 +++ b/libs/display/FreeInkDisplay/src/driver/X4ProTextAa.h
-@@ -118,12 +118,29 @@ public:
+@@ -118,12 +118,31 @@ public:
    // begin() and stage() keep it; beginWindow() changes it before its upload.
    const uint8_t *ink() const { return _storage + _size * 3; }
    void invalidate() {
@@ -749,10 +767,12 @@ index 23943e1b..07508d9f 100644
 +    }
 +    _history = _pageValid = _softHeld = true;
 +  }
++  // The next page follows recordFrame(), not another page.
++  bool softHeld() const { return _softHeld; }
    void begin(const uint8_t *bw) {
      _window = {};
      _active = ready() && bw;
-@@ -326,7 +343,7 @@ private:
+@@ -326,7 +345,7 @@ private:
      const bool holdWhite = _history && pass != TextPass::Clean;
      const bool holdBlack = _history && _pageValid && pass == TextPass::HoldBlack;
      const bool useHot = _chargeValid && pass == TextPass::HoldBlack;
@@ -761,7 +781,7 @@ index 23943e1b..07508d9f 100644
      for (uint32_t i = 0; i < _size; ++i) {
        const uint8_t gray = lo[i] | hi[i];
        const uint8_t white = static_cast<uint8_t>(_storage[i] & ~gray);
-@@ -342,6 +359,7 @@ private:
+@@ -342,6 +361,7 @@ private:
        pageBlack[i] = black;
      }
      _paged = true;
@@ -769,7 +789,7 @@ index 23943e1b..07508d9f 100644
      return true;
    }
  
-@@ -393,6 +411,7 @@ private:
+@@ -393,6 +413,7 @@ private:
    bool _enabled = false;
    bool _active = false, _onPanel = false, _history = false,
         _chargeValid = false, _failed = false, _holdGray = false,
@@ -854,10 +874,10 @@ index f12fd1a8..0e6a4b87 100644
   puts("EPDiy refresh policy: DU small changes, deferred start/finish, gray16 snap convergence, thresholds and cleanup passed");
  }
 diff --git a/libs/display/FreeInkDisplay/test/host/test_pro.cpp b/libs/display/FreeInkDisplay/test/host/test_pro.cpp
-index fd7b8017..34cbefef 100644
+index fd7b8017..991aa005 100644
 --- a/libs/display/FreeInkDisplay/test/host/test_pro.cpp
 +++ b/libs/display/FreeInkDisplay/test/host/test_pro.cpp
-@@ -560,6 +560,219 @@ static void testUc8179GrayShadeSplit() {
+@@ -560,6 +560,241 @@ static void testUc8179GrayShadeSplit() {
    free(driver._grayBase);
  }
  
@@ -1052,6 +1072,12 @@ index fd7b8017..34cbefef 100644
 +    assert(low[at(800)] == 0 && high[at(800)] == 0xFF);
 +    assert(low[at(801)] == 0 && high[at(801)] == 0xFF);
 +    assert(low[at(4000)] == 0xFF && high[at(4000)] == 0xFF);
++    // A menu that closes when the periodic page is due holds the edge as well.
++    for (unsigned n = 0; n < 4; ++n) {
++      show(d, bus, GrayscaleMode::Held, menu, menu);
++      const auto closed = showPage();
++      assert(closed.first[at(801)] == 0 && closed.second[at(801)] == 0xFF);
++    }
 +    d.setReaderRefresh(false);
 +    // A black panel over the page: the soft edge under it becomes black as well.
 +    auto panel = page;
@@ -1062,6 +1088,22 @@ index fd7b8017..34cbefef 100644
 +    assert(net(pixelDrives(bus, 4, 8)[0]) == 25);  // white before
 +    assert(net(pixelDrives(bus, 0, 8)[0]) == 0);   // black before
 +    assert(net(pixelDrives(bus, 8, 8)[0]) == 25);  // the soft edge
++    // The side of a letter: a whole byte of soft edge, beside paper in the next row.
++    lo[1500] = hi[1500] = 0xFF;
++    d.setReaderRefresh(true);
++    showPage();
++    d.setReaderRefresh(false);
++    panel = page;
++    panel[801] = 0x7F;  // the page as a menu frame has it
++    panel[1500] = 0;
++    panel[1600] = 0;
++    assert(d.grayChangePercent(panel.data(), panel.data()) == 1);
++    bus.clear();
++    show(d, bus, GrayscaleMode::Held, panel, panel);
++    assert(net(pixelDrives(bus, 0, 15)[0]) == 25);
++    assert(net(pixelDrives(bus, 8, 8)[0]) == 0);  // nothing changed near this one
++    panel[801] = panel[901] = 0;
++    show(d, bus, GrayscaleMode::Held, panel, panel);
 +    // Its white is one like any other.
 +    bus.clear();
 +    show(d, bus, GrayscaleMode::Held, fb, fb);
@@ -1077,7 +1119,7 @@ index fd7b8017..34cbefef 100644
  template <class Driver>
  static void testDirectSleep() {
    Driver driver;
-@@ -2165,6 +2378,7 @@ int main(int argc, char** argv) {
+@@ -2165,6 +2400,7 @@ int main(int argc, char** argv) {
      testOnePassText<Uc8179Driver>();
      testUc8179ClearsRecentInk();
      testUc8179DeferredTextRestore();
