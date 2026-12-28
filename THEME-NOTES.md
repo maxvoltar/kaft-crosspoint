@@ -70,8 +70,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   except on four-tone panels: there the bar is black in
   the B/W page and its track is lightened in the smoothing pass
   (`fillRoundedOverlayGray`, `StatusBarExtras::overlayGrayTrack`). The
-  reader's bar is measured from the glass edge, not the board's bottom inset, like the tab bar; the page text
-  area is unchanged, so section caches stay valid.
+  reader's bar is measured from the glass edge, not the board's bottom inset, like the tab bar, and Kaft ignores the
+  board's `statusBarOffsetY` (`UITheme::getStatusBarOffsetY`; only the EEGO A4 has one, so
+  its page text area is a little shorter).
 - Hidden selection (touch boards, always on; the "Hide selection until button
   press" setting was removed): lists show no cursor until Up, Down, Left,
   Right or Confirm is pressed; a touch hides it again. State in
@@ -442,7 +443,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   them (`pullBlackToGray` in `EpdiyDriver.cpp`, see `docs/gray16-tuning.md`).
   The warmth button toggles 0% and the last warm value. Everything below the
   panel is dimmed with sparse black dots, one panel pixel in 4
-  (`GfxRenderer::veilDots`, the owner's dot-pattern test of 20 Dec: pure black
+  (`GfxRenderer::veilDots`, on every board, also without gray UI; the owner's dot-pattern test of 20 Dec: pure black
   and white, so no gray pass for the dim; it was a 20% `veilGray`). With inverted
   colors black dots would show white and lighten, so there it dims toward black: one
   pixel in 4 stays, the rest turn to paper (Figma overlay/primary, 75% at night). Icons:
@@ -593,7 +594,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   wght 500, one more FreeType face like `UI_SMALL_FONT_ID`, through
   `ThemedRowOptions::valueMedium`), and the list opens on that
   entry. Navigation turns pages when its rows do not fit, as every other sheet. In landscape a tile label is one line
-  with an ellipsis when the tile has a second line ("Navigati..." over the %). Sliders (Font size, Screen margin) are 16 px from the sides and
+  with an ellipsis when the tile has a second line ("Navigati..." over the %). A label never breaks inside a word: a
+  line that is too wide ends in an ellipsis (`tileLabelLines`). Sliders (Font size, Screen margin) are 16 px from the sides and
   12 px above and below, then a divider unless it is the last item, flush to the sheet foot (Figma
   255:41841, 261:54866). The Font sheet's first row and the family picker are
   titled "Font family" (`STR_READER_FONT_FAMILY`); the tile and sheet stay

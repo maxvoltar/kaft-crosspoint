@@ -150,13 +150,15 @@ int UITheme::getProgressBarHeight() {
 
 // Height the reader's status bar takes above the bottom inset. The EEGO A4 draws
 // its progress bar inside the inset (BaseTheme::drawStatusBar), so the bar takes none.
+// Kaft measures its bar from the glass edge and draws it whole on every board.
 int UITheme::getReaderStatusBarHeight() {
-  return getStatusBarHeight() - (BoardConfig::isEegoA4() ? getProgressBarHeight() : 0);
+  const bool barInInset = BoardConfig::isEegoA4() && !getInstance().isKaft();
+  return getStatusBarHeight() - (barInInset ? getProgressBarHeight() : 0);
 }
 
 int UITheme::getStatusBarOffsetY(const GfxRenderer& renderer) {
   const int drop = BoardConfig::ACTIVE.statusBarOffsetY;
-  if (drop == 0) return 0;
+  if (drop == 0 || getInstance().isKaft()) return 0;  // Kaft's text row sits on its progress bar
   int top, right, bottom, left;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   return std::min(drop, bottom - (BoardConfig::ACTIVE.viewableInsets.bottom - drop));

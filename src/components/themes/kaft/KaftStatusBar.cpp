@@ -216,10 +216,7 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   const int bottom = renderer.getScreenHeight() - paddingBottom - (paddingBottom > 0 ? orientedBottom : 0);
 
   const int barY = bottom - PAD - thickness;
-  // statusBarOffsetY lowers the text row toward the edge; the reader takes the
-  // same amount off the reserve (EpubReaderActivity).
-  const int offsetY = sb.textLaneVisible(true) ? std::min<int>(BoardConfig::ACTIVE.statusBarOffsetY, PAD) : 0;
-  const int rowY = (bar ? barY - ROW_BAR_GAP : bottom - PAD) - ROW + offsetY;
+  const int rowY = (bar ? barY - ROW_BAR_GAP : bottom - PAD) - ROW;
   const int top = textTop(renderer, rowY + ROW / 2);
 
   // The progress bar. On a four-tone reader page (overlayGrayTrack) the B/W

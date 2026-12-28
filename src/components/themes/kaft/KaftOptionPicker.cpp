@@ -118,12 +118,8 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
   const int radius = D(renderer, 8);
   const Rect& sheet = layout.sheet;
 
-#if CROSSPOINT_GRAY_UI
   // Everything above the sheet, status bar included, is dimmed with black dots.
   if (veil) renderer.veilDots(0, 0, W, sheet.y);
-#else
-  (void)veil;
-#endif
   renderer.fillRect(sheet.x, sheet.y, sheet.width, sheet.height, false);
 
   const int x = l + pad;

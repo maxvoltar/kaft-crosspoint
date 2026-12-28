@@ -517,6 +517,10 @@ class GfxRenderer {
     hiResIconCount_ = count;
   }
 #endif
+  // Dim the rect with a sparse pattern of 1-pixel black dots, one panel pixel
+  // in 4, on the panel grid. Pure black and white, so it needs
+  // no gray pass, and it is idempotent. Works in any frame, and on boards without gray UI.
+  void veilDots(int x, int y, int width, int height) const;
 #if CROSSPOINT_GRAY_UI
   // Draw a 1-bit mask (row-major, MSB first, natural orientation) scaled to
   // width x height at (x, y). `inkIsZero` says which bit value is ink; black
@@ -531,10 +535,6 @@ class GfxRenderer {
   // In a gray frame, move every pixel in the rect `permille`/1000 of the way
   // toward black (paper included): a translucent black veil. Not idempotent.
   void veilGray(int x, int y, int width, int height, int permille) const;
-  // Dim the rect with a sparse pattern of 1-pixel black dots, one panel pixel
-  // in 4, on the panel grid. Pure black and white, so it needs
-  // no gray pass, and it is idempotent. Works in any frame.
-  void veilDots(int x, int y, int width, int height) const;
   // A sheet, menu or dimming was drawn over the book page. Until uncoverPage(),
   // gray frames leave pixels that stay black alone: reinforcing them would make
   // the dimmed text heavier than the text under the sheet. Set by veilDots(); a

@@ -110,26 +110,34 @@ TileLines wrapLines(const GfxRenderer& r, const int font, const char* text, cons
   return out;
 }
 
-// Tile labels break after the first word when both parts fit ("Spacing" /
-// "& layout"); a one-word label stays on one line. Otherwise the greedy wrap.
+// Tile labels break after the first word ("Spacing" / "& layout"), or where the
+// greedy wrap does if that fits better. A word is never broken: what stays too
+// wide is cut with an ellipsis.
 TileLines tileLabelLines(const GfxRenderer& r, const int font, const char* text, const int maxW,
                          const EpdFontFamily::Style style) {
+  const auto fits = [&](const char* line) { return r.getTextWidth(font, line, style) <= maxW; };
+  TileLines out;
   const char* space = strchr(text, ' ');
-  if (space && space > text) {
-    const size_t k = static_cast<size_t>(space - text);
-    const char* rest = space;
-    while (*rest == ' ') ++rest;
-    if (*rest && k < sizeof(TileLines::line[0])) {
-      TileLines out;
-      snprintf(out.line[0], sizeof(out.line[0]), "%.*s", static_cast<int>(k), text);
-      snprintf(out.line[1], sizeof(out.line[1]), "%s", rest);
-      if (r.getTextWidth(font, out.line[0], style) <= maxW && r.getTextWidth(font, out.line[1], style) <= maxW) {
-        out.count = 2;
-        return out;
-      }
-    }
+  const char* rest = space;
+  while (rest && *rest == ' ') ++rest;
+  if (!space || space == text || !*rest) {
+    out.count = 1;
+    snprintf(out.line[0], sizeof(out.line[0]), "%s", r.truncatedText(font, text, maxW, style).c_str());
+    return out;
   }
-  return wrapLines(r, font, text, maxW, style);
+  out.count = 2;
+  snprintf(out.line[0], sizeof(out.line[0]), "%.*s", static_cast<int>(space - text), text);
+  snprintf(out.line[1], sizeof(out.line[1]), "%s", rest);
+  if (fits(out.line[0]) && fits(out.line[1])) return out;
+  if (fits(out.line[0])) {
+    const TileLines wrapped = wrapLines(r, font, text, maxW, style);
+    if (fits(wrapped.line[wrapped.count - 1])) return wrapped;
+  }
+  for (int i = 0; i < out.count; ++i) {
+    const std::string cut = r.truncatedText(font, out.line[i], maxW, style);
+    snprintf(out.line[i], sizeof(out.line[i]), "%s", cut.c_str());
+  }
+  return out;
 }
 
 // The art is drawn 24 design px, centred in `slot`. A `level` > 0 draws the ink
@@ -182,12 +190,7 @@ void splitText(const GfxRenderer& r, const Rect& rc, const int splitX, const int
 int kaftReaderPx(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 void kaftReaderVeil(const GfxRenderer& r, const int bottom) {
-#if CROSSPOINT_GRAY_UI
   if (bottom > 0) r.veilDots(0, 0, r.getScreenWidth(), bottom);
-#else
-  (void)r;
-  (void)bottom;
-#endif
 }
 
 void kaftReaderPaper(const GfxRenderer& r, const Rect& rc) { r.fillRect(rc.x, rc.y, rc.width, rc.height, false); }
@@ -206,14 +209,18 @@ void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, co
     snprintf(labelLines.line[0], sizeof(labelLines.line[0]), "%s",
              r.truncatedText(TILE_FONT, label, textW, BOLD).c_str());
   } else {
-    labelLines = tileLabelLines(r, TILE_FONT, label, textW, BOLD);
+    // Centred text may come closer to the edge than a value under it: 4 design px.
+    labelLines = tileLabelLines(r, TILE_FONT, label, rc.width - 2 * kaftReaderPx(r, 4), BOLD);
   }
   const TileLines subLines = hasSub ? wrapLines(r, TILE_FONT, sub, textW, BOLD) : TileLines{};
   const int subCount = hasSub ? 1 : 0;
   const int lh = r.getLineHeight(SMALL);
   const int iconSize = kaftReaderPx(r, 24);
-  const int gap = kaftReaderPx(r, 8);
-  const int contentH = iconSize + gap + (labelLines.count + subCount) * lh;
+  const int textH = (labelLines.count + subCount) * lh;
+  // A short landscape tile takes from the gap first, so icon and text stay off its edges.
+  const int gap =
+      std::clamp(rc.height - iconSize - textH - 2 * kaftReaderPx(r, 4), kaftReaderPx(r, 2), kaftReaderPx(r, 8));
+  const int contentH = iconSize + gap + textH;
   int y = rc.y + (rc.height - contentH) / 2;
   if (art) icon(r, *art, Rect(rc.x, y, rc.width, iconSize), enabled ? 0 : TILE_DISABLED_LEVEL);
   y += iconSize + gap;

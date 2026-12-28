@@ -2659,6 +2659,8 @@ void GfxRenderer::uncoverPage() const {
   pageCovered_ = false;
 }
 
+#endif  // CROSSPOINT_GRAY_UI
+
 void GfxRenderer::veilDots(int x, int y, int width, int height) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
@@ -2686,11 +2688,15 @@ void GfxRenderer::veilDots(int x, int y, int width, int height) const {
     for (int py = py0; py < py1; ++py) {
       const int kept = (py & 1) * 2;
       uint8_t* fbRow = frameBuffer + static_cast<size_t>(py) * panelWidthBytes;
+#if CROSSPOINT_GRAY_UI
       uint8_t* inkRow = grayFrameActive_ ? grayInk_ + static_cast<size_t>(py) * panelWidth : nullptr;
+#endif
       for (int px = px0; px < px1; ++px) {
         if ((px & 3) == kept) continue;
         fbRow[px >> 3] |= static_cast<uint8_t>(0x80u >> (px & 7));  // set bit = paper
+#if CROSSPOINT_GRAY_UI
         if (inkRow) inkRow[px] = GRAY_FOLLOWS_FB;
+#endif
       }
     }
     return;
@@ -2701,14 +2707,19 @@ void GfxRenderer::veilDots(int x, int y, int width, int height) const {
     const int shift = (py & 1) * 2;
     int px = px0 + ((shift - px0) % 4 + 4) % 4;
     uint8_t* fbRow = frameBuffer + static_cast<size_t>(py) * panelWidthBytes;
+#if CROSSPOINT_GRAY_UI
     uint8_t* inkRow = grayFrameActive_ ? grayInk_ + static_cast<size_t>(py) * panelWidth : nullptr;
+#endif
     for (; px < px1; px += 4) {
       fbRow[px >> 3] &= static_cast<uint8_t>(~(0x80u >> (px & 7)));  // clear bit = black
+#if CROSSPOINT_GRAY_UI
       if (inkRow) inkRow[px] = GRAY_FOLLOWS_FB;
+#endif
     }
   }
 }
 
+#if CROSSPOINT_GRAY_UI
 #if CROSSPOINT_GRAY_UI_4TONE
 bool GfxRenderer::grayRectBounds(int x, int y, int width, int height, int bounds[4], int clipped[4]) const {
   if (uiScaleActive_) {

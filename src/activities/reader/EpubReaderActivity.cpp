@@ -1939,8 +1939,8 @@ void EpubReaderActivity::renderBook() {
   } else if (statusBarHeight > 0) {
     // The status bar is measured from the glass edge (KaftStatusBar), not from the
     // bezel inset, so the inset isn't counted again; the text stops the design's
-    // 12 px above the bar's own padding. statusBarOffsetY lowers the status line
-    // toward the edge; the text follows it down.
+    // 12 px above the bar's own padding. Outside Kaft, statusBarOffsetY lowers the
+    // status line toward the edge; the text follows it down.
     const int statusLane = SETTINGS.statusBarSpec().textLaneVisible(true)
                                ? std::max(0, statusBarHeight - std::min(UITheme::getStatusBarOffsetY(renderer), 11))
                                : statusBarHeight;
@@ -3797,10 +3797,10 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     // all: the panel takes the screen.
     const int barHeight = UITheme::getReaderStatusBarHeight();
     const bool lane = SETTINGS.statusBarSpec().textLaneVisible(true);
-    // The text lane sits lower by the board's offset, clamped as KaftStatusBar clamps it (to its 11 px
-    // padding); the panel keeps a little clearance above the lane.
+    // The panel keeps a little clearance above the text lane, which sits lower by the board's offset
+    // (0 in Kaft).
     constexpr int kStatusLaneClearance = 4;
-    const int laneOffset = std::min<int>(BoardConfig::ACTIVE.statusBarOffsetY, 11);
+    const int laneOffset = std::min(UITheme::getStatusBarOffsetY(renderer), 11);
     fullReserve = barHeight <= 0 ? 0
                                  : std::max(barHeight, barHeight + (lane ? kStatusLaneClearance - laneOffset : 0));
     sheet.fullScreen = true;
@@ -4243,12 +4243,13 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       if (sizes.empty()) break;
       const int last = static_cast<int>(sizes.size()) - 1;
       const int idx = readerSizeStepIndex(sizes, SETTINGS.fontPointSize);
-      sheet.titleValue = std::to_string(readerSizeLabel(SETTINGS.fontPointSize)) + "pt";
+      const char* const unit = readerSizesInRealPoints() ? "pt" : "";  // as in the Font sheet's row
+      sheet.titleValue = std::to_string(readerSizeLabel(SETTINGS.fontPointSize)) + unit;
       auto& slider = sheet.add(Kind::Slider, ID_SIZE_MINUS);
       slider.id2 = ID_SIZE_PLUS;
       slider.id3 = ID_SIZE_TRACK;
-      slider.label = std::to_string(readerSizeLabel(sizes.front())) + "pt";
-      slider.value = std::to_string(readerSizeLabel(sizes.back())) + "pt";
+      slider.label = std::to_string(readerSizeLabel(sizes.front())) + unit;
+      slider.value = std::to_string(readerSizeLabel(sizes.back())) + unit;
       slider.level = last > 0 ? idx * 1000 / last : 0;
       break;
     }

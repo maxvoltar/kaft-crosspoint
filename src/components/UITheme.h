@@ -60,7 +60,7 @@ class UITheme {
   static int getReaderStatusBarHeight();
   // The board's statusBarOffsetY for the current orientation. The drop is tuned
   // for the panel's bottom edge; an edge with a smaller inset gets less, so the
-  // status line keeps the same distance from the screen edge.
+  // status line keeps the same distance from the screen edge. 0 in Kaft.
   static int getStatusBarOffsetY(const GfxRenderer& renderer);
 
  private:

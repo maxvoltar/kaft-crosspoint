@@ -179,8 +179,13 @@ void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const Mask
   const TileLabel lines = splitTileLabel(label);
   const int lineCount = lines.count + (status != nullptr ? 1 : 0);
   const int top = rc.y + (rc.height - (iconSize + gap + lineCount * lineH)) / 2;
+#if CROSSPOINT_GRAY_UI
   const MaskArt grayIcon{nullptr, nullptr, art.ink};
   icon(r, on ? art : grayIcon, Rect(rc.x, top, rc.width, iconSize), !on);
+#else
+  // A dithered icon would fade into the dithered plate.
+  icon(r, art, Rect(rc.x, top, rc.width, iconSize), !on);
+#endif
 
   int y = top + iconSize + gap;
   for (int i = 0; i < lines.count; ++i) {
@@ -291,11 +296,7 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
     drawTile(renderer, layout.tile[i], radius, tileIcon[i], labels[i], status, on);
   }
 
-#if CROSSPOINT_GRAY_UI
   // Everything below the panel is dimmed with the same dots as behind the
   // reader menu and the sheets, with no gray pass.
   if (veil) renderer.veilDots(0, layout.bottom, W, renderer.getScreenHeight() - layout.bottom);
-#else
-  (void)veil;
-#endif
 }

@@ -476,8 +476,13 @@ void FrontlightPanelActivity::buildThemedPanel(UiScreen& screen) {
     frame.hit(fr(ccLayout.tile[i]), ACTION_TILE, static_cast<int16_t>(kThemedTile[i]), kTouch);
   }
   GUI.drawControlCenter(renderer, spec, ccLayout, state, !veiled);
+#if CROSSPOINT_GRAY_UI
   // The veil lives in the gray ink, which a non-gray frame discards.
   veiled = renderer.isGrayFrame();
+#else
+  // The dots stay in the frame. Drawing them again after Invert colors would wipe the page.
+  veiled = true;
+#endif
 }
 
 void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
