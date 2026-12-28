@@ -82,12 +82,15 @@ from. "Read in code" is not the same as "seen on a reader".
 - A key press can join the one still being drawn (`joinGray16Image()`, `EpdiyJoin.h` in
   the SDK). While a quick frame is drawn, every pixel has a code with its own list of
   steps. A pixel at rest starts its change at the next phase. A pixel that is moving
-  first finishes, so its gray stays right. If codes (256) or phases (96) run out, the
-  key waits for a frame of its own. With simulator frames of typing, a key needs 2 to
-  26 new codes.
+  first finishes, so its gray stays right. The key waits for a frame of its own when
+  the running one is not quick, when no code is free (256), when the frame could get
+  longer than 96 phases, or when more than 1/64 of the panel would keep an old tone.
+  In the simulator a key needed 2 to 26 new codes (calculated, December 2026).
 - Only the keyboard uses this. Its frames are shown without waiting
   (`displayBufferAsync()`), so the next tap is read and drawn meanwhile. Other screens
-  still wait for their frame.
+  still wait for their frame, and so does the keyboard in night mode.
+- If the panel's data stream fails after a key has joined, the frame is drawn again on
+  every pixel, with a flash.
 - The panel's power takes about 85 ms to come up. It stays on 1 s after a frame
   and 3 s after a quick one, because pauses while typing are longer than 1 s.
 
@@ -126,7 +129,8 @@ from. "Read in code" is not the same as "seen on a reader".
    presses: `run_epdiy_join.py` checks the drive of every pixel.
 3. Plus frame time on the reader: the serial line `tuned quick frame: ... ms`
    (`tuned quick hold` for a menu over a page, `tuned hold` for the edges drawn later).
-   `quick frame joined` is a key that did not have to wait.
+   `quick frame joined` is a key that did not have to wait. The frame time that follows
+   then covers all joined keys; `joinable pass: ... phases` says how long the drive was.
    Do not open the serial port unasked, it restarts the Plus.
 4. On the reader: type a word, open and close the reading menu, walk through
    Settings, and look for blinks, ghosts under grays and uneven edges.

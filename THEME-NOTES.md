@@ -415,7 +415,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   the time of a page turn (calculated). A few soft edge pixels keep their old tone and are drawn
   2 s later: `GfxRenderer::displayGrayFrame`, `settleSoftEdges()`, asked for by
   `ActivityManager::loop`, and `deferSlowPixels()` in `EpdiyDriver.cpp` (SDK). While typing, a key
-  joins the frame that still draws the last one (`joinGray16Image()`, `EpdiyJoin.cpp`, SDK).
+  joins the frame that still draws the last one, not in night mode (`joinGray16Image()`, `EpdiyJoin.cpp`, SDK).
   See `docs/eink-refresh.md`.
 - Even text after a menu closes (E-Ink 4 Plus): a frame drives pixels that stay black a little
   more, so text that was only dimmed came back heavier than text that was under the sheet. Over a book

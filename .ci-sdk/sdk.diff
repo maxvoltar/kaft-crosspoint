@@ -1,49 +1,46 @@
 diff --git a/docs/metalio-eink4-plus-support.md b/docs/metalio-eink4-plus-support.md
-index 2a266cde..0b72983d 100644
+index 920bfca6..ad2fee95 100644
 --- a/docs/metalio-eink4-plus-support.md
 +++ b/docs/metalio-eink4-plus-support.md
-@@ -191,8 +191,13 @@ are known, newly inked pixels start from white and pixels turning white
- receive the clearing frames for their recorded level. `holdInkNextFrame()` leaves the
- top-up for pixels that stay black out of the next fast gray image, for the frames of a
- menu over a page (not for an inverted image). `quickNextFrame()` makes the next fast
--gray image a quick one for a key press: the few pixels that need the table's second
--stage keep their old tone until the next ordinary frame, which halves the phases. A clean request after
-+gray image a quick one, for a key press or a menu: the few pixels that need the table's second
-+stage keep their old tone until the next ordinary frame, which about halves the phases.
-+`slowPixelsLeft()` says whether it left any. With more than 1/64 of the panel waiting the
+@@ -194,7 +194,11 @@ menu over a page (not for an inverted image). `quickNextFrame()` makes the next
+ gray image a quick one, for a key press or a menu: the few pixels that need the table's second
+ stage keep their old tone until the next ordinary frame, which about halves the phases.
+ `slowPixelsLeft()` says whether it left any. With more than 1/64 of the panel waiting the
+-frame is an ordinary one. The two calls combine. A clean request after
 +frame is an ordinary one. The two calls combine.
 +A quick image shown with `displayGray16ImageAsync()` while an earlier quick one is still being
 +drawn joins that pass instead of waiting for it (`EpdiyJoin.h`): resting pixels start at the next phase, moving ones
-+finish first. It waits as before when the pass has no room left (256 codes, 96 phases). A clean request after
++finish first. It waits as before when the pass has no room left (256 codes, 96 phases), when
++more than 1/64 of the panel would wait, or when the image is inverted. A clean request after
  a DU approximation also uses those recorded clearing frames. Measured on the
  Metalio E-Ink4-Plus against a ghost-free photo of the same screen, a redraw from white
  after the clear cycle left a splash's large black areas about 2.5% lighter than its white
-diff --git a/libs/display/FreeInkDisplay/include/FreeInkDisplay.h b/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
-index c771d814..925d26a9 100644
---- a/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
-+++ b/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
-@@ -121,11 +121,13 @@ class FreeInkDisplay {
-   // The next fast 16-level image does not reinforce pixels that stay black
-   // (see PanelDriver::holdInkNextFrame). No refresh of its own.
-   void holdInkNextFrame();
--  // The next fast 16-level image is for a key press: quick rather than complete.
--  // Some gray edge pixels may keep their old tone until a later frame, so show
--  // the same image again when input pauses; that costs nothing if none did.
--  // False when the panel has no quicker frame, and nothing has to follow.
-+  // The next fast 16-level image answers a tap: quick rather than complete.
-+  // Some gray edge pixels may keep their old tone until a later frame. False
-+  // when the panel has no quicker frame.
-   bool quickNextFrame();
-+  // The last frame was a quick one that left such pixels: show the same image
-+  // again, without quickNextFrame(), when input pauses.
-+  bool slowPixelsLeft() const;
-   // Calibration hooks: three numbers per level (0 = white .. 15 = darkest),
-   // 16 rows, whose meaning is the panel driver's. setGray16Levels(nullptr)
-   // returns to the built-in levels; getGray16Levels() reads the ones in use,
+diff --git a/docs/testing.md b/docs/testing.md
+index 20fbf97b..d8c394da 100644
+--- a/docs/testing.md
++++ b/docs/testing.md
+@@ -163,6 +163,8 @@ python3 libs/display/FreeInkDisplay/test/host/run_uc8279c_a4.py
+ python3 libs/display/FreeInkDisplay/test/host/run_uc8253_power.py
+ python3 libs/display/FreeInkDisplay/test/host/run_picco.py
+ python3 libs/display/FreeInkDisplay/test/host/run_e1001.py
++python3 libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
++python3 libs/display/FreeInkDisplay/test/host/run_epdiy_join.py
+ ```
+ 
+ These compile production drivers against recording buses. The Pro suite also
 diff --git a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
-index f1a9d1db..8aaaa175 100644
+index b7ab0bfe..80e449e1 100644
 --- a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
 +++ b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
+@@ -731,7 +731,7 @@ bool FreeInkDisplay::refreshBusy() {
+   // false, call waitRefreshComplete() (or any blocking display op) to drain it.
+   if (!_refreshPending) return false;
+   DisplayPmLock pmLock;
+-  return _refreshPending && _bus.isBusy();
++  return _refreshPending && _driver->refreshBusy(_bus);
+ }
+ 
+ void FreeInkDisplay::displayBuffer(RefreshMode mode, bool turnOffScreen) {
 @@ -1087,6 +1087,8 @@ bool FreeInkDisplay::displayGray16ImageAsync(const uint8_t* levels, bool turnOff
    cancelGrayscalePass();
    _grayPassFailed = false;
@@ -53,17 +50,8 @@ index f1a9d1db..8aaaa175 100644
    syncPendingAsync();
    // The glass no longer shows a B/W frame, so no stored baseline matches it.
    _shadowValid = false;
-@@ -1114,6 +1116,8 @@ bool FreeInkDisplay::quickNextFrame() {
-   return _driver && _driver->supportsGray16Image() && _driver->quickNextFrame();
- }
- 
-+bool FreeInkDisplay::slowPixelsLeft() const { return _driver && _driver->slowPixelsLeft(); }
-+
- bool FreeInkDisplay::setGray16Levels(const uint8_t (*paths)[3]) {
-   if (!_driver || !_driver->supportsGray16Image()) return false;
-   cancelGrayscalePass();
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-index 628588d7..e7ff29d0 100644
+index 908078be..2fc62313 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 @@ -1,5 +1,7 @@
@@ -74,43 +62,39 @@ index 628588d7..e7ff29d0 100644
  #include <BoardConfig.h>
  
  #if FREEINK_DRIVER_EPDIY
-@@ -69,7 +71,8 @@ RefreshMode g_baseMode = RefreshMode::Fast;
- // succession (typing, list scrolling) skip the ~85 ms power-up. EPDiy advises
- // against holding VCOM on the glass, so the hold is kept short.
- constexpr uint64_t kPowerHoldUs = 1000 * 1000;
--// After a quick frame (quickNextFrame): the pauses inside a word are longer.
-+// After a quick frame (quickNextFrame): the pauses inside a word are longer, and
-+// the frame that completes it comes 2 s later.
- constexpr uint64_t kTypingPowerHoldUs = 3000 * 1000;
- bool g_powered = false;
- esp_timer_handle_t g_powerOffTimer = nullptr;
-@@ -104,6 +107,10 @@ void buildExpandTable() {
-   }
- }
+@@ -21,6 +23,7 @@
+ #endif
  
-+// True while the front buffer holds a quick frame that left pixels at their old
-+// tone (deferSlowPixels). Every new frame starts by clearing it.
-+bool g_slowPixelsLeft = false;
-+
+ #include <algorithm>
++#include <atomic>
+ #include <cstring>
+ 
+ extern "C" {
+@@ -107,7 +110,7 @@ void buildExpandTable() {
+ 
+ // True while the front buffer holds a quick frame that left pixels at their old
+ // tone (deferSlowPixels). Every new frame starts by clearing it.
+-bool g_slowPixelsLeft = false;
++std::atomic<bool> g_slowPixelsLeft{false};
+ 
  // Returns how many 8-pixel groups differ from the frame EPDiy last drew. The
  // front buffer still holds that frame until it is overwritten here.
- uint32_t expandFrame(const uint8_t* fb, bool inverted = false) {
-@@ -111,6 +118,7 @@ uint32_t expandFrame(const uint8_t* fb, bool inverted = false) {
-   auto* front = reinterpret_cast<uint32_t*>(epd_hl_get_framebuffer(&g_hl));
-   const uint32_t total = geom.bufferSize;
-   uint32_t changed = 0;
-+  g_slowPixelsLeft = false;
-   for (uint32_t i = 0; i < total; ++i) {
-     const uint32_t next = g_expand[fb[i] ^ (inverted ? 0xFF : 0)];
-     changed += front[i] != next;
-@@ -254,29 +262,41 @@ void beginHeldInk(HeldInk& held) {
- // stage, and every pixel it does draw gets its usual pushes. The front buffer
- // keeps the gray that is on the glass, so the next ordinary frame draws them.
- // Returns false, with nothing changed, when more than a sliver would wait.
+@@ -253,37 +256,48 @@ void beginHeldInk(HeldInk& held) {
+   held.active = true;
+ }
+ 
+-// Quick frames. The table draws a pixel that starts or ends white, or ends
+-// black, inside its clearing stage; only a change to a gray from another gray,
+-// or from black to some grays, needs the second stage, which doubles the frame.
+-// A quick frame leaves those few pixels (soft edges) at the tone they have: EPDiy then drops the second
+-// stage, and every pixel it does draw gets its usual pushes. The front buffer
+-// keeps the gray that is on the glass, so the next ordinary frame draws them.
+-// Returns false, with nothing changed, when more than a sliver would wait.
 -bool deferSlowPixels() {
 -  const EpdWaveformPhases* table = my_waveform_tuned()->mode_data[0]->range_data[0];
 -  // The last phase that drives each [to][from] pair, -1 = none.
 -  int8_t last[16][16];
++// The pairs that the table still drives after its clearing stage.
 +struct SlowPairs {
 +  int8_t last[16][16];  // the last phase that drives each [to][from] pair, -1 = none
    int firstStage = -1;
@@ -137,18 +121,23 @@ index 628588d7..e7ff29d0 100644
 -      if ((from == 15 || to == 15 || to == 0) && last[to][from] > firstStage) firstStage = last[to][from];
      }
    }
--  // Tune here: a 256th of the panel. A key press has a few hundred such pixels.
--  constexpr uint32_t kMaxDeferredDivisor = 256;
 +  bool operator()(const int to, const int from) const { return last[to][from] > firstStage; }
 +};
 +
 +uint32_t maxSlowPixels() {
-+  // Tune here: a 64th of the panel. A key press has a few hundred such pixels,
-+  // the reading menu over a page about 5000 of the 13000 this allows.
-+  constexpr uint32_t kMaxDeferredDivisor = 64;
+   // Tune here: a 64th of the panel. A key press has a few hundred such pixels,
+   // the reading menu over a page about 5000 of the 13000 this allows.
+   constexpr uint32_t kMaxDeferredDivisor = 64;
 +  return static_cast<uint32_t>(epd_width()) * epd_height() / kMaxDeferredDivisor;
 +}
 +
++// Quick frames. The table draws a pixel that starts or ends white, or ends
++// black, inside its clearing stage; only a change to a gray from another gray,
++// or from black to some grays, needs the second stage, which doubles the frame.
++// A quick frame leaves those few pixels (soft edges) at the tone they have: EPDiy then drops the second
++// stage, and every pixel it does draw gets its usual pushes. The front buffer
++// keeps the gray that is on the glass, so the next ordinary frame draws them.
++// Returns false, with nothing changed, when more than a sliver would wait.
 +bool deferSlowPixels() {
 +  const SlowPairs isSlow;
    uint8_t* const front = g_hl.front_fb;
@@ -156,11 +145,10 @@ index 628588d7..e7ff29d0 100644
    const uint32_t bytes = static_cast<uint32_t>(epd_width()) * epd_height() / 2;
 -  const uint32_t limit = bytes * 2 / kMaxDeferredDivisor;
 +  const uint32_t limit = maxSlowPixels();
-+  uint32_t slow = 0;
+   uint32_t slow = 0;
    const auto eachSlow = [&](const auto& visit) {
      for (uint32_t i = 0; i < bytes; i += 4) {
-       uint32_t a, b;
-@@ -285,12 +305,12 @@ bool deferSlowPixels() {
+@@ -293,8 +307,8 @@ bool deferSlowPixels() {
        if (a == b) continue;
        for (uint32_t k = i; k < i + 4; ++k) {
          const uint8_t to = front[k], from = back[k];
@@ -169,40 +157,9 @@ index 628588d7..e7ff29d0 100644
 +        if (isSlow(to & 0x0F, from & 0x0F)) visit(k, 0x0F);
 +        if (isSlow(to >> 4, from >> 4)) visit(k, 0xF0);
        }
-+      if (slow > limit) return;
+       if (slow > limit) return;
      }
-   };
--  uint32_t slow = 0;
-   eachSlow([&](uint32_t, uint8_t) { ++slow; });
-   if (slow > limit) return false;
-   if (slow > 0) {
-@@ -298,6 +318,7 @@ bool deferSlowPixels() {
-       front[k] = static_cast<uint8_t>((front[k] & ~mask) | (back[k] & mask));
-     });
-   }
-+  g_slowPixelsLeft = slow > 0;
-   return true;
- }
- 
-@@ -317,6 +338,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
-   const uint32_t total = epdiyDriver().geometry().bufferSize * 4;
-   uint32_t changed = 0;
-   approx = false;
-+  g_slowPixelsLeft = false;
-   if (g_tuned) {
-     // Level 15 - ink with the nibbles swapped is ~byte with the nibbles
-     // swapped, four bytes at a time (upstream's bulk path).
-@@ -359,7 +381,8 @@ enum class Draw : uint8_t {
-   Gc16Clean,    // every pixel to white with the full table, then every pixel from white
-   Tuned,        // calibration table: changed pixels cleared to white, then driven to their level
-   TunedQuick,   // the same, without the pixels that need its second stage (deferSlowPixels)
--  TunedHold,    // the same, without the top-up for pixels that stay black
-+  TunedHold,    // as Tuned, without the top-up for pixels that stay black
-+  TunedQuickHold,  // both: a menu over a book page
-   TunedClean,   // one black/white clear cycle, then every pixel from white with the calibration table
-   TunedCleanFromFront,  // one black/white clear cycle, then every pixel from white, except that a pixel
-                         // turning white is cleared from its recorded level
-@@ -368,6 +391,8 @@ enum class Draw : uint8_t {
+@@ -379,6 +393,8 @@ enum class Draw : uint8_t {
    Gc16Area,     // the full table on every pixel of g_area, unchanged ones included (the sleep clock's minute)
  };
  
@@ -211,16 +168,7 @@ index 628588d7..e7ff29d0 100644
  // Set by epdiyGc16AreaNextFrame(): the next frame drives every pixel of g_area with the full table.
  bool g_gc16AreaOnce = false;
  EpdRect g_area = {};
-@@ -465,20 +490,69 @@ bool planGray16(const bool fast, const uint32_t changed, const bool inverted, Dr
-   // Inverted, black is the background, which keeps its top-up.
-   if (how == Draw::Tuned && holdInk && !inverted) how = Draw::TunedHold;
- #ifdef MY_WAVEFORM_HAS_TUNED
--  // Before held ink: a screen that takes key presses covers the page itself.
-   if ((how == Draw::Tuned || how == Draw::TunedHold) && quick && my_waveform_tuned() && deferSlowPixels()) {
--    how = Draw::TunedQuick;
-+    how = how == Draw::TunedHold ? Draw::TunedQuickHold : Draw::TunedQuick;
-   }
- #endif
+@@ -483,13 +499,66 @@ bool planGray16(const bool fast, const uint32_t changed, const bool inverted, Dr
    return true;
  }
  
@@ -259,19 +207,23 @@ index 628588d7..e7ff29d0 100644
 +  waveform.num_modes = 1;
 +  waveform.num_temp_ranges = 1;
 +  waveform.mode_data = modes;
-+  // EPDiy logs a line or two per call, here per phase.
-+  const esp_log_level_t pathLog = esp_log_level_get("epd_path"), epdiyLog = esp_log_level_get("epdiy");
-+  esp_log_level_set("epd_path", ESP_LOG_WARN);
-+  esp_log_level_set("epdiy", ESP_LOG_WARN);
++  // EPDiy logs a few lines per call, here per phase.
++  constexpr const char* kTags[] = {"epd_path", "epdiy", "EpdStack"};
++  esp_log_level_t levels[3];
++  for (int i = 0; i < 3; ++i) {
++    levels[i] = esp_log_level_get(kTags[i]);
++    esp_log_level_set(kTags[i], ESP_LOG_WARN);
++  }
 +  enum EpdDrawError err = EPD_DRAW_SUCCESS;
-+  for (int k = 0; err == EPD_DRAW_SUCCESS && (phase.luts = g_join->nextPhase(k)) != nullptr; ++k) {
++  int drawn = 0;
++  for (; err == EPD_DRAW_SUCCESS && (phase.luts = g_join->nextPhase(drawn)) != nullptr; ++drawn) {
 +    err = epd_draw_base(epd_full_screen(), g_hl.difference_fb, epd_full_screen(),
 +                        static_cast<EpdDrawMode>(MODE_PACKING_1PPB_DIFFERENCE | MODE_GC16), temperature, nullptr,
 +                        nullptr, &waveform, nullptr);
 +  }
 +  g_join->scanDone();
-+  esp_log_level_set("epd_path", pathLog);
-+  esp_log_level_set("epdiy", epdiyLog);
++  LOG_INF(TAG, "joinable pass: %d phases", drawn);
++  for (int i = 0; i < 3; ++i) esp_log_level_set(kTags[i], levels[i]);
 +  if (err == EPD_DRAW_SUCCESS) memcpy(g_hl.back_fb, g_hl.front_fb, bytes);
 +  return err;
 +}
@@ -279,66 +231,83 @@ index 628588d7..e7ff29d0 100644
 +
  bool drawFront(Draw how, const bool grayApprox = false) {
    const bool clean = how == Draw::Gc16Clean || how == Draw::TunedClean || how == Draw::TunedCleanFromFront;
+-  const bool quick = how == Draw::TunedQuick || how == Draw::TunedQuickHold;
 +  const bool quick = isQuick(how);
    if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
    const int64_t startUs = esp_timer_get_time();
    if (g_powerOffTimer) esp_timer_stop(g_powerOffTimer);
-@@ -506,11 +580,12 @@ bool drawFront(Draw how, const bool grayApprox = false) {
-                                      ? shortDu
-                                      : how == Draw::Gc16Reinforced && fast ? fast : &MY_WAVEFORM;
- #ifdef MY_WAVEFORM_HAS_TUNED
--  if ((how == Draw::Tuned || how == Draw::TunedQuick || how == Draw::TunedHold || how == Draw::TunedClean || how == Draw::TunedCleanFromFront) &&
-+  const bool held = how == Draw::TunedHold || how == Draw::TunedQuickHold;
-+  if ((how == Draw::Tuned || quick || held || how == Draw::TunedClean || how == Draw::TunedCleanFromFront) &&
-       my_waveform_tuned())
-     waveform = my_waveform_tuned();
-   HeldInk heldInk;
--  if (how == Draw::TunedHold && my_waveform_tuned()) beginHeldInk(heldInk);
-+  if (held && my_waveform_tuned()) beginHeldInk(heldInk);
- #endif
-   epd_hl_waveform(&g_hl, waveform);
-   // Drive every pixel to white with the full GC16 table, keeping the frame.
-@@ -529,8 +604,13 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -541,10 +610,15 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    };
    const auto run = [&]() -> enum EpdDrawError {
      switch (how) {
 -      case Draw::Tuned:
        case Draw::TunedQuick:
-+      case Draw::TunedQuickHold:
+-      case Draw::TunedHold:
+       case Draw::TunedQuickHold:
 +#ifdef MY_WAVEFORM_HAS_TUNED
-+        if (g_join && my_waveform_tuned()) return drawJoinable(temperature);
++        // Only a pass that queuePass() announced; its redraw after a fault is not.
++        if (g_join && g_join->expected() && my_waveform_tuned()) return drawJoinable(temperature);
 +#endif
 +        return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
 +      case Draw::Tuned:
-       case Draw::TunedHold:
++      case Draw::TunedHold:
          return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
        case Draw::TunedClean: {
-@@ -615,10 +695,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
-   // owes the clean pass.
-   if (err == EPD_DRAW_FAILED_ALLOC && clean) g_firstFrameAllPixels = true;
-   // The rails drop some time after the last frame (see kPowerHoldUs).
--  const uint64_t holdUs = how == Draw::TunedQuick ? kTypingPowerHoldUs : kPowerHoldUs;
-+  const uint64_t holdUs = quick ? kTypingPowerHoldUs : kPowerHoldUs;
-   if (!g_powerOffTimer || esp_timer_start_once(g_powerOffTimer, holdUs) != ESP_OK) powerOffLocked();
-   static const char* const kDrawNames[] = {"GC16 reinforced", "GC16 all", "GC16 clean", "tuned", "tuned quick",
--                                           "tuned hold", "tuned clean", "tuned clean from front", "DU", "GC16 area"};
-+                                           "tuned hold", "tuned quick hold", "tuned clean", "tuned clean from front", "DU", "GC16 area"};
-   const int64_t endUs = esp_timer_get_time();
-   const char* waveName = how == Draw::Du ? "short" : how == Draw::Gc16Reinforced && fast ? "trimmed" : "full";
-   LOG_INF(TAG, "%s frame: %lld ms (power on %lld, waveform %lld) waveform=%s skipped=%d+%d result=0x%x",
-@@ -660,6 +740,7 @@ void epdiyPassTask(void*) {
+         // The frame from before the boot (the sleep cover) showed through a
+@@ -599,6 +673,13 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+   };
+   enum EpdDrawError err = run();
+   const int64_t drawnUs = esp_timer_get_time();
++  if (err != EPD_DRAW_SUCCESS && quick && g_join && g_join->joined()) {
++    // A joined pixel can be on its way back to its old tone: half driven, and yet
++    // the same in both buffers. Only driving every pixel is sure to draw it.
++    how = Draw::Gc16All;
++    epd_hl_waveform(&g_hl, &MY_WAVEFORM);
++    g_resyncPending = true;  // unless the redraw below succeeds
++  }
+   if (err & EPD_DRAW_EMPTY_LINE_QUEUE) {
+     // A line-stream fault aborts the waveform partway, leaving pixels half
+     // driven. EPDiy only records a frame as drawn when it succeeds, so running
+@@ -616,8 +697,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+     err = run();
+     epd_set_lcd_pixel_clock_MHz(busMHz);
+     // Still failing: drive every pixel on the next frame.
++    g_resyncPending = err != EPD_DRAW_SUCCESS;
+     if (err != EPD_DRAW_SUCCESS) {
+-      g_resyncPending = true;
+       if (clean) g_firstFrameAllPixels = true;
+     }
+   }
+@@ -662,17 +743,21 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+ // panel scans; displayFinish() drains the flight. The facade serializes
+ // display calls, so this task's queue has a single producer.
+ // The rails' hold/drop is the driver's power-off timer's job (see kPowerHoldUs).
+-constexpr int kPassStackSize = 4096;
++constexpr int kPassStackSize = 5120;
+ constexpr int kPassTimeoutMs = 10000;
+ TaskHandle_t g_passTask = nullptr;
+ SemaphoreHandle_t g_passDone = nullptr;
+ bool g_passInFlight = false;
++std::atomic<bool> g_passRunning{false};  // the worker is drawing; needs the CPU at full speed
+ Draw g_queuedDraw = Draw::Gc16All;
+ bool g_queuedGrayApprox = false;
+ void epdiyPassTask(void*) {
    for (;;) {
      ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-     drawFront(g_queuedDraw, g_queuedGrayApprox);
+-    drawFront(g_queuedDraw, g_queuedGrayApprox);
++    const bool drawn = drawFront(g_queuedDraw, g_queuedGrayApprox);
 +    if (g_join) g_join->close();
++    if (!drawn) g_slowPixelsLeft = true;  // the caller has gone on: ask for the frame again
++    g_passRunning = false;
      xSemaphoreGive(g_passDone);
    }
  }
-@@ -697,10 +778,70 @@ bool queuePass(Draw how, bool grayApprox) {
+@@ -710,10 +795,77 @@ bool queuePass(Draw how, bool grayApprox) {
    g_queuedDraw = how;
    g_queuedGrayApprox = grayApprox;
    g_passInFlight = true;
 +  if (g_join && isQuick(how)) g_join->expect();
++  g_passRunning = true;
    xTaskNotifyGive(g_passTask);
    return true;
  }
@@ -360,10 +329,11 @@ index 628588d7..e7ff29d0 100644
 +  const uint32_t limit = maxSlowPixels();
 +  const SlowPairs isSlow;
 +  uint32_t slow = 0, changed = 0;
++  uint32_t begin = 0, end = bytes;
 +  // Calls visit(front byte index, pixel 0/1 in it, new tone) for what must move.
 +  const auto eachChange = [&](const auto& visit) {
 +    slow = changed = 0;
-+    for (uint32_t i = 0; i < bytes && slow <= limit; i += 4) {
++    for (uint32_t i = begin; i < end && slow <= limit; i += 4) {
 +      uint32_t word, old;
 +      memcpy(&word, levels + i, 4);
 +      memcpy(&old, front + i, 4);
@@ -382,21 +352,26 @@ index 628588d7..e7ff29d0 100644
 +      }
 +    }
 +  };
++  uint32_t first = bytes, last = 0;
 +  eachChange([&](const uint32_t i, const uint32_t odd, const uint8_t to) {
++    first = std::min(first, i);
++    last = i;
 +    g_join->want(codes[2 * i + odd], to);
 +  });
 +  const bool fits = slow <= limit && (changed == 0 || g_join->assign());
 +  if (!fits || changed == 0) {
-+    g_join->cancel();
 +    if (fits) g_slowPixelsLeft = slow > 0;
++    g_join->cancel();
 +    return fits;
 +  }
++  g_slowPixelsLeft = slow > 0;  // before the pass may end and report a failure
++  begin = first & ~3u;  // a key changes a small band
++  end = last + 1;
 +  eachChange([&](const uint32_t i, const uint32_t odd, const uint8_t to) {
 +    codes[2 * i + odd] = g_join->code(codes[2 * i + odd], to);
 +    front[i] = odd ? static_cast<uint8_t>((front[i] & 0x0F) | (to << 4)) : static_cast<uint8_t>((front[i] & 0xF0) | to);
 +  });
-+  g_join->commit(/*top_up_black=*/!holdInk);
-+  g_slowPixelsLeft = slow > 0;
++  g_join->commit(/*topUpBlack=*/!holdInk);
 +  LOG_INF(TAG, "quick frame joined: %u pixels", static_cast<unsigned>(changed));
 +  return true;
 +}
@@ -405,7 +380,7 @@ index 628588d7..e7ff29d0 100644
  }  // namespace
  
  void epdiyGc16AreaNextFrame(int x, int y, int width, int height) {
-@@ -784,6 +925,7 @@ void EpdiyDriver::begin(EpdBus& bus) {
+@@ -797,6 +949,7 @@ void EpdiyDriver::begin(EpdBus& bus) {
    // from before the boot.
    epd_hl_set_all_white(&g_hl);
    if (!ensurePassTask()) LOG_ERR(TAG, "pass task unavailable; refreshes stay blocking");
@@ -413,7 +388,7 @@ index 628588d7..e7ff29d0 100644
    g_firstFrameAllPixels = true;
    g_glassFromBeforeBoot = true;
  }
-@@ -967,17 +1109,18 @@ bool EpdiyDriver::getGray16Levels(uint8_t (*paths)[3]) const {
+@@ -980,17 +1133,21 @@ bool EpdiyDriver::getGray16Levels(uint8_t (*paths)[3]) const {
  #endif
  }
  
@@ -429,12 +404,15 @@ index 628588d7..e7ff29d0 100644
    return g_tuned;
  }
  
-+bool EpdiyDriver::slowPixelsLeft() const { return g_slowPixelsLeft; }
++bool EpdiyDriver::refreshBusy(EpdBus& bus) const {
++  (void)bus;
++  return g_passRunning;
++}
 +
+ bool EpdiyDriver::slowPixelsLeft() const { return g_slowPixelsLeft; }
+ 
  bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool inverted) {
-   (void)bus;
-   (void)turnOff;  // the rails are always dropped after a frame
-@@ -995,6 +1138,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+@@ -1010,6 +1167,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
    return shown && (g_glassMatchesFront || duApprox);
  }
  
@@ -454,26 +432,27 @@ index 628588d7..e7ff29d0 100644
    (void)bus;
    // The power-off timer drops the rails after every frame (see the blocking
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
-index ffcb5696..e2de0e7b 100644
+index cd3e694e..6ad0f679 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
-@@ -66,8 +66,10 @@ class EpdiyDriver : public PanelDriver {
+@@ -66,9 +66,11 @@ class EpdiyDriver : public PanelDriver {
    bool supportsGray16Image() const override { return true; }
    bool displayGray16Image(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast = false, bool inverted = false) override;
    bool displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool* consumed) override;
 +  bool joinGray16Image(const uint8_t* levels, bool fast) override;
    void holdInkNextFrame() override;
    bool quickNextFrame() override;
-+  bool slowPixelsLeft() const override;
+   bool slowPixelsLeft() const override;
++  bool refreshBusy(EpdBus& bus) const override;
    // Calibration. paths[l] = {frames toward black from white, frames back
    // toward white after them, frames toward white that clear the level};
    // paths[0] (white) holds the top-up for unchanged pixels instead: its first
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp
 new file mode 100644
-index 00000000..ab2e28f1
+index 00000000..bd0406bf
 --- /dev/null
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp
-@@ -0,0 +1,241 @@
+@@ -0,0 +1,242 @@
 +#include "EpdiyJoin.h"
 +
 +#if FREEINK_DRIVER_EPDIY
@@ -559,7 +538,7 @@ index 00000000..ab2e28f1
 +    }
 +  }
 +  nextPhase_ = 0;
-+  joining_ = false;
++  joining_ = joined_ = false;
 +  parked_ = false;
 +  state_ = State::Open;
 +}
@@ -601,7 +580,7 @@ index 00000000..ab2e28f1
 +  for (;;) {
 +    {
 +      const Guard guard(lock_);
-+      if (state_ == State::Open) joining_ = true;
++      if (state_ == State::Open && hasRoom()) joining_ = true;
 +      if (state_ != State::Expected) return joining_;
 +    }
 +    vTaskDelay(1);
@@ -620,7 +599,7 @@ index 00000000..ab2e28f1
 +  {
 +    const Guard guard(lock_);
 +    phase = nextPhase_;
-+    if (phases_ + hold_ + table_->phases > kMaxPhases) return false;
++    if (!hasRoom()) return false;
 +    int next = 0;  // the next code that may be free
 +    for (int w = 0; w < kChanges; ++w) {
 +      if (!wanted_[w]) continue;
@@ -710,6 +689,7 @@ index 00000000..ab2e28f1
 +    to_[n] = key & 15;
 +  }
 +  phases_ = end;
++  joined_ = true;
 +  endJoin();
 +}
 +
@@ -717,18 +697,18 @@ index 00000000..ab2e28f1
 +#endif  // FREEINK_DRIVER_EPDIY
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h
 new file mode 100644
-index 00000000..2c0493b9
+index 00000000..36a71045
 --- /dev/null
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,97 @@
 +#pragma once
 +
 +// Joinable passes for the EPDiy driver. A pass normally draws one change, and
 +// the next change waits for its end. In a joinable pass every byte of EPDiy's
 +// difference image is a code with its own list of drive steps, so pixels can be
 +// given a new target while the pass runs: resting ones start at the next phase,
-+// moving ones finish what they are doing and then go on. No pixel loses or
-+// repeats a step.
++// moving ones finish what they are doing and then go on. Every change is driven
++// complete and in order; only the top-up of a resting pixel can repeat or drop.
 +//
 +// One task runs the pass, one phase at a time (nextPhase); one other task joins
 +// it (begin .. commit). The joiner writes the difference image itself. The pass
@@ -759,6 +739,9 @@ index 00000000..2c0493b9
 +  // open instead of missing it. close(): the draw is over, also if it never opened.
 +  void expect() { setState(State::Expected); }
 +  void close() { setState(State::Closed); }
++  bool expected() const { return state_ == State::Expected; }
++  // After the pass: whether a change joined it.
++  bool joined() const { return joined_; }
 +
 +  // The pass. present[to << 4 | from]: the pairs in the difference image.
 +  void open(const EpdWaveformPhases* table, const bool present[256]);
@@ -792,10 +775,12 @@ index 00000000..2c0493b9
 +  void setState(State state);
 +  uint8_t canonical(uint8_t code) const;
 +  void endJoin();
++  bool hasRoom() const { return phases_ + hold_ + table_->phases <= kMaxPhases; }
 +
 +  SemaphoreHandle_t lock_;  // guards the fields up to phases_
 +  State state_;
 +  bool joining_;   // between begin() and commit()/cancel()
++  bool joined_;    // a commit() since the pass opened
 +  bool parked_;    // the pass is not scanning and waits for the joiner
 +  int nextPhase_;  // the first phase whose steps are not in use yet
 +  int phases_;
@@ -814,10 +799,10 @@ index 00000000..2c0493b9
 +}  // namespace freeink
 +#endif
 diff --git a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
-index 5432610b..4a29a670 100644
+index 4da01e04..17b8e1e7 100644
 --- a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
 +++ b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
-@@ -183,14 +183,26 @@ class PanelDriver {
+@@ -183,6 +183,14 @@ class PanelDriver {
      return false;  // completed inline, not deferred
    }
  
@@ -832,21 +817,17 @@ index 5432610b..4a29a670 100644
    // The next fast 16-level image leaves pixels that stay black undriven, where
    // the driver would otherwise reinforce them. For the frames of a menu over a
    // page, so the page's text does not get heavier under it.
-   FREEINK_PLUS_VIRTUAL void holdInkNextFrame() {}
--  // The next fast 16-level image should be quick, for a key press: a few pixels
--  // may keep their old tone until a later frame, where bringing them along would
--  // make the whole frame longer. False = every frame takes the same time here.
-+  // The next fast 16-level image should be quick, for a key press or a menu: a
-+  // few pixels may keep their old tone until a later frame, where drawing them
-+  // now would make the whole frame longer. False = every frame takes the same
-+  // time here.
-   FREEINK_PLUS_VIRTUAL bool quickNextFrame() { return false; }
-+  // The last frame was a quick one that left such pixels. The same image as an
-+  // ordinary frame draws them.
-+  FREEINK_PLUS_VIRTUAL bool slowPixelsLeft() const { return false; }
+@@ -196,6 +204,10 @@ class PanelDriver {
+   // ordinary frame draws them.
+   FREEINK_PLUS_VIRTUAL bool slowPixelsLeft() const { return false; }
  
++  // A deferred frame is still being drawn. Overridden where a task draws it and
++  // the panel has no BUSY pin.
++  FREEINK_PLUS_VIRTUAL bool refreshBusy(EpdBus& bus) const { return bus.isBusy(); }
++
    // Calibration: choose how each level of a 16-level image is driven.
    // paths[l] holds three numbers for level l (0 = white .. 15 = darkest);
+   // what they mean is the driver's (see each driver). nullptr goes back to the
 diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_join.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_join.py
 new file mode 100644
 index 00000000..eb35a2e5
@@ -1031,21 +1012,10 @@ index 00000000..eb35a2e5
 +                    str(p / 'test.cpp'), '-o', str(p / 'test'), '-lpthread'], check=True)
 +    subprocess.run([str(p / 'test')], check=True)
 diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
-index 0e6a4b87..79461776 100644
+index fd5dfe70..1980574f 100644
 --- a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
 +++ b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
-@@ -9,8 +9,8 @@ source=(root/'src/driver/EpdiyDriver.cpp').read_text()
- # mapping, the shared planners, drawFront and the deferred-pass machinery.
- ns=source[source.index('constexpr uint8_t kInkLevel'):source.index('}  // namespace')]
- # The test panel is 128 pixels: let four of them wait in a quick frame.
--assert 'kMaxDeferredDivisor = 256;' in ns
--ns=ns.replace('kMaxDeferredDivisor = 256;','kMaxDeferredDivisor = 32;')
-+assert 'kMaxDeferredDivisor = 64;' in ns
-+ns=ns.replace('kMaxDeferredDivisor = 64;','kMaxDeferredDivisor = 32;')
- a=source.index('void EpdiyDriver::display(')
- b=source.index('void EpdiyDriver::copyGrayscaleLsb(',a)
- g=source.index('void EpdiyDriver::holdInkNextFrame(')
-@@ -32,20 +32,20 @@ struct EpdBus {};
+@@ -32,16 +32,16 @@ struct EpdBus {};
  struct PanelGeometry { uint16_t width; uint16_t height; uint16_t widthBytes; uint32_t bufferSize; };
  enum class RefreshMode {Full,Half,Fast};
  // Waveform tables: only the calibration table's steps are read or rewritten here.
@@ -1068,11 +1038,6 @@ index 0e6a4b87..79461776 100644
  static std::string calls;
  static const EpdWaveform* selected;
  static int lastMode;  // MODE_GC16 / MODE_DU of the last panel call
--static bool g_started=true,g_basePending,g_resyncPending,g_firstFrameAllPixels,g_glassFromBeforeBoot,g_glassMatchesFront=true,g_grayApprox;
-+static bool g_started=true,g_basePending,g_resyncPending,g_firstFrameAllPixels,g_glassFromBeforeBoot,g_glassMatchesFront=true,g_grayApprox,g_slowPixelsLeft;
- static unsigned changed;
- static uint32_t expandFrame(const uint8_t*) {return changed;}
- enum EpdDrawError {EPD_DRAW_SUCCESS=0, EPD_DRAW_EMPTY_LINE_QUEUE=1, FAILED=2, EPD_DRAW_FAILED_ALLOC=0x10};
 @@ -99,7 +99,8 @@ static uint8_t backFb[64];  // EPDiy's second plane: the clean-from-front rewrit
  static uint8_t* epd_hl_get_framebuffer(void*) {return frontFb;}
  struct Hl {uint8_t* front_fb; uint8_t* back_fb; uint8_t* difference_fb; bool* dirty_lines; uint8_t* dirty_columns; const EpdWaveform* waveform;};
@@ -1083,19 +1048,21 @@ index 0e6a4b87..79461776 100644
  static EpdDrawError epd_hl_update_screen_full(void*,int mode,int){
   calls+=mode==MODE_DU?'D':'F';lastMode=mode;memcpy(drawnFrom,backFb,sizeof(drawnFrom));memcpy(drawnSteps,tunedSteps,sizeof(drawnSteps));return drawError;}
  // FreeRTOS stubs: the pass task never runs on the host, so the tests drive
-@@ -125,6 +126,26 @@ static void xTaskNotifyGive(TaskHandle_t){}
+@@ -125,6 +126,28 @@ static void xTaskNotifyGive(TaskHandle_t){}
  static int ulTaskNotifyTake(int,int){return 0;}
  static BaseType_t xTaskCreatePinnedToCoreWithCaps(void(*)(void*),const char*,int,void*,UBaseType_t,TaskHandle_t* out,UBaseType_t,int){if(taskCreateOk)*out=(void*)1;return taskCreateOk;}
  static BaseType_t xTaskCreatePinnedToCore(void(*)(void*),const char*,int,void*,UBaseType_t,TaskHandle_t* out,UBaseType_t){if(taskCreateOk)*out=(void*)1;return taskCreateOk;}
-+// The pass's side of a join has its own test (epdiy/test/host/test_join.py).
++// The pass's side of a join has its own test (run_epdiy_join.py).
 +struct EpdiyJoin {
-+ bool isOpen=false,joining=false,fits=true,topUp=false;int wants=0,expected=0,opened=0;
++ bool isOpen=false,joining=false,fits=true,topUp=false,hasJoined=false;int wants=0,announced=0,opened=0;
 + static EpdiyJoin* create(){return nullptr;}
-+ void expect(){++expected;isOpen=true;}
++ void expect(){++announced;isOpen=true;}
 + void close(){isOpen=false;}
++ bool expected() const {return isOpen;}
++ bool joined() const {return hasJoined;}
 + void open(const EpdWaveformPhases*,const bool* present){++opened;assert(present[0xFF]);}
 + const uint8_t* nextPhase(int k){return k<5?tunedSteps+k*64:nullptr;}
-+ void scanDone(){}
++ void scanDone(){isOpen=false;}
 + bool begin(){assert(!joining);joining=isOpen;wants=0;return isOpen;}
 + void want(uint8_t code,uint8_t to){assert(joining && code>>4!=to);++wants;}
 + bool assign(){assert(wants);return fits;}
@@ -1110,48 +1077,18 @@ index 0e6a4b87..79461776 100644
  static SemaphoreHandle_t g_powerLock=(void*)1;  // mutex: take always succeeds on the host
  struct Geometry {uint32_t bufferSize;};
  struct EpdiyDriver {
-@@ -135,8 +156,9 @@ struct EpdiyDriver {
+@@ -135,8 +158,9 @@ struct EpdiyDriver {
   void displayFinish(EpdBus&,const uint8_t*);
   bool displayGray16Image(EpdBus&,const uint8_t*,bool,bool,bool=false);
   void holdInkNextFrame();
-- bool quickNextFrame();
-+ bool quickNextFrame();bool slowPixelsLeft() const;
+- bool quickNextFrame();bool slowPixelsLeft() const;
++ bool quickNextFrame();bool slowPixelsLeft() const;bool refreshBusy(EpdBus&) const;
   bool displayGray16ImageStart(EpdBus&,const uint8_t*,bool,bool,bool*);
 + bool joinGray16Image(const uint8_t*,bool);
  };
  static EpdiyDriver& epdiyDriver(){static EpdiyDriver d;return d;}
  '''+ns+source[a:b]+gray+r'''
-@@ -301,17 +323,77 @@ int main() {
-  completeQueuedPass();
-  // Only 5>7 waits; its old gray is what the front buffer records.
-  assert(frontFb[0]==0xA0 && frontFb[1]==0xDF && frontFb[2]==0xF0);
-+ assert(driver.slowPixelsLeft());
-  memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-  // The same image as an ordinary frame brings it along, and only then is it free.
-  assert(driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && g_queuedDraw==Draw::Tuned && frontFb[0]==0x80);
-+ assert(!driver.slowPixelsLeft());
-  completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-  assert(!driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && consumed);
-+ // A menu over a page: quick and held together. Black gets no top-up, the slow
-+ // pixel waits, and the held frame that follows draws only that pixel.
-+ pressed[0]=0xF3;  // 7>3, slow
-+ pressed[4]=0xF0;
-+ memcpy(before,tunedSteps,sizeof(before));for(int f=0;f<4;++f)tunedSteps[f*64]|=0x40;
-+ assert(driver.quickNextFrame());driver.holdInkNextFrame();
-+ assert(driver.displayGray16Image(bus,pressed,true,true) && !(drawnSteps[0]&0xC0) && (tunedSteps[0]&0x40));
-+ assert(frontFb[0]==0x80 && frontFb[4]==0xF0 && driver.slowPixelsLeft());
-+ memcpy(tunedSteps,before,sizeof(before));memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-+ driver.holdInkNextFrame();
-+ assert(driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && g_queuedDraw==Draw::TunedHold);
-+ assert(frontFb[0]==0xC0 && !driver.slowPixelsLeft());
-+ completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-+ // A quick frame with nothing slow leaves nothing behind.
-+ pressed[5]=0xF0;assert(driver.quickNextFrame());
-+ assert(driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && !driver.slowPixelsLeft());
-+ completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-  // More than a sliver would wait: an ordinary frame, with nothing left out.
-  for(int i=20;i<24;++i)pressed[i]=0x55;
-  memset(backFb+20,0xCC,4);
+@@ -331,6 +355,54 @@ int main() {
   assert(driver.quickNextFrame() && driver.displayGray16ImageStart(bus,pressed,true,true,&consumed));
   assert(g_queuedDraw==Draw::Tuned && frontFb[20]==0xAA);
   completeQueuedPass();waitPass();
@@ -1162,7 +1099,7 @@ index 0e6a4b87..79461776 100644
 +  diffFb[i]=static_cast<uint8_t>(tone(frontFb)<<4|tone(backFb));}};
 + uint8_t first[64];memcpy(first,pressed,sizeof(first));first[40]=0xF0;  // 0>15 on pixel 80
 + assert(driver.quickNextFrame() && driver.displayGray16ImageStart(bus,first,true,true,&consumed));
-+ assert(g_queuedDraw==Draw::TunedQuick && pass.expected==1);recode();
++ assert(g_queuedDraw==Draw::TunedQuick && pass.announced==1);recode();
 + uint8_t second[64];memcpy(second,first,sizeof(second));
 + second[40]=0x00;second[41]=0x0F;  // the pixel in flight back to white, and a new one
 + assert(!driver.joinGray16Image(second,true));  // not asked to be quick
@@ -1184,18 +1121,34 @@ index 0e6a4b87..79461776 100644
 + completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
 + assert(driver.quickNextFrame() && driver.displayGray16ImageStart(bus,first,true,true,&consumed));
 + completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-+ // The pass itself goes to EPDiy one phase at a time and ends in the record of the glass.
-+ taskCreateOk=0;g_passTask=0;first[43]=0xF0;calls.clear();
-+ assert(driver.quickNextFrame() && driver.displayGray16Image(bus,first,true,true));
-+ assert(calls=="AAAAA" && pass.opened==1 && !memcmp(backFb,frontFb,sizeof(backFb)));
-+ // A failed phase ends it; it is drawn again, and what is not drawn is not recorded.
-+ first[44]=0xF0;drawError=FAILED;calls.clear();
-+ assert(driver.quickNextFrame() && !driver.displayGray16Image(bus,first,true,true));
-+ assert(calls=="A" && memcmp(backFb,frontFb,sizeof(backFb)));
-+ drawError=EPD_DRAW_SUCCESS;assert(driver.displayGray16Image(bus,first,true,true));
-+ memcpy(backFb,frontFb,sizeof(backFb));taskCreateOk=1;
++ // A queued pass goes to EPDiy one phase at a time and ends in the record of the glass.
++ const auto queue=[&](int i){first[i]=0xF0;calls.clear();
++  assert(driver.quickNextFrame() && driver.displayGray16ImageStart(bus,first,true,true,&consumed) && driver.refreshBusy(bus));};
++ const auto settle=[&](){completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
++  g_builtinInk=g_resyncPending=false;drawError=EPD_DRAW_SUCCESS;};
++ queue(43);assert(drawFront(g_queuedDraw));
++ assert(calls=="AAAAA" && pass.opened==1 && !memcmp(backFb,frontFb,sizeof(backFb)));settle();
++ // A line fault: the redraw is an ordinary quick frame, but once a change has
++ // joined, only driving every pixel is right.
++ queue(44);drawError=EPD_DRAW_EMPTY_LINE_QUEUE;assert(!drawFront(g_queuedDraw));
++ assert(calls=="AF" && selected==&tunedWave && g_resyncPending && memcmp(backFb,frontFb,sizeof(backFb)));settle();
++ queue(45);pass.hasJoined=true;drawError=EPD_DRAW_EMPTY_LINE_QUEUE;assert(!drawFront(g_queuedDraw));
++ assert(calls=="AF" && selected==&MY_WAVEFORM && g_resyncPending);settle();pass.hasJoined=false;
++ // A frame that the caller waits for has nothing to join it: the ordinary call.
++ first[46]=0xF0;calls.clear();
++ assert(driver.quickNextFrame() && driver.displayGray16Image(bus,first,true,true) && calls=="F" && pass.opened==3);
++ memcpy(backFb,frontFb,sizeof(backFb));
 + g_quickOnce=false;g_join=nullptr;
 + memcpy(pressed,first,sizeof(first));
   // One shot, and not without the calibration table.
   memcpy(backFb,frontFb,sizeof(backFb));pressed[3]=0xF0;
   assert(driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && g_queuedDraw==Draw::Tuned);
+@@ -342,7 +414,7 @@ int main() {
+  puts("EPDiy refresh policy: DU small changes, deferred start/finish, gray16 snap convergence, thresholds and cleanup passed");
+ }
+ '''
+-code='#include <initializer_list>\n'+code
++code='#include <atomic>\n#include <initializer_list>\n'+code
+ with tempfile.TemporaryDirectory(prefix='epdiy-policy-') as tmp:
+  p=Path(tmp);(p/'test.cpp').write_text(code)
+  subprocess.run(['c++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',str(p/'test.cpp'),'-o',str(p/'test')],check=True)

@@ -15,6 +15,10 @@
 #include <HalFrontlight.h>
 #endif
 
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#include <HalDisplay.h>
+#endif
+
 #if FREEINK_DEVICE_PICCO
 #include <driver/gpio.h>
 #endif
@@ -39,7 +43,7 @@ void HalPowerManager::begin() {
   if (BatteryMonitor::configureCharger()) LOG_INF("PWR", "Charger configured");
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
   // EPDiy's two line producers keep the S31 LCD stream fed only at 320 MHz.
-  // Rendering holds a Lock, so every draw runs at normalFreq.
+  // Rendering holds a Lock, and setPowerSaving() waits for a frame that outlives it.
   setCpuFrequencyMhz(320);
 #endif
   normalFreq = getCpuFrequencyMhz();
@@ -61,6 +65,9 @@ void HalPowerManager::setPowerSaving(bool enabled) {
   // Held across the check and the switch: a Lock taken in between would find full speed, do
   // nothing, and then run at LOW_POWER_FREQ until the next key press.
   xSemaphoreTake(modeMutex, portMAX_DELAY);
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  if (display.refreshBusy()) enabled = false;
+#endif
   const LockMode mode = currentLockMode;
 
   if (mode == None && enabled && !isLowPower) {

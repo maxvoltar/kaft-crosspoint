@@ -216,6 +216,8 @@ class HalDisplay {
   // same image shown again draws.
   void quickNextFrame() { einkDisplay.quickNextFrame(); }
   bool slowPixelsLeft() const { return einkDisplay.slowPixelsLeft(); }
+  // displayBufferAsync()'s frame is still being drawn.
+  bool refreshBusy() { return einkDisplay.refreshBusy(); }
 #endif
 #if CROSSPOINT_GRAY_UI
   // Three numbers per level (0 = white .. 15 = darkest) that say how the panel

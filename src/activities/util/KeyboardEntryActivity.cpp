@@ -1221,6 +1221,7 @@ void KeyboardEntryActivity::loop() {
   }
 
   // Restore the flashed key only once taps have gone quiet, not between taps.
+  if (flashPending && renderer.refreshBusy()) flashShownAt = millis();
   if (flashPending && flashKey.load() == NO_FLASH_KEY && millis() - flashShownAt.load() >= FLASH_IDLE_MS) {
     flashPending = false;
     flashClearDue = true;
@@ -1569,7 +1570,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   } else {
     renderer.displayBuffer();
   }
-  // Idle-clear timing starts when this flashed frame is on the panel; loop() requests the clear.
+  // Idle-clear timing starts when this flashed frame is on the panel; loop() waits
+  // for an async one and requests the clear.
   if (flashedFrame && GUI.hasKeyboard()) {
     flashShownAt = millis();
     flashPending = true;
