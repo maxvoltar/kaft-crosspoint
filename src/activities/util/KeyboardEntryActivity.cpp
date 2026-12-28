@@ -609,8 +609,8 @@ std::string KeyboardEntryActivity::displayTextForCurrentState() const {
 
 namespace {
 // Figma "Rename file", in design px.
-constexpr int KAFT_FIELD_TOP = 16;     // below the header
-constexpr int KAFT_FIELD_SIDE = 16;    // from the screen edge
+constexpr int KAFT_FIELD_TOP = 16;   // below the header
+constexpr int KAFT_FIELD_SIDE = 16;  // from the screen edge
 constexpr int KAFT_FIELD_HEIGHT = 48;
 constexpr int KAFT_FIELD_INSET = 14;   // box edge to text
 constexpr int KAFT_TEXT_GAP = 8;       // text to clear button
@@ -678,8 +678,8 @@ int KeyboardEntryActivity::lineBreakEnd(std::string& s, const int start, const i
 bool KeyboardEntryActivity::showsClearButton() const { return GUI.hasKeyboard() && !text.empty(); }
 
 // Figma "Rename file" field: a 48 design px box, 16 below the header and 16 in
-// from the sides (owner's pick; Figma has 32); text 14 in from its edge; the clear button a 40 design px
-// square 4 in from the right and top.
+// from the sides (Figma has 32); text 14 in from its edge; the clear button a
+// 40 design px square 4 in from the right and top.
 KeyboardEntryActivity::KaftField KeyboardEntryActivity::kaftField() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect content = UITheme::getContentArea(renderer);
@@ -1226,6 +1226,11 @@ void KeyboardEntryActivity::loop() {
     flashClearDue = true;
     requestUpdate();
   }
+  if (settlePending && !flashPending && !flashClearDue && flashKey.load() == NO_FLASH_KEY &&
+      millis() - quickShownAt.load() >= SETTLE_IDLE_MS) {
+    settlePending = false;
+    requestUpdate();
+  }
 }
 
 void KeyboardEntryActivity::render(RenderLock&&) {
@@ -1493,6 +1498,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   // A tap wins over a due clear, so the new key is drawn pressed without a clear frame first.
   const int16_t incomingFlash = static_cast<int16_t>(flashKey.exchange(NO_FLASH_KEY));
   const bool flashedFrame = incomingFlash != NO_FLASH_KEY;
+  bool keyFrame = flashedFrame;  // draws a key pressed or released
   if (flashedFrame) {
     flashShown = incomingFlash;
     // Restart the idle timer for this flash; a stale armed timer would queue a second clear.
@@ -1500,6 +1506,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     flashClearDue = false;
   } else if (flashClearDue.exchange(false)) {
     flashShown = NO_FLASH_KEY;
+    keyFrame = true;
   }
 
   if (GUI.hasKeyboard()) {
@@ -1562,7 +1569,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   GUI.drawSideButtonHints(renderer, ">", "<");
 
+  const bool quick = keyFrame && GUI.hasKeyboard() && renderer.quickNextFrame();
   renderer.displayBuffer();
+  if (quick) {
+    quickShownAt = millis();
+    settlePending = true;
+  }
   // Idle-clear timing starts when this flashed frame is on the panel; loop() requests the clear.
   if (flashedFrame && GUI.hasKeyboard()) {
     flashShownAt = millis();

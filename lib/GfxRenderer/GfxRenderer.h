@@ -186,9 +186,11 @@ class GfxRenderer {
   mutable uint32_t* grayRowHash_ = nullptr;
   mutable bool grayRowHashValid_ = false;
   bool smallGray4Change(bool inverted) const;
-  // Scroll steps (markScrollFrame) take the overlay path even when most rows
-  // changed; a Direct frame (markSettleFrame, or any new screen) clears the
-  // ghost they may leave.
+  // Percent of the screen redrawn by Held passes since the last clean refresh
+  // (Direct, Half or Full). Book pages in between do not clean it.
+  mutable int heldChangeSum_ = 0;
+  // Scroll steps (markScrollFrame) are Direct frames. The settle frame below is
+  // for a scroll step that is not, which currently never happens.
   mutable std::atomic<bool> scrollFrame_{false};
   mutable std::atomic<bool> settleFrame_{false};
   mutable std::atomic<bool> scrollGhost_{false};
@@ -202,8 +204,8 @@ class GfxRenderer {
   // Compose rows [y0, y1) of grayImage_ across the full line width.
   void composeGrayImageRows(int y0, int y1) const;
   // The same frame on a four-tone panel (X4 Pro): each level goes to the
-  // nearest tone, flat: a Direct frame for a new screen, the B/W base plus gray
-  // pass for a small change.
+  // nearest tone, flat: a Direct frame for a new screen; for a smaller change a
+  // Held pass, or the B/W base plus gray pass on controllers without one.
   bool displayGray4Frame(HalDisplay::RefreshMode refreshMode) const;
   // A 16-level panel, or a four-tone one that takes a gray pass.
   bool grayFrameSupported() const;
@@ -391,10 +393,9 @@ class GfxRenderer {
   // Always returns logical UI units, independent of the render task's PhysicalScope.
   void tapToLogical(float nx, float ny, int& outX, int& outY) const;
   void displayBuffer(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
-  // Four-tone panels (X4 Pro): the next fast frame is a scroll step. It takes
-  // the no-flash overlay path however many rows moved (Direct still when no
-  // earlier frame is recorded); markSettleFrame() then asks for one clean
-  // Direct frame once scrolling has stopped (scrollSettleDue). No-ops elsewhere.
+  // Four-tone panels (X4 Pro): the next fast frame is a scroll step, shown as
+  // one Direct frame. scrollSettleDue() and markSettleFrame() would clean up
+  // after a scroll step shown without a flash. No-ops elsewhere.
 #if CROSSPOINT_GRAY_UI_4TONE
   void markScrollFrame() const { scrollFrame_ = true; }
   bool scrollSettleDue(unsigned long now) const;
@@ -544,6 +545,10 @@ class GfxRenderer {
   void uncoverPage() const;
   // The book is closed.
   void leaveBookPage() const { bookPageShown_ = pageCovered_ = false; }
+  // The gray frame about to be shown answers a key press: make it quick. True =
+  // some soft edges may keep their old tone, so show the same screen again,
+  // without this call, once input pauses (free when nothing was left).
+  bool quickNextFrame() const;
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15
   // black, paper included) with lut[level]: fades, tone curves.
   void remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const;
@@ -561,6 +566,7 @@ class GfxRenderer {
   void markPageCovered() const {}
   void uncoverPage() const {}
   void leaveBookPage() const {}
+  bool quickNextFrame() const { return false; }
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the

@@ -104,6 +104,10 @@ reason next to the code or in `THEME-NOTES.md`.
 - A full e-ink refresh takes about a second. Every extra refresh is visible
   and costs battery. Draw each change once; do not clear and redraw, and do
   not refresh for state the reader cannot see.
+- Before you change drawing, refreshes, waveforms or tap feedback, read
+  [docs/eink-refresh.md](../../docs/eink-refresh.md): the drawing rules, what each
+  reader does, how other e-ink software does it, and what was tried and turned
+  down. Add what you learn there.
 - Kaft targets the Metalio E-Ink 4 Plus (ESP32-S31, touch, 16 grays,
   PSRAM). Features may assume these. The X4 Pro (experimental) has 4 grays and
   a smaller screen; it gets fixes when they are cheap but does not block a
