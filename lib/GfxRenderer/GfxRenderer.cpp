@@ -1212,18 +1212,20 @@ bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode, co
 #if !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
   if (fast && !complete) display.quickNextFrame();
 #endif
+  const bool async = asyncOk && display.supportsAsyncRefresh();
   const auto show = [&]() {
-    if (asyncOk && display.supportsAsyncRefresh()) return display.displayGray16ImageAsync(grayImage_, fast);
+    if (async) return display.displayGray16ImageAsync(grayImage_, fast);
     return display.displayGray16Image(grayImage_, fast);
   };
   if (show()) {
 #if !defined(SIMULATOR)
     quickFrameMs_ = millis();
-    softEdgesLeft_ = display.slowPixelsLeft();
+    // An async frame can still fail, and then needs settleSoftEdges() too.
+    softEdgesLeft_ = async || display.slowPixelsLeft();
 #endif
     return true;
   }
-  if (asyncOk && display.supportsAsyncRefresh()) return false;
+  if (async) return false;
   // A draw the panel could not finish leaves pixels half driven. The B/W
   // fallback would show this frame's grays as solid black, so first draw the
   // gray image again, every pixel.
@@ -2697,7 +2699,7 @@ void GfxRenderer::holdInkNextFrame() const {
 bool GfxRenderer::softEdgesDue(const unsigned long now) const {
   // Tune here: how long after the last quick frame its soft edges are drawn.
   static constexpr long kSettleMs = 2000;
-  return softEdgesLeft_ && static_cast<long>(now - quickFrameMs_) >= kSettleMs;
+  return softEdgesLeft_ && static_cast<long>(now - quickFrameMs_) >= kSettleMs && !refreshBusy();
 }
 
 void GfxRenderer::settleSoftEdges() const {
@@ -3448,6 +3450,14 @@ void GfxRenderer::displayBufferAsync(HalDisplay::RefreshMode refreshMode) const 
 }
 
 void GfxRenderer::waitRefreshComplete() const { display.waitRefreshComplete(); }
+
+bool GfxRenderer::refreshBusy() const {
+#if !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
+  return display.refreshBusy();
+#else
+  return false;
+#endif
+}
 
 bool GfxRenderer::supportsAsyncRefresh() const { return !fadingFix && display.supportsAsyncRefresh(); }
 

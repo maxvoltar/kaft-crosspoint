@@ -1221,6 +1221,7 @@ void KeyboardEntryActivity::loop() {
   }
 
   // Restore the flashed key only once taps have gone quiet, not between taps.
+  if (flashPending && renderer.refreshBusy()) flashShownAt = millis();
   if (flashPending && flashKey.load() == NO_FLASH_KEY && millis() - flashShownAt.load() >= FLASH_IDLE_MS) {
     flashPending = false;
     flashClearDue = true;
@@ -1562,8 +1563,20 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   GUI.drawSideButtonHints(renderer, ">", "<");
 
-  renderer.displayBuffer();
-  // Idle-clear timing starts when this flashed frame is on the panel; loop() requests the clear.
+  // On a 16-level panel the key shows while the next tap is already read and drawn,
+  // and that frame joins this one (see docs/eink-refresh.md).
+#if CROSSPOINT_GRAY_UI
+  const bool async = renderer.hasGray16Panel();
+#else
+  constexpr bool async = false;
+#endif
+  if (async) {
+    renderer.displayBufferAsync();
+  } else {
+    renderer.displayBuffer();
+  }
+  // Idle-clear timing starts when this flashed frame is on the panel; loop() waits
+  // for an async one and requests the clear.
   if (flashedFrame && GUI.hasKeyboard()) {
     flashShownAt = millis();
     flashPending = true;
