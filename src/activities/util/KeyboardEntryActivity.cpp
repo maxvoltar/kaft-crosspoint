@@ -609,8 +609,8 @@ std::string KeyboardEntryActivity::displayTextForCurrentState() const {
 
 namespace {
 // Figma "Rename file", in design px.
-constexpr int KAFT_FIELD_TOP = 32;     // below the header
-constexpr int KAFT_FIELD_SIDE = 32;    // from the screen edge
+constexpr int KAFT_FIELD_TOP = 16;     // below the header
+constexpr int KAFT_FIELD_SIDE = 16;    // from the screen edge
 constexpr int KAFT_FIELD_HEIGHT = 48;
 constexpr int KAFT_FIELD_INSET = 14;   // box edge to text
 constexpr int KAFT_TEXT_GAP = 8;       // text to clear button
@@ -677,8 +677,8 @@ int KeyboardEntryActivity::lineBreakEnd(std::string& s, const int start, const i
 
 bool KeyboardEntryActivity::showsClearButton() const { return GUI.hasKeyboard() && !text.empty(); }
 
-// Figma "Rename file" field: a 48 design px box 32 below the header and 32 in
-// from the sides; text 14 in from its edge; the clear button a 40 design px
+// Figma "Rename file" field: a 48 design px box, 16 below the header and 16 in
+// from the sides (owner's pick; Figma has 32); text 14 in from its edge; the clear button a 40 design px
 // square 4 in from the right and top.
 KeyboardEntryActivity::KaftField KeyboardEntryActivity::kaftField() const {
   const auto& metrics = UITheme::getInstance().getMetrics();

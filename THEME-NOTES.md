@@ -651,7 +651,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `FLASH_IDLE_MS` without taps. `I2cBusLock` raises the holder's priority during
   I2C transfers so taps still register during an e-ink refresh.
   The text field (Figma "Rename file"): `KeyboardEntryActivity::kaftField()` holds the
-  geometry (48 design px box 32 below the header and 32 in from the sides, text 14 in,
+  geometry (48 design px box 16 below the header and 16 in from the sides, where Figma has 32: owner, 28 Dec; text 14 in,
   40 px clear button 4 in from the top right) and both drawing (`drawKaftField`) and tap
   hit testing (`kaftCursorFromPoint`) use it. The theme draws through `drawTextField`
   (2 px ink border, radius 8), `drawTextFieldClear` (the `clear` icon, Figma 460:78162) and
