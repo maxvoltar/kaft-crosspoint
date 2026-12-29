@@ -76,7 +76,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   sit 2 Figma px in from the bar's ends, and the header status row's by as much.
   On B/W pages the track is a thin black line (never a dither), except on four-tone panels: there the bar is black in
   the B/W page and its track is lightened in the smoothing pass
-  (`fillRoundedOverlayGray`, `StatusBarExtras::overlayGrayTrack`). The
+  (`fillRoundedOverlayGray`, `StatusBarExtras::overlayGrayTrack`). On the X4 Pro (UC8179) that track is flat gray, the
+  tone of the Library's bar (`OverlayGray::Flat`, `docs/eink-refresh.md`). The
   reader's bar is measured from the glass edge, not the board's bottom inset, like the tab bar, and Kaft ignores the
   board's `statusBarOffsetY` (`UITheme::getStatusBarOffsetY`; only the EEGO A4 has one, so
   its page text area is a little shorter).

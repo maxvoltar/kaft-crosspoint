@@ -514,10 +514,12 @@ class GfxRenderer {
   // PreserveInk adds the pattern's black pixels without clearing existing ink.
   void fillRectDither(int x, int y, int width, int height, Color color, DitherMode mode = DitherMode::Replace) const;
   void fillRoundedRect(int x, int y, int width, int height, int cornerRadius, Color color) const;
-  // Overlay gray passes (GRAYSCALE_LSB/MSB) only: marks a rounded rect light or
-  // dark gray in the planes being rendered. The B/W base must be black there.
+  // Overlay gray passes (GRAYSCALE_LSB/MSB) only: marks a rounded rect in the planes
+  // being rendered. The B/W base must be black there. Flat is the light gray of menus,
+  // for panels whose grayscaleCapabilities() say flatGray; Light is that of letter edges.
+  enum class OverlayGray : uint8_t { Light, Dark, Flat };
   void fillRoundedOverlayGray(int x, int y, int width, int height, int cornerRadius, bool roundLeft, bool roundRight,
-                              bool dark) const;
+                              OverlayGray tone) const;
   void fillRoundedRect(int x, int y, int width, int height, int cornerRadius, bool roundTopLeft, bool roundTopRight,
                        bool roundBottomLeft, bool roundBottomRight, Color color) const;
   void drawImage(const uint8_t bitmap[], int x, int y, int width, int height) const;

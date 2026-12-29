@@ -373,6 +373,8 @@ class BaseTheme {
     int bookPageCount = 0;  // 0 = unknown
     // The page's overlay gray pass redraws the bar to lighten its track.
     bool overlayGrayTrack = false;
+    // That pass has a flat gray for it, the one menus use (GfxRenderer::OverlayGray::Flat).
+    bool overlayFlatGray = false;
     // Shown after the title, which is then the book's name (util/BookChapterTitle.h). Not owned.
     const std::string* titleChapter = nullptr;
   };

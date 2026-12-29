@@ -2538,11 +2538,14 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
 #if CROSSPOINT_GRAY_UI
   // Kaft's bar: black in the B/W pass, its track lightened by the gray pass.
   struct TrackFlag {
-    bool& flag;
-    ~TrackFlag() { flag = false; }
-  } trackFlag{statusBarOverlayTrack};
+    bool& track;
+    bool& flat;
+    ~TrackFlag() { track = flat = false; }
+  } trackFlag{statusBarOverlayTrack, statusBarFlatGray};
   statusBarOverlayTrack = UITheme::getInstance().isKaft() && !renderer.hasGray16Panel() && needsTextGrayscale &&
                           grayscale.supported() && !absoluteImageGrayscale && !BoardConfig::isEegoA4();
+  // Only a page drawn as one waveform has it, so not one with images.
+  statusBarFlatGray = combinedGrayscaleBase && grayscale.flatGray;
 #endif
   [[maybe_unused]] const bool drewClippingHighlights =
       drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
@@ -2956,6 +2959,7 @@ void EpubReaderActivity::renderStatusBar() const {
 
   BaseTheme::StatusBarExtras extras;
   extras.overlayGrayTrack = statusBarOverlayTrack;
+  extras.overlayFlatGray = statusBarFlatGray;
   if (!titleChapter.empty()) extras.titleChapter = &titleChapter;
   if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
     if (SETTINGS.statusBarChapterMarks != 0) {
