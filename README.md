@@ -107,9 +107,11 @@ Kaft yet.
 | Xteink X4 Pro | Tested, and works okay. Some screens can be slow to change, but reading isn't. Its screen shows 4 gray levels instead of 16. |
 | Metalio E-Ink 4, EEGO Reader A4, M5Stack Paper Mono, BOOX Picco, Seeed reTerminal Sticky | Not tried on a real device yet. Releases have a file for each, for people who want to help test. |
 
-Kaft needs a touch screen and extra memory (PSRAM) for `.ttf` fonts. The other
-devices CrossPoint runs on are not supported and get no Kaft builds. For
-those, use [CrossPoint Reader](https://crosspointreader.com) itself.
+Kaft is designed for a touch screen and needs extra memory (PSRAM). A few
+other devices CrossPoint runs on have that memory, but get no Kaft file. You
+can [compile Kaft for those yourself](#install-with-an-ai-agent), at your own
+risk. The Xteink X3 and X4 can't run Kaft: use
+[CrossPoint Reader](https://crosspointreader.com) itself.
 
 ## Install
 
@@ -132,6 +134,27 @@ Installing does not touch the books on the memory card.
 
 To add reading fonts, copy `.ttf` or `.otf` files to a `fonts` folder on the
 memory card. See [SD card fonts](docs/sd-card-fonts.md).
+
+### Install with an AI agent
+
+An AI coding agent that runs on your computer, such as Claude Code or Codex,
+can install Kaft with you. It can also compile Kaft for a device that has no
+file in our releases. Connect your device and give the agent this:
+
+```text
+Help me install Kaft on my e-reader. Read this page first and follow it:
+https://raw.githubusercontent.com/maxvoltar/kaft-crosspoint/theme/docs/agent-install.md
+Ask me which reader I have, and ask before you write anything to it.
+```
+
+**At your own risk.** Of the devices on this page, we have only tried the
+Metalio E-Ink 4 Plus and the Xteink X4 Pro. On any other, the screen, touch or
+battery may not work, or it may not start at all. The agent makes a copy of
+what is on your device first, but we can't promise that you can put it back.
+If you try it, please [tell us how it went](https://github.com/maxvoltar/kaft/issues/new/choose).
+
+The steps are in [Install Kaft with an AI agent](docs/agent-install.md). You
+can follow them without an agent too.
 
 ### Update
 
