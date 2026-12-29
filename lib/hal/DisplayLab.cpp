@@ -28,7 +28,7 @@ constexpr KnobInfo KNOBS[] = {
     {"scroll_flash", "Flash when scrolling", "Off: one flash after you stop", SWITCH, nullptr, 2, 1},
     {"flash_above", "Flash when this much changes", "In calm redraws only", FLASH_ABOVE, FLASH_ABOVE_NAMES, 5, 2},
     {"clean_after", "Full clean after", "Small changes added up, calm only", CLEAN_AFTER, CLEAN_AFTER_NAMES, 5, 1},
-    {"light_lift", "Light gray", "In calm redraws only", LIFT, LIFT_NAMES, 4, 1},
+    {"light_lift", "Light gray", "In calm redraws only", LIFT, LIFT_NAMES, 4, 2},
     {"dark_lift", "Dark gray", "In calm redraws only", LIFT, LIFT_NAMES, 4, 0},
 };
 #else
