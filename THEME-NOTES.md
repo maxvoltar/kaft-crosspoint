@@ -1168,8 +1168,8 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   `ui/kaft/clockdigits.lua` (outlines, rounded corners and the 32/556 margin
   are a straight port), with strokes 10% thicker (`STROKE`, owner's pick, 26 Dec).
   On the X4 Pro the digits' edge pixels take the panel's two grays by how much of
-  them the digit covers (`DigitRows`), so each update is a black-and-white
-  refresh, then a short gray pass. Book cover in the digits (owner's request, 27 Dec)
+  them the digit covers (`DigitRows`), so each update ends with a black-and-white
+  refresh and a short gray pass. Book cover in the digits (owner's request, 27 Dec)
   goes the same way: the cover is dithered to the four tones, without the paper's own
   tone, inside the strokes (`coverRow`). It costs a read from the card every minute. The device sleeps
   with an ESP timer set for a second past the next minute (`armWake`). At boot,
@@ -1178,9 +1178,12 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   four once an hour, against ghosting) and sleeps again, without loading
   settings, fonts or the card. The panel lost its memory, so the wake first
   gives it the digits on the glass, with `cleanupGrayscaleWithFrameBuffer`:
-  the X4 Pro's panel drivers ignore `setGlassFrame`. Old gray pixels in a
-  changing digit are given as the opposite of their new color, so the update
-  drives them fully. Unchanged digits get no gray pass, or their grays would
+  the X4 Pro's panel drivers ignore `setGlassFrame`. The box of a changing digit
+  goes to the opposite of the new frame first, then to the new frame, so it
+  blinks once. Driven straight from the old digit, its strokes stayed visible and
+  the new digit came out lighter than its neighbors (seen by the owner, 28 Dec). The
+  hourly clean refresh shows the opposite too, then takes the same last two steps
+  (`showAll`), so all digits get the same grays. Unchanged digits get no gray pass, or their grays would
   get lighter every minute. The state lives in RTC
   memory (`RTC_DATA_ATTR`): digits on the glass, style, 12-hour, orientation
   and the time zone rule. A power key press during that redraw restarts into

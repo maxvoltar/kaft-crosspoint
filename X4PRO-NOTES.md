@@ -93,8 +93,8 @@ The X4 Pro has the Clock sleep screen, as the Plus does, with the book
 cover in the digits as an option. It uses ESP32-S3 deep sleep and the BM8563
 clock. Every minute an ESP timer wakes it;
 `sleepclock::wakeIfDue` (first thing in `setup()`) redraws the digits that
-changed with a fast black-and-white refresh and a short gray pass for smooth
-edges, then sleeps again without starting the rest of the firmware. Once an
+changed with two fast black-and-white refreshes (the opposite, then the digit)
+and a short gray pass, then sleeps again without starting the rest of the firmware. Once an
 hour it takes a half refresh against ghosting. See "Sleep clock" in `THEME-NOTES.md`.
 
 To check on the device: how long a wake takes and what it costs a day, the
@@ -102,7 +102,8 @@ timer's drift (the ESP's RC clock can be a few percent off; it aims a second
 past the minute), that the update after a reset leaves no ghost and does not
 flash the whole screen, that the edges of digits that did not change keep the
 same gray over an hour, and that the power key still wakes it normally. With
-the book cover in the digits: that the cover joins up across old and new
+the book cover in the digits: that a new digit is as light as the ones next to
+it, also after most of an hour, that the cover joins up across old and new
 digits, and what the card read every minute costs the battery.
 
 ## Building
