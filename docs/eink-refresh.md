@@ -54,8 +54,8 @@ from. "Read in code" is not the same as "seen on a reader".
   lifts changed grays (6 frames, 7 on some UC8279 panels). When solid parts go from one ink tone
   to another (gray to black, black to gray), the first waveform is 36 frames and wipes it: 18
   to white, 18 to black. Before 1.2.0 was released it got 4 frames to black, and old text stayed
-  readable in black buttons and gray keyboards (seen on the reader). Only soft
-  edges still get those 4 when nothing solid changes, so typing stays as fast. A gray gets the same drive as on the older
+  readable in black buttons and gray keyboards (seen on the reader). Soft edges
+  alone still get those 4, so a key press takes no longer. All key labels at once may. A gray gets the same drive as on the older
   overlay path (host test, from white). Whether it matches a gray drawn by Direct
   has to be judged on the reader.
 - A page's soft edges stay as they are while nothing right beside them changes,

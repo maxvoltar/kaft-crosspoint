@@ -403,7 +403,7 @@ index e2213c60..afb9f556 100644
    // Load _held from whatever last reached the glass, if known.
    bool loadShownTones();
 diff --git a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
-index 85be40f0..7eba7b38 100644
+index 85be40f0..6f9de2f6 100644
 --- a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
 +++ b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
 @@ -143,15 +143,26 @@ class X4ProHeldGray {
@@ -415,8 +415,8 @@ index 85be40f0..7eba7b38 100644
 +    bool wipe = false;
    };
    Changes changes() const {
-+    // Runs of 8 such pixels, in the whole frame. Soft edges of letters never make one,
-+    // so new key labels do not lengthen a frame while someone types.
++    // Runs of 8 such pixels, in the whole frame. The soft edges of one letter make
++    // hardly any, so a key press keeps the shorter frame.
 +    static constexpr uint32_t kWipeFrom = 16;
      Changes out;
 +    uint32_t solid = 0;
