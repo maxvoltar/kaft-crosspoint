@@ -185,6 +185,7 @@ class GfxRenderer {
 #if CROSSPOINT_DISPLAY_LAB && !CROSSPOINT_GRAY_UI_4TONE
   mutable int labGrayStrength_ = 0;  // the strength the panel's levels have now
   mutable int labWipe_ = 0;          // and the wipe
+  mutable int labWhitePush_ = 2;     // and the push for resting white
   mutable bool labCleanNext_ = false;
   mutable int labFastFrames_ = 0;  // since the last frame that drove every pixel
   void applyLabGrayLevels() const;

@@ -38,8 +38,10 @@ constexpr int16_t CLEAN_AFTER[] = {0, 10, 20, 50, 100};
 constexpr const char* CLEAN_AFTER_NAMES[] = {"Never", "10 redraws", "20 redraws", "50 redraws", "100 redraws"};
 constexpr int16_t GRAY_STRENGTH[] = {-2, -1, 0, 1, 2};
 constexpr const char* GRAY_STRENGTH_NAMES[] = {"Lightest", "Lighter", "Normal", "Darker", "Darkest"};
-constexpr int16_t WIPE[] = {0, 1, 2, 3, 4};
-constexpr const char* WIPE_NAMES[] = {"Normal", "+1", "+2", "+3", "+4"};
+constexpr int16_t WIPE[] = {-3, -2, -1, 0, 1, 2};
+constexpr const char* WIPE_NAMES[] = {"-3", "-2", "-1", "Normal", "+1", "+2"};
+constexpr int16_t WHITE_PUSH[] = {2, 1, 0};
+constexpr const char* WHITE_PUSH_NAMES[] = {"Normal", "Half", "Off"};
 
 constexpr KnobInfo KNOBS[] = {
     {"quick_keys", "Quick key presses", "Smooth edges come later", SWITCH, nullptr, 2, 1},
@@ -48,7 +50,8 @@ constexpr KnobInfo KNOBS[] = {
     {"edges_after", "Smooth edges after", nullptr, EDGES_AFTER, EDGES_AFTER_NAMES, 5, 2},
     {"clean_after", "Full clean after", "Never while you type", CLEAN_AFTER, CLEAN_AFTER_NAMES, 5, 0},
     {"gray_strength", "Gray strength", nullptr, GRAY_STRENGTH, GRAY_STRENGTH_NAMES, 5, 2},
-    {"wipe_to_gray", "Wipe under light gray", "Too weak leaves dark text, too strong light", WIPE, WIPE_NAMES, 5, 0},
+    {"wipe_to_gray", "Wipe from black to gray", "Too weak leaves dark text, too strong light", WIPE, WIPE_NAMES, 6, 3},
+    {"white_push", "Push to white", "For white that does not change", WHITE_PUSH, WHITE_PUSH_NAMES, 3, 0},
 };
 #endif
 static_assert(sizeof(KNOBS) / sizeof(KNOBS[0]) == KNOB_COUNT);

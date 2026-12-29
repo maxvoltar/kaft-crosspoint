@@ -894,14 +894,17 @@ struct PanelPolarityScope {
 #endif
 
 #if CROSSPOINT_DISPLAY_LAB && !CROSSPOINT_GRAY_UI_4TONE
-// kGrayUiLevels with the lab's strength (more or fewer frames toward black for each gray) and wipe.
+// kGrayUiLevels with the lab's strength (more or fewer frames toward black for
+// each gray), its push for resting white, and its wipe.
 void GfxRenderer::applyLabGrayLevels() const {
   uint8_t levels[16][3];
   memcpy(levels, kGrayUiLevels, sizeof(levels));
   labGrayStrength_ = displaylab::value(displaylab::Knob::GrayStrength);
   labWipe_ = displaylab::value(displaylab::Knob::WipeToGray);
+  labWhitePush_ = displaylab::value(displaylab::Knob::WhitePush);
+  levels[0][1] = static_cast<uint8_t>(labWhitePush_);
 #if !defined(SIMULATOR)
-  freeink::displaylab::extraPullToLight = static_cast<uint8_t>(labWipe_);
+  freeink::displaylab::pullFromBlackChange = static_cast<int8_t>(labWipe_);
   // Moves along, so that the same grays are pulled out of black at every strength.
   freeink::displaylab::pullFromBlackAt = static_cast<uint8_t>(kGrayUiLevels[15][0] + labGrayStrength_);
 #endif
@@ -937,7 +940,10 @@ bool GfxRenderer::beginGrayFrame() const {
   }
 #if CROSSPOINT_DISPLAY_LAB && !CROSSPOINT_GRAY_UI_4TONE
   const bool newStrength = labGrayStrength_ != displaylab::value(displaylab::Knob::GrayStrength);
-  if (newStrength || labWipe_ != displaylab::value(displaylab::Knob::WipeToGray)) applyLabGrayLevels();
+  if (newStrength || labWipe_ != displaylab::value(displaylab::Knob::WipeToGray) ||
+      labWhitePush_ != displaylab::value(displaylab::Knob::WhitePush)) {
+    applyLabGrayLevels();
+  }
   if (newStrength) labCleanNext_ = true;  // so that every gray on the screen is drawn the new way
 #endif
   if (!grayInkCurrent_) {
