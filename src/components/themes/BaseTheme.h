@@ -671,7 +671,7 @@ class BaseTheme {
     bool stacked = false;
     StackCover behind[STACK_BEHIND];
     int count = 0;  // in a black badge by the title; 0 = none
-    // Joined choices in place of the title, such as Light | Dark.
+    // Joined choices in place of the title, such as Light | Dark. The row needs an icon.
     static constexpr int MAX_SEGMENTS = 3;
     const char* segments[MAX_SEGMENTS] = {};
     int segmentCount = 0;

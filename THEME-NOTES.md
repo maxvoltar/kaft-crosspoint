@@ -823,7 +823,8 @@ themes still list it at the end). Order:
   Font, Size and Text weight.
 - Sleep screen (`SleepScreenActivity`, one page, owner's pick): Book cover, Clock (only where the reader can wake
   itself, see "Sleep clock" below), Your own picture, Leave the page as it is (`COVER`, `CLOCK`, `CUSTOM`,
-  `QUICK_RESUME`). The options of the chosen one sit under it. Book cover: Tiled (the default: the whole cover, with
+  `QUICK_RESUME`). The options of the chosen one sit under it, each with the child arrow in front and a line below, also
+  the joined choices (owner, 29 Dec). Book cover: Tiled (the default: the whole cover, with
   mirrored copies of it in the space left at the edges, Figma 648:18405), Fill or Fit (`sleepBookCoverSize`). Clock: Book cover in the
   digits (`sleepClockCover`, where `sleepclock::coverSupported()`) and Light or Dark (`sleepClockDark`). Your own
   picture: Choose picture (else `/sleep.bmp`, else a random picture from `/sleep` and `/.sleep`; picking a picture
