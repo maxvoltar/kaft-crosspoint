@@ -21,7 +21,7 @@ const char* drawName(const char* kind) {
   static constexpr const char* NAMES[][2] = {
       {"tuned quick", "Quick"},
       {"tuned quick hold", "Quick, over a page"},
-      {"tuned hold", "Smooth edges"},
+      {"tuned hold", "Smooth edges, or over a page"},
       {"tuned", "All changes at once"},
       {"tuned clean", "Full clean"},
       {"tuned clean from front", "Full clean"},

@@ -34,7 +34,7 @@ enum class Knob : uint8_t {
   EdgesAfter,    // ms after the last quick frame
   CleanAfter,    // frames, 0 = never
   GrayStrength,  // frames toward black, added to each gray's own
-  WipeToGray,    // white pushes added when black turns into a light gray
+  WipeToGray,    // white pushes added when black turns into gray 1 or 4
 #endif
   Count
 };

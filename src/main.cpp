@@ -860,6 +860,9 @@ void setup() {
 
   // SD Card Initialization
   // We need 6 open files concurrently when parsing a new chapter
+#if CROSSPOINT_DISPLAY_LAB
+  displaylab::begin();  // before the first frame, which can be the card error
+#endif
   if (!Storage.begin()) {
     LOG_ERR("MAIN", "SD card initialization failed");
     setupDisplayAndFonts(isSilentReboot);
@@ -880,7 +883,6 @@ void setup() {
 
   SETTINGS.loadFromFile();
 #if CROSSPOINT_DISPLAY_LAB
-  displaylab::begin();
   displaylab::loadFromCard();
 #endif
   if (UITheme::getInstance().isKaft()) SETTINGS.useKaftSleepScreens();

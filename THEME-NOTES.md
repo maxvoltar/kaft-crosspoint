@@ -1154,13 +1154,13 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   Direct, and a smaller one uses the overlay path (B/W base, then a gray pass),
   which takes every gray back to black. Scroll steps are marked
   (`markScrollFrame`) and are Direct frames. See `docs/eink-refresh.md`.
-- Display lab (test builds only, both readers): knobs for drawing and a playground,
-  `src/activities/lab/`, `lib/hal/DisplayLab.*`, `src/util/DisplayLabFile.*`. Opened
-  from Settings > Display. See `docs/eink-refresh.md`.
   Covers are dithered between the four
   tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
   anti-aliased path, except while the reader menu sheet is open: then the page
   is drawn into the sheet's gray frame, so a setting change does not flash.
+- Display lab (test builds only, both readers): knobs for drawing and a playground,
+  `src/activities/lab/`, `lib/hal/DisplayLab.*`, `src/util/DisplayLabFile.*`. Opened
+  from Settings > Display. See `docs/eink-refresh.md`.
 - Header: the bezel covers the top 9 panel rows, so the X4 Pro's
   `headerOffsetY` is 7 (SDK `BoardConfig.h`).
 - Touch: the pressed state waits 400 ms on the X4 Pro (`MappedInputManager.h`).

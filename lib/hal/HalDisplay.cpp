@@ -2,8 +2,16 @@
 #include <HalDisplay.h>
 #include <HalGPIO.h>
 
+#include <utility>
+
 // Global HalDisplay instance
 HalDisplay display;
+
+#if CROSSPOINT_DISPLAY_LAB && CROSSPOINT_GRAY_UI_4TONE
+// The frame displayBufferAsync() started, until something waits for it. Display calls never overlap.
+static bool labAsyncTimed = false;
+static uint32_t labAsyncStartMs = 0;
+#endif
 
 #define SD_SPI_MISO 7
 
@@ -83,10 +91,21 @@ void HalDisplay::displayBufferAsync(HalDisplay::RefreshMode mode) {
     einkDisplay.requestResync(1);
   }
 
+#if CROSSPOINT_DISPLAY_LAB && CROSSPOINT_GRAY_UI_4TONE
+  labAsyncTimed = true;
+  labAsyncStartMs = millis();
+#endif
   einkDisplay.displayBufferAsyncNoShadow(convertRefreshMode(mode));
 }
 
-void HalDisplay::waitRefreshComplete() { einkDisplay.waitRefreshComplete(); }
+void HalDisplay::waitRefreshComplete() {
+  einkDisplay.waitRefreshComplete();
+#if CROSSPOINT_DISPLAY_LAB && CROSSPOINT_GRAY_UI_4TONE
+  if (std::exchange(labAsyncTimed, false)) {
+    displaylab::record("Page text", static_cast<uint32_t>(millis()) - labAsyncStartMs, -1);
+  }
+#endif
+}
 
 bool HalDisplay::supportsAsyncRefresh() const { return einkDisplay.supportsAsyncRefresh(); }
 

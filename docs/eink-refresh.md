@@ -135,13 +135,17 @@ Settings > Display > Display lab, only in the test environments
   build does. Table: `lib/hal/DisplayLab.cpp`; read in `GfxRenderer` and, through
   `DisplayLabHooks.h`, in the SDK drivers.
 - **Redraw log**: the last 40 redraws. On the Plus the driver reports the real frame
-  time, also for overlapping keys. On the X4 Pro it is the time the renderer waited.
+  time. A key that joined a running frame has no time of its own. On the X4 Pro it is
+  the time from the start of the redraw until the renderer had waited for it.
 - **Save** writes knobs and log to `/display-lab.json`. The knobs are read back at
-  every start of a lab build. To make them the defaults, change the constants in
-  the code; normal builds never read the file.
+  every start of a lab build. Normal builds never read the file. To make a value the
+  default, change it twice: the constant that normal builds use (in `GfxRenderer.cpp`,
+  or the SDK's `kHeldLift`) and the knob's first value in `DisplayLab.cpp`.
 - **Playground**: typing, scrolling, grays, gray over text, and overlays.
-- "Wipe under light gray" (Plus) works on every frame. The four pushes were picked
-  so that digits in the control panel do not blink, so check that panel too.
+- "Wipe under light gray" (Plus) adds white pushes where black turns into gray 1
+  (buttons) or 4 (tracks). Gray 1 normally gets four, picked so that digits in the
+  control panel do not blink, so check that panel too. "Gray strength" does not change
+  how black turns into these grays, only how they are drawn from another tone.
 - "Light gray" and "Dark gray" (X4 Pro, UC8179) change calm redraws only, not a flash.
 
 ## How to check a change
