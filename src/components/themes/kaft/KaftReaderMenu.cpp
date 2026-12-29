@@ -16,12 +16,13 @@
 #include "fontIds.h"
 
 namespace {
-constexpr int LABEL_FONT = UI_10_FONT_ID;   // 15/20 SemiBold rows and buttons
+constexpr int LABEL_FONT = UI_10_FONT_ID;     // 15/20 SemiBold rows
 constexpr int VALUE_FONT = UI_VALUE_FONT_ID;  // 15/20 Medium (Bold style) row values, as in Settings
 constexpr int TITLE_FONT = UI_12_FONT_ID;   // 18/24 SemiBold sub-header
 constexpr int HEADER_VALUE_FONT = UI_HEADING_FONT_ID;  // 16/21 SemiBold, the sub-header's value (Figma heading)
 constexpr int SMALL = UI_SMALL_FONT_ID;     // Allo 14 px Medium (Bold style) labels
-constexpr int TILE_FONT = UI_TILE_FONT_ID;  // Allo 14 px at a list row label's weight (Bold style): tile text
+constexpr int TILE_FONT =
+    UI_TILE_FONT_ID;  // Allo 14 px at a list row label's weight (Bold style): tile text, sheet button
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr auto REGULAR = EpdFontFamily::REGULAR;
 
@@ -140,10 +141,11 @@ TileLines tileLabelLines(const GfxRenderer& r, const int font, const char* text,
   return out;
 }
 
-// The art is drawn 24 design px, centred in `slot`. A `level` > 0 draws the ink
+// The art is drawn `size` design px, centred in `slot`. A `level` > 0 draws the ink
 // layer at that gray (a tint over the rect would also lighten the plate under it).
-void icon(const GfxRenderer& r, const MaskArt& art, const Rect& slot, const int level, const bool black = true) {
-  const int s = kaftReaderPx(r, 24);
+void icon(const GfxRenderer& r, const MaskArt& art, const Rect& slot, const int level, const bool black = true,
+          const int size = 24) {
+  const int s = kaftReaderPx(r, size);
   const int x = slot.x + (slot.width - s) / 2;
   const int y = slot.y + (slot.height - s) / 2;
   if (level > 0 && art.ink) {
@@ -519,16 +521,17 @@ void kaftReaderRule(const GfxRenderer& r, const Rect& rc) {
 
 void kaftReaderButton(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label) {
   kaftPlate(r, rc, kaftReaderPx(r, PLATE_RADIUS), true, true, false);
-  const int size = kaftReaderPx(r, 24);
-  const int gap = kaftReaderPx(r, 8);
-  const int textW = r.getTextWidth(LABEL_FONT, label, BOLD);
+  constexpr int ICON = 18;
+  const int size = kaftReaderPx(r, ICON);
+  const int gap = kaftReaderPx(r, 4);
+  const int textW = r.getTextWidth(TILE_FONT, label, BOLD);
   const int total = (art ? size + gap : 0) + textW;
   int x = rc.x + (rc.width - total) / 2;
   if (art) {
-    icon(r, *art, Rect(x, rc.y, size, rc.height), 0);
+    icon(r, *art, Rect(x, rc.y, size, rc.height), 0, true, ICON);
     x += size + gap;
   }
-  centredY(r, LABEL_FONT, rc, x, label, 0, BOLD);
+  centredY(r, TILE_FONT, rc, x, label, 0, BOLD);
 }
 
 namespace {

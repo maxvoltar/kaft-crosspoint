@@ -725,7 +725,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Links: `EpubReaderFootnoteSelectActivity` chooses a link on the page itself. In Kaft it follows Figma
   "Dictionary: choosing a word with buttons": a flat highlight on the chosen link and no bar. A tap on a link
   chooses it, a tap on the chosen link opens it, a tap elsewhere goes back. Confirm opens it too. The reader
-  menu's Navigation sheet has no Footnotes row (owner's call): links are chosen on the page.
+  menu's Navigation sheet has no Footnotes row (owner's call): links are chosen on the page. Its Sync progress
+  button (`kaftReaderButton`) is 40 high with 16 above and below, an 18 px icon, a 4 px gap and 14 px text (Figma 244:15238).
   String: `STR_ADD_CLIPPING`.
 
 - On the Metalio Plus, HTTPS memory goes to PSRAM (`useS31PsramForTls`,
