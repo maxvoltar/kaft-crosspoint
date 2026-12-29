@@ -1,0 +1,151 @@
+diff --git a/libs/display/FreeInkDisplay/include/DisplayLabHooks.h b/libs/display/FreeInkDisplay/include/DisplayLabHooks.h
+new file mode 100644
+index 00000000..96809641
+--- /dev/null
++++ b/libs/display/FreeInkDisplay/include/DisplayLabHooks.h
+@@ -0,0 +1,32 @@
++#pragma once
++
++// For test builds that tune drawing on the glass (FREEINK_DISPLAY_LAB=1): what a
++// driver reports, and what the host may change while it runs. Absent otherwise.
++#ifndef FREEINK_DISPLAY_LAB
++#define FREEINK_DISPLAY_LAB 0
++#endif
++
++#if FREEINK_DISPLAY_LAB
++#include <cstdint>
++
++namespace freeink::displaylab {
++
++// The Metalio E-Ink4-Plus drew a frame (`ms`), or a frame joined the running one
++// (`ms` 0, `pixels` changed). `kind` is a literal. Called from the display worker
++// too: only store.
++using DrawHook = void (*)(const char* kind, uint32_t ms, uint32_t pixels);
++inline DrawHook onDraw = nullptr;
++
++// Metalio E-Ink4-Plus, read by setGray16Levels(). White pushes added when black
++// turns into one of the lightest grays (inks 1 to 4), and the `black` number from
++// which a gray is pulled out of black instead of cleared first, 0 = that of ink 15.
++inline uint8_t extraPullToLight = 0;
++inline uint8_t pullFromBlackAt = 0;
++
++// X4 Pro with a UC8179: frames that lift a changed pixel from black to light and
++// to dark gray in a held pass. 1 to 4.
++inline uint8_t liftLightFrames = 2;
++inline uint8_t liftDarkFrames = 1;
++
++}  // namespace freeink::displaylab
++#endif
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+index 88c04ad0..35933bdb 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+@@ -1,5 +1,9 @@
+ #include "EpdiyDriver.h"
+ 
++#if FREEINK_DISPLAY_LAB
++#include <DisplayLabHooks.h>
++#endif
++
+ #include <BoardConfig.h>
+ 
+ #if FREEINK_DRIVER_EPDIY
+@@ -222,8 +226,15 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
+   int clearEnd = table->phases;
+   while (clearEnd > 0 && (fromBlack(clearEnd - 1, 15) & 0xC0) != kWhitePush) --clearEnd;
+   for (int to = 1; to < 15; ++to) {
++#if FREEINK_DISPLAY_LAB
++    const int extra = to >= 11 ? displaylab::extraPullToLight : 0;
++    const int pull = levels[to].pull > 0 ? std::min<int>(levels[to].pull + extra, clearEnd) : 0;
++    const int pullAt = displaylab::pullFromBlackAt ? displaylab::pullFromBlackAt : levels[0].black;
++#else
+     const int pull = levels[to].pull;
+-    if (pull == 0 || pull > clearEnd || levels[to].black < levels[0].black) continue;
++    const int pullAt = levels[0].black;
++#endif
++    if (pull == 0 || pull > clearEnd || levels[to].black < pullAt) continue;
+     for (int f = 0; f < table->phases; ++f) {
+       const bool push = f >= clearEnd - pull && f < clearEnd;
+       fromBlack(f, to) = static_cast<uint8_t>((fromBlack(f, to) & 0x3F) | (push ? kWhitePush : 0));
+@@ -720,6 +731,12 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+           static_cast<long long>((poweredUs - startUs) / 1000), static_cast<long long>((drawnUs - poweredUs) / 1000),
+           waveName, epd_last_leading_skip(), epd_last_trailing_skip(),
+           static_cast<unsigned>(err));
++#if FREEINK_DISPLAY_LAB
++  if (displaylab::onDraw) {
++    displaylab::onDraw(err == EPD_DRAW_SUCCESS ? kDrawNames[static_cast<uint8_t>(how)] : "failed",
++                       static_cast<uint32_t>((endUs - startUs) / 1000), 0);
++  }
++#endif
+   g_glassMatchesFront = err == EPD_DRAW_SUCCESS;
+   // A Du frame that snapped grey targets to their nearest tone left the
+   // glass approximating the front buffer; record that (a later unchanged
+@@ -861,6 +878,9 @@ bool joinQuickPass(const uint8_t* levels, const bool holdInk) {
+   });
+   g_join->commit(/*topUpBlack=*/!holdInk);
+   LOG_INF(TAG, "quick frame joined: %u pixels", static_cast<unsigned>(changed));
++#if FREEINK_DISPLAY_LAB
++  if (displaylab::onDraw) displaylab::onDraw("joined", 0, changed);
++#endif
+   return true;
+ }
+ #endif
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
+index f0061928..7557a008 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
+@@ -1,4 +1,8 @@
+ #include "Uc8179Driver.h"
++
++#if FREEINK_DISPLAY_LAB
++#include <DisplayLabHooks.h>
++#endif
+ #include "../lut/X4ProTextAaLuts.h"
+ #include "UcVcom.h"
+ 
+@@ -6,6 +10,8 @@
+ #include <BoardConfig.h>
+ #include <string.h>
+ 
++#include <algorithm>
++
+ #include "../lut/UltraChipDirectGrayLuts.h"
+ #if defined(BOARD_HAS_PSRAM)
+ #include <esp_heap_caps.h>
+@@ -140,6 +146,22 @@ const uint8_t kHeldLift[5][43] = {
+     {0x23, 0x20, 0x02, 0x01, 0x02, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
+     {0x24, 0x00, 0x02, 0x02, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
+ };
++#if FREEINK_DISPLAY_LAB
++// kHeldLift with the lab's frame counts. Every row keeps the same length.
++void labHeldLift(uint8_t (&out)[5][43]) {
++  const uint8_t light = std::clamp<uint8_t>(displaylab::liftLightFrames, 1, 4);
++  const uint8_t dark = std::clamp<uint8_t>(displaylab::liftDarkFrames, 1, 4);
++  const uint8_t longest = std::max<uint8_t>({light, dark, kHeldLift[0][3]});
++  memcpy(out, kHeldLift, sizeof(out));
++  for (auto& row : out) row[3] = longest;
++  const auto lift = [&](uint8_t (&row)[43], uint8_t frames) {
++    row[3] = frames;
++    row[4] = static_cast<uint8_t>(kHeldLift[0][4] + longest - frames);
++  };
++  lift(out[2], light);
++  lift(out[3], dark);
++}
++#endif
+ #endif
+ }  // namespace
+ 
+@@ -1032,7 +1054,13 @@ void Uc8179Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+     if (changes.grays) {
+       stream(CMD_DTM1, Bits::Tone0);
+       stream(CMD_DTM2, Bits::Tone1);
++#if FREEINK_DISPLAY_LAB
++      uint8_t lift[5][43];
++      labHeldLift(lift);
++      runHeldPass(bus, lift, " 8179_held_lift_DRF");
++#else
+       runHeldPass(bus, kHeldLift, " 8179_held_lift_DRF");
++#endif
+     }
+     bus.cmd(CMD_VCOM_DATA_INTERVAL);
+     bus.data(_cfg.cdiIdle);
