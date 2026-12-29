@@ -1,8 +1,17 @@
+#include <DisplayLab.h>
 #include <HalDisplay.h>
 #include <HalGPIO.h>
 
+#include <utility>
+
 // Global HalDisplay instance
 HalDisplay display;
+
+#if CROSSPOINT_DISPLAY_LAB && CROSSPOINT_GRAY_UI_4TONE
+// The frame displayBufferAsync() started, until something waits for it. Display calls never overlap.
+static bool labAsyncTimed = false;
+static uint32_t labAsyncStartMs = 0;
+#endif
 
 #define SD_SPI_MISO 7
 
@@ -55,6 +64,9 @@ EInkDisplay::RefreshMode convertRefreshMode(HalDisplay::RefreshMode mode) {
 }
 
 void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen) {
+#if CROSSPOINT_DISPLAY_LAB && CROSSPOINT_GRAY_UI_4TONE
+  const displaylab::Timed timed(mode == RefreshMode::FAST_REFRESH ? "Black and white" : "Clean");
+#endif
   if (gpio.deviceIsX3() && mode == RefreshMode::HALF_REFRESH) {
     einkDisplay.requestResync(1);
   }
@@ -79,10 +91,21 @@ void HalDisplay::displayBufferAsync(HalDisplay::RefreshMode mode) {
     einkDisplay.requestResync(1);
   }
 
+#if CROSSPOINT_DISPLAY_LAB && CROSSPOINT_GRAY_UI_4TONE
+  labAsyncTimed = true;
+  labAsyncStartMs = millis();
+#endif
   einkDisplay.displayBufferAsyncNoShadow(convertRefreshMode(mode));
 }
 
-void HalDisplay::waitRefreshComplete() { einkDisplay.waitRefreshComplete(); }
+void HalDisplay::waitRefreshComplete() {
+  einkDisplay.waitRefreshComplete();
+#if CROSSPOINT_DISPLAY_LAB && CROSSPOINT_GRAY_UI_4TONE
+  if (std::exchange(labAsyncTimed, false)) {
+    displaylab::record("Page text", static_cast<uint32_t>(millis()) - labAsyncStartMs, -1);
+  }
+#endif
+}
 
 bool HalDisplay::supportsAsyncRefresh() const { return einkDisplay.supportsAsyncRefresh(); }
 
@@ -139,7 +162,12 @@ void HalDisplay::copyGrayscaleMsbBuffers(const uint8_t* msbBuffer) { einkDisplay
 void HalDisplay::cleanupGrayscaleBuffers(const uint8_t* bwBuffer) { einkDisplay.cleanupGrayscaleBuffers(bwBuffer); }
 void HalDisplay::setGlassFrame(const uint8_t* bwBuffer) { einkDisplay.setGlassFrame(bwBuffer); }
 
-void HalDisplay::displayGrayBuffer(bool turnOffScreen) { einkDisplay.displayGrayBuffer(turnOffScreen); }
+void HalDisplay::displayGrayBuffer(bool turnOffScreen) {
+#if CROSSPOINT_DISPLAY_LAB && CROSSPOINT_GRAY_UI_4TONE
+  const displaylab::Timed timed("Page grays");
+#endif
+  einkDisplay.displayGrayBuffer(turnOffScreen);
+}
 
 void HalDisplay::writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* rows, uint16_t yStart, uint16_t numRows) {
   einkDisplay.writeGrayscalePlaneStrip(lsbPlane ? EInkDisplay::GRAY_PLANE_LSB : EInkDisplay::GRAY_PLANE_MSB, rows,

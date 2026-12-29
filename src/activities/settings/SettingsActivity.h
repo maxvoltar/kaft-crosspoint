@@ -35,6 +35,9 @@ enum class SettingAction {
   OpenAutoWarmth,
   OpenScreenOffset,
   About,
+#if CROSSPOINT_DISPLAY_LAB
+  DisplayLab,
+#endif
 #if FREEINK_DEVICE_EEGO_A4
   CalibrateDisplay,
 #endif

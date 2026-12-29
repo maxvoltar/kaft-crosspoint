@@ -1,5 +1,6 @@
 #pragma once
 
+#include <DisplayLab.h>
 #include <EpdFontFamily.h>
 #include <HalDisplay.h>
 
@@ -181,6 +182,13 @@ class GfxRenderer {
   mutable uint8_t* grayImage_ = nullptr;  // the packed 16-level image handed to the display
   mutable bool grayFrameActive_ = false;
   mutable bool grayLevelsApplied_ = false;  // the panel has been given kGrayUiLevels
+#if CROSSPOINT_DISPLAY_LAB && !CROSSPOINT_GRAY_UI_4TONE
+  mutable int labGrayStrength_ = 0;  // the strength the panel's levels have now
+  mutable int labWipe_ = 0;          // and the wipe
+  mutable bool labCleanNext_ = false;
+  mutable int labFastFrames_ = 0;  // since the last frame that drove every pixel
+  void applyLabGrayLevels() const;
+#endif
   // grayInk_ still describes the framebuffer: the next gray frame keeps those
   // levels, so text under a menu drawn on top keeps its edges. Set by
   // endGrayFrame() and restoreBwBuffer(); cleared by clearScreen(),

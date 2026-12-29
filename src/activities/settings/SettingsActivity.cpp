@@ -32,6 +32,7 @@
 #include "SettingsList.h"
 #include "SleepScreenActivity.h"
 #include "activities/home/FileBrowserActivity.h"
+#include "activities/lab/DisplayLabActivity.h"
 #include "activities/library/HiddenBooksActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
 #include "components/MaskIcon.h"
@@ -274,6 +275,9 @@ void SettingsActivity::rebuildSettings() {
           take(&CrossPointSettings::sleepTimeoutMinutes);
           take(&CrossPointSettings::refreshFrequency);
           if (UITheme::getInstance().isKaft()) addAction(StrId::STR_SCREEN_OFFSET, SettingAction::OpenScreenOffset);
+#if CROSSPOINT_DISPLAY_LAB
+          addAction(StrId::STR_NONE_OPT, SettingAction::DisplayLab);  // labelled in rebuildRowItems()
+#endif
           skip([](const SettingInfo& s) {
             return s.valuePtr == &CrossPointSettings::uiTextWeight || s.valuePtr == &CrossPointSettings::sleepScreen ||
                    s.valuePtr == &CrossPointSettings::sleepScreenCoverMode ||
@@ -359,6 +363,9 @@ void SettingsActivity::rebuildRowItems() {
   for (size_t i = 0; i < settings.size(); i++) {
     fui::ListItem item;
     item.label = I18N.get(settings[i].nameId);
+#if CROSSPOINT_DISPLAY_LAB
+    if (settings[i].action == SettingAction::DisplayLab) item.label = "Display lab";
+#endif
     item.actionValue = static_cast<int16_t>(i);
     rowItems_.push_back(item);
   }
@@ -705,6 +712,15 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           LOG_ERR("SETTINGS", "OOM: AboutActivity");
         }
         break;
+#if CROSSPOINT_DISPLAY_LAB
+      case SettingAction::DisplayLab:
+        if (auto activity = makeUniqueNoThrow<DisplayLabActivity>(renderer, mappedInput)) {
+          startActivityForResult(std::move(activity), nullptr);
+        } else {
+          LOG_ERR("SETTINGS", "OOM: DisplayLabActivity");
+        }
+        break;
+#endif
       case SettingAction::None:
         break;
     }
