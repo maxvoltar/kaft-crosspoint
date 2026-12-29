@@ -711,7 +711,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   reader menu's tile look (`kaftReaderTile`, now with an `enabled` flag: disabled tiles draw icon and label
   in the tertiary gray). Tiles are always Look up, Add clipping, Add bookmark. Add bookmark never
   removes one: on a page that has a bookmark it changes nothing. Look up is disabled without a
-  dictionary or when more than one word is selected; in a definition only Look up works. A tap on a disabled
+  dictionary or when more than one word is selected (by touch, a word hyphenated over two lines on one
+  page is selected whole and counts as one); in a definition only Look up works. A tap on a disabled
   tile does nothing. The bar sits at the bottom, over the status bar; when the selection reaches down to it
   the bar moves to the top, and the reader's status bar is drawn (`setStatusBar`). A tap in the bar's gaps
   keeps the selection; a tap on the page outside the selection cancels, as before.

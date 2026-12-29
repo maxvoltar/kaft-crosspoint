@@ -117,7 +117,7 @@ void ClipSelectionActivity::onEnter() {
       cancel();
       return;
     }
-    selected = rangeStart = hit;
+    selectWholeWord(hit);
     ignoreInitialTouch = true;
   }
   requestUpdate();
@@ -350,6 +350,40 @@ void ClipSelectionActivity::selectIndex(const int index) {
   requestUpdate();
 }
 
+// A word hyphenated over two lines is two boxes; the first carries the added hyphen.
+bool ClipSelectionActivity::continuesInNext(const int index) const {
+  if (index < 0 || index + 1 >= static_cast<int>(wordCount)) return false;
+  const WordBox& word = words[index];
+  const WordBox& next = words[index + 1];
+  return word.discretionaryHyphen && next.row == word.row + 1 && next.pageOffset == word.pageOffset;
+}
+
+int ClipSelectionActivity::wordStart(int index) const {
+  while (continuesInNext(index - 1)) --index;
+  return index;
+}
+
+int ClipSelectionActivity::wordEnd(int index) const {
+  while (continuesInNext(index)) ++index;
+  return index;
+}
+
+void ClipSelectionActivity::selectWholeWord(const int index) {
+  rangeStart = wordStart(index);
+  selected = wordEnd(index);
+}
+
+void ClipSelectionActivity::dragSelectionTo(const int index) {
+  // The fixed end keeps its whole word, also when the finger crosses to its other side.
+  const bool backward = index < wordStart(rangeStart);
+  const int anchor = backward ? wordEnd(rangeStart) : wordStart(rangeStart);
+  if (anchor != rangeStart) {
+    rangeStart = anchor;
+    requestUpdate();
+  }
+  selectIndex(backward ? wordStart(index) : wordEnd(index));
+}
+
 void ClipSelectionActivity::moveToPage(const int pageOffset) {
   if (pageOffset < 0 || pageOffset >= static_cast<int>(pageCount()) || pageOffset == currentPageOffset) return;
   for (int i = 0; i < static_cast<int>(wordCount); ++i) {
@@ -520,7 +554,7 @@ void ClipSelectionActivity::loop() {
       if (hit < 0) {
         cancel();
       } else {
-        selected = rangeStart = hit;
+        selectWholeWord(hit);
         requestUpdate();
       }
     }
@@ -535,7 +569,7 @@ void ClipSelectionActivity::loop() {
 
       const int hit = dragWordAt(touchX + dragOffsetX, touchY + dragOffsetY);
       if (hit >= 0) {
-        selectIndex(hit);
+        dragSelectionTo(hit);
       }
 
       // Hold at the bottom edge or on the final word to extend onto the next page.
@@ -588,7 +622,7 @@ void ClipSelectionActivity::loop() {
     }
     const int hit = wordAt(touchX, touchY);
     if (hit >= 0) {
-      selected = rangeStart = hit;
+      selectWholeWord(hit);
       dragOffsetX = 0;
       dragOffsetY = 0;
       touchDragSelecting = true;
@@ -716,7 +750,10 @@ bool ClipSelectionActivity::toolbarContains(const int x, const int y) const {
 bool ClipSelectionActivity::toolEnabled(const int index) const {
   if (!themedToolbar()) return true;
   // Look up needs a dictionary and one word; a definition only looks words up.
-  if (index == 0) return lookupAvailable && rangeStart >= 0 && rangeStart == selected;
+  if (index == 0) {
+    return lookupAvailable && rangeStart >= 0 &&
+           wordEnd(std::min(rangeStart, selected)) >= std::max(rangeStart, selected);
+  }
   return mode != Mode::DefinitionLookup;
 }
 

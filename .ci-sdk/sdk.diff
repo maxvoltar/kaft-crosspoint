@@ -1,20 +1,3 @@
-diff --git a/docs/metalio-eink4-plus-support.md b/docs/metalio-eink4-plus-support.md
-index ad2fee95..6bae44a2 100644
---- a/docs/metalio-eink4-plus-support.md
-+++ b/docs/metalio-eink4-plus-support.md
-@@ -191,9 +191,10 @@ are known, newly inked pixels start from white and pixels turning white
- receive the clearing frames for their recorded level. `holdInkNextFrame()` leaves the
- top-up for pixels that stay black out of the next fast gray image, for the frames of a
- menu over a page (not for an inverted image). `quickNextFrame()` makes the next fast
--gray image a quick one, for a key press or a menu: the few pixels that need the table's second
-+gray image a quick one, for a key press: the few pixels that need the table's second
- stage keep their old tone until the next ordinary frame, which about halves the phases.
--`slowPixelsLeft()` says whether it left any. With more than 1/64 of the panel waiting the
-+`slowPixelsLeft()` says whether it left any. The frame that then draws them gives resting
-+black and white no top-up, because the quick frame did. With more than 1/64 of the panel waiting the
- frame is an ordinary one. The two calls combine.
- A quick image shown with `displayGray16ImageAsync()` while an earlier quick one is still being
- drawn joins that pass instead of waiting for it (`EpdiyJoin.h`): resting pixels start at the next phase, moving ones
 diff --git a/libs/display/FreeInkDisplay/include/DisplayLabHooks.h b/libs/display/FreeInkDisplay/include/DisplayLabHooks.h
 new file mode 100644
 index 00000000..56d4da7c
@@ -55,7 +38,7 @@ index 00000000..56d4da7c
 +}  // namespace freeink::displaylab
 +#endif
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-index 88c04ad0..fa1e7b48 100644
+index ca6655ac..fa1e7b48 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 @@ -1,5 +1,9 @@
@@ -68,27 +51,7 @@ index 88c04ad0..fa1e7b48 100644
  #include <BoardConfig.h>
  
  #if FREEINK_DRIVER_EPDIY
-@@ -23,6 +27,7 @@
- #endif
- 
- #include <algorithm>
-+#include <utility>
- #include <atomic>
- #include <cstring>
- 
-@@ -111,6 +116,11 @@ void buildExpandTable() {
- // True while the front buffer holds a quick frame that left pixels at their old
- // tone (deferSlowPixels). Every new frame starts by clearing it.
- std::atomic<bool> g_slowPixelsLeft{false};
-+// The 16-level image being planned follows such a quick frame.
-+bool g_afterQuickFrame = false;
-+// The next pass leaves out the top-up for pixels that stay white or black: the
-+// quick frame before it gave one. Set by planGray16(), used up by drawFront().
-+bool g_skipTopUps = false;
- 
- // Returns how many 8-pixel groups differ from the frame EPDiy last drew. The
- // front buffer still holds that frame until it is overwritten here.
-@@ -222,8 +232,16 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
+@@ -228,8 +232,16 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
    int clearEnd = table->phases;
    while (clearEnd > 0 && (fromBlack(clearEnd - 1, 15) & 0xC0) != kWhitePush) --clearEnd;
    for (int to = 1; to < 15; ++to) {
@@ -106,111 +69,7 @@ index 88c04ad0..fa1e7b48 100644
      for (int f = 0; f < table->phases; ++f) {
        const bool push = f >= clearEnd - pull && f < clearEnd;
        fromBlack(f, to) = static_cast<uint8_t>((fromBlack(f, to) & 0x3F) | (push ? kWhitePush : 0));
-@@ -233,25 +251,31 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
- 
- // The calibration table gives a pixel that stays black a top-up in every frame.
- // Over the frames of a menu opening and closing, that makes the text it only
--// dimmed heavier than the text it covered, which is drawn once. This takes the
--// top-up out of the table for one draw; endHeldInk() puts it back.
-+// dimmed heavier than the text it covered, which is drawn once. White gets one
-+// too. This takes a top-up out of the table for one draw; endHeldTopUp() puts it back.
- constexpr int kMaxTunedPhases = 64;  // MY_TUNED_MAX_PHASES
--constexpr uint8_t kBlackToBlack = 0xC0;
- 
--struct HeldInk {
-+struct TopUp {
-+  uint8_t offset;  // of the table's [to][from / 4] byte within a phase
-+  uint8_t mask;    // of [from] in that byte
-+};
-+constexpr TopUp kBlackTopUp = {0, 0xC0};
-+constexpr TopUp kWhiteTopUp = {15 * 4 + 3, 0x03};
-+
-+struct HeldTopUp {
-   bool active = false;
-   uint8_t steps[kMaxTunedPhases];
- };
- 
--// The table's [phase][to black][from 0..3] byte is luts[phase * 64].
--void beginHeldInk(HeldInk& held) {
-+void beginHeldTopUp(HeldTopUp& held, const TopUp& topUp) {
-   const EpdWaveformPhases* table = my_waveform_tuned()->mode_data[0]->range_data[0];
-   if (table->phases > kMaxTunedPhases) return;
-   // Built in PSRAM by my_waveform_tuned_set(); epdiy only hands it out const.
-   uint8_t* luts = const_cast<uint8_t*>(table->luts);
-   for (int f = 0; f < table->phases; ++f) {
--    held.steps[f] = luts[f * 64];
--    luts[f * 64] &= static_cast<uint8_t>(~kBlackToBlack);
-+    uint8_t& steps = luts[f * 64 + topUp.offset];
-+    held.steps[f] = steps;
-+    steps &= static_cast<uint8_t>(~topUp.mask);
-   }
-   held.active = true;
- }
-@@ -279,8 +303,7 @@ struct SlowPairs {
- };
- 
- uint32_t maxSlowPixels() {
--  // Tune here: a 64th of the panel. A key press has a few hundred such pixels,
--  // the reading menu over a page about 5000 of the 13000 this allows.
-+  // Tune here: a 64th of the panel. A key press has a few hundred such pixels.
-   constexpr uint32_t kMaxDeferredDivisor = 64;
-   return static_cast<uint32_t>(epd_width()) * epd_height() / kMaxDeferredDivisor;
- }
-@@ -324,11 +347,11 @@ bool deferSlowPixels() {
-   return true;
- }
- 
--void endHeldInk(const HeldInk& held) {
-+void endHeldTopUp(const HeldTopUp& held, const TopUp& topUp) {
-   if (!held.active) return;
-   const EpdWaveformPhases* table = my_waveform_tuned()->mode_data[0]->range_data[0];
-   uint8_t* luts = const_cast<uint8_t*>(table->luts);
--  for (int f = 0; f < table->phases; ++f) luts[f * 64] = held.steps[f];
-+  for (int f = 0; f < table->phases; ++f) luts[f * 64 + topUp.offset] = held.steps[f];
- }
- #endif
- 
-@@ -340,7 +363,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
-   const uint32_t total = epdiyDriver().geometry().bufferSize * 4;
-   uint32_t changed = 0;
-   approx = false;
--  g_slowPixelsLeft = false;
-+  g_afterQuickFrame = g_slowPixelsLeft.exchange(false);
-   if (g_tuned) {
-     // Level 15 - ink with the nibbles swapped is ~byte with the nibbles
-     // swapped, four bytes at a time (upstream's bulk path).
-@@ -495,6 +518,7 @@ bool planGray16(const bool fast, const uint32_t changed, const bool inverted, Dr
-   if ((how == Draw::Tuned || how == Draw::TunedHold) && quick && my_waveform_tuned() && deferSlowPixels()) {
-     how = how == Draw::TunedHold ? Draw::TunedQuickHold : Draw::TunedQuick;
-   }
-+  g_skipTopUps = g_afterQuickFrame && (how == Draw::Tuned || how == Draw::TunedHold);
- #endif
-   return true;
- }
-@@ -590,8 +614,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
-   if ((how == Draw::Tuned || quick || held || how == Draw::TunedClean || how == Draw::TunedCleanFromFront) &&
-       my_waveform_tuned())
-     waveform = my_waveform_tuned();
--  HeldInk heldInk;
--  if (held && my_waveform_tuned()) beginHeldInk(heldInk);
-+  const bool skipTopUps = std::exchange(g_skipTopUps, false);
-+  HeldTopUp heldBlack, heldWhite;
-+  if ((held || skipTopUps) && my_waveform_tuned()) beginHeldTopUp(heldBlack, kBlackTopUp);
-+  if (skipTopUps && my_waveform_tuned()) beginHeldTopUp(heldWhite, kWhiteTopUp);
- #endif
-   epd_hl_waveform(&g_hl, waveform);
-   // Drive every pixel to white with the full GC16 table, keeping the frame.
-@@ -702,7 +728,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
-     }
-   }
- #ifdef MY_WAVEFORM_HAS_TUNED
--  endHeldInk(heldInk);
-+  endHeldTopUp(heldBlack, kBlackTopUp);
-+  endHeldTopUp(heldWhite, kWhiteTopUp);
- #endif
-   // No memory for the white pass: nothing was drawn, so the next frame still
-   // owes the clean pass.
-@@ -720,6 +747,12 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -735,6 +747,12 @@ bool drawFront(Draw how, const bool grayApprox = false) {
            static_cast<long long>((poweredUs - startUs) / 1000), static_cast<long long>((drawnUs - poweredUs) / 1000),
            waveName, epd_last_leading_skip(), epd_last_trailing_skip(),
            static_cast<unsigned>(err));
@@ -223,7 +82,7 @@ index 88c04ad0..fa1e7b48 100644
    g_glassMatchesFront = err == EPD_DRAW_SUCCESS;
    // A Du frame that snapped grey targets to their nearest tone left the
    // glass approximating the front buffer; record that (a later unchanged
-@@ -861,6 +894,9 @@ bool joinQuickPass(const uint8_t* levels, const bool holdInk) {
+@@ -876,6 +894,9 @@ bool joinQuickPass(const uint8_t* levels, const bool holdInk) {
    });
    g_join->commit(/*topUpBlack=*/!holdInk);
    LOG_INF(TAG, "quick frame joined: %u pixels", static_cast<unsigned>(changed));
@@ -233,28 +92,8 @@ index 88c04ad0..fa1e7b48 100644
    return true;
  }
  #endif
-diff --git a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
-index 17b8e1e7..136e60be 100644
---- a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
-+++ b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
-@@ -195,13 +195,13 @@ class PanelDriver {
-   // the driver would otherwise reinforce them. For the frames of a menu over a
-   // page, so the page's text does not get heavier under it.
-   FREEINK_PLUS_VIRTUAL void holdInkNextFrame() {}
--  // The next fast 16-level image should be quick, for a key press or a menu: a
-+  // The next fast 16-level image should be quick, for a key press: a
-   // few pixels may keep their old tone until a later frame, where drawing them
-   // now would make the whole frame longer. False = every frame takes the same
-   // time here.
-   FREEINK_PLUS_VIRTUAL bool quickNextFrame() { return false; }
-   // The last frame was a quick one that left such pixels. The same image as an
--  // ordinary frame draws them.
-+  // ordinary frame draws them, without reinforcing the pixels that rest.
-   FREEINK_PLUS_VIRTUAL bool slowPixelsLeft() const { return false; }
- 
-   // A deferred frame is still being drawn. Overridden where a task draws it and
 diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
-index f0061928..154300e5 100644
+index 7f860d93..154300e5 100644
 --- a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
 @@ -1,4 +1,8 @@
@@ -275,21 +114,12 @@ index f0061928..154300e5 100644
  #include "../lut/UltraChipDirectGrayLuts.h"
  #if defined(BOARD_HAS_PSRAM)
  #include <esp_heap_caps.h>
-@@ -131,15 +137,41 @@ const uint8_t kHeldBase[5][43] = {
-     {0x23, 0x55, 0x06, 0x01, 0x06, 0x06, 0x01, 0x50, 0x02, 0x04, 0x00, 0x00, 0x01},
-     {0x24, 0x00, 0x06, 0x01, 0x06, 0x06, 0x01, 0x10, 0x02, 0x04, 0x00, 0x00, 0x01},
+@@ -140,15 +146,32 @@ const uint8_t kHeldWipe[5][43] = {
+     {0x23, 0x00, 0x06, 0x05, 0x00, 0x00, 0x01, 0x55, 0x06, 0x01, 0x06, 0x06, 0x01, 0x50, 0x02, 0x04, 0x00, 0x00, 0x01},
+     {0x24, 0xA0, 0x06, 0x05, 0x00, 0x00, 0x01, 0xA5, 0x06, 0x01, 0x06, 0x06, 0x01, 0x50, 0x02, 0x04, 0x00, 0x00, 0x01},
  };
 -// Lift: (0,1) = to light gray, (1,0) = to dark gray (kDarkGrayLut), (1,1) = turned
 -// white, which gets its usual one frame, (0,0) = black, or a tone that stays.
-+// The same when solid parts go from one ink tone to another: 11 frames come first, so
-+// that (0,0) gets 18 frames to white and 18 to black, as in stock's clean text page.
-+const uint8_t kHeldWipe[5][43] = {
-+    {0x20, 0x00, 0x06, 0x05, 0x00, 0x00, 0x01, 0x00, 0x06, 0x01, 0x06, 0x06, 0x01, 0x00, 0x02, 0x04, 0x00, 0x00, 0x01},
-+    {0x21, 0x00, 0x06, 0x05, 0x00, 0x00, 0x01, 0x00, 0x06, 0x01, 0x06, 0x06, 0x01, 0x00, 0x02, 0x04, 0x00, 0x00, 0x01},
-+    {0x22, 0x00, 0x06, 0x05, 0x00, 0x00, 0x01, 0xAA, 0x06, 0x01, 0x06, 0x06, 0x01, 0xA0, 0x02, 0x04, 0x00, 0x00, 0x01},
-+    {0x23, 0x00, 0x06, 0x05, 0x00, 0x00, 0x01, 0x55, 0x06, 0x01, 0x06, 0x06, 0x01, 0x50, 0x02, 0x04, 0x00, 0x00, 0x01},
-+    {0x24, 0xA0, 0x06, 0x05, 0x00, 0x00, 0x01, 0xA5, 0x06, 0x01, 0x06, 0x06, 0x01, 0x50, 0x02, 0x04, 0x00, 0x00, 0x01},
-+};
 +// Lift: (0,1) = to light gray, one frame more than kGrayLuts (picked on the glass),
 +// (1,0) = to dark gray (kDarkGrayLut), (1,1) = turned white, which gets its usual one
 +// frame, (0,0) = black, or a tone that stays.
@@ -324,12 +154,7 @@ index f0061928..154300e5 100644
  #endif
  }  // namespace
  
-@@ -1028,11 +1060,17 @@ void Uc8179Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
-     bus.waitBusy(" 8179_held_ready");
-     stream(CMD_DTM1, Bits::Base0);
-     stream(CMD_DTM2, Bits::Base1);
--    runHeldPass(bus, kHeldBase, " 8179_held_base_DRF");
-+    runHeldPass(bus, changes.wipe ? kHeldWipe : kHeldBase, " 8179_held_base_DRF");
+@@ -1041,7 +1064,13 @@ void Uc8179Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
      if (changes.grays) {
        stream(CMD_DTM1, Bits::Tone0);
        stream(CMD_DTM2, Bits::Tone1);
@@ -343,158 +168,8 @@ index f0061928..154300e5 100644
      }
      bus.cmd(CMD_VCOM_DATA_INTERVAL);
      bus.data(_cfg.cdiIdle);
-diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.cpp
-index 4f9af465..fb9bb714 100644
---- a/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.cpp
-+++ b/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.cpp
-@@ -81,6 +81,15 @@ const uint8_t kXtfPreBwMid[5][PREBW_LUT_LEN + 1] = {
-     // remaining bytes of each 42-byte table are zero (aggregate init).
- };
- 
-+#if FREEINK_DEVICE_X4PRO
-+// The old picture is wiped before one ink tone turns into another in a held pass:
-+// 11 frames come before every row, and this row makes them 18 to white, 18 to black.
-+constexpr uint8_t kWipeLead = 7;
-+constexpr uint8_t kWipeIdle[kWipeLead] = {0x01, 0x06, 0x05, 0x00, 0x00, 0x01, 0x01};
-+constexpr uint8_t kWipeInk[PREBW_LUT_LEN] = {0x01, 0x86, 0x85, 0x00, 0x00, 0x01, 0x01, 0x01, 0x86, 0x81, 0x46,
-+                                             0x46, 0x01, 0x01, 0x01, 0x42, 0x44, 0x00, 0x00, 0x01, 0x01};
-+#endif
-+
- const uint8_t* selectImagePacket() {
-   const uint8_t variant = BoardConfig::ACTIVE.displayControllerVariant;
-   if (BoardConfig::ACTIVE.board != BoardConfig::Board::XteinkX4Pro) return nullptr;
-@@ -910,7 +919,7 @@ void Uc8279X4Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
-     // To black and white: runGrayscalePrecondition(), but a pixel that keeps its tone idles.
-     stream(CMD_DTM1, 0xFF, Bits::Base0);
-     stream(CMD_DTM2, 0xFF, Bits::Base1);
--    loadBaseTransition(bus, /*holdWhite=*/true);
-+    loadBaseTransition(bus, /*holdWhite=*/true, changes.wipe);
-     activate(" 8279x4_held_base_DRF");
-     bus.cmd(CMD_PARTIAL_OUT);
- 
-@@ -1110,7 +1119,7 @@ void Uc8279X4Driver::transitionGrayscaleBase(EpdBus& bus, const uint8_t* fb, boo
- 
- // Full window, settings and tables of the pass to black and white. `holdWhite`:
- // (1,1) is not driven, instead of topping up white that stays.
--void Uc8279X4Driver::loadBaseTransition(EpdBus& bus, bool holdWhite) {
-+void Uc8279X4Driver::loadBaseTransition(EpdBus& bus, bool holdWhite, bool wipe) {
-   const uint16_t xEnd = static_cast<uint16_t>(_w - 1);
-   const uint16_t yStart = _cfg.gateOffset;
-   const uint16_t yEnd = static_cast<uint16_t>(_cfg.gateOffset + _h - 1);
-@@ -1142,6 +1151,17 @@ void Uc8279X4Driver::loadBaseTransition(EpdBus& bus, bool holdWhite) {
-     bus.cmd(l[0]);
-     // The VCOM row drives nothing.
-     const auto& row = holdWhite && l[0] == 0x21 ? kXtfPreBwMid[0] : l;
-+#if FREEINK_DEVICE_X4PRO
-+    if (wipe) {
-+      uint8_t longer[PREBW_LUT_LEN];
-+      memcpy(longer, kWipeIdle, kWipeLead);
-+      memcpy(longer + kWipeLead, &row[1], PREBW_LUT_LEN - kWipeLead);
-+      bus.data(l[0] == 0x24 ? kWipeInk : longer, PREBW_LUT_LEN);
-+      continue;
-+    }
-+#else
-+    (void)wipe;
-+#endif
-     bus.data(&row[1], PREBW_LUT_LEN);
-   }
- }
-diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.h b/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.h
-index e2213c60..afb9f556 100644
---- a/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.h
-+++ b/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.h
-@@ -166,7 +166,7 @@ class Uc8279X4Driver : public PanelDriver {
-   void runGrayscalePrecondition(EpdBus& bus);
-   // Window of the visible gates, settings and tables of the pass to black and white.
-   // Follow it with PON, a refresh and PTOUT.
--  void loadBaseTransition(EpdBus& bus, bool holdWhite);
-+  void loadBaseTransition(EpdBus& bus, bool holdWhite, bool wipe = false);
- #if FREEINK_DEVICE_X4PRO
-   // Load _held from whatever last reached the glass, if known.
-   bool loadShownTones();
-diff --git a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
-index 85be40f0..6f9de2f6 100644
---- a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
-+++ b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
-@@ -143,15 +143,26 @@ class X4ProHeldGray {
-   struct Changes {
-     bool any = false;
-     bool grays = false;  // some changed pixel ends in a gray
-+    // Solid parts go from one ink tone to another: they need a base waveform that wipes
-+    // them first. A push to black alone leaves the old picture readable in them.
-+    bool wipe = false;
-   };
-   Changes changes() const {
-+    // Runs of 8 such pixels, in the whole frame. The soft edges of one letter make
-+    // hardly any, so a key press keeps the shorter frame.
-+    static constexpr uint32_t kWipeFrom = 16;
-     Changes out;
-+    uint32_t solid = 0;
-     const View v = view();
--    for (uint32_t i = 0; i < v.size && !out.grays; i++) {
-+    for (uint32_t i = 0; i < v.size; i++) {
-       const uint8_t d = v.driven(i);
--      out.any |= d != 0;
--      out.grays = (d & (v.next0[i] ^ v.next1[i])) != 0;
-+      if (!d) continue;
-+      out.any = true;
-+      out.grays |= (d & (v.next0[i] ^ v.next1[i])) != 0;
-+      const uint8_t white = static_cast<uint8_t>((v.shown0[i] & v.shown1[i]) | v.soft[i] | (v.next0[i] & v.next1[i]));
-+      solid += static_cast<uint8_t>(d & ~white) == 0xFF;
-     }
-+    out.wipe = solid >= kWipeFrom;
-     return out;
-   }
-   // The held pass is done. The next book page then holds what stays.
-diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
-index 3c2d2a9c..de702417 100644
---- a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
-+++ b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
-@@ -23,6 +23,7 @@ code=r'''
- #include <string>
- #include <cstdlib>
- #include <algorithm>
-+#include <utility>
- #define MALLOC_CAP_SPIRAM 0
- #define MALLOC_CAP_8BIT 0
- static bool failAlloc;
-@@ -45,7 +46,8 @@ static EpdWaveform MY_WAVEFORM,fastWave,shortDWave,tunedWave{1,1,tunedModes};
- static std::string calls;
- static const EpdWaveform* selected;
- static int lastMode;  // MODE_GC16 / MODE_DU of the last panel call
--static bool g_started=true,g_basePending,g_resyncPending,g_firstFrameAllPixels,g_glassFromBeforeBoot,g_glassMatchesFront=true,g_grayApprox,g_slowPixelsLeft;
-+static bool g_started=true,g_basePending,g_resyncPending,g_firstFrameAllPixels,g_glassFromBeforeBoot,g_glassMatchesFront=true,g_grayApprox,g_afterQuickFrame,g_skipTopUps;
-+static std::atomic<bool> g_slowPixelsLeft{false};
- static unsigned changed;
- static uint32_t expandFrame(const uint8_t*) {return changed;}
- enum EpdDrawError {EPD_DRAW_SUCCESS=0, EPD_DRAW_EMPTY_LINE_QUEUE=1, FAILED=2, EPD_DRAW_FAILED_ALLOC=0x10};
-@@ -328,17 +330,22 @@ int main() {
-  assert(driver.slowPixelsLeft());
-  memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-  // The same image as an ordinary frame brings it along, and only then is it free.
-+ // It tops up neither black nor white again; the frame after it does.
-  assert(driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && g_queuedDraw==Draw::Tuned && frontFb[0]==0x80);
-  assert(!driver.slowPixelsLeft());
-+ memcpy(before,tunedSteps,sizeof(before));tunedSteps[0]|=0x40;tunedSteps[63]|=0x02;
-+ assert(drawFront(g_queuedDraw) && !(drawnSteps[0]&0xC0) && !(drawnSteps[63]&3) && (tunedSteps[0]&0x40) && (tunedSteps[63]&3)==2);
-+ assert(drawFront(Draw::Tuned) && (drawnSteps[0]&0x40) && (drawnSteps[63]&3)==2);
-+ memcpy(tunedSteps,before,sizeof(before));
-  completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-  assert(!driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && consumed);
-  // A menu over a page: quick and held together. Black gets no top-up, the slow
-  // pixel waits, and the held frame that follows draws only that pixel.
-  pressed[0]=0xF3;  // 7>3, slow
-  pressed[4]=0xF0;
-- memcpy(before,tunedSteps,sizeof(before));for(int f=0;f<4;++f)tunedSteps[f*64]|=0x40;
-+ memcpy(before,tunedSteps,sizeof(before));for(int f=0;f<4;++f){tunedSteps[f*64]|=0x40;tunedSteps[f*64+63]|=0x02;}
-  assert(driver.quickNextFrame());driver.holdInkNextFrame();
-- assert(driver.displayGray16Image(bus,pressed,true,true) && !(drawnSteps[0]&0xC0) && (tunedSteps[0]&0x40));
-+ assert(driver.displayGray16Image(bus,pressed,true,true) && !(drawnSteps[0]&0xC0) && (tunedSteps[0]&0x40) && (drawnSteps[63]&3)==2);
-  assert(frontFb[0]==0x80 && frontFb[4]==0xF0 && driver.slowPixelsLeft());
-  memcpy(tunedSteps,before,sizeof(before));memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-  driver.holdInkNextFrame();
 diff --git a/libs/display/FreeInkDisplay/test/host/test_pro.cpp b/libs/display/FreeInkDisplay/test/host/test_pro.cpp
-index cc2308a5..2f533659 100644
+index 50669142..2f533659 100644
 --- a/libs/display/FreeInkDisplay/test/host/test_pro.cpp
 +++ b/libs/display/FreeInkDisplay/test/host/test_pro.cpp
 @@ -647,7 +647,7 @@ static void testUc8179HeldGray() {
@@ -526,69 +201,3 @@ index cc2308a5..2f533659 100644
      }
      free(overlay._grayBase);
    }
-@@ -693,6 +695,32 @@ static void testUc8179HeldGray() {
-   show(d, bus, GrayscaleMode::Held, b0, b1);
-   for (const auto& w : bus.writes) assert(w.command != 0x12);
- 
-+  // From one ink tone to another over an area: wiped first, as strongly to white as
-+  // to black. Every row keeps the same length, and the other pixels their doses.
-+  {
-+    auto from0 = b0, from1 = b1, to0 = b0, to1 = b1;
-+    for (unsigned i = 3000; i < 3100; ++i) from0[i] = from1[i] = to0[i] = to1[i] = 0;
-+    for (unsigned i = 3000; i < 3063; ++i) from1[i] = 0xFF;  // light, 504 pixels
-+    to1[3099] = 0xFF;                                      // black to light
-+    from0[3200] = from1[3200] = 0xFF;                      // white to black
-+    to0[3200] = to1[3200] = 0;
-+    show(d, bus, GrayscaleMode::Held, from0, from1);
-+    bus.clear();
-+    show(d, bus, GrayscaleMode::Held, to0, to1);
-+    const auto wiped = pixelDrives(bus, 0, 30)[0], lifted = pixelDrives(bus, 99 * 8, 30)[0], inked = pixelDrives(bus, 0, 32)[0];
-+    assert(std::count(wiped.begin(), wiped.end(), -1) == 18 && std::count(wiped.begin(), wiped.end(), 1) == 18);
-+    assert(wiped == lifted && wiped.back() == 1 && net(inked) == 25 && inked.size() == wiped.size());
-+    assert(net(pixelDrives(bus, 63 * 8, 30)[0]) == 0);  // black before and after
-+    // Soft edges, however many, do not make the frame longer.
-+    for (unsigned i = 3000; i < 3063; ++i) from0[i] = to0[i] = to1[i] = 0, from1[i] = 0x7E;
-+    show(d, bus, GrayscaleMode::Held, from0, from1);
-+    bus.clear();
-+    to1[3099] = 0;
-+    show(d, bus, GrayscaleMode::Held, to0, to1);
-+    assert(pixelDrives(bus, 1, 30)[0].size() < wiped.size());
-+    show(d, bus, GrayscaleMode::Held, b0, b1);
-+  }
-+
-   // A change with no new gray skips the lift.
-   auto c0 = b0, c1 = b1;
-   c0[2000] = c1[2000] = 0;
-@@ -918,6 +946,32 @@ static void testUc8279HeldGray() {
-     free(overlay._grayBase);
-   }
- 
-+  // From one ink tone to another over an area: wiped first, as strongly to white as
-+  // to black. Every row keeps the same length, and the other pixels their doses.
-+  {
-+    auto from0 = b0, from1 = b1, to0 = b0, to1 = b1;
-+    for (unsigned i = 3000; i < 3100; ++i) from0[i] = from1[i] = to0[i] = to1[i] = 0;
-+    for (unsigned i = 3000; i < 3063; ++i) from1[i] = 0xFF;  // light, 504 pixels
-+    to1[3099] = 0xFF;                                      // black to light
-+    from0[3200] = from1[3200] = 0xFF;                      // white to black
-+    to0[3200] = to1[3200] = 0;
-+    show(d, bus, GrayscaleMode::Held, from0, from1);
-+    bus.clear();
-+    show(d, bus, GrayscaleMode::Held, to0, to1);
-+    const auto wiped = drives(bus, 0, 150)[0], lifted = drives(bus, 99 * 8, 150)[0], inked = drives(bus, 0, 152)[0];
-+    assert(std::count(wiped.begin(), wiped.end(), -1) == 18 && std::count(wiped.begin(), wiped.end(), 1) == 18);
-+    assert(wiped == lifted && wiped.back() == 1 && net(inked) == 25 && inked.size() == wiped.size());
-+    assert(net(drives(bus, 63 * 8, 150)[0]) == 0);  // black before and after
-+    // Soft edges, however many, do not make the frame longer.
-+    for (unsigned i = 3000; i < 3063; ++i) from0[i] = to0[i] = to1[i] = 0, from1[i] = 0x7E;
-+    show(d, bus, GrayscaleMode::Held, from0, from1);
-+    bus.clear();
-+    to1[3099] = 0;
-+    show(d, bus, GrayscaleMode::Held, to0, to1);
-+    assert(drives(bus, 1, 150)[0].size() < wiped.size());
-+    show(d, bus, GrayscaleMode::Held, b0, b1);
-+  }
-+
-   // The same frame again leaves the panel alone; a change without a gray takes one
-   // pass, and without an image before it no reset.
-   bus.clear();

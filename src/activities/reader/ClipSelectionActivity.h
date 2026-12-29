@@ -96,6 +96,11 @@ class ClipSelectionActivity final : public Activity {
   bool isWithinCurrentPageEndDwellSlop(int x, int y) const;
   void moveVertical(int direction);
   void selectIndex(int index);
+  bool continuesInNext(int index) const;
+  int wordStart(int index) const;
+  int wordEnd(int index) const;
+  void selectWholeWord(int index);
+  void dragSelectionTo(int index);
   void moveToPage(int pageOffset);
   void confirmSelection(ClippingResult::Action action = ClippingResult::Action::Clip);
   void loopButtons();
