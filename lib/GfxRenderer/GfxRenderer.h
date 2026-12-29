@@ -436,7 +436,8 @@ class GfxRenderer {
   // framebuffer must stay untouched until waitRefreshComplete(). Falls back to
   // a blocking refresh when fadingFix is enabled or the panel lacks deferral
   // support. A 16-level gray frame is copied first, so the caller may draw the
-  // next one at once. See HalDisplay::displayBufferAsync for the baseline contract.
+  // next one at once. It is also a quick one (see softEdgesDue()), so only for key
+  // presses. See HalDisplay::displayBufferAsync for the baseline contract.
   void displayBufferAsync(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
   void waitRefreshComplete() const;
   // displayBufferAsync()'s frame is still being drawn.

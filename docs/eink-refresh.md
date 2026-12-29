@@ -10,7 +10,7 @@ from. "Read in code" is not the same as "seen on a reader".
 1. **Drive only what changes.** A pixel that keeps its tone gets no drive, also
    when it is gray. A whole-screen effect for a small change is a bug. The small
    top-ups for resting white and black on the Plus are deliberate.
-   They push one way with nothing back, so give them once per change at most:
+   They push one way with nothing back, so give them at most once per change:
    uneven drive ages a panel (E Ink patent US 8,558,783).
 2. **Measure a change by area, not by lines.** Panel lines run from top to
    bottom in portrait, so one wide, low change touches every line. Opening
@@ -80,12 +80,11 @@ from. "Read in code" is not the same as "seen on a reader".
   their labels. It uses `displayBufferAsync()` for them. `displayBuffer()` always draws a
   complete frame.
 - 2 s after the last quick frame, `settleSoftEdges()` shows the same image again. Only
-  the waiting pixels change tone. Resting white gets its usual small top-up here
-  and none in the quick frame before it, so it is pushed once per change. Until 29
-  December 2026 it was pushed in both. Resting black gets none (except in night mode),
-  so text does not get heavier.
+  the waiting pixels change tone. Resting white and black get no top-up here, because
+  the quick frame gave one. That holds for any ordinary frame right after a quick one
+  that left pixels waiting.
   `ActivityManager::loop()` asks for it.
-- More than 1/64 of the panel waiting (a list with covers): the frame is an ordinary one.
+- More than 1/64 of the panel waiting: the frame is an ordinary one.
 - A key press can join the one still being drawn (`joinGray16Image()`, `EpdiyJoin.h` in
   the SDK). While a quick frame is drawn, every pixel has a code with its own list of
   steps. A pixel at rest starts its change at the next phase. A pixel that is moving
@@ -121,7 +120,7 @@ from. "Read in code" is not the same as "seen on a reader".
 - The black and white fast mode (DU) for gray changes on the Plus: light grays
   went missing, ghosts and darker patches stayed.
 - Quick frames for menus and screens on the Plus: 0.2 to 0.3 s faster, but old text and
-  edges showed until the second frame. Tim on the reader, 29 December 2026: "it all looks
+  edges showed until the second frame. The owner, on the reader, 29 December 2026: "it all looks
   really bad before the second pass".
 - Scanning only a window of the Plus for tuned grays: shorter phases, other grays.
 
@@ -148,11 +147,11 @@ Settings > Display > Display lab, only in the test environments
   or the SDK's `kHeldLift`) and the knob's first value in `DisplayLab.cpp`.
 - **Playground**: typing, scrolling, grays, gray over text, and overlays.
 - "Wipe from black to gray" (Plus) adds or leaves out white pushes where black turns
-  into gray 1, 4, 9, 10, 13 or 14, down to one push. Gray 1 normally gets four. Tim's
-  photos (29 December 2026) show old black ending lighter than the gray around it, so
-  try fewer. "Gray strength" does not change how black turns into these grays, only how
+  into gray 1, 4, 9, 10, 13 or 14, down to one push. Gray 1 normally gets four. The
+  owner's photos (29 December 2026) show old black ending lighter than the gray around it, so
+  try fewer. Its value has no constant in normal builds yet. "Gray strength" does not change how black turns into these grays, only how
   they are drawn from another tone.
-- "Push to white" (Plus) is the top-up that white at rest gets in every frame. It is
+- "Push to white" (Plus) is the top-up for white at rest. It is
   one-way drive without an opposite, so less is better for the panel. Off may leave
   white uneven.
 - "Light gray" and "Dark gray" (X4 Pro, UC8179) change calm redraws only, not a flash.
@@ -164,7 +163,7 @@ Settings > Display > Display lab, only in the test environments
 2. Plus frame choice: `run_epdiy_policy.py` in the same folder. Overlapping key
    presses: `run_epdiy_join.py` checks the drive of every pixel.
 3. Plus frame time on the reader: the serial line `tuned quick frame: ... ms`
-   (`tuned quick hold` for a menu over a page, `tuned hold` for the edges drawn later).
+   (`tuned hold` for the edges drawn later and for a menu over a page).
    `quick frame joined` is a key that did not have to wait. The frame time that follows
    then covers all joined keys; `joinable pass: ... phases` says how long the drive was.
    Do not open the serial port unasked, it restarts the Plus.

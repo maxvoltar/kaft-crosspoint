@@ -134,6 +134,7 @@ class KeyboardEntryActivity : public Activity {
   // The keys on the glass. Render task only.
   const freeink::ui::KeyboardLayout* shownLayout = nullptr;
   bool shownAccent = false;
+  std::atomic<bool> redrawKeys{false};  // something else has been on the glass since
   // Set by render() after a flashed frame is on the panel; loop() turns it into
   // flashClearDue once no tap has arrived for FLASH_IDLE_MS.
   std::atomic<bool> flashPending{false};

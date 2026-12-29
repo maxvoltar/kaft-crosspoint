@@ -1,3 +1,20 @@
+diff --git a/docs/metalio-eink4-plus-support.md b/docs/metalio-eink4-plus-support.md
+index ad2fee95..6bae44a2 100644
+--- a/docs/metalio-eink4-plus-support.md
++++ b/docs/metalio-eink4-plus-support.md
+@@ -191,9 +191,10 @@ are known, newly inked pixels start from white and pixels turning white
+ receive the clearing frames for their recorded level. `holdInkNextFrame()` leaves the
+ top-up for pixels that stay black out of the next fast gray image, for the frames of a
+ menu over a page (not for an inverted image). `quickNextFrame()` makes the next fast
+-gray image a quick one, for a key press or a menu: the few pixels that need the table's second
++gray image a quick one, for a key press: the few pixels that need the table's second
+ stage keep their old tone until the next ordinary frame, which about halves the phases.
+-`slowPixelsLeft()` says whether it left any. With more than 1/64 of the panel waiting the
++`slowPixelsLeft()` says whether it left any. The frame that then draws them gives resting
++black and white no top-up, because the quick frame did. With more than 1/64 of the panel waiting the
+ frame is an ordinary one. The two calls combine.
+ A quick image shown with `displayGray16ImageAsync()` while an earlier quick one is still being
+ drawn joins that pass instead of waiting for it (`EpdiyJoin.h`): resting pixels start at the next phase, moving ones
 diff --git a/libs/display/FreeInkDisplay/include/DisplayLabHooks.h b/libs/display/FreeInkDisplay/include/DisplayLabHooks.h
 new file mode 100644
 index 00000000..55375aa8
@@ -38,7 +55,7 @@ index 00000000..55375aa8
 +}  // namespace freeink::displaylab
 +#endif
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-index 88c04ad0..086154be 100644
+index 88c04ad0..fa1e7b48 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 @@ -1,5 +1,9 @@
@@ -51,14 +68,34 @@ index 88c04ad0..086154be 100644
  #include <BoardConfig.h>
  
  #if FREEINK_DRIVER_EPDIY
-@@ -222,8 +226,16 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
+@@ -23,6 +27,7 @@
+ #endif
+ 
+ #include <algorithm>
++#include <utility>
+ #include <atomic>
+ #include <cstring>
+ 
+@@ -111,6 +116,11 @@ void buildExpandTable() {
+ // True while the front buffer holds a quick frame that left pixels at their old
+ // tone (deferSlowPixels). Every new frame starts by clearing it.
+ std::atomic<bool> g_slowPixelsLeft{false};
++// The 16-level image being planned follows such a quick frame.
++bool g_afterQuickFrame = false;
++// The next pass leaves out the top-up for pixels that stay white or black: the
++// quick frame before it gave one. Set by planGray16(), used up by drawFront().
++bool g_skipTopUps = false;
+ 
+ // Returns how many 8-pixel groups differ from the frame EPDiy last drew. The
+ // front buffer still holds that frame until it is overwritten here.
+@@ -222,8 +232,16 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
    int clearEnd = table->phases;
    while (clearEnd > 0 && (fromBlack(clearEnd - 1, 15) & 0xC0) != kWhitePush) --clearEnd;
    for (int to = 1; to < 15; ++to) {
 +#if FREEINK_DISPLAY_LAB
 +    // At least one push: black may not stay black under a gray.
 +    const int change = displaylab::pullFromBlackChange;
-+    const int pull = levels[to].pull > 0 ? std::clamp(levels[to].pull + change, 1, clearEnd) : 0;
++    const int pull = levels[to].pull > 0 ? std::max(1, std::min(levels[to].pull + change, clearEnd)) : 0;
 +    const int pullAt = displaylab::pullFromBlackAt ? displaylab::pullFromBlackAt : levels[0].black;
 +#else
      const int pull = levels[to].pull;
@@ -69,21 +106,14 @@ index 88c04ad0..086154be 100644
      for (int f = 0; f < table->phases; ++f) {
        const bool push = f >= clearEnd - pull && f < clearEnd;
        fromBlack(f, to) = static_cast<uint8_t>((fromBlack(f, to) & 0x3F) | (push ? kWhitePush : 0));
-@@ -231,27 +243,36 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
-   }
- }
+@@ -233,25 +251,31 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
  
--// The calibration table gives a pixel that stays black a top-up in every frame.
--// Over the frames of a menu opening and closing, that makes the text it only
+ // The calibration table gives a pixel that stays black a top-up in every frame.
+ // Over the frames of a menu opening and closing, that makes the text it only
 -// dimmed heavier than the text it covered, which is drawn once. This takes the
 -// top-up out of the table for one draw; endHeldInk() puts it back.
-+// The calibration table gives a pixel that stays black or white a top-up in
-+// every frame. This takes one out of the table for one draw; endHeldTopUp()
-+// puts it back.
-+// Black: over the frames of a menu opening and closing, the top-up makes the
-+// text it only dimmed heavier than the text it covered, which is drawn once.
-+// White: a quick frame that leaves pixels for later has a second frame coming.
-+// With a top-up in both, white is pushed one way twice for each change.
++// dimmed heavier than the text it covered, which is drawn once. White gets one
++// too. This takes a top-up out of the table for one draw; endHeldTopUp() puts it back.
  constexpr int kMaxTunedPhases = 64;  // MY_TUNED_MAX_PHASES
 -constexpr uint8_t kBlackToBlack = 0xC0;
  
@@ -116,7 +146,17 @@ index 88c04ad0..086154be 100644
    }
    held.active = true;
  }
-@@ -324,11 +345,11 @@ bool deferSlowPixels() {
+@@ -279,8 +303,7 @@ struct SlowPairs {
+ };
+ 
+ uint32_t maxSlowPixels() {
+-  // Tune here: a 64th of the panel. A key press has a few hundred such pixels,
+-  // the reading menu over a page about 5000 of the 13000 this allows.
++  // Tune here: a 64th of the panel. A key press has a few hundred such pixels.
+   constexpr uint32_t kMaxDeferredDivisor = 64;
+   return static_cast<uint32_t>(epd_width()) * epd_height() / kMaxDeferredDivisor;
+ }
+@@ -324,11 +347,11 @@ bool deferSlowPixels() {
    return true;
  }
  
@@ -130,19 +170,37 @@ index 88c04ad0..086154be 100644
  }
  #endif
  
-@@ -590,8 +611,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -340,7 +363,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+   const uint32_t total = epdiyDriver().geometry().bufferSize * 4;
+   uint32_t changed = 0;
+   approx = false;
+-  g_slowPixelsLeft = false;
++  g_afterQuickFrame = g_slowPixelsLeft.exchange(false);
+   if (g_tuned) {
+     // Level 15 - ink with the nibbles swapped is ~byte with the nibbles
+     // swapped, four bytes at a time (upstream's bulk path).
+@@ -495,6 +518,7 @@ bool planGray16(const bool fast, const uint32_t changed, const bool inverted, Dr
+   if ((how == Draw::Tuned || how == Draw::TunedHold) && quick && my_waveform_tuned() && deferSlowPixels()) {
+     how = how == Draw::TunedHold ? Draw::TunedQuickHold : Draw::TunedQuick;
+   }
++  g_skipTopUps = g_afterQuickFrame && (how == Draw::Tuned || how == Draw::TunedHold);
+ #endif
+   return true;
+ }
+@@ -590,8 +614,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if ((how == Draw::Tuned || quick || held || how == Draw::TunedClean || how == Draw::TunedCleanFromFront) &&
        my_waveform_tuned())
      waveform = my_waveform_tuned();
 -  HeldInk heldInk;
 -  if (held && my_waveform_tuned()) beginHeldInk(heldInk);
++  const bool skipTopUps = std::exchange(g_skipTopUps, false);
 +  HeldTopUp heldBlack, heldWhite;
-+  if (held && my_waveform_tuned()) beginHeldTopUp(heldBlack, kBlackTopUp);
-+  if (quick && g_slowPixelsLeft && my_waveform_tuned()) beginHeldTopUp(heldWhite, kWhiteTopUp);
++  if ((held || skipTopUps) && my_waveform_tuned()) beginHeldTopUp(heldBlack, kBlackTopUp);
++  if (skipTopUps && my_waveform_tuned()) beginHeldTopUp(heldWhite, kWhiteTopUp);
  #endif
    epd_hl_waveform(&g_hl, waveform);
    // Drive every pixel to white with the full GC16 table, keeping the frame.
-@@ -702,7 +724,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -702,7 +728,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
      }
    }
  #ifdef MY_WAVEFORM_HAS_TUNED
@@ -152,7 +210,7 @@ index 88c04ad0..086154be 100644
  #endif
    // No memory for the white pass: nothing was drawn, so the next frame still
    // owes the clean pass.
-@@ -720,6 +743,12 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -720,6 +747,12 @@ bool drawFront(Draw how, const bool grayApprox = false) {
            static_cast<long long>((poweredUs - startUs) / 1000), static_cast<long long>((drawnUs - poweredUs) / 1000),
            waveName, epd_last_leading_skip(), epd_last_trailing_skip(),
            static_cast<unsigned>(err));
@@ -165,21 +223,9 @@ index 88c04ad0..086154be 100644
    g_glassMatchesFront = err == EPD_DRAW_SUCCESS;
    // A Du frame that snapped grey targets to their nearest tone left the
    // glass approximating the front buffer; record that (a later unchanged
-@@ -852,15 +881,19 @@ bool joinQuickPass(const uint8_t* levels, const bool holdInk) {
-     g_join->cancel();
-     return fits;
-   }
--  g_slowPixelsLeft = slow > 0;  // before the pass may end and report a failure
-+  const bool left = slow > 0;  // the walk below counts only a part of the screen
-+  g_slowPixelsLeft = left;     // before the pass may end and report a failure
-   begin = first & ~3u;  // a key changes a small band
-   end = last + 1;
-   eachChange([&](const uint32_t i, const uint32_t odd, const uint8_t to) {
-     codes[2 * i + odd] = g_join->code(codes[2 * i + odd], to);
-     front[i] = odd ? static_cast<uint8_t>((front[i] & 0x0F) | (to << 4)) : static_cast<uint8_t>((front[i] & 0xF0) | to);
+@@ -861,6 +894,9 @@ bool joinQuickPass(const uint8_t* levels, const bool holdInk) {
    });
--  g_join->commit(/*topUpBlack=*/!holdInk);
-+  g_join->commit(/*topUpBlack=*/!holdInk, /*topUpWhite=*/!left);
+   g_join->commit(/*topUpBlack=*/!holdInk);
    LOG_INF(TAG, "quick frame joined: %u pixels", static_cast<unsigned>(changed));
 +#if FREEINK_DISPLAY_LAB
 +  if (displaylab::onDraw) displaylab::onDraw("joined", 0, changed);
@@ -187,43 +233,26 @@ index 88c04ad0..086154be 100644
    return true;
  }
  #endif
-diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp
-index b6f8bfe2..9638ac55 100644
---- a/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp
-+++ b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.cpp
-@@ -192,7 +192,7 @@ void EpdiyJoin::cancel() {
-   endJoin();
- }
+diff --git a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
+index 17b8e1e7..136e60be 100644
+--- a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
++++ b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
+@@ -195,13 +195,13 @@ class PanelDriver {
+   // the driver would otherwise reinforce them. For the frames of a menu over a
+   // page, so the page's text does not get heavier under it.
+   FREEINK_PLUS_VIRTUAL void holdInkNextFrame() {}
+-  // The next fast 16-level image should be quick, for a key press or a menu: a
++  // The next fast 16-level image should be quick, for a key press: a
+   // few pixels may keep their old tone until a later frame, where drawing them
+   // now would make the whole frame longer. False = every frame takes the same
+   // time here.
+   FREEINK_PLUS_VIRTUAL bool quickNextFrame() { return false; }
+   // The last frame was a quick one that left such pixels. The same image as an
+-  // ordinary frame draws them.
++  // ordinary frame draws them, without reinforcing the pixels that rest.
+   FREEINK_PLUS_VIRTUAL bool slowPixelsLeft() const { return false; }
  
--void EpdiyJoin::commit(const bool topUpBlack) {
-+void EpdiyJoin::commit(const bool topUpBlack, const bool topUpWhite) {
-   const Guard guard(lock_);
-   const int start = std::min(nextPhase_, phases_);
-   // Leave out the leading phases that none of the changes uses.
-@@ -208,6 +208,7 @@ void EpdiyJoin::commit(const bool topUpBlack) {
-   for (int c = 0; c < 256; ++c) {
-     const uint8_t tone = to_[c];
-     if (!used_[c] || last_[c] >= start || (tone == 0 && !topUpBlack)) continue;
-+    if (tone == 15 && !topUpWhite) continue;
-     for (int f = skip; f < table_->phases; ++f) {
-       const uint8_t step = getStep(table_->luts, f, pairOf(tone, tone));
-       if (step) setStep(steps_, start + f - skip, static_cast<uint8_t>(c), step);
-diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h
-index 19f9dad4..8d8de2fd 100644
---- a/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h
-+++ b/libs/display/FreeInkDisplay/src/driver/EpdiyJoin.h
-@@ -60,8 +60,9 @@ class EpdiyJoin {
-   bool assign();
-   // The difference byte to write for such a pixel.
-   uint8_t code(uint8_t code, uint8_t to) const { return code_[code << 4 | to]; }
--  // Starts the changes. topUpBlack: pixels that stay black get the table's top-up.
--  void commit(bool topUpBlack);
-+  // Starts the changes. topUpBlack, topUpWhite: pixels that
-+  // stay black or white get the table's top-up.
-+  void commit(bool topUpBlack, bool topUpWhite);
-   void cancel();
- 
-  private:
+   // A deferred frame is still being drawn. Overridden where a task draws it and
 diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
 index f0061928..7557a008 100644
 --- a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
@@ -283,96 +312,50 @@ index f0061928..7557a008 100644
      }
      bus.cmd(CMD_VCOM_DATA_INTERVAL);
      bus.data(_cfg.cdiIdle);
-diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_join.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_join.py
-index 2e873f27..38705f4f 100644
---- a/libs/display/FreeInkDisplay/test/host/run_epdiy_join.py
-+++ b/libs/display/FreeInkDisplay/test/host/run_epdiy_join.py
-@@ -98,7 +98,7 @@ static int joinOnce(int topUps) {
-     target[i] = next[i];
-     if (i % 100 == 0) usleep(40);
-   }
--  join->commit(topUps);
-+  join->commit(topUps, topUps == 1);
-   return 1;
- }
- 
-@@ -115,7 +115,7 @@ int main(void) {
-   assert(!join->begin());
-   for (int round = 0; round < 150; ++round) {
-     seed = (unsigned)round * 7919 + 1;
--    const int topUps = round % 3 == 0;
-+    const int topUps = round % 3 ? 0 : 1 + round % 2;  // 2: joined frames leave white alone
-     makeTable(topUps);
-     memset(drive, 0, sizeof drive);
-     memset(moveCount, 0, sizeof moveCount);
-@@ -144,7 +144,7 @@ int main(void) {
-         if (moveCount[i]) continue;
-         int pushes = 0;
-         for (int k = 0; k < STEPS; ++k) {pushes += drive[i][k] != 0; assert(!drive[i][k] || drive[i][k] == 2);}
--        assert(target[i] == 15 ? pushes >= 1 && pushes <= 1 + joins : pushes == 0);
-+        assert(target[i] == 15 ? pushes >= 1 && pushes <= 1 + (topUps == 1 ? joins : 0) : pushes == 0);
-         continue;
-       }
-       int k = 0;
 diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
-index 3c2d2a9c..85686937 100644
+index 3c2d2a9c..de702417 100644
 --- a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
 +++ b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
-@@ -128,7 +128,7 @@ static BaseType_t xTaskCreatePinnedToCoreWithCaps(void(*)(void*),const char*,int
- static BaseType_t xTaskCreatePinnedToCore(void(*)(void*),const char*,int,void*,UBaseType_t,TaskHandle_t* out,UBaseType_t){if(taskCreateOk)*out=(void*)1;return taskCreateOk;}
- // The pass's side of a join has its own test (run_epdiy_join.py).
- struct EpdiyJoin {
-- bool isOpen=false,joining=false,fits=true,topUp=false,hasJoined=false;int wants=0,announced=0,opened=0;
-+ bool isOpen=false,joining=false,fits=true,topUp=false,topUpWhite=false,hasJoined=false;int wants=0,announced=0,opened=0;
-  static EpdiyJoin* create(){return nullptr;}
-  void expect(){++announced;isOpen=true;}
-  void close(){isOpen=hasJoined=false;}
-@@ -141,7 +141,7 @@ struct EpdiyJoin {
-  void want(uint8_t code,uint8_t to){assert(joining && code>>4!=to);++wants;}
-  bool assign(){assert(wants);return fits;}
-  uint8_t code(uint8_t code,uint8_t to) const {return static_cast<uint8_t>(to<<4|code>>4);}
-- void commit(bool top){assert(joining);joining=false;topUp=top;}
-+ void commit(bool top,bool white){assert(joining);joining=false;topUp=top;topUpWhite=white;}
-  void cancel(){assert(joining);joining=false;}
- };
- using esp_log_level_t=int;
-@@ -336,18 +336,23 @@ int main() {
+@@ -23,6 +23,7 @@ code=r'''
+ #include <string>
+ #include <cstdlib>
+ #include <algorithm>
++#include <utility>
+ #define MALLOC_CAP_SPIRAM 0
+ #define MALLOC_CAP_8BIT 0
+ static bool failAlloc;
+@@ -45,7 +46,8 @@ static EpdWaveform MY_WAVEFORM,fastWave,shortDWave,tunedWave{1,1,tunedModes};
+ static std::string calls;
+ static const EpdWaveform* selected;
+ static int lastMode;  // MODE_GC16 / MODE_DU of the last panel call
+-static bool g_started=true,g_basePending,g_resyncPending,g_firstFrameAllPixels,g_glassFromBeforeBoot,g_glassMatchesFront=true,g_grayApprox,g_slowPixelsLeft;
++static bool g_started=true,g_basePending,g_resyncPending,g_firstFrameAllPixels,g_glassFromBeforeBoot,g_glassMatchesFront=true,g_grayApprox,g_afterQuickFrame,g_skipTopUps;
++static std::atomic<bool> g_slowPixelsLeft{false};
+ static unsigned changed;
+ static uint32_t expandFrame(const uint8_t*) {return changed;}
+ enum EpdDrawError {EPD_DRAW_SUCCESS=0, EPD_DRAW_EMPTY_LINE_QUEUE=1, FAILED=2, EPD_DRAW_FAILED_ALLOC=0x10};
+@@ -328,17 +330,22 @@ int main() {
+  assert(driver.slowPixelsLeft());
+  memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
+  // The same image as an ordinary frame brings it along, and only then is it free.
++ // It tops up neither black nor white again; the frame after it does.
+  assert(driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && g_queuedDraw==Draw::Tuned && frontFb[0]==0x80);
+  assert(!driver.slowPixelsLeft());
++ memcpy(before,tunedSteps,sizeof(before));tunedSteps[0]|=0x40;tunedSteps[63]|=0x02;
++ assert(drawFront(g_queuedDraw) && !(drawnSteps[0]&0xC0) && !(drawnSteps[63]&3) && (tunedSteps[0]&0x40) && (tunedSteps[63]&3)==2);
++ assert(drawFront(Draw::Tuned) && (drawnSteps[0]&0x40) && (drawnSteps[63]&3)==2);
++ memcpy(tunedSteps,before,sizeof(before));
+  completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
+  assert(!driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && consumed);
+  // A menu over a page: quick and held together. Black gets no top-up, the slow
   // pixel waits, and the held frame that follows draws only that pixel.
   pressed[0]=0xF3;  // 7>3, slow
   pressed[4]=0xF0;
 - memcpy(before,tunedSteps,sizeof(before));for(int f=0;f<4;++f)tunedSteps[f*64]|=0x40;
 + memcpy(before,tunedSteps,sizeof(before));for(int f=0;f<4;++f){tunedSteps[f*64]|=0x40;tunedSteps[f*64+63]|=0x02;}
   assert(driver.quickNextFrame());driver.holdInkNextFrame();
-  assert(driver.displayGray16Image(bus,pressed,true,true) && !(drawnSteps[0]&0xC0) && (tunedSteps[0]&0x40));
-+ // White gets none either: the frame that brings the slow pixel gives it.
-+ assert(!(drawnSteps[63]&3) && (tunedSteps[63]&3)==2);
+- assert(driver.displayGray16Image(bus,pressed,true,true) && !(drawnSteps[0]&0xC0) && (tunedSteps[0]&0x40));
++ assert(driver.displayGray16Image(bus,pressed,true,true) && !(drawnSteps[0]&0xC0) && (tunedSteps[0]&0x40) && (drawnSteps[63]&3)==2);
   assert(frontFb[0]==0x80 && frontFb[4]==0xF0 && driver.slowPixelsLeft());
   memcpy(tunedSteps,before,sizeof(before));memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
   driver.holdInkNextFrame();
-  assert(driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && g_queuedDraw==Draw::TunedHold);
-  assert(frontFb[0]==0xC0 && !driver.slowPixelsLeft());
-+ tunedSteps[63]|=0x02;assert(drawFront(g_queuedDraw) && (drawnSteps[63]&3)==2);
-  completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-  // A quick frame with nothing slow leaves nothing behind.
-  pressed[5]=0xF0;assert(driver.quickNextFrame());
-  assert(driver.displayGray16ImageStart(bus,pressed,true,true,&consumed) && !driver.slowPixelsLeft());
-+ assert(drawFront(g_queuedDraw) && (drawnSteps[63]&3)==2);  // no second frame comes, so white is topped up here
-+ memcpy(tunedSteps,before,sizeof(before));
-  completeQueuedPass();waitPass();memcpy(backFb,frontFb,sizeof(backFb));g_glassMatchesFront=true;
-  // More than a sliver would wait: an ordinary frame, with nothing left out.
-  for(int i=20;i<24;++i)pressed[i]=0x55;
-@@ -370,12 +375,12 @@ int main() {
-  pass.fits=false;const uint8_t inFlight=frontFb[40];
-  assert(!driver.joinGray16Image(second,true) && frontFb[40]==inFlight && !pass.joining);
-  pass.fits=true;driver.holdInkNextFrame();
-- assert(driver.joinGray16Image(second,true) && pass.wants==2 && !pass.topUp && !pass.joining);
-+ assert(driver.joinGray16Image(second,true) && pass.wants==2 && !pass.topUp && pass.topUpWhite && !pass.joining);
-  assert(frontFb[40]==0xFF && diffFb[80]==0xF0 && frontFb[41]==0x0F && diffFb[83]==0x0F);
-  assert(!g_quickOnce && !g_holdInkOnce && g_passInFlight && !driver.slowPixelsLeft());
-  // A gray to another gray waits, as in a quick frame of its own.
-  second[20]=0x35;second[42]=0xF0;
-- assert(driver.quickNextFrame() && driver.joinGray16Image(second,true) && pass.wants==1 && pass.topUp);
-+ assert(driver.quickNextFrame() && driver.joinGray16Image(second,true) && pass.wants==1 && pass.topUp && !pass.topUpWhite);
-  assert(frontFb[20]==0xAA && frontFb[42]==0xF0 && driver.slowPixelsLeft());
-  // Nothing else to change: done without a new code.
-  assert(driver.quickNextFrame() && driver.joinGray16Image(second,true) && pass.wants==0 && driver.slowPixelsLeft());

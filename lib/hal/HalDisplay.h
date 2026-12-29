@@ -213,7 +213,7 @@ class HalDisplay {
   }
   // The next fast 16-level image does not reinforce pixels that stay black.
   void holdInkNextFrame() { einkDisplay.holdInkNextFrame(); }
-  // The next fast 16-level image answers a tap: quick, where the panel can.
+  // The next fast 16-level image answers a key press: quick, where the panel can.
   // slowPixelsLeft() then says whether it left edge pixels behind, which the
   // same image shown again draws.
   void quickNextFrame() { einkDisplay.quickNextFrame(); }
