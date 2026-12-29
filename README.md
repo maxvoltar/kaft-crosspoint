@@ -94,7 +94,7 @@ Kaft is built on top of CrossPoint and takes in its changes from time to time.
 | Last update from CrossPoint | 17 December 2026 |
 | CrossPoint version | 2.1.0 |
 | CrossPoint commit | [`7b87ed8a`](https://github.com/crosspoint-reader/crosspoint-reader/commit/7b87ed8a) on the Metalio E-Ink 4 Plus branch ([pull request 4277](https://github.com/crosspoint-reader/crosspoint-reader/pull/4277)) |
-| Single fixes taken since | 17 December 2026: the first automatic Wi-Fi connection gets the full time ([`665c2ec2`](https://github.com/crosspoint-reader/crosspoint-reader/commit/665c2ec2)), a refused Wi-Fi scan is retried ([`e0f8fa18`](https://github.com/crosspoint-reader/crosspoint-reader/commit/e0f8fa18)), the reader stays awake during auto page turn ([`1946892a`](https://github.com/crosspoint-reader/crosspoint-reader/commit/1946892a)), 100% only at a book's end ([`57c17e41`](https://github.com/crosspoint-reader/crosspoint-reader/commit/57c17e41)) |
+| Single fixes taken since | 17 December 2026: the first automatic Wi-Fi connection gets the full time ([`665c2ec2`](https://github.com/crosspoint-reader/crosspoint-reader/commit/665c2ec2)), a refused Wi-Fi scan is retried ([`e0f8fa18`](https://github.com/crosspoint-reader/crosspoint-reader/commit/e0f8fa18)), the reader stays awake during auto page turn ([`1946892a`](https://github.com/crosspoint-reader/crosspoint-reader/commit/1946892a)), 100% only at a book's end ([`57c17e41`](https://github.com/crosspoint-reader/crosspoint-reader/commit/57c17e41)). 28 December 2026: faster code on the Metalio E-Ink 4 Plus ([`77ef104b`](https://github.com/crosspoint-reader/crosspoint-reader/commit/77ef104b)), a second Bluetooth remote keeps the first one paired ([`82bb8a3c`](https://github.com/crosspoint-reader/crosspoint-reader/commit/82bb8a3c)) |
 
 Other fixes and features added to CrossPoint after 3 December 2026 are not in
 Kaft yet.
@@ -117,9 +117,10 @@ You need a supported device, a USB-C cable and a computer with Chrome or
 Edge.
 
 1. Download the file for your device from the
-   [latest release](https://github.com/maxvoltar/kaft-crosspoint/releases/latest):
-   `kaft-<version>-metalio_eink4_plus.bin` for the Metalio E-Ink 4 Plus, or
-   `kaft-<version>-x4pro.bin` for the Xteink X4 Pro.
+   [latest release](https://github.com/maxvoltar/kaft-crosspoint/releases/latest).
+   `kaft-<version>-metalio_eink4_plus.bin` is for the Metalio E-Ink 4 Plus,
+   `kaft-<version>-x4pro.bin` for the Xteink X4 Pro. The release page lists the
+   files for the devices nobody has tried yet.
 2. Connect the device to your computer with the USB-C cable and wake it.
 3. Open the CrossPoint flash tools at <https://crosspointreader.com/#flash-tools>
    and select your device.
@@ -146,7 +147,7 @@ release.
 ## Versions
 
 Kaft has its own version number, separate from CrossPoint's. The device shows
-it when it starts, at the bottom of Settings and under Settings > System > About.
+it when it starts, next to System in Settings and under Settings > System > About.
 
 - `1.0.0` is a release, downloaded from this page.
 - `1.0.1-dev.1735-65ef328` is a build made from source: the version it is
