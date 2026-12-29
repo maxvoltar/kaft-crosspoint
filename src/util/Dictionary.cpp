@@ -987,23 +987,26 @@ bool Dictionary::lookup(const char* word, std::string& definitionOut, std::strin
   //
   // One entry is shown on its own, with the headword in the title bar. Several
   // entries (a headword listed once per part of speech, or a .syn pointing at
-  // several headwords) are combined into one text, each labelled with its
-  // headword so the boundaries are visible.
+  // several headwords) are combined into one text. An entry is labelled with
+  // its headword only where that differs from the title bar or the label above.
   if (group.size() > 1 || groupFromSynonyms) {
     // Shared markup for the raw reserve estimate and decoded admission checks.
     constexpr char kHtmlLabelOpen[] = "<h2>";
     constexpr char kHtmlLabelClose[] = "</h2>";
     constexpr char kPlainSeparator[] = "\n\n";
+    constexpr char kHtmlSeparator[] = "<p></p><br/>";  // one empty line, also after a list
 
     // Reserve from raw sizes; actual decoded sizes decide admission below.
     size_t combinedSize = 0;
     for (size_t i = 0; i < group.size(); i++) {
       const size_t definitionSize = std::min<uint32_t>(group.at(i).location.size, MAX_DEFINITION_BYTES);
       const size_t labelSize =
-          htmlDefinitions ? sizeof(kHtmlLabelOpen) - 1 + TxtToHtml::escapedHtmlSize(group.at(i).headword.get()) +
-                                sizeof(kHtmlLabelClose) - 1
-                          : sizeof(kPlainSeparator) - 1 + sizeof(DICTIONARY_PLAIN_HEADWORD_MARKER) +
-                                strlen(group.at(i).headword.get()) + 1;
+          htmlDefinitions
+              ? std::max(sizeof(kHtmlSeparator) - 1, sizeof(kHtmlLabelOpen) - 1 +
+                                                         TxtToHtml::escapedHtmlSize(group.at(i).headword.get()) +
+                                                         sizeof(kHtmlLabelClose) - 1)
+              : sizeof(kPlainSeparator) - 1 + sizeof(DICTIONARY_PLAIN_HEADWORD_MARKER) +
+                    strlen(group.at(i).headword.get()) + 1;
       if (labelSize + definitionSize > MAX_DEFINITION_BYTES - combinedSize) continue;
       combinedSize += labelSize + definitionSize;
     }
@@ -1014,12 +1017,23 @@ bool Dictionary::lookup(const char* word, std::string& definitionOut, std::strin
     }
     definitionOut.clear();
     definitionOut.reserve(combinedSize);
+    const char* shownHeadword = matchedHeadwordOut.c_str();
     for (size_t i = 0; i < group.size(); i++) {
-      const size_t labelSize =
-          htmlDefinitions ? sizeof(kHtmlLabelOpen) - 1 + TxtToHtml::escapedHtmlSize(group.at(i).headword.get()) +
-                                sizeof(kHtmlLabelClose) - 1
-                          : (definitionOut.empty() ? 0 : sizeof(kPlainSeparator) - 1) +
-                                sizeof(DICTIONARY_PLAIN_HEADWORD_MARKER) + strlen(group.at(i).headword.get()) + 1;
+      const bool labelled = strcmp(group.at(i).headword.get(), shownHeadword) != 0;
+      size_t labelSize = 0;
+      if (!definitionOut.empty()) {
+        if (!htmlDefinitions) {
+          labelSize += sizeof(kPlainSeparator) - 1;
+        } else if (!labelled) {
+          labelSize += sizeof(kHtmlSeparator) - 1;
+        }
+      }
+      if (labelled) {
+        labelSize += htmlDefinitions
+                         ? sizeof(kHtmlLabelOpen) - 1 + TxtToHtml::escapedHtmlSize(group.at(i).headword.get()) +
+                               sizeof(kHtmlLabelClose) - 1
+                         : sizeof(DICTIONARY_PLAIN_HEADWORD_MARKER) + strlen(group.at(i).headword.get()) + 1;
+      }
       const size_t entrySize = labelSize + std::min<uint32_t>(group.at(i).location.size, MAX_DEFINITION_BYTES);
       if (entrySize > MAX_DEFINITION_BYTES - definitionOut.size()) {
         LOG_INF("DICT", "Definition does not fit; skipping entry");
@@ -1037,10 +1051,16 @@ bool Dictionary::lookup(const char* word, std::string& definitionOut, std::strin
         definitionOut.reserve(requiredBytes);
       }
       const size_t previousSize = definitionOut.size();
-      if (!definitionOut.empty() && !htmlDefinitions) {
-        definitionOut += kPlainSeparator;
+      if (!definitionOut.empty()) {
+        if (!htmlDefinitions) {
+          definitionOut += kPlainSeparator;
+        } else if (!labelled) {
+          definitionOut += kHtmlSeparator;
+        }
       }
-      if (htmlDefinitions) {
+      if (!labelled) {
+        // The title bar or the label above already names this entry.
+      } else if (htmlDefinitions) {
         definitionOut += kHtmlLabelOpen;
         TxtToHtml::appendEscapedHtml(definitionOut, group.at(i).headword.get());
         definitionOut += kHtmlLabelClose;
@@ -1057,6 +1077,7 @@ bool Dictionary::lookup(const char* word, std::string& definitionOut, std::strin
         setResult(entryResult);
         return false;
       }
+      shownHeadword = group.at(i).headword.get();
     }
     if (!definitionOut.empty()) {
       setResult(LookupResult::Found);

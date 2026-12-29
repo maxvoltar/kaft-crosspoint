@@ -15,16 +15,23 @@
 #include "util/Dictionary.h"
 
 // Paged viewer for one dictionary definition. HTML definitions are laid out
-// through the EPUB chapter parser into styled Pages; anything else (plain
-// text, or HTML too damaged to parse) is word-wrapped once on entry and each
-// page renders spans of the original string, so no per-line copies are held.
+// through the EPUB chapter parser into styled Pages, and so is plain text with
+// Text::Book. Anything else (other plain text, or a text too large or damaged
+// for that) is word-wrapped once on entry and each page renders spans of the
+// original string, so no per-line copies are held.
+// Text::Book sets the definition like the open book (font, size, spacing,
+// margins); Text::Interface is for descriptions and other texts of the app.
 class DictionaryDefinitionActivity final : public Activity {
  public:
+  enum class Text : uint8_t { Interface, Book };
+
   explicit DictionaryDefinitionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string headword,
-                                        std::string definition, bool htmlDefinition = false)
+                                        std::string definition, bool htmlDefinition = false,
+                                        Text textStyle = Text::Interface)
       : Activity("DictionaryDefinition", renderer, mappedInput),
         content{.headword = std::move(headword), .text = std::move(definition)},
-        htmlDefinition(htmlDefinition) {}
+        htmlDefinition(htmlDefinition),
+        textStyle(textStyle) {}
 
   bool enableLookup(Dictionary& dictionary, std::string&& query);
 
@@ -53,6 +60,9 @@ class DictionaryDefinitionActivity final : public Activity {
   };
 
   BodyArea bodyArea() const;
+  int textFontId() const;
+  float textLineCompression() const;
+  int textLineHeight() const;
 
   struct Definition {
     std::string headword;
@@ -93,6 +103,7 @@ class DictionaryDefinitionActivity final : public Activity {
 
   bool prepareDefinition(Definition& next, bool forcePlain = false);
   bool layoutHtmlPages(Definition& next);
+  bool layoutPlainAsHtml(Definition& next);
   bool wrapText(Definition& next);
   bool prepareFont(std::string& definition, int fontId);
   bool reserveLines(Definition& next, size_t count);
@@ -106,6 +117,7 @@ class DictionaryDefinitionActivity final : public Activity {
 
   Definition content;
   const bool htmlDefinition;
+  const Text textStyle;
   std::unique_ptr<LookupState> lookup;
   StrId message = StrId::STR_DICT_NOT_FOUND;
   unsigned long messageTime = 0;
