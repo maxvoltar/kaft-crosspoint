@@ -17,7 +17,8 @@ import sys
 
 
 # Readers with a touch screen and PSRAM, which Kaft needs.
-KAFT_ENVS = ('metalio_eink4_plus', 'x4pro', 'metalio_eink4', 'eego_a4', 'papermono', 'picco', 'sticky')
+KAFT_ENVS = ('metalio_eink4_plus', 'x4pro', 'metalio_eink4', 'eego_a4', 'papermono', 'picco', 'sticky',
+             'metalio_eink4_plus_lab', 'x4pro_lab')
 
 
 def warn(msg):

@@ -125,6 +125,25 @@ from. "Read in code" is not the same as "seen on a reader".
 - Overlapping frames for menus on the Plus, as the keyboard has. Those screens now count
   on a finished frame when `displayBuffer()` returns.
 
+## Display lab: tune on the reader
+
+Settings > Display > Display lab, only in the test environments
+`metalio_eink4_plus_lab` and `x4pro_lab`. Published builds carry none of it
+(`CROSSPOINT_DISPLAY_LAB`, `FREEINK_DISPLAY_LAB`).
+
+- **Knobs** change a frame's drawing at once. Their first values are what a normal
+  build does. Table: `lib/hal/DisplayLab.cpp`; read in `GfxRenderer` and, through
+  `DisplayLabHooks.h`, in the SDK drivers.
+- **Redraw log**: the last 40 redraws. On the Plus the driver reports the real frame
+  time, also for overlapping keys. On the X4 Pro it is the time the renderer waited.
+- **Save** writes knobs and log to `/display-lab.json`. The knobs are read back at
+  every start of a lab build. To make them the defaults, change the constants in
+  the code; normal builds never read the file.
+- **Playground**: typing, scrolling, grays, gray over text, and overlays.
+- "Wipe under light gray" (Plus) works on every frame. The four pushes were picked
+  so that digits in the control panel do not blink, so check that panel too.
+- "Light gray" and "Dark gray" (X4 Pro, UC8179) change calm redraws only, not a flash.
+
 ## How to check a change
 
 1. X4 Pro drive per pixel: `python3 freeink-sdk/libs/display/FreeInkDisplay/test/host/run_pro.py`

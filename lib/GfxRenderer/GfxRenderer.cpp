@@ -10,6 +10,9 @@
 #include <IndicReorder.h>
 #include <IndicScripts.h>
 #include <Logging.h>
+#if CROSSPOINT_DISPLAY_LAB && !defined(SIMULATOR)
+#include <DisplayLabHooks.h>
+#endif
 #include <MemoryManager.h>
 #include <SdCardFont.h>
 #include <ShapingTokens.h>
@@ -18,6 +21,7 @@
 #include <Utf8.h>
 
 #include <algorithm>
+#include <climits>
 #include <utility>
 #include <vector>
 
@@ -889,6 +893,25 @@ struct PanelPolarityScope {
 }  // namespace
 #endif
 
+#if CROSSPOINT_DISPLAY_LAB && !CROSSPOINT_GRAY_UI_4TONE
+// kGrayUiLevels with the lab's strength (more or fewer frames toward black for each gray) and wipe.
+void GfxRenderer::applyLabGrayLevels() const {
+  uint8_t levels[16][3];
+  memcpy(levels, kGrayUiLevels, sizeof(levels));
+  labGrayStrength_ = displaylab::value(displaylab::Knob::GrayStrength);
+  labWipe_ = displaylab::value(displaylab::Knob::WipeToGray);
+#if !defined(SIMULATOR)
+  freeink::displaylab::extraPullToLight = static_cast<uint8_t>(labWipe_);
+  // Moves along, so that the same grays are pulled out of black at every strength.
+  freeink::displaylab::pullFromBlackAt = static_cast<uint8_t>(kGrayUiLevels[15][0] + labGrayStrength_);
+#endif
+  for (int level = 1; level < 15; ++level) {
+    levels[level][0] = static_cast<uint8_t>(std::max(1, levels[level][0] + labGrayStrength_));
+  }
+  if (!display.setGray16Levels(levels)) LOG_ERR("GFX", "lab gray levels refused");
+}
+#endif
+
 bool GfxRenderer::grayFrameSupported() const {
   if (display.supportsGray16Image()) return true;
 #if CROSSPOINT_GRAY_UI_4TONE
@@ -912,6 +935,11 @@ bool GfxRenderer::beginGrayFrame() const {
     grayLevelsApplied_ = true;
     display.setGray16Levels(kGrayUiLevels);
   }
+#if CROSSPOINT_DISPLAY_LAB && !CROSSPOINT_GRAY_UI_4TONE
+  const bool newStrength = labGrayStrength_ != displaylab::value(displaylab::Knob::GrayStrength);
+  if (newStrength || labWipe_ != displaylab::value(displaylab::Knob::WipeToGray)) applyLabGrayLevels();
+  if (newStrength) labCleanNext_ = true;  // so that every gray on the screen is drawn the new way
+#endif
   if (!grayInkCurrent_) {
     memset(grayInk_, GRAY_FOLLOWS_FB, pixels);
     ++inkResetCount_;
@@ -1023,7 +1051,13 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   // drives only pixels that change, so grays elsewhere do not blink.
   bool direct = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Direct).supported();
 #if CROSSPOINT_GRAY_UI_4TONE
+#if CROSSPOINT_DISPLAY_LAB
+  const bool held = direct && displaylab::on(displaylab::Knob::CalmRedraws) &&
+                    display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Held).supported();
+  if (held) grayRowHashValid_ = false;  // the older path starts afresh when it is switched on
+#else
   const bool held = direct && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Held).supported();
+#endif
   // Every frame shown records its rows, a clean (non-fast) one included.
   bool small = direct && !held && smallGray4Change(polarity.inverted);
 #else
@@ -1074,17 +1108,32 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
 #if CROSSPOINT_GRAY_UI_4TONE
   // A scroll mark belongs to this frame only, whichever way it is shown.
   const bool scroll = scrollFrame_.exchange(false);
+#if CROSSPOINT_DISPLAY_LAB
+  const bool scrollFlash = scroll && displaylab::on(displaylab::Knob::ScrollFlash);
+  int labChanged = -1;
+#else
+  const bool scrollFlash = scroll;
+#endif
   if (direct) {
     if (held) {
       // Tune here. A change of more of the screen than this, in percent, takes
       // a Direct frame. Held frames each leave a trace, so once they add up to
       // kCleanAfterPercent the next change of some size is a Direct one too:
       // never a key press or a switch, which are far below kCleanWithPercent.
+#if CROSSPOINT_DISPLAY_LAB
+      const int kHeldChangedPercent = displaylab::value(displaylab::Knob::FlashAbove);
+      const int cleanAfter = displaylab::value(displaylab::Knob::CleanAfter);
+      const int kCleanAfterPercent = cleanAfter > 0 ? cleanAfter : INT_MAX;
+#else
       static constexpr int kHeldChangedPercent = 60;
       static constexpr int kCleanAfterPercent = 200;
+#endif
       static constexpr int kCleanWithPercent = 10;
       const int changed = display.grayChangePercent(lsb, msb);
       small = changed >= 0 && changed <= kHeldChangedPercent;
+#if CROSSPOINT_DISPLAY_LAB
+      labChanged = changed;
+#endif
       if (small) {
         heldChangeSum_ += changed;
         if (heldChangeSum_ > kCleanAfterPercent && changed >= kCleanWithPercent) small = false;
@@ -1092,7 +1141,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
     }
     if (settleFrame_.exchange(false)) {
       // Clean up after scrolling: one Direct frame.
-    } else if (refreshMode == HalDisplay::FAST_REFRESH && small && !scroll) {
+    } else if (refreshMode == HalDisplay::FAST_REFRESH && small && !scrollFlash) {
       direct = false;
     }
     if (direct) {
@@ -1103,6 +1152,9 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
       lastScrollFrameMs_ = millis();
     }
   }
+#endif
+#if CROSSPOINT_DISPLAY_LAB && CROSSPOINT_GRAY_UI_4TONE
+  const displaylab::Timed timed(direct ? "Flash" : held ? "Calm" : grays ? "Old way" : "Black and white", labChanged);
 #endif
   if (direct || held) {
     // The planes are in the absolute encoding, which the overlay pass would misread.
@@ -1205,12 +1257,26 @@ bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode, co
   composeGrayImageRows(0, panelHeight);
   if (pageCovered_) holdInkNextFrame();
   // FAST drives the pixels that changed; the cleanup modes drive every pixel.
+#if CROSSPOINT_DISPLAY_LAB && !CROSSPOINT_GRAY_UI_4TONE
+  using displaylab::Knob;
+  const int cleanAfter = displaylab::value(Knob::CleanAfter);
+  if (refreshMode == HalDisplay::FAST_REFRESH) ++labFastFrames_;
+  const bool labClean =
+      !asyncOk && (std::exchange(labCleanNext_, false) || (cleanAfter > 0 && labFastFrames_ > cleanAfter));
+  const bool fast = refreshMode == HalDisplay::FAST_REFRESH && !labClean;
+  if (!fast) labFastFrames_ = 0;
+  const bool quick = displaylab::on(asyncOk ? Knob::QuickKeys : Knob::QuickScreens);
+  // With nothing being drawn there is nothing to join.
+  if (asyncOk && !displaylab::on(Knob::OverlapKeys)) display.waitRefreshComplete();
+#else
   const bool fast = refreshMode == HalDisplay::FAST_REFRESH;
+  static constexpr bool quick = true;
+#endif
   const bool pageTurn = barePageNext_ && barePageShown_;
   barePageShown_ = std::exchange(barePageNext_, false);
   const bool complete = std::exchange(completeNext_, false) || pageTurn;
 #if !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
-  if (fast && !complete) display.quickNextFrame();
+  if (fast && !complete && quick) display.quickNextFrame();
 #endif
   const bool async = asyncOk && display.supportsAsyncRefresh();
   const auto show = [&]() {
@@ -1257,7 +1323,11 @@ bool GfxRenderer::showGray16Image(const bool fast) const {
   // With the panel's own table for this one frame, then back to the UI's.
   if (grayLevelsApplied_) display.setGray16Levels(nullptr);
   const bool shown = display.displayGray16Image(grayImage_, fast);
+#if CROSSPOINT_DISPLAY_LAB && !CROSSPOINT_GRAY_UI_4TONE
+  if (grayLevelsApplied_) applyLabGrayLevels();
+#else
   if (grayLevelsApplied_) display.setGray16Levels(kGrayUiLevels);
+#endif
   return shown;
 }
 
@@ -2698,7 +2768,11 @@ void GfxRenderer::holdInkNextFrame() const {
 
 bool GfxRenderer::softEdgesDue(const unsigned long now) const {
   // Tune here: how long after the last quick frame its soft edges are drawn.
+#if CROSSPOINT_DISPLAY_LAB && !CROSSPOINT_GRAY_UI_4TONE
+  const long kSettleMs = displaylab::value(displaylab::Knob::EdgesAfter);
+#else
   static constexpr long kSettleMs = 2000;
+#endif
   return softEdgesLeft_ && static_cast<long>(now - quickFrameMs_) >= kSettleMs && !refreshBusy();
 }
 

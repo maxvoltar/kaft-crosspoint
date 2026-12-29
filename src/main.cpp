@@ -70,6 +70,7 @@
 #include "sync/SyncEngine.h"
 #include "util/AutoWarmth.h"
 #include "util/ButtonNavigator.h"
+#include "util/DisplayLabFile.h"
 #include "util/Gray16Tuning.h"
 #include "util/PluginEvents.h"
 #include "util/ScreenInsets.h"
@@ -878,6 +879,10 @@ void setup() {
   }
 
   SETTINGS.loadFromFile();
+#if CROSSPOINT_DISPLAY_LAB
+  displaylab::begin();
+  displaylab::loadFromCard();
+#endif
   if (UITheme::getInstance().isKaft()) SETTINGS.useKaftSleepScreens();
   screeninsets::applyFromSettings();
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
