@@ -421,7 +421,7 @@ int KaftTheme::rowListMinHeight(const GfxRenderer& r) const { return D(r, ROW) +
 
 void KaftTheme::drawRowPager(const GfxRenderer& r, const Rect& rect, const char* text, const bool prevEnabled,
                              const bool nextEnabled) const {
-  kaftGrayFill(r, rect.x, rect.y, rect.width, D(r, 1), KaftShade::divider());
+  kaftGrayFill(r, rect.x, rect.y, rect.width, D(r, 1), KaftShade::DIVIDER);
   kaftReaderPager(r, Rect(rect.x, rect.y + D(r, 1), rect.width, rect.height - D(r, 1)), text, prevEnabled,
                   nextEnabled);
 }
@@ -478,7 +478,7 @@ int kaftSyncBlock(const GfxRenderer& r, const Rect& area, const UIIcon icon, con
                       D(r, 8) + ring, true);
   }
   y += button.height + pad;
-  if (divider) kaftGrayFill(r, area.x, y, area.width, D(r, 1), KaftShade::divider());
+  if (divider) kaftGrayFill(r, area.x, y, area.width, D(r, 1), KaftShade::DIVIDER);
   return y + D(r, 1) - area.y;
 }
 
@@ -499,7 +499,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 #if CROSSPOINT_GRAY_UI
     r.tintGray(x, y, std::min(full.width - 2 * pad, r.getTextWidth(FONT, spec.heading, BOLD)), lineH, VALUE_LEVEL);
 #endif
-    kaftGrayFill(r, full.x, full.y + band, full.width, divider, KaftShade::divider());
+    kaftGrayFill(r, full.x, full.y + band, full.width, divider, KaftShade::DIVIDER);
     row = Rect(full.x, full.y + band + divider, full.width, full.height - band - divider);
   }
   if (spec.segmentCount > 0) {
@@ -533,7 +533,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   if (spec.into) {
     const Rect cell = rowListIntoRect(r, row);
     const int size = D(r, ICON);
-    kaftGrayFill(r, cell.x, row.y, divider, body, KaftShade::divider());
+    kaftGrayFill(r, cell.x, row.y, divider, body, KaftShade::DIVIDER);
     drawRowIcon(r, UIIcon::Next, *iconArt(UIIcon::Next), cell.x + (cell.width - size) / 2, row.y + (body - size) / 2,
                 size, highlight);
     textRight = cell.x - D(r, ICON_GAP);
@@ -598,7 +598,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 #endif
   }
 
-  if (spec.divider) kaftGrayFill(r, row.x, row.y + body, row.width, divider, KaftShade::divider());
+  if (spec.divider) kaftGrayFill(r, row.x, row.y + body, row.width, divider, KaftShade::DIVIDER);
 }
 
 Rect KaftTheme::rowListSegmentRect(const GfxRenderer& r, const Rect& row, const int index, const int count) const {
@@ -678,7 +678,7 @@ void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* t
   constexpr float SIDE_PAD = 16.0f;
   const float leftExtra = BADGE + d.leftGap;
   const float rightExtra = d.rightGap + BADGE;
-  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), KaftShade::divider());
+  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), KaftShade::DIVIDER);
   // The words (drawEmptyState: a title of up to two 24 px lines, 4 px gap, 18 px line) sit 16 px under
   // the drawing, which then keeps less space around it than the design's drawing alone.
   constexpr int WORDS_H = 2 * 24 + 4 + 18;
@@ -714,6 +714,6 @@ void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* t
   if (!title || area.height < D(r, 80)) return;
   const EmptyIcon icon = area.height < D(r, 200) ? EmptyIcon::None : EmptyIcon::Button;
   drawEmptyState(r, Rect(area.x, area.y, area.width, area.height - D(r, 1)), icon, title, body);
-  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), KaftShade::divider());
+  kaftGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), KaftShade::DIVIDER);
 }
 #endif
