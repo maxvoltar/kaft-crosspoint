@@ -2776,7 +2776,7 @@ void GfxRenderer::veilDots(int x, int y, int width, int height) const {
     return;
   }
   // Dots every 4th pixel of a row, each dotted row shifted by 2: an even
-  // diamond grid.
+  // diamond grid. The X4 Pro's driver looks for it (X4ProHeldGray::changes).
   for (int py = py0; py < py1; ++py) {
     const int shift = (py & 1) * 2;
     int px = px0 + ((shift - px0) % 4 + 4) % 4;
