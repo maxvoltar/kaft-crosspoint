@@ -227,7 +227,8 @@ bool DictionaryDefinitionActivity::layoutHtmlPages(Definition& next) {
 }
 
 // Turns the lines of a plain definition into paragraphs (a labelled line into a heading, as Dictionary does for
-// HTML) and lays those out. Leaves next.text as it was on failure.
+// HTML), with one empty line where the text has empty lines, and lays those out. Leaves next.text as it was on
+// failure.
 bool DictionaryDefinitionActivity::layoutPlainAsHtml(Definition& next) {
   const std::string& text = next.text;
   // Every line gets at most 9 bytes of tags.
@@ -237,15 +238,20 @@ bool DictionaryDefinitionActivity::layoutPlainAsHtml(Definition& next) {
   std::string html;
   html.reserve(bytes);
   size_t start = 0;
+  bool gap = false;
   while (start < text.size()) {
     size_t end = text.find('\n', start);
     if (end == std::string::npos) end = text.size();
     const bool heading = text[start] == DICTIONARY_PLAIN_HEADWORD_MARKER;
     if (heading) ++start;
     if (text.find_first_not_of(" \t\r", start) < end) {
+      if (gap && !heading) html += "<br/>";
+      gap = false;
       html += heading ? "<h2>" : "<p>";
       TxtToHtml::appendEscapedHtml(html, std::string_view(text).substr(start, end - start));
       html += heading ? "</h2>" : "</p>";
+    } else {
+      gap = !html.empty();
     }
     start = end + 1;
   }

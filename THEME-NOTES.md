@@ -508,6 +508,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   falls back to a simple wrap with the font, size, line height and margin only. Book descriptions,
   clippings and plugin texts share the screen but keep the UI body font (`DICT_TEXT_FONT_ID` in
   `src/util/DictHtmlPages.h`).
+  Several entries for one word follow each other after an empty line. An entry's headword is only shown,
+  in place of that line, where it differs from the title bar or the one above (`Dictionary::lookup`).
 - Tap targets (reader menu > Advanced settings > Page turning):
   four touch layouts, Columns, Rows, Menu on top and Menu in the middle.
   `ReaderUtils::tapZoneAt` maps a tap to previous, menu or next;
