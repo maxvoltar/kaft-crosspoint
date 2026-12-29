@@ -800,10 +800,10 @@ bottom (above the bezel inset only) with no line under the last row (`ListRowSpe
 
 Root (`SettingsListActivity`, Figma "Settings"; the split of the old Connectivity section is the owner's pick): Browse
 files, Plugins (Off, or the number of installed plugins, one `PluginLocations::scanPlugins()` per visit), Wi-Fi,
-Bluetooth (when compiled in: Off / On / the remote's name while connected), Progress sync (the user name), System,
-Display, Controls, Library, each with a 24 px icon in the secondary gray (`assets/kaft/icons/settings-*.svg`,
-`plugins.svg`, `advanced.svg`), then the version centred at the bottom ("Version " + `CROSSPOINT_VERSION`). Rows start
-right under the header. There is no Wi-Fi switch: these readers only turn Wi-Fi on while something needs it (owner's
+Bluetooth (when compiled in: Off / On / the remote's name while connected), Progress sync (the user name), System
+("Version " + `CROSSPOINT_VERSION` as its value, owner's pick), Display, Controls, Library, each with a 24 px
+icon in the secondary gray (`assets/kaft/icons/settings-*.svg`, `plugins.svg`, `advanced.svg`). Rows start right under
+the header. There is no Wi-Fi switch: these readers only turn Wi-Fi on while something needs it (owner's
 pick; Kaft for KOReader shows one on readers that keep Wi-Fi on). Plugins (`PluginCatalogActivity`) has the on/off switch on
 top and "Installed plugins" under it; off shows the switch only.
 

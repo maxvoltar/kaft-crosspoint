@@ -25,9 +25,9 @@
 #include "activities/plugins/PluginCatalogActivity.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
+#include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
-#include "fontIds.h"
 #include "util/PluginLocations.h"
 
 namespace fui = freeink::ui;
@@ -48,7 +48,6 @@ constexpr UIIcon SECTION_UI_ICONS[SETTINGS_SECTION_COUNT] = {
     UIIcon::SettingsControls,
     UIIcon::SettingsLibrary,
 };
-constexpr int VERSION_BAND = 52;  // design px: the version row under the list
 }  // namespace
 
 SettingsListActivity::SettingsListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -129,12 +128,16 @@ void SettingsListActivity::rebuildRows() {
     const bool linked = SETTINGS.ble.enabled && bleturner::status().connected && SETTINGS.ble.peerName[0];
     bluetooth.value = linked ? SETTINGS.ble.peerName : SETTINGS.ble.enabled ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
   }
+  version_ = std::string(tr(STR_VERSION)) + " " CROSSPOINT_VERSION;
   syncUser_ = KOREADER_STORE.getUsername();
   auto& sync = add(Row::Sync, tr(STR_KOREADER_SYNC), icon_refresh_cw_32);
   if (!syncUser_.empty()) sync.value = syncUser_.c_str();
   for (size_t s = 0; s < SETTINGS_SECTION_COUNT; ++s) {
-    add(Row::Section, I18N.get(SETTINGS_SECTION_TITLES[s]), *SECTION_ICONS[s]);
+    auto& row = add(Row::Section, I18N.get(SETTINGS_SECTION_TITLES[s]), *SECTION_ICONS[s]);
     rowSections_[rowCount_ - 1] = static_cast<SettingsSection>(s);
+    // Other themes show the version in the header (drawChrome).
+    if (static_cast<SettingsSection>(s) == SettingsSection::General && GUI.hasRowList())
+      row.value = version_.c_str();
   }
 }
 
@@ -143,16 +146,7 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
   fui::ListProps props;
   const bool themed = prepareThemedRows(props);
   if (themed) {
-    // Rows start right under the header; the version row sits at the bottom, above the bezel inset only.
-    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-    screen.setContentMarginFromScreen(
-        fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                    static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
-    const fui::Rect band = screen.takeBottom(static_cast<int16_t>(designToLogical(renderer, VERSION_BAND)));
-    char version[64];
-    snprintf(version, sizeof(version), "%s %s", tr(STR_VERSION), CROSSPOINT_VERSION);
-    const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
-    renderer.drawCenteredText(UI_10_FONT_ID, band.y + (band.height - lineH) / 2, version);
+    setThemedListMargins(renderer, screen);
   } else {
     // Content below the GUI.drawHeader band, above the button hints.
     screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,

@@ -8,7 +8,7 @@
 
 // Settings root (Figma "Settings"): Browse files, Plugins, Wi-Fi, Bluetooth and
 // Progress sync, then one row per SettingsSection, each opening a
-// SettingsActivity with that group's settings. The version sits at the bottom.
+// SettingsActivity with that group's settings. System shows the version.
 class SettingsListActivity final : public UiListActivity {
   // Section opened on the first loop pass (End = none).
   SettingsSection pendingSection;
@@ -23,6 +23,7 @@ class SettingsListActivity final : public UiListActivity {
   int rowCount_ = 0;
   std::string pluginCount_;
   std::string syncUser_;
+  std::string version_;
 
   void rebuildRows();
   void countPlugins();
