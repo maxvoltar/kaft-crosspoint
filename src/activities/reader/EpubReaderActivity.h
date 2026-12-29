@@ -284,6 +284,7 @@ class EpubReaderActivity final : public ReaderActivity {
   bool pageShownWithGrays = false;
   // The page's overlay gray pass redraws the status bar to lighten its track.
   bool statusBarOverlayTrack = false;
+  bool statusBarFlatGray = false;  // ... and that pass has the flat gray of menus
   bool shownPageHasImages = false;
   void endOverlayGrayFrame();
   void openOverlay(Overlay target);

@@ -2303,10 +2303,12 @@ void GfxRenderer::fillRoundedRect(const int x, const int y, const int width, con
 
 void GfxRenderer::fillRoundedOverlayGray(const int x, const int y, const int width, const int height,
                                          const int cornerRadius, const bool roundLeft, const bool roundRight,
-                                         const bool dark) const {
+                                         const OverlayGray tone) const {
   if (renderMode == BW) return;
   // In a gray plane a set (white) bit marks the pixel: dark is LSB and MSB,
-  // light is MSB only.
+  // light is MSB only, flat is LSB only.
+  const bool inLsb = tone != OverlayGray::Light;
+  const bool inMsb = tone != OverlayGray::Flat;
   const auto mark = [&] {
     fillRoundedRect(x, y, width, height, cornerRadius, roundLeft, roundRight, roundLeft, roundRight, Color::White);
   };
@@ -2315,15 +2317,15 @@ void GfxRenderer::fillRoundedOverlayGray(const int x, const int y, const int wid
     uint8_t* const lsb = _stripBuf;
     uint8_t* const msb = _grayPairMsb;
     _grayPairMsb = nullptr;
-    if (dark) mark();
+    if (inLsb) mark();
     _stripBuf = msb;
-    mark();
+    if (inMsb) mark();
     _stripBuf = lsb;
     _grayPairMsb = msb;
     return;
   }
 #endif
-  if (dark || renderMode == GRAYSCALE_MSB) mark();
+  if (renderMode == GRAYSCALE_MSB ? inMsb : inLsb) mark();
 }
 
 void GfxRenderer::fillRoundedRect(int x, int y, int width, int height, const int cornerRadius, bool roundTopLeft,

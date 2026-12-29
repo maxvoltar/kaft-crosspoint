@@ -1,0 +1,384 @@
+diff --git a/libs/display/FreeInkDisplay/include/GrayscaleCapabilities.h b/libs/display/FreeInkDisplay/include/GrayscaleCapabilities.h
+index 2b01f09a..962e0ef8 100644
+--- a/libs/display/FreeInkDisplay/include/GrayscaleCapabilities.h
++++ b/libs/display/FreeInkDisplay/include/GrayscaleCapabilities.h
+@@ -26,6 +26,9 @@ struct GrayscaleCapabilities {
+   bool asyncBase = false;
+   // Plane staging touches no SPI and is safe during a pending B/W waveform.
+   bool stagingWhileBusy = false;
++  // Overlay masks may hold 10: a flat light gray for areas, in the tone of Held
++  // frames. Light (01) is for the edges of letters. The base must be black there.
++  bool flatGray = false;
+ 
+   constexpr bool supported() const { return encoding != GrayscaleEncoding::Unsupported; }
+ };
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
+index 79906702..de9ce77d 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
+@@ -159,6 +159,15 @@ const uint8_t kHeldLift[5][43] = {
+     {0x23, 0x20, 0x02, 0x02, 0x02, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
+     {0x24, 0x00, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
+ };
++// Second pass of a text page: (0,1) = new flat gray, lifted from black as in kHeldLift,
++// (1,1) = held white with the two frames of a periodic page. The rest is not driven.
++const uint8_t kFlatLift[5][43] = {
++    {0x20, 0x00, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
++    {0x21, 0x80, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
++    {0x22, 0x20, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
++    {0x23, 0x00, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
++    {0x24, 0x00, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
++};
+ #endif
+ }  // namespace
+ 
+@@ -335,7 +344,10 @@ void Uc8179Driver::powerOn(EpdBus& bus, const char* tag) {
+ 
+ void Uc8179Driver::begin(EpdBus& bus) {
+   _s3Stock = BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX4Pro || BoardConfig::isX4Classic();
+-  _textAa.allocate(_s3Stock, _wb, _h);
++#if FREEINK_DEVICE_X4PRO
++  _flatGray = BoardConfig::isX4Pro();
++#endif
++  _textAa.allocate(_s3Stock, _wb, _h, _flatGray);
+   _textPolicy.reset();
+   _directGrayOnPanel = false;
+   _directBaseValid = false;
+@@ -918,6 +930,13 @@ void Uc8179Driver::displayTextPage(EpdBus& bus, bool turnOff) {
+     _needFullClear = true;
+     return;
+   }
++  bool topUp = false;  // held white gets its two frames in the second pass
++#if FREEINK_DEVICE_X4PRO
++  if (page == Page::Periodic && _textAa.hasFlat()) {
++    topUp = true;
++    waveform = &kProNormal;  // the same, but for held white
++  }
++#endif
+   bus.waitBusy("8179 text ready");
+   streamPlane(bus, CMD_DTM1, _textAa.low());
+   streamPlane(bus, CMD_DTM2, _textAa.high());
+@@ -961,6 +980,9 @@ void Uc8179Driver::displayTextPage(EpdBus& bus, bool turnOff) {
+   // Like stock, return while the waveform runs; displayFinish() waits it out.
+   // A page that powers the panel off stays blocking.
+   _pendingText = true;
++#if FREEINK_DEVICE_X4PRO
++  if (topUp || _textAa.hasNewFlat()) liftFlatGray(bus, topUp);
++#endif
+   if (turnOff) {
+     finishTextPage(bus);
+     bus.cmd(CMD_POWER_OFF);
+@@ -969,6 +991,25 @@ void Uc8179Driver::displayTextPage(EpdBus& bus, bool turnOff) {
+   }
+ }
+ 
++#if FREEINK_DEVICE_X4PRO
++void Uc8179Driver::liftFlatGray(EpdBus& bus, bool topUp) {
++  finishTextPage(bus);
++  if (!_textAa.onPanel()) return;  // the page did not finish
++  uint8_t old[128], now[128];
++  for (const uint8_t ramCmd : {CMD_DTM1, CMD_DTM2}) {
++    bus.cmd(ramCmd);
++    auto txn = bus.beginTxn();
++    for (int y = static_cast<int>(_h) - 1; y >= 0; y--) {
++      _textAa.liftRow(static_cast<uint32_t>(y) * _wb, topUp, old, now);
++      txn.writeBytes(ramCmd == CMD_DTM1 ? old : now, _wb);
++    }
++    memset(old, 0, _wb);  // the gates below the panel are not driven
++    for (uint16_t y = _h; y < _tresH; y++) txn.writeBytes(old, _wb);
++  }
++  runHeldPass(bus, kFlatLift, " 8179_flat_lift_DRF");
++}
++#endif
++
+ void Uc8179Driver::finishTextPage(EpdBus& bus) {
+   if (!_pendingText) return;
+   _pendingText = false;
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.h b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.h
+index 342805e8..ef0cff88 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.h
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.h
+@@ -103,7 +103,7 @@ class Uc8179Driver : public PanelDriver {
+   void preconditionGrayscale(EpdBus& bus, uint16_t x, uint16_t y, uint16_t w, uint16_t h) override;
+   GrayscaleCapabilities grayscaleCapabilities(GrayscaleMode mode = GrayscaleMode::Overlay) const override {
+     if (mode == GrayscaleMode::Overlay && _readerRefresh && _textAa.ready())
+-      return {GrayscaleEncoding::OverlayMasks, GrayscaleBase::Combined, true, false, false};
++      return {GrayscaleEncoding::OverlayMasks, GrayscaleBase::Combined, true, false, false, _flatGray};
+     if (mode == GrayscaleMode::Absolute || mode == GrayscaleMode::Direct)
+       return {GrayscaleEncoding::AbsolutePlanes,
+               mode == GrayscaleMode::Direct ? GrayscaleBase::Combined : GrayscaleBase::Separate, false, false, false};
+@@ -131,6 +131,8 @@ class Uc8179Driver : public PanelDriver {
+   // X4 Pro / X4C: registers, VCOM and one-pass text policy of stock firmware
+   // 26120701. The C3 X4 keeps the older stock behaviour.
+   bool _s3Stock = false;
++  // Text pages may have flat gray areas (GrayscaleCapabilities::flatGray). X4 Pro only.
++  bool _flatGray = false;
+   // VCOM_DC (0x82) holds the default 0x14 written at power-on; a text page
+   // that writes its own value clears this so the next refresh restores it.
+   bool _vcomDefault = false;
+@@ -208,6 +210,8 @@ class Uc8179Driver : public PanelDriver {
+   void displayHeldGray(EpdBus& bus, bool turnOff);
+   // One waveform of a held pass over the planes just streamed.
+   void runHeldPass(EpdBus& bus, const uint8_t (*tables)[43], const char* tag);
++  // The second pass of a text page with flat gray, see X4ProTextAa::liftRow().
++  void liftFlatGray(EpdBus& bus, bool topUp);
+ #endif
+ 
+   bool _isScreenOn = false;
+diff --git a/libs/display/FreeInkDisplay/src/driver/X4ProTextAa.h b/libs/display/FreeInkDisplay/src/driver/X4ProTextAa.h
+index fbfb78c7..68921bb5 100644
+--- a/libs/display/FreeInkDisplay/src/driver/X4ProTextAa.h
++++ b/libs/display/FreeInkDisplay/src/driver/X4ProTextAa.h
+@@ -80,9 +80,10 @@ public:
+   // Sized to the panel: one 1bpp plane is widthBytes x height bytes; the
+   // helper holds 15 of them (three planes, an ink plane, a byte per pixel, the
+   // hot mask, and the shown page's white and black for non-Normal passes).
+-  void allocate(bool enabled, uint16_t widthBytes, uint16_t height) {
++  // `flatGray` adds a plane for flat gray areas, see liftRow().
++  void allocate(bool enabled, uint16_t widthBytes, uint16_t height, bool flatGray = false) {
+     const uint32_t size = static_cast<uint32_t>(widthBytes) * height;
+-    if (size != _size) {
++    if (size != _size || flatGray != _flatGray) {
+       free(_storage);
+       _storage = nullptr;
+     }
+@@ -90,10 +91,11 @@ public:
+     _h = height;
+     _size = size;
+     _enabled = enabled && size != 0;
++    _flatGray = flatGray;
+ #if defined(BOARD_HAS_PSRAM)
+     if (_enabled && !_storage)
+       _storage = static_cast<uint8_t *>(
+-          heap_caps_malloc(size * PLANES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
++          heap_caps_malloc(size * (PLANES + (flatGray ? 1 : 0)), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+ #endif
+     invalidate();
+   }
+@@ -105,6 +107,21 @@ public:
+     _holdGray = on;
+     invalidate();
+   }
++  // The composed page needs a second pass after its waveform: to lift flat gray that
++  // is new, or, on a Periodic page with flat gray, to give held white its two frames.
++  // Flat gray that stays must get no drive, and a one-pass page has no table left for it.
++  bool hasFlat() const { return _hasFlat; }
++  bool hasNewFlat() const { return _newFlat; }
++  // One row of that pass, for tables selected by (old, new): (0,1) = new flat gray,
++  // now black, (1,1) = held white if `topUp`, (0,0) = not driven.
++  void liftRow(uint32_t at, bool topUp, uint8_t* old, uint8_t* now) const {
++    for (uint32_t i = at; i < at + _wb; ++i) {
++      const uint8_t held = static_cast<uint8_t>(high()[i] & ~low()[i]);
++      const uint8_t white = topUp ? static_cast<uint8_t>(held & _storage[_size * 13 + i]) : 0;
++      *old++ = white;
++      *now++ = static_cast<uint8_t>(white | (_storage[_size * PLANES + i] & ~(high()[i] | low()[i])));
++    }
++  }
+   bool holdsGray() const { return _holdGray; }
+   // HoldBlack passes also hold a pixel that stays gray.
+   void setPassHoldsGray(bool on) { _passHoldsGray = on; }
+@@ -119,6 +136,7 @@ public:
+   const uint8_t *ink() const { return _storage + _size * 3; }
+   void invalidate() {
+     _active = _onPanel = _history = _chargeValid = _paged = _pageValid = _softHeld = false;
++    _flatValid = _hasFlat = _newFlat = false;
+     _window = {};
+     _median = 0;
+     _rows[0] = _rows[1] = 0;
+@@ -128,8 +146,16 @@ public:
+   // the soft edges of the last page that are still there. The next text page then
+   // holds what stays, as it does after a page. `overPage`: the frame was drawn over one.
+   void recordFrame(const uint8_t* plane0, const uint8_t* plane1, const uint8_t* soft, bool overPage) {
++    const bool flatShown = _flatValid;
+     invalidate();
+     if (!ready() || _holdGray) return;
++    if (_flatGray) {
++      // The page's flat gray where it is still there, and the frame's own light gray: one tone.
++      uint8_t* const flat = _storage + _size * PLANES;
++      for (uint32_t i = 0; i < _size; ++i)
++        flat[i] = static_cast<uint8_t>((flatShown ? flat[i] & soft[i] : 0) | (~plane0[i] & plane1[i]));
++      _flatValid = true;
++    }
+     uint8_t* const ink = _storage + _size * 3;
+     uint8_t* const pageWhite = _storage + _size * 13;
+     uint8_t* const pageBlack = _storage + _size * 14;
+@@ -350,20 +376,37 @@ private:
+     const bool holdBlack = _history && _pageValid && pass == TextPass::HoldBlack;
+     const bool useHot = _chargeValid && pass == TextPass::HoldBlack;
+     const bool holdGray = holdBlack && (_passHoldsGray || _softHeld);
++    uint8_t* const flatPlane = _flatGray ? _storage + _size * PLANES : nullptr;
++    const bool holdFlat = _history && _flatValid && pass != TextPass::Clean;
++    _hasFlat = _newFlat = false;
+     for (uint32_t i = 0; i < _size; ++i) {
++      // Flat gray (mask 10) is made as black, then lifted by a second pass.
++      uint8_t flat = 0, flatHold = 0;
++      if (flatPlane) {
++        flat = static_cast<uint8_t>(lo[i] & ~hi[i]);
++        if (flat) {
++          lo[i] = static_cast<uint8_t>(lo[i] & ~flat);
++          _storage[i] = static_cast<uint8_t>(_storage[i] & ~flat);
++          flatHold = holdFlat ? static_cast<uint8_t>(flat & flatPlane[i]) : 0;
++          _hasFlat = true;
++          _newFlat |= flatHold != flat;
++        }
++        flatPlane[i] = flat;
++      }
+       const uint8_t gray = lo[i] | hi[i];
+       const uint8_t white = static_cast<uint8_t>(_storage[i] & ~gray);
+       const uint8_t black = static_cast<uint8_t>(~(_storage[i] | gray));
+       uint8_t hold = holdWhite ? static_cast<uint8_t>(white & ~ink[i]) : 0;
+       if (useHot) hold &= static_cast<uint8_t>(~hot[i]);
+-      const uint8_t blackHold = holdBlack ? static_cast<uint8_t>(black & pageBlack[i]) : 0;
++      const uint8_t blackHold = holdBlack ? static_cast<uint8_t>(black & ~flat & pageBlack[i]) : 0;
+       // The shown page's gray is what was neither white nor black.
+       const uint8_t grayHold = holdGray ? static_cast<uint8_t>(gray & ~(pageWhite[i] | pageBlack[i])) : 0;
+       lo[i] = static_cast<uint8_t>((gray & ~grayHold) | (white & ~hold));
+-      hi[i] = static_cast<uint8_t>(white | blackHold | grayHold);
++      hi[i] = static_cast<uint8_t>(white | blackHold | grayHold | flatHold);
+       pageWhite[i] = white;
+-      pageBlack[i] = black;
++      pageBlack[i] = static_cast<uint8_t>(black & ~flat);
+     }
++    _flatValid = flatPlane != nullptr;
+     _paged = true;
+     _softHeld = false;
+     return true;
+@@ -419,6 +462,7 @@ private:
+        _chargeValid = false, _failed = false, _holdGray = false,
+        _paged = false, _pageValid = false, _passHoldsGray = false,
+        _overPage = false,
++       _flatGray = false, _flatValid = false, _hasFlat = false, _newFlat = false,
+        _softHeld = false;  // recordFrame(): the next page keeps the soft edges
+ };
+ } // namespace freeink
+diff --git a/libs/display/FreeInkDisplay/test/host/test_pro.cpp b/libs/display/FreeInkDisplay/test/host/test_pro.cpp
+index ba998be1..bdf6f721 100644
+--- a/libs/display/FreeInkDisplay/test/host/test_pro.cpp
++++ b/libs/display/FreeInkDisplay/test/host/test_pro.cpp
+@@ -850,6 +850,109 @@ static void testUc8179HeldGray() {
+ 
+ // The same promises on the UC8279, whose rows are 7 bytes a group, run forward and
+ // start at gate 120.
++// A flat gray area on a book page: one tone, that of a held frame's light gray, whatever
++// was there before, and no drive while it stays. Checked with the drive of every pixel.
++static void testUc8179FlatGray() {
++  Uc8179Driver d;
++  freeink::EpdBus bus;
++  d.begin(bus);
++  d.setReaderRefresh(true);
++  const bool pro = BoardConfig::isX4Pro();
++  assert(d.grayscaleCapabilities().flatGray == pro);
++  assert(!d.grayscaleCapabilities(GrayscaleMode::Held).flatGray);
++  d.setReaderRefresh(false);
++  assert(!d.grayscaleCapabilities().flatGray);
++  d.setReaderRefresh(true);
++  if (!pro) {
++    free(d._grayBase);
++    return;
++  }
++  const auto net = [](const std::vector<int8_t>& frames) {
++    int sum = 0;
++    for (int8_t f : frames) sum += f;
++    return sum;
++  };
++  // Row 8, one letter a pixel: B black, W white, F flat, E edge.
++  const auto page = [&](const char* tones, RefreshMode mode = RefreshMode::Fast) {
++    Bytes base(48000, 0xFF), lsb(48000, 0), msb(48000, 0);
++    for (unsigned x = 0; tones[x]; ++x) {
++      const auto bit = static_cast<uint8_t>(0x80 >> (x % 8));
++      if (tones[x] != 'W') base[800 + x / 8] &= static_cast<uint8_t>(~bit);
++      if (tones[x] == 'F') lsb[800 + x / 8] |= bit;
++      if (tones[x] == 'E') msb[800 + x / 8] |= bit;
++    }
++    bus.clear();
++    d.beginGrayscale(bus, base.data(), GrayscaleMode::Overlay, mode, false);
++    d.writeGrayscalePlaneStrip(bus, GrayPlane::Lsb, lsb.data(), 0, 480);
++    d.writeGrayscalePlaneStrip(bus, GrayPlane::Msb, msb.data(), 0, 480);
++    d.displayGray(bus, base.data(), false, nullptr, false);
++    assert(d._textAa.onPanel());
++  };
++  const auto passes = [&] { return pixelDrives(bus, 0, 8).size(); };
++  const auto dose = [&](unsigned x, unsigned pass) { return net(pixelDrives(bus, x, 8)[pass]); };
++  const auto still = [&](unsigned x) {
++    for (const auto& pass : pixelDrives(bus, x, 8))
++      for (int8_t f : pass) assert(f == 0);
++  };
++
++  page("BFFWE", RefreshMode::Full);  // a clean frame, the page, the lift
++  assert(passes() == 3 && dose(1, 1) > 0 && dose(1, 2) == -3 && dose(0, 2) == 0 && dose(3, 2) == 0 && dose(4, 2) == 0);
++  // The bar grows: what stays gray rests, and one waveform is enough.
++  page("BBFWE");
++  assert(passes() == 1 && dose(1, 0) == 18);
++  still(2);
++  // A page back: black to flat, lifted once. The rest of the bar still rests.
++  page("BFFWE");
++  assert(passes() == 2 && dose(1, 0) == 18 && dose(1, 1) == -3 && dose(3, 1) == 0);
++  still(2);
++  page("BFFFW");  // from white
++  assert(passes() == 2 && dose(3, 0) == 18 && dose(3, 1) == -3);
++  still(2);
++  // Every fourth page: held white gets its two frames in the second pass, flat gray none.
++  page("BFFFW");
++  assert(passes() == 2 && dose(700, 0) == 0 && dose(700, 1) == -2 && dose(0, 0) == 18 && dose(0, 1) == 0);
++  still(2);
++  assert(pixelDrives(bus, 700, 8)[1].size() == 7);
++  // The clean pass makes it again; the page after it is a periodic one.
++  page("BFFFW", RefreshMode::Half);
++  assert(passes() == 2 && dose(2, 1) == -3);
++  page("BFFFW");
++  assert(passes() == 2 && dose(700, 1) == -2);
++  still(2);
++  // Flat to white and flat to an edge are ordinary changes.
++  page("BWFEW");
++  assert(passes() == 1 && dose(1, 0) == -18 && dose(3, 0) == 4);
++  still(2);
++
++  // A menu over the page: black ink in its frame where the bar is, and one light gray of its
++  // own. Closing it leaves both as they are, for they have the same tone.
++  Bytes p0(48000, 0xFF), p1(48000, 0xFF);
++  p0[800] = 0x8F & 0x0F;  // x 0..3 ink
++  p1[800] = 0x0F;
++  p0[1200] = 0x00;  // light, elsewhere
++  d.setReaderRefresh(false);
++  bus.clear();
++  d.beginGrayscale(bus, p1.data(), GrayscaleMode::Held, RefreshMode::Fast, false);
++  d.copyGrayscaleLsb(bus, p0.data());
++  d.copyGrayscaleMsb(bus, p1.data());
++  d.displayGray(bus, p1.data(), false, nullptr, true);
++  d.setReaderRefresh(true);
++  Bytes base(48000, 0xFF), lsb(48000, 0), msb(48000, 0);
++  base[800] = 0x1F;
++  lsb[800] = 0x20;  // x 2 is flat again
++  base[1200] = 0;
++  lsb[1200] = 0xFF;
++  bus.clear();
++  d.beginGrayscale(bus, base.data(), GrayscaleMode::Overlay, RefreshMode::Fast, false);
++  d.writeGrayscalePlaneStrip(bus, GrayPlane::Lsb, lsb.data(), 0, 480);
++  d.writeGrayscalePlaneStrip(bus, GrayPlane::Msb, msb.data(), 0, 480);
++  d.displayGray(bus, base.data(), false, nullptr, false);
++  for (const auto& pass : pixelDrives(bus, 3, 12)) for (int8_t f : pass) assert(f == 0);
++  if (d._textAa.hasNewFlat()) assert(passes() == 2);
++  free(d._grayBase);
++  std::puts("UC8179 flat gray on a book page: one tone, no drive while it stays");
++}
++
+ static void testUc8279HeldGray() {
+   const auto drives = [](const freeink::EpdBus& bus, unsigned x, unsigned gate) {
+     Bytes plane[2], lut[4];
+@@ -1744,7 +1847,7 @@ static void testOnePassText() {
+   Bytes base(48000, 0xff), lsb(48000, 0), msb(48000, 0);
+   base[0] = 0x7f;
+   lsb[0] = 0x40;
+-  msb[0] = 0x20;
++  msb[0] = 0x60;  // x 1 dark, x 2 light
+   d.display(bus, base.data(), nullptr, RefreshMode::Full, false);
+   const auto imageEncoding = d.grayscaleCapabilities(GrayscaleMode::Absolute).encoding;
+   d.setReaderRefresh(true);
+@@ -2779,6 +2882,7 @@ int main(int argc, char** argv) {
+     testUc8179ClearsRecentInk();
+     testUc8179DeferredTextRestore();
+     testUc8179HeldGray();
++    testUc8179FlatGray();
+       testAbandonedHeldGray<Uc8179Driver>();
+     testStockTextPolicy<Uc8179Driver>();
+     for (uint8_t id : {0x02, 0x68}) {

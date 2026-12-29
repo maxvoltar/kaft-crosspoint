@@ -80,6 +80,14 @@ from. "Read in code" is not the same as "seen on a reader".
 - On the UC8279 a Held pass gives light and dark gray the same drive, as the overlay
   path does there. After a change the two may look the same, and different from grays
   drawn by Direct. Judge this on the reader.
+- A book page is one waveform with four tables: black, white, hold, and one gray for the edges
+  of letters (5 frames to black, 1 to white). That gray was also used for the light part of
+  the progress bar, and each page turn drove it again. From gray, that ends near the dark gray,
+  so the bar was darker than in the Library (seen on the reader; the cause is read in code).
+  Now the UC8179 has a flat gray for areas (`OverlayGray::Flat`): made as black with the page, then
+  lifted by a second pass with the 3 frames that menus use, and not driven while it stays.
+  The second pass (7 frames) runs when some of it is new, and on every fourth page, where it
+  also gives resting white its 2 frames. Pages with images and the UC8279 still use the edge gray.
 - Both drivers share `X4ProHeldGray.h`: the tones on the glass and what to drive.
 - Counting lines (`smallGray4Change`) is only used when the memory for Held could not
   be allocated. An SSD1677 panel has neither Direct nor Held and always takes the overlay path.
