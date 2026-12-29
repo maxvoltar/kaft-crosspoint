@@ -1150,7 +1150,8 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   UC8279; not yet tried on a UC8279 reader). A
   larger change, a screen the driver does not know, a requested clean refresh, or a
   change of 10% or more once Held passes add up to 200% uses the panel's Direct gray waveform: clean,
-  one full flash. Without the memory for Held passes, a change in more
+  one full flash. The first gray frame after a start or sleep is a clean black and white
+  refresh and then a Held pass. Without the memory for Held passes, a change in more
   than 25% of panel rows (`kDirectChangedRowsPercent`, `smallGray4Change`) is
   Direct, and a smaller one uses the overlay path (B/W base, then a gray pass),
   which takes every gray back to black. Scroll steps are marked

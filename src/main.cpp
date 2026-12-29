@@ -701,6 +701,7 @@ void setupDisplayAndFonts(bool seamless = false) {
 #endif
 
   display.begin(seamless);
+  if (seamless) renderer.skipFirstClean();
   {
     uint8_t levels[4];
     display.imageGrayLevels(levels);
@@ -985,7 +986,8 @@ void setup() {
   // Resolve the single boot-presentation decision. Skipping the splash also
   // skips the panel-clearing pass and the X3 initial-full-sync arming (see
   // HalDisplay::begin), so the first paint is FAST_REFRESH (~500ms) over the
-  // retained frame and input dispatches against a visible UI.
+  // retained frame and input dispatches against a visible UI. The X4 Pro keeps
+  // no record of the sleep screen, so there only a silent reboot does this.
   // Only a verified deep-sleep wake may use the one-shot persisted flag.
   // Otherwise a stale flag could suppress the splash on a cold boot.
   const BootResume resume = isSilentReboot         ? BootResume::Silent
@@ -994,7 +996,6 @@ void setup() {
   bool allowFastInitialReaderRefresh = false;
   bool cleanInitialHome = false;
 
-  // The X4 Pro keeps no record of the sleep screen, so its first frame after sleep is a clean one.
   setupDisplayAndFonts(resume == BootResume::Silent ||
                        (resume == BootResume::SplashlessWake && !BoardConfig::isX4Pro()));
 
@@ -1002,7 +1003,6 @@ void setup() {
     case BootResume::Silent:
       // Splash skipped: the routing block below picks the target activity; the
       // panel keeps showing the pre-reboot popup until that first paint lands.
-      renderer.skipFirstClean();
       break;
     case BootResume::SplashlessWake:
       // One-shot flag: re-arm the splash for the next ordinary boot. Save

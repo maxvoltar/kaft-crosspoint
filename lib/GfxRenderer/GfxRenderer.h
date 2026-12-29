@@ -412,7 +412,7 @@ class GfxRenderer {
   // after a scroll step shown without a flash. No-ops elsewhere.
 #if CROSSPOINT_GRAY_UI_4TONE
   void markScrollFrame() const { scrollFrame_ = true; }
-  // After a restart that the reader should not notice: no clean first frame.
+  // After a silent reboot: the first frame is an ordinary one, without the extra clean refresh.
   void skipFirstClean() const { cleanFirstFrame_ = false; }
   bool scrollSettleDue(unsigned long now) const;
   void markSettleFrame() const { settleFrame_ = true; }
