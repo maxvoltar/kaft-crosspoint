@@ -20,7 +20,7 @@ void kaftReaderVeil(const GfxRenderer& r, int bottom);
 // Paper band for the header and sheets (surface/default).
 void kaftReaderPaper(const GfxRenderer& r, const Rect& rc);
 
-// Square tile: 24 px icon, label (Medium 14), optional second line (secondary).
+// Square tile: 24 px icon, label (UI_TILE_FONT_ID), optional second line (secondary).
 // `enabled` false draws the icon and label in the tertiary gray (a tile that does nothing now).
 void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* icon, const char* label, const char* sub,
                     bool enabled = true);

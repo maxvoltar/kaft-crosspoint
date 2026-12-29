@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "CrossPointSettings.h"
 #include "KaftTheme.h"
@@ -145,9 +146,10 @@ TileLabel splitTileLabel(const char* text) {
 // One line of tile text, centred in the tile. `gray` tints it to the secondary gray.
 void centredText(const GfxRenderer& r, const Rect& box, const int y, const char* text, const bool ink,
                  const EpdFontFamily::Style style, const bool gray) {
-  const int width = r.getTextWidth(TILE_FONT, text, style);
+  const std::string fitted = r.truncatedText(TILE_FONT, text, box.width - 2 * D(r, 4), style);
+  const int width = r.getTextWidth(TILE_FONT, fitted.c_str(), style);
   const int x = box.x + (box.width - width) / 2;
-  r.drawText(TILE_FONT, x, y, text, ink, style);
+  r.drawText(TILE_FONT, x, y, fitted.c_str(), ink, style);
 #if CROSSPOINT_GRAY_UI
   if (gray && r.isGrayFrame()) r.tintGray(x, y, width, r.getLineHeight(TILE_FONT), TILE_GRAY_LEVEL);
 #else
