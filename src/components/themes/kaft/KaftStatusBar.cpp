@@ -219,9 +219,8 @@ void drawBookmarkCorner(const GfxRenderer& renderer, const int insetTop, const i
 }  // namespace
 
 void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
-                              const int pageCount, std::string title, const int paddingBottom, const int,
-                              const bool, const bool isPageBookmarked, const bool pageCountEstimated,
-                              const StatusBarExtras* extras) const {
+                              const int pageCount, std::string title, const int paddingBottom, const int, const bool,
+                              const bool isPageBookmarked, const bool, const StatusBarExtras* extras) const {
   const auto sb = SETTINGS.statusBarSpec();
   const bool clockOn = sb.showsClock() && halClock.isAvailable();
   const bool bar = sb.showsProgressBar();
@@ -338,7 +337,7 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
                          halClock.formatTime(clock, sizeof(clock), sb.clock12h);
   if (clockLeft) left += drawText(renderer, left, top, clock) + ITEM_GAP;
 
-  // Right: clock, book percentage, page count, laid out right to left.
+  // Right: clock, then page numbers or a percentage, laid out right to left.
   const bool showPages = sb.showChapterPageCount;
   const bool bookPages = sb.bookPageNumbers && extras && extras->bookPageCount > 0;
   // Book estimate not ready yet: show "…/…" rather than hiding the slot.
@@ -353,7 +352,7 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     } else {
       const int shownPage = bookPages ? extras->bookPage : currentPage;
       const int shownCount = bookPages ? extras->bookPageCount : pageCount;
-      snprintf(cur, sizeof(cur), "%s%d", (pageCountEstimated || bookPages) ? "~" : "", shownPage);
+      snprintf(cur, sizeof(cur), "%d", shownPage);
       snprintf(total, sizeof(total), "%d", shownCount);
     }
     const int totalW = textWidth(renderer, total);
@@ -368,10 +367,10 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     drawText(renderer, slashX - SLASH_GAP - curW, top, cur);
     right = slashX - SLASH_GAP - curW - ITEM_GAP;
   }
-  if (sb.showBookProgressPercent) {
+  if (sb.showProgressPercent) {
     char text[8];
     // Not "%.0f": newlib keeps a float conversion's buffers, which fragment the heap.
-    snprintf(text, sizeof(text), "%d%%", static_cast<int>(bookProgress + 0.5f));
+    snprintf(text, sizeof(text), "%d%%", statusBarPercent(sb.chapterPercent, bookProgress, currentPage, pageCount));
     const int w = textWidth(renderer, text);
     drawText(renderer, right - w, top, text);
     right -= w + ITEM_GAP;

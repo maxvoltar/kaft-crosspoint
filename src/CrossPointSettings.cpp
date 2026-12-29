@@ -240,6 +240,16 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
     needsResave = true;
   }
 
+  // The book percentage was a switch next to the page numbers. Only one of the two shows now: the
+  // percentage carries over when it stood alone, else the page numbers stay.
+  if (doc["statusBarProgressUnit"].isNull() && (doc["statusBarBookProgressPercentage"] | 0) != 0) {
+    if (statusBarChapterPageCount == 0) {
+      statusBarChapterPageCount = PAGE_NUMBERS_BOOK;
+      statusBarProgressUnit = PROGRESS_PERCENTAGE;
+    }
+    needsResave = true;
+  }
+
   // Older files stored one combined touch mode under "touchReaderControls":
   // 0=off, 1=tap, 2=swipe, 3=inverted tap. Split it into the master toggle
   // plus the per-direction gesture pair (the generic loop above already folded
@@ -377,9 +387,11 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
 
 CrossPointSettings::StatusBarSpec CrossPointSettings::statusBarSpec() const {
   StatusBarSpec spec;
-  spec.showChapterPageCount = statusBarChapterPageCount != 0;
-  spec.bookPageNumbers = statusBarChapterPageCount == PAGE_NUMBERS_BOOK;
-  spec.showBookProgressPercent = statusBarBookProgressPercentage != 0;
+  const bool percent = statusBarProgressUnit == PROGRESS_PERCENTAGE;
+  spec.showChapterPageCount = statusBarChapterPageCount != 0 && !percent;
+  spec.bookPageNumbers = statusBarChapterPageCount == PAGE_NUMBERS_BOOK && !percent;
+  spec.showProgressPercent = statusBarChapterPageCount != 0 && percent;
+  spec.chapterPercent = statusBarChapterPageCount != PAGE_NUMBERS_BOOK;
   spec.titleMode = statusBarTitle;
   spec.showBattery = statusBarBattery != 0;
   spec.showBatteryPercent = hideBatteryPercentage == HIDE_NEVER;

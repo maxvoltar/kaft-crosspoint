@@ -379,6 +379,8 @@ class BaseTheme {
                              const int textYOffset = 0, const bool fillMargin = true,
                              const bool isPageBookmarked = false, const bool pageCountEstimated = false,
                              const StatusBarExtras* extras = nullptr) const;
+  // The status bar's percentage: of the chapter or of the book.
+  static int statusBarPercent(bool ofChapter, float bookProgress, int currentPage, int pageCount);
   // Height the reader's status bar takes: a text row, a progress bar of
   // `barPx` (0 = none), or both.
   virtual int statusBarReserve(bool textLane, int barPx) const;
