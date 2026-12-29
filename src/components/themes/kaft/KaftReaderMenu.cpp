@@ -559,7 +559,7 @@ Rect kaftReaderNumberClearRect(const GfxRenderer& r, const Rect& block) {
   const Rect f = fieldRect(r, block);
   const int s = kaftReaderPx(r, FIELD_CLEAR);
   const int inset = kaftReaderPx(r, 4);  // 2 border + 2 padding
-  return Rect(f.x + f.width - inset - s, f.y + inset, s, s);
+  return Rect(f.x + f.width - inset - s, f.y + inset, s, f.height - 2 * inset);  // so the icon centers
 }
 
 void kaftReaderNumberField(const GfxRenderer& r, const Rect& block, const char* digits, const bool clearable) {

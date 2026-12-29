@@ -694,7 +694,7 @@ KeyboardEntryActivity::KaftField KeyboardEntryActivity::kaftField() const {
                                          designToLogical(renderer, KAFT_FIELD_TOP)),
                     static_cast<int16_t>(content.width - 2 * side), static_cast<int16_t>(height)};
   g.clear = fui::Rect{static_cast<int16_t>(g.box.x + g.box.width - pad - clear), static_cast<int16_t>(g.box.y + pad),
-                      static_cast<int16_t>(clear), static_cast<int16_t>(clear)};
+                      static_cast<int16_t>(clear), static_cast<int16_t>(height - 2 * pad)};  // so the icon centers
   g.textLeft = g.box.x + inset;
   const int gap = designToLogical(renderer, KAFT_TEXT_GAP);
   g.textRight = showsClearButton() ? g.clear.x - gap : g.box.x + g.box.width - inset;
