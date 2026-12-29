@@ -131,6 +131,9 @@ class KeyboardEntryActivity : public Activity {
   // The key still drawn pressed. Render task only; a rendered frame keeps it
   // until the clear frame, so unrelated redraws do not drop it.
   int16_t flashShown = NO_FLASH_KEY;
+  // The keys on the glass. Render task only.
+  const freeink::ui::KeyboardLayout* shownLayout = nullptr;
+  bool shownAccent = false;
   // Set by render() after a flashed frame is on the panel; loop() turns it into
   // flashClearDue once no tap has arrived for FLASH_IDLE_MS.
   std::atomic<bool> flashPending{false};

@@ -7,14 +7,15 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 #include "HapticFeedback.h"
 #include "KeyboardLayoutSet.h"
 #include "MappedInputManager.h"
-#include "components/MaskIcon.h"
-#include "components/icons/kaftIcons.h"
-#include "components/UITheme.h"
 #include "UiFontIds.h"
+#include "components/MaskIcon.h"
+#include "components/UITheme.h"
+#include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -1494,6 +1495,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   // A tap wins over a due clear, so the new key is drawn pressed without a clear frame first.
   const int16_t incomingFlash = static_cast<int16_t>(flashKey.exchange(NO_FLASH_KEY));
   const bool flashedFrame = incomingFlash != NO_FLASH_KEY;
+  [[maybe_unused]] bool keyFrame = flashedFrame;  // draws a key pressed or released
   if (flashedFrame) {
     flashShown = incomingFlash;
     // Restart the idle timer for this flash; a stale armed timer would queue a second clear.
@@ -1501,7 +1503,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     flashClearDue = false;
   } else if (flashClearDue.exchange(false)) {
     flashShown = NO_FLASH_KEY;
+    keyFrame = true;
   }
+  // Other key labels are too much for a quick frame: the old ones would show until its second one.
+  const bool sameLayout = std::exchange(shownLayout, &layout) == &layout;
+  const bool sameAccent = std::exchange(shownAccent, accentOpen) == accentOpen;
+  [[maybe_unused]] const bool sameKeys = sameLayout && sameAccent;
 
   if (GUI.hasKeyboard()) {
     BaseTheme::KeyboardDrawSpec spec;
@@ -1563,10 +1570,10 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   GUI.drawSideButtonHints(renderer, ">", "<");
 
-  // On a 16-level panel the key shows while the next tap is already read and drawn,
+  // On a 16-level panel a key shows while the next tap is already read and drawn,
   // and that frame joins this one (see docs/eink-refresh.md).
 #if CROSSPOINT_GRAY_UI
-  const bool async = renderer.hasGray16Panel();
+  const bool async = keyFrame && sameKeys && renderer.hasGray16Panel();
 #else
   constexpr bool async = false;
 #endif

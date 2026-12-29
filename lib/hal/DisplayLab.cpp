@@ -46,7 +46,6 @@ constexpr const char* WHITE_PUSH_NAMES[] = {"Normal", "Half", "Off"};
 constexpr KnobInfo KNOBS[] = {
     {"quick_keys", "Quick key presses", "Smooth edges come later", SWITCH, nullptr, 2, 1},
     {"overlap_keys", "Overlapping key presses", "Needs quick key presses", SWITCH, nullptr, 2, 1},
-    {"quick_screens", "Quick menus and screens", "Smooth edges come later", SWITCH, nullptr, 2, 1},
     {"edges_after", "Smooth edges after", nullptr, EDGES_AFTER, EDGES_AFTER_NAMES, 5, 2},
     {"clean_after", "Full clean after", "Never while you type", CLEAN_AFTER, CLEAN_AFTER_NAMES, 5, 0},
     {"gray_strength", "Gray strength", nullptr, GRAY_STRENGTH, GRAY_STRENGTH_NAMES, 5, 2},

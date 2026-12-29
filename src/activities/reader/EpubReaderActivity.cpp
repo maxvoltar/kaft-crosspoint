@@ -2471,7 +2471,6 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
       page->renderWithImagePlaceholders(renderer, fontId, orientedMarginLeft, orientedMarginTop);
       renderStatusBar();
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-      renderer.completeNextFrame();  // the page itself: read, not tapped through
       renderer.clearScreen();
     }
     drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);

@@ -30,7 +30,6 @@ enum class Knob : uint8_t {
 #else
   QuickKeys,     // key presses leave their slow edge pixels for later
   OverlapKeys,   // a key press joins the one being drawn
-  QuickScreens,  // the same as QuickKeys for every other screen
   EdgesAfter,    // ms after the last quick frame
   CleanAfter,    // frames, 0 = never
   GrayStrength,  // frames toward black, added to each gray's own

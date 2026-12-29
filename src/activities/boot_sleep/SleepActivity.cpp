@@ -1284,7 +1284,6 @@ void SleepActivity::renderLastScreenSleepScreen() const {
   if (gpio.deviceIsX3()) {
     renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
   } else {
-    renderer.completeNextFrame();  // it stays on the glass
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 #if CROSSPOINT_GRAY_UI
