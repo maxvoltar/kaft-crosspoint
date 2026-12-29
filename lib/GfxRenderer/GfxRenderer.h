@@ -201,6 +201,8 @@ class GfxRenderer {
   // Percent of the screen redrawn by Held passes since the last clean refresh
   // (Direct, Half or Full). Book pages in between do not clean it.
   mutable int heldChangeSum_ = 0;
+  // Nothing is known of the glass at the start: the first gray frame cleans it.
+  mutable bool cleanFirstFrame_ = true;
   // Scroll steps (markScrollFrame) are Direct frames. The settle frame below is
   // for a scroll step that is not, which currently never happens.
   mutable std::atomic<bool> scrollFrame_{false};
@@ -410,10 +412,13 @@ class GfxRenderer {
   // after a scroll step shown without a flash. No-ops elsewhere.
 #if CROSSPOINT_GRAY_UI_4TONE
   void markScrollFrame() const { scrollFrame_ = true; }
+  // After a restart that the reader should not notice: no clean first frame.
+  void skipFirstClean() const { cleanFirstFrame_ = false; }
   bool scrollSettleDue(unsigned long now) const;
   void markSettleFrame() const { settleFrame_ = true; }
 #else
   void markScrollFrame() const {}
+  void skipFirstClean() const {}
   bool scrollSettleDue(unsigned long) const { return false; }
   void markSettleFrame() const {}
 #endif

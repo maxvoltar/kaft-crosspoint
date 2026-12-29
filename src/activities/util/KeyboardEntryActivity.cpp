@@ -1224,8 +1224,6 @@ void KeyboardEntryActivity::loop() {
   // Restore the flashed key only once taps have gone quiet, not between taps.
   if (flashPending && renderer.refreshBusy()) flashShownAt = millis();
   if (flashPending && flashKey.load() == NO_FLASH_KEY && millis() - flashShownAt.load() >= FLASH_IDLE_MS) {
-    // Much later than that, this screen was covered (the control panel): it needs a complete frame.
-    if (millis() - flashShownAt.load() >= 2 * FLASH_IDLE_MS) redrawKeys = true;
     flashPending = false;
     flashClearDue = true;
     requestUpdate();

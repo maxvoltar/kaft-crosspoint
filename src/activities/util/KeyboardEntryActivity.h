@@ -32,6 +32,8 @@ class KeyboardEntryActivity : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  // The control panel is about to cover the keys: the next frame is a complete one.
+  void hideOverlay(const RenderLock&) override { redrawKeys = true; }
   bool preventAutoSleep() override { return true; }
 
   // A secondary value at the right of the header, e.g. the quoted name being renamed.

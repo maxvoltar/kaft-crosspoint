@@ -1121,6 +1121,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   const bool scrollFlash = scroll;
 #endif
   if (direct) {
+    bool cleaned = false;
     if (held) {
       // Tune here. A change of more of the screen than this, in percent, takes
       // a Direct frame. Held frames each leave a trace, so once they add up to
@@ -1135,7 +1136,18 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
       static constexpr int kCleanAfterPercent = 200;
 #endif
       static constexpr int kCleanWithPercent = 10;
-      const int changed = display.grayChangePercent(lsb, msb);
+      int changed = display.grayChangePercent(lsb, msb);
+      if (cleanFirstFrame_ && changed < 0) {
+        // The sleep screen is still on the glass, and a Direct frame leaves it
+        // readable in the grays. So a full black and white refresh comes first,
+        // and a Held pass adds the grays to it.
+        for (size_t i = 0; i < frameBufferSize; ++i) frameBuffer[i] = lsb[i] | msb[i];
+        display.displayBuffer(HalDisplay::HALF_REFRESH);
+        for (size_t i = 0; i < frameBufferSize; ++i) frameBuffer[i] = lsb[i] & msb[i];
+        changed = display.grayChangePercent(lsb, msb);
+        cleaned = changed >= 0;
+      }
+      cleanFirstFrame_ = false;
       small = changed >= 0 && changed <= kHeldChangedPercent;
 #if CROSSPOINT_DISPLAY_LAB
       labChanged = changed;
@@ -1145,7 +1157,11 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
         if (heldChangeSum_ > kCleanAfterPercent && changed >= kCleanWithPercent) small = false;
       }
     }
-    if (settleFrame_.exchange(false)) {
+    if (cleaned) {
+      settleFrame_ = false;
+      direct = false;
+      heldChangeSum_ = 0;
+    } else if (settleFrame_.exchange(false)) {
       // Clean up after scrolling: one Direct frame.
     } else if (refreshMode == HalDisplay::FAST_REFRESH && small && !scrollFlash) {
       direct = false;
