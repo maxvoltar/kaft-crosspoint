@@ -56,11 +56,11 @@ from. "Read in code" is not the same as "seen on a reader".
   to white, 18 to black. Before 1.2.0 was released it got 4 frames to black, and old text stayed
   readable in black buttons and gray keyboards (seen on the reader). Soft edges
   alone still get those 4, so a key press takes no longer. All key labels at once may. A gray gets the same drive as on the older
-  overlay path (host test, from white), but light gray on the UC8179 gets 3 frames to white
-  instead of 2: the owner's pick on the reader, 29 December 2026. Page text, sleep covers and the
-  sleep clock do not use this pass. Library covers do, and their dots still count on the old, slightly
-  darker light gray. Whether it matches a gray drawn by Direct
-  has to be judged on the reader.
+  overlay path (host test, from white), but on the UC8179 both get one frame more to white: 3 for
+  light gray, the owner's pick on the reader (29 December 2026), and 2 for dark gray. With 1, the
+  separators were too dark (owner, same day). A Direct frame ends with 4 and 2, so the dark gray
+  now matches it on paper. Page text, sleep covers and the sleep clock do not use this pass.
+  Library covers do, and their dots still count on the old, slightly darker grays.
 - A page's soft edges stay as they are while nothing right beside them changes,
   and are drawn fully where something new covers them. When the page returns, what
   stayed is held (`X4ProTextAa::recordFrame`).
