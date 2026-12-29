@@ -10,7 +10,7 @@ namespace KaftShade {
 #if CROSSPOINT_GRAY_UI_4TONE
 constexpr int PAPER = 0;         // surface/default
 constexpr int PLACEHOLDER = 5;   // surface/placeholder
-constexpr int DIVIDER = 10;      // border/subtle: the light gray is too faint for a thin line
+constexpr int DIVIDER = 5;       // border/subtle
 constexpr int TRACK = 5;         // fill/track
 constexpr int TERTIARY = 5;      // text/tertiary
 constexpr int ICON_TERTIARY = 10;  // icon/tertiary: the light gray is too faint for a small icon
@@ -33,11 +33,8 @@ constexpr int INK = 15;          // text/primary
 // the display turns them over with the rest of the frame.
 #if CROSSPOINT_GRAY_UI_4TONE
 inline int placeholder() { return PLACEHOLDER; }
-// Dark gray on black, as in the day it is dark gray on white.
-inline int divider() { return display.isInverted() ? 5 : DIVIDER; }
 #else
 // The panel's darkest grays are all but black, so a plate next to black paper needs a larger step.
 inline int placeholder() { return display.isInverted() ? 4 : PLACEHOLDER; }
-inline int divider() { return DIVIDER; }
 #endif
 }  // namespace KaftShade

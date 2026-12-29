@@ -262,7 +262,7 @@ void kaftReaderSubHeader(const GfxRenderer& r, const Rect& rc, const char* title
     const int w = r.getTextWidth(HEADER_VALUE_FONT, value, BOLD);
     centredY(r, HEADER_VALUE_FONT, text, rc.x + rc.width - kaftReaderPx(r, 12) - w, value, SECONDARY_LEVEL, BOLD);
   }
-  kaftGrayFill(r, rc.x, rc.y + rc.height - divider, rc.width, divider, KaftShade::divider());
+  kaftGrayFill(r, rc.x, rc.y + rc.height - divider, rc.width, divider, KaftShade::DIVIDER);
 }
 
 int kaftReaderSliderHeight(const GfxRenderer& r) { return kaftReaderPx(r, SLIDER_H); }
@@ -308,7 +308,7 @@ void kaftReaderSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel
 
   if (divider) {
     const int line = std::max(1, kaftReaderPx(r, 1));
-    kaftGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, KaftShade::divider());
+    kaftGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, KaftShade::DIVIDER);
   }
 }
 
@@ -351,7 +351,7 @@ void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, cons
     const int w = r.getTextWidth(VALUE_FONT, shown, BOLD);
     centredY(r, VALUE_FONT, text, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
   }
-  if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, KaftShade::divider());
+  if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, KaftShade::DIVIDER);
 }
 
 // Detail rows: a first line (label, value or toggle) and up to three lines of
@@ -411,7 +411,7 @@ void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label
   detailLines(r, rc, first.y + first.height, detail, toggle, child);
   if (divider) {
     const int line = std::max(1, kaftReaderPx(r, 1));
-    kaftGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, KaftShade::divider());
+    kaftGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, KaftShade::DIVIDER);
   }
 }
 
@@ -461,7 +461,7 @@ void kaftReaderRadioRow(const GfxRenderer& r, const Rect& rc, const char* label,
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
   if (hasDetail) detailLines(r, rc, text.y + text.height, detail, false, true);
-  if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, KaftShade::divider());
+  if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, KaftShade::DIVIDER);
 }
 
 namespace {
@@ -516,7 +516,7 @@ void kaftReaderCaption(const GfxRenderer& r, const Rect& rc, const char* text) {
 }
 
 void kaftReaderRule(const GfxRenderer& r, const Rect& rc) {
-  kaftGrayFill(r, rc.x, rc.y, rc.width, rc.height, KaftShade::divider());
+  kaftGrayFill(r, rc.x, rc.y, rc.width, rc.height, KaftShade::DIVIDER);
 }
 
 void kaftReaderButton(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label) {

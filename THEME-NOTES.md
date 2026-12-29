@@ -1129,7 +1129,7 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   `src/components/KaftShade.h`, after Figma's UI tokens). On a 16-gray panel
   each token has the design's finer level (placeholder 1, divider 3, track 4,
   tertiary 6, secondary 10, strong 13); on a four-tone panel the nearest of
-  Figma's "4 shades" (0, 5, 10, 15), except the two darker ones named below. List row icons are icon/secondary, and
+  Figma's "4 shades" (0, 5, 10, 15), except the darker one named below. List row icons are icon/secondary, and
   icon/primary on a highlighted row; the missing-cover icons are
   icon/secondary (`drawRowIcon`, `kaftBookCover`). `CROSSPOINT_GRAY_UI_4TONE` (in
   `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Figma's "Gray"
@@ -1138,11 +1138,11 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   values. The panel itself rounds any other level (text edges, covers, veils)
   as 0-2 white, 3-7 light, 8-12 dark, 13-15 black (`displayGray4Frame`), so
   levels 1 and 2 show as white on the X4 Pro. Night frames in Figma set
-  "4 shades" to its warm Dark mode. Two tokens are asked for at draw time because
+  "4 shades" to its warm Dark mode. One token is asked for at draw time because
   inverted colors need another level: `KaftShade::placeholder()` (plates; level 4 on the
-  Plus, as level 1 inverted is all but black) and `KaftShade::divider()`. Dividers and
-  the second layer of icons (`ICON_TERTIARY`) are dark gray on the X4 Pro, where the
-  light gray is too faint for thin shapes (owner's feedback, 27 Dec).
+  Plus, as level 1 inverted is all but black). The second layer of icons (`ICON_TERTIARY`) is
+  dark gray on the X4 Pro, where the light gray is too faint for small shapes (owner's feedback,
+  27 Dec). Dividers were too until 29 Dec: the owner then picked the light gray of a calm redraw.
 - Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
   (text edges included) goes to the nearest tone, flat (`displayGray4Frame` in
   `lib/GfxRenderer/GfxRenderer.cpp`). A change of up to 60% of

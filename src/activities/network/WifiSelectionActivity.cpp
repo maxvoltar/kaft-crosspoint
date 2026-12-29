@@ -1087,7 +1087,7 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
     const int top = contentArea(renderer, *screen, *metrics).y;
     const int rowTop = bottomRowTop();
     const int line = designToLogical(renderer, 1);
-    kaftGrayFill(renderer, screen->x, rowTop - line, screen->width, line, KaftShade::divider());
+    kaftGrayFill(renderer, screen->x, rowTop - line, screen->width, line, KaftShade::DIVIDER);
     drawStatusMessage(renderer, Rect{screen->x, top, screen->width, rowTop - line - top}, tr(STR_NO_NETWORKS), nullptr,
                       0, MessageIcon::Wifi);
   }
