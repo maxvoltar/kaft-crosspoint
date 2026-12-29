@@ -39,7 +39,8 @@ Kaft gray is a tone the X4 Pro can show.
   tones in `GfxRenderer::displayGray4Frame`. A change of up to 60% of the pixels
   drives only the pixels that change, without a flash. A new screen, a scroll step
   or a clean refresh uses the panel's Direct gray waveform: all four tones in one
-  clean pass, but the whole screen flashes. The rules, the numbers and what the
+  clean pass, but the whole screen flashes. The first one after a start or sleep is a clean
+  black and white refresh with the grays added to it. The rules, the numbers and what the
   other X4 Pro controllers do are in [docs/eink-refresh.md](docs/eink-refresh.md).
 - **Inverted colors** use the same four tones and the same paths. The panel driver
   takes no grays from an inverted display, so `displayGray4Frame` turns the tones over
@@ -54,7 +55,8 @@ Kaft gray is a tone the X4 Pro can show.
   `drawGrayImage` for the Reading tab's kept covers), so they keep their
   shading. The dither aims at how light the panel's tones really are
   (`imageGrayLevels`, `ditherPanelLevel`), not at even steps.
-- **The gray pass is what makes the grays.** Every gray is first drawn black, then the
+- **The gray pass is what makes the grays.** Every gray is first drawn black (from another gray
+  or black by way of white), then the
   pass lightens it, which is why a small change looks darker for a moment. Without the
   pass there are no gray plates, smooth edges or cover shading.
 - **Book pages** keep CrossPoint's path, tuned for this panel: a

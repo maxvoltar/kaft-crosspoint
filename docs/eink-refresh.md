@@ -44,18 +44,26 @@ from. "Read in code" is not the same as "seen on a reader".
 | Pass | When | Looks like |
 | --- | --- | --- |
 | Held | Up to 60% of the pixels change | Only changed pixels move |
+| Clean, then Held | The first gray frame after a start or sleep, when the tones on the glass are not known (not after a silent reboot) | One full black and white refresh, then the grays |
 | Direct | More than that, unknown content, a scroll step, a requested clean refresh, or 200% added up since the last clean one and this change is 10% or more | One full flash, about 1.2 s (log, UC8179) |
 
 - The tones on the glass are kept in the driver (PSRAM).
   `grayChangePercent()` compares a new frame with them. It also knows a book
   page and a black and white frame, so a menu can open over a page without a flash.
 - A Held frame has two waveforms: one to white or black (25 frames), one that
-  lifts changed grays (6 frames, 7 on some UC8279 panels). A gray gets the same drive as on the older
+  lifts changed grays (6 frames, 7 on some UC8279 panels). When solid parts go from one ink tone
+  to another (gray to black, black to gray), the first waveform is 36 frames and wipes it: 18
+  to white, 18 to black. Before 1.2.0 was released it got 4 frames to black, and old text stayed
+  readable in black buttons and gray keyboards (seen on the reader). Soft edges
+  alone still get those 4, so a key press takes no longer. All key labels at once may. A gray gets the same drive as on the older
   overlay path (host test, from white). Whether it matches a gray drawn by Direct
   has to be judged on the reader.
 - A page's soft edges stay as they are while nothing right beside them changes,
   and are drawn fully where something new covers them. When the page returns, what
   stayed is held (`X4ProTextAa::recordFrame`).
+- A Direct frame drives a light gray only 8 frames to white before it goes to black, too few
+  to wipe a black sleep digit under it (read in code, fits a photo). That is why the first
+  frame after sleep is not a Direct one. Other Direct frames can leave such a trace too.
 - Known: after a text setting changes in an open sheet, closing the sheet can leave
   the page's edges a little dark until the next page. To be judged on the reader.
 - Scrolling flashes once per step on purpose: the owner tried it and kept it.
