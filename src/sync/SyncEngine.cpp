@@ -62,19 +62,24 @@ syncEngine::Pull syncEngine::pull(const std::string& bookPath, const bool smartS
   LOG_DBG("SYNC", "Remote progress: result=%d http=%d doc=%s", pull.result, KOReaderSyncClient::lastHttpCode,
           pull.documentHash.c_str());
 
-  if (smartSync) {
-    // The same book may have been synced under the other match method by another device.
+  if (smartSync || pull.result == KOReaderSyncClient::NOT_FOUND) {
+    // The same book may have been synced under the other match method: by another device, or
+    // by this one before the setting changed.
     const std::string alternateHash =
         documentIdFor(bookPath, method == DocumentMatchMethod::FILENAME ? DocumentMatchMethod::BINARY
                                                                         : DocumentMatchMethod::FILENAME);
     KOReaderProgress alternate;
-    if (!alternateHash.empty() && alternateHash != pull.documentHash &&
-        KOReaderSyncClient::getProgress(alternateHash, alternate) == KOReaderSyncClient::OK) {
-      if (pull.result == KOReaderSyncClient::NOT_FOUND) {
+    if (!alternateHash.empty() && alternateHash != pull.documentHash) {
+      const KOReaderSyncClient::Error result = KOReaderSyncClient::getProgress(alternateHash, alternate);
+      if (pull.result != KOReaderSyncClient::NOT_FOUND) {
+        if (result == KOReaderSyncClient::OK) pull.alternate = std::move(alternate);
+      } else if (result == KOReaderSyncClient::OK) {
         pull.remote = std::move(alternate);
         pull.result = KOReaderSyncClient::OK;
-      } else {
-        pull.alternate = std::move(alternate);
+      } else if (result == KOReaderSyncClient::NETWORK_ERROR || result == KOReaderSyncClient::LOW_MEMORY) {
+        // Never asked: "no progress" here would let an older place be uploaded. Other errors
+        // are ignored, as some servers refuse ids they don't know.
+        pull.result = result;
       }
     }
   }

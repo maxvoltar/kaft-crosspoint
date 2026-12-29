@@ -999,6 +999,10 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 - Sync result in the reader (`KOReaderSyncActivity`): "No remote progress found" is a message screen with
   the CrossPoint icon and an "Upload local progress" button (the button rect takes the tap, Confirm still
   uploads); "Sync failed" uses the sync icon and shows the reason as the line.
+- Document matching starts on Binary, as in KOReader and Kaft for KOReader (CrossPoint: Filename), and is
+  the first choice. Configs from before move to Binary once (`kaftBinaryDefault` in koreader.json); a later
+  choice of Filename stays. When the server has nothing under the chosen id, the other id is asked too, also
+  with Ask every time and Sync on sleep (`syncEngine::pull`), so progress saved before the change is found.
 - OPDS servers (`OpdsServerListActivity`) open from the OPDS row under the Library's + (Add books), always as this list: a tap
   opens the catalog, holding a server edits it. The Kaft header has a "+" box (`BaseTheme::drawAddHeader`,
   `KaftHeader.cpp`, plain plus from `icon_cc_plus`) instead of an "Add server" row. Servers have the cloud

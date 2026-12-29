@@ -138,12 +138,12 @@ void KOReaderSettingsActivity::activateIndex(const int index) {
                              }
                            });
   } else if (index == IDX_MATCH_METHOD) {
-    // Choice 0 = filename, 1 = binary.
-    openChoice(StrId::STR_DOCUMENT_MATCHING, {StrId::STR_FILENAME, StrId::STR_BINARY},
-               KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::FILENAME ? 0 : 1, [](const int selected) {
-                 KOREADER_STORE.setMatchMethod(selected == 0 ? DocumentMatchMethod::FILENAME
-                                                             : DocumentMatchMethod::BINARY);
-               });
+    // Choice 0 = binary, 1 = filename: the default first, as on Kaft for KOReader.
+    openChoice(
+        StrId::STR_DOCUMENT_MATCHING, {StrId::STR_BINARY, StrId::STR_FILENAME},
+        KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::BINARY ? 0 : 1, [](const int selected) {
+          KOREADER_STORE.setMatchMethod(selected == 0 ? DocumentMatchMethod::BINARY : DocumentMatchMethod::FILENAME);
+        });
   } else if (index == IDX_SEND_METADATA) {
     KOREADER_STORE.setSendMetadata(!KOREADER_STORE.getSendMetadata());
     KOREADER_STORE.saveToFile();

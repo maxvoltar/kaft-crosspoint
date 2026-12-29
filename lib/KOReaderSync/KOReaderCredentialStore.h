@@ -42,11 +42,11 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
  private:
   std::string username;
   std::string password;
-  std::string serverUrl;                                            // Custom sync server URL (empty = default)
-  DocumentMatchMethod matchMethod = DocumentMatchMethod::FILENAME;  // Default to filename for compatibility
-  bool sendMetadata = true;                                         // Send document metadata with progress sync
-  bool syncClippings = false;                                       // Opt-in crosspoint-sync extension
-  bool syncOnSleep = false;                                         // Sync the open book when the device sleeps
+  std::string serverUrl;                                          // Custom sync server URL (empty = default)
+  DocumentMatchMethod matchMethod = DocumentMatchMethod::BINARY;  // KOReader's own default
+  bool sendMetadata = true;                                       // Send document metadata with progress sync
+  bool syncClippings = false;                                     // Opt-in crosspoint-sync extension
+  bool syncOnSleep = false;                                       // Sync the open book when the device sleeps
   KOReaderSyncBehavior syncBehavior = KOReaderSyncBehavior::SMART;
   KOReaderServerType serverType = KOReaderServerType::CROSSPOINT;
 

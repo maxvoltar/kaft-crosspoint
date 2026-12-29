@@ -89,7 +89,7 @@ excluded and re-anchor the timer. At least 10 active seconds and a valid
 positive start time are required. EPUB retains basis-point precision; TXT/XTC
 may report whole-percent steps. The file is hashed only for an emit-worthy
 summary, and only when a subscriber exists or KOSync document matching is
-set to Binary.
+set to Binary, which is Kaft's default.
 
 The firmware also appends every emit-worthy summary to its own history,
 `/.crosspoint/reading_sessions.jsonl`, with or without a subscriber. That

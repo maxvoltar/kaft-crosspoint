@@ -22,11 +22,13 @@
 // The KOSync progress client and document ids are replaced by fakes: the engine's sequencing is under test.
 std::vector<std::string> progressFetches;
 bool primaryProgressMissing = false;
+KOReaderSyncClient::Error alternateResult = KOReaderSyncClient::OK;
 int KOReaderSyncClient::lastHttpCode = 0;
 KOReaderSyncClient::Error KOReaderSyncClient::getProgress(const std::string& documentHash, KOReaderProgress& out) {
   progressFetches.push_back(documentHash);
-  const bool primary = documentHash == "filename-id";
+  const bool primary = documentHash == "binary-id";
   if (primary && primaryProgressMissing) return NOT_FOUND;
+  if (!primary && alternateResult != OK) return alternateResult;
   out.progress = primary ? "/primary" : "/alternate";
   return OK;
 }
@@ -174,7 +176,7 @@ void engineGatesEveryUpload() {
   };
   syncEngine::Pull pull = syncEngine::pull(book, false);
   assert(requests == 1 && pull.extensionsSynced);
-  assert(pull.documentHash == "filename-id" && pull.result == KOReaderSyncClient::OK);
+  assert(pull.documentHash == "binary-id" && pull.result == KOReaderSyncClient::OK);
   assert(pull.remote.progress == "/primary" && !pull.alternate);
 
   // A plain KOSync server gets the standard progress request and no extension request at all.
@@ -182,13 +184,31 @@ void engineGatesEveryUpload() {
   progressFetches.clear();
   pull = syncEngine::pull(book, false);
   assert(requests == 1);
-  assert(progressFetches == std::vector<std::string>{"filename-id"} && pull.remote.progress == "/primary");
+  assert(progressFetches == std::vector<std::string>{"binary-id"} && pull.remote.progress == "/primary");
   syncCredentials.serverType = KOReaderServerType::CROSSPOINT;
 
   // Smart sync adopts the record stored under the other document id when the primary has none.
   primaryProgressMissing = true;
   pull = syncEngine::pull(book, true);
   assert(pull.result == KOReaderSyncClient::OK && pull.remote.progress == "/alternate" && !pull.alternate);
+  // So do asking every time and Sync on sleep; what they upload goes under the primary id.
+  pull = syncEngine::pull(book, false);
+  assert(pull.documentHash == "binary-id" && pull.result == KOReaderSyncClient::OK);
+  assert(pull.remote.progress == "/alternate" && !pull.alternate);
+  // Nothing under either id.
+  alternateResult = KOReaderSyncClient::NOT_FOUND;
+  assert(syncEngine::pull(book, false).result == KOReaderSyncClient::NOT_FOUND);
+  // A lost connection is not "no progress"; a server that refuses the other id is.
+  alternateResult = KOReaderSyncClient::NETWORK_ERROR;
+  assert(syncEngine::pull(book, false).result == KOReaderSyncClient::NETWORK_ERROR);
+  alternateResult = KOReaderSyncClient::SERVER_ERROR;
+  assert(syncEngine::pull(book, true).result == KOReaderSyncClient::NOT_FOUND);
+  alternateResult = KOReaderSyncClient::OK;
+  // With Filename chosen, the content id is the other one.
+  syncCredentials.matchMethod = DocumentMatchMethod::FILENAME;
+  pull = syncEngine::pull(book, false);
+  assert(pull.documentHash == "filename-id" && pull.remote.progress == "/alternate");
+  syncCredentials.matchMethod = DocumentMatchMethod::BINARY;
   primaryProgressMissing = false;
   pull = syncEngine::pull(book, true);
   assert(pull.remote.progress == "/primary" && pull.alternate && pull.alternate->progress == "/alternate");

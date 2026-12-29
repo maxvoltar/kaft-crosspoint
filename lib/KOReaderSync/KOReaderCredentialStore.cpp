@@ -17,6 +17,10 @@ constexpr char LEGACY_DEFAULT_SERVER_URL[] = "https://sync.koreader.rocks:443";
 
 // Bumped when a change to defaults would alter behavior for existing configs.
 constexpr uint8_t CONFIG_VERSION = 3;
+
+// Kaft's own marker, apart from CONFIG_VERSION, which belongs to CrossPoint: present once
+// the config has moved to matching books by content.
+constexpr char BINARY_DEFAULT_KEY[] = "kaftBinaryDefault";
 }  // namespace
 
 void KOReaderCredentialStore::toJson(JsonDocument& doc) const {
@@ -26,6 +30,7 @@ void KOReaderCredentialStore::toJson(JsonDocument& doc) const {
   doc["serverUrl"] = getServerUrl();
   doc["serverType"] = static_cast<uint8_t>(getServerType());
   doc["matchMethod"] = static_cast<uint8_t>(getMatchMethod());
+  doc[BINARY_DEFAULT_KEY] = true;
   doc["sendMetadata"] = getSendMetadata();
   doc["syncClippings"] = getSyncClippings();
   doc["syncOnSleep"] = getSyncOnSleep();
@@ -78,12 +83,19 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
     }
   }
 
-  uint8_t method = doc["matchMethod"] | (uint8_t)0;
+  // Older configs stored Filename whether or not anyone chose it, so all of them move to
+  // Binary once. A later choice of Filename is kept. Progress stored under the file name
+  // is still found (syncEngine::pull).
+  uint8_t method = doc["matchMethod"] | static_cast<uint8_t>(DocumentMatchMethod::BINARY);
+  if (!(doc[BINARY_DEFAULT_KEY] | false)) {
+    method = static_cast<uint8_t>(DocumentMatchMethod::BINARY);
+    needsResave = true;
+  }
   if (method <= static_cast<uint8_t>(DocumentMatchMethod::BINARY)) {
     setMatchMethod(static_cast<DocumentMatchMethod>(method));
   } else {
-    LOG_DBG("KRS", "Invalid matchMethod %u in JSON, resetting to FILENAME", method);
-    setMatchMethod(DocumentMatchMethod::FILENAME);
+    LOG_DBG("KRS", "Invalid matchMethod %u in JSON, resetting to BINARY", method);
+    setMatchMethod(DocumentMatchMethod::BINARY);
   }
   setSendMetadata(doc["sendMetadata"] | false);
   setSyncClippings(doc["syncClippings"] | false);
