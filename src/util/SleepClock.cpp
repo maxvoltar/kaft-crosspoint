@@ -654,6 +654,13 @@ void showChangedCover(const GfxRenderer& r, const Layout& l, const uint8_t digit
 }
 #endif
 
+#if !FREEINK_DEVICE_METALIO_EINK4_PLUS
+void drawBase(const GfxRenderer& r, const Layout& l, const Tones& tones, const uint8_t digits[4]) {
+  r.clearScreen(state.dark ? 0x00 : 0xFF);
+  for (int i = 0; i < 4; ++i) drawDigit(r, l, tones, i, digits[i], Plane::BASE);
+}
+#endif
+
 // The whole clock with a clean refresh.
 void showAll(const GfxRenderer& r, const Layout& l, const uint8_t digits[4]) {
   static constexpr bool ALL[4] = {true, true, true, true};
@@ -665,14 +672,22 @@ void showAll(const GfxRenderer& r, const Layout& l, const uint8_t digits[4]) {
   }
 #endif
   const Tones tones = tonesFor(r);
+#if !FREEINK_DEVICE_METALIO_EINK4_PLUS
+  if (tones.grays) {
+    // The clean refresh shows the opposite. Every pixel then takes the same way to its tone as in a
+    // minute update: grays lifted straight from the clean refresh come out darker than the next digit.
+    drawBase(r, l, tones, digits);
+    r.invertScreen();
+    r.displayBuffer(HalDisplay::HALF_REFRESH);
+    r.invertScreen();
+    r.displayWindow(0, 0, r.getScreenWidth(), r.getScreenHeight());
+    showGrays(r, l, tones, digits, ALL);
+    return;
+  }
+#endif
   r.clearScreen(state.dark ? 0x00 : 0xFF);
   for (int i = 0; i < 4; ++i) drawDigit(r, l, tones, i, digits[i], Plane::BASE);
-  if (tones.grays) {
-    r.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
-  } else {
-    r.displayBuffer(HalDisplay::HALF_REFRESH);
-  }
-  showGrays(r, l, tones, digits, ALL);
+  r.displayBuffer(HalDisplay::HALF_REFRESH);
 }
 
 void digitsFor(const tm& t, bool twelveHour, uint8_t out[4]) {
@@ -685,44 +700,13 @@ void digitsFor(const tm& t, bool twelveHour, uint8_t out[4]) {
 }
 
 #if SLEEP_CLOCK_WAKES
-// The frame to update a digit from. A gray pixel is neither black nor white on the glass, so it is
-// given as the opposite of what it becomes: the update then drives it all the way there.
-void drawDigitOnGlass(const GfxRenderer& r, const Layout& l, const Tones& tones, int slot, int shown, int next) {
-  DigitRows shownRows(shown, l, tones), nextRows(next, l, tones);
-  std::vector<uint8_t> row(l.digitW), nextRow(l.digitW);
-  for (int y = 0; y < l.digitH; ++y) {
-    toneRow(r, l, shownRows, slot, y, row.data());
-    toneRow(r, l, nextRows, slot, y, nextRow.data());
-    for (int x = 0; x < l.digitW; ++x) {
-      const bool gray = row[x] == DARK || row[x] == LIGHT;
-      row[x] = gray ? nextRow[x] == WHITE : row[x] == BLACK;
-    }
-    drawRow(r, l.x(slot), l.y(slot) + y, row);
-  }
-}
-
-// Only the digits that changed, with no flash. The panel lost its memory in deep sleep, so it is
-// given what the glass shows first.
+// Only the digits that changed; the rest of the screen stays still. The panel lost its memory in deep
+// sleep, so it is given what the glass shows first.
 void showChanged(const GfxRenderer& r, const Layout& l, const uint8_t digits[4]) {
 #if SLEEP_CLOCK_COVER && FREEINK_DEVICE_METALIO_EINK4_PLUS
   if (state.cover) return showChangedCover(r, l, digits);
 #endif
   const Tones tones = tonesFor(r);
-  bool changed[4];
-  int left = r.getScreenWidth(), top = r.getScreenHeight(), right = 0, bottom = 0;
-  r.clearScreen(state.dark ? 0x00 : 0xFF);
-  for (int i = 0; i < 4; ++i) {
-    changed[i] = digits[i] != state.shown[i];
-    if (!changed[i]) {
-      drawDigit(r, l, tones, i, digits[i], Plane::BASE);
-      continue;
-    }
-    drawDigitOnGlass(r, l, tones, i, state.shown[i], digits[i]);
-    left = std::min(left, l.x(i));
-    top = std::min(top, l.y(i));
-    right = std::max(right, l.x(i) + l.digitW);
-    bottom = std::max(bottom, l.y(i) + l.digitH);
-  }
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
   // EPDiy draws from the glass frame: the digits shown.
   r.clearScreen(state.dark ? 0x00 : 0xFF);
@@ -735,14 +719,32 @@ void showChanged(const GfxRenderer& r, const Layout& l, const uint8_t digits[4])
   r.displayBuffer(HalDisplay::FAST_REFRESH);
   return;
 #endif
+#if !FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // The boxes of the changed digits go to the opposite of the new frame first, then to the new frame.
+  // Driven straight from the old digit, its strokes stayed visible in the black, and a gray came out
+  // lighter or darker depending on what was there before.
+  bool changed[4];
+  int left = r.getScreenWidth(), top = r.getScreenHeight(), right = 0, bottom = 0;
+  drawBase(r, l, tones, digits);
   // Not setGlassFrame(): the X4 Pro's panel drivers ignore it, and would flash the whole screen.
   r.cleanupGrayscaleWithFrameBuffer();
   for (int i = 0; i < 4; ++i) {
-    if (changed[i]) drawDigit(r, l, tones, i, digits[i], Plane::BASE);
+    changed[i] = digits[i] != state.shown[i];
+    if (!changed[i]) continue;
+    drawDigit(r, l, tones, i, digits[i], Plane::BASE, true);
+    left = std::min(left, l.x(i));
+    top = std::min(top, l.y(i));
+    right = std::max(right, l.x(i) + l.digitW);
+    bottom = std::max(bottom, l.y(i) + l.digitH);
   }
   // A window refresh leaves the pixels that stay the same alone, the other digits' grays included.
   r.displayWindow(left, top, right - left, bottom - top);
+  for (int i = 0; i < 4; ++i) {
+    if (changed[i]) drawDigit(r, l, tones, i, digits[i], Plane::BASE);
+  }
+  r.displayWindow(left, top, right - left, bottom - top);
   showGrays(r, l, tones, digits, changed);
+#endif
 }
 
 // Wake again at the start of the next minute. The sleep timer runs on an RC clock that can be a few
