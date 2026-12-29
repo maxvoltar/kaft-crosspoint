@@ -155,7 +155,8 @@ Settings > Display > Display lab, only in the test environments
 - **Save** writes knobs and log to `/display-lab.json`. The knobs are read back at
   every start of a lab build. Normal builds never read the file. To make a value the
   default, change it twice: the constant that normal builds use (in `GfxRenderer.cpp`,
-  or the SDK's `kHeldLift`) and the knob's first value in `DisplayLab.cpp`.
+  or the SDK's `kHeldLift`) and the knob's first value in `DisplayLab.cpp` (with the SDK's
+  `DisplayLabHooks.h` for a gray).
 - **Playground**: typing, scrolling, grays, gray over text, and overlays.
 - "Wipe from black to gray" (Plus) adds or leaves out white pushes where black turns
   into gray 1, 4, 9, 10, 13 or 14, down to one push. Gray 1 normally gets four. The

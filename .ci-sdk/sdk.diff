@@ -93,7 +93,7 @@ index ca6655ac..fa1e7b48 100644
  }
  #endif
 diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
-index 7f860d93..731b674c 100644
+index 7f860d93..69f5d5d9 100644
 --- a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
 @@ -1,4 +1,8 @@
@@ -114,6 +114,17 @@ index 7f860d93..731b674c 100644
  #include "../lut/UltraChipDirectGrayLuts.h"
  #if defined(BOARD_HAS_PSRAM)
  #include <esp_heap_caps.h>
+@@ -120,8 +126,8 @@ const uint8_t kGrayPreBwMid[5][43] = {
+ 
+ #if FREEINK_DEVICE_X4PRO
+ // The two waveforms of a held gray pass: the tables above, except that a pixel
+-// that keeps its tone gets no drive. A changed pixel gets the same doses as in a
+-// base transition plus gray pass.
++// that keeps its tone gets no drive. A changed pixel gets the doses of a base
++// transition plus gray pass, except for the grays (kHeldLift).
+ // Base: white (1,1) = keeps its tone, (0,1) = to white, (1,0) = white to ink,
+ // (0,0) = one ink tone to another, topped up to black first.
+ const uint8_t kHeldBase[5][43] = {
 @@ -140,15 +146,32 @@ const uint8_t kHeldWipe[5][43] = {
      {0x23, 0x00, 0x06, 0x05, 0x00, 0x00, 0x01, 0x55, 0x06, 0x01, 0x06, 0x06, 0x01, 0x50, 0x02, 0x04, 0x00, 0x00, 0x01},
      {0x24, 0xA0, 0x06, 0x05, 0x00, 0x00, 0x01, 0xA5, 0x06, 0x01, 0x06, 0x06, 0x01, 0x50, 0x02, 0x04, 0x00, 0x00, 0x01},
