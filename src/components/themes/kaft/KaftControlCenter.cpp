@@ -20,7 +20,8 @@
 
 namespace {
 constexpr int FONT = UI_10_FONT_ID;
-constexpr int SMALL = UI_SMALL_FONT_ID;  // Allo 14 px Medium: tile labels and status lines
+constexpr int SMALL = UI_SMALL_FONT_ID;     // Allo 14 px Medium: a track label too wide for FONT
+constexpr int TILE_FONT = UI_TILE_FONT_ID;  // Allo 14 px, the weight of the reader menu's tiles
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr int TILE_GRAY_LEVEL = KaftShade::SECONDARY;  // text/secondary: the status line of an off tile
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
@@ -144,11 +145,11 @@ TileLabel splitTileLabel(const char* text) {
 // One line of tile text, centred in the tile. `gray` tints it to the secondary gray.
 void centredText(const GfxRenderer& r, const Rect& box, const int y, const char* text, const bool ink,
                  const EpdFontFamily::Style style, const bool gray) {
-  const int width = r.getTextWidth(SMALL, text, style);
+  const int width = r.getTextWidth(TILE_FONT, text, style);
   const int x = box.x + (box.width - width) / 2;
-  r.drawText(SMALL, x, y, text, ink, style);
+  r.drawText(TILE_FONT, x, y, text, ink, style);
 #if CROSSPOINT_GRAY_UI
-  if (gray && r.isGrayFrame()) r.tintGray(x, y, width, r.getLineHeight(SMALL), TILE_GRAY_LEVEL);
+  if (gray && r.isGrayFrame()) r.tintGray(x, y, width, r.getLineHeight(TILE_FONT), TILE_GRAY_LEVEL);
 #else
   (void)gray;
 #endif
@@ -188,7 +189,7 @@ void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const Mask
   kaftPlate(r, rc, radius, true, true, on);
   const int iconSize = D(r, 24);
   const int gap = D(r, 8);
-  const int lineH = r.getLineHeight(SMALL);
+  const int lineH = r.getLineHeight(TILE_FONT);
   const TileLabel lines = splitTileLabel(label);
   const int lineCount = lines.count + (status != nullptr ? 1 : 0);
   const int top = rc.y + (rc.height - (iconSize + gap + lineCount * lineH)) / 2;

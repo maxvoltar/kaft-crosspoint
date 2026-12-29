@@ -93,7 +93,7 @@ index ca6655ac..fa1e7b48 100644
  }
  #endif
 diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
-index 7f860d93..69f5d5d9 100644
+index 04766c24..09701463 100644
 --- a/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp
 @@ -1,4 +1,8 @@
@@ -114,37 +114,25 @@ index 7f860d93..69f5d5d9 100644
  #include "../lut/UltraChipDirectGrayLuts.h"
  #if defined(BOARD_HAS_PSRAM)
  #include <esp_heap_caps.h>
-@@ -120,8 +126,8 @@ const uint8_t kGrayPreBwMid[5][43] = {
- 
- #if FREEINK_DEVICE_X4PRO
- // The two waveforms of a held gray pass: the tables above, except that a pixel
--// that keeps its tone gets no drive. A changed pixel gets the same doses as in a
--// base transition plus gray pass.
-+// that keeps its tone gets no drive. A changed pixel gets the doses of a base
-+// transition plus gray pass, except for the grays (kHeldLift).
- // Base: white (1,1) = keeps its tone, (0,1) = to white, (1,0) = white to ink,
- // (0,0) = one ink tone to another, topped up to black first.
- const uint8_t kHeldBase[5][43] = {
-@@ -140,15 +146,32 @@ const uint8_t kHeldWipe[5][43] = {
+@@ -140,6 +146,15 @@ const uint8_t kHeldWipe[5][43] = {
      {0x23, 0x00, 0x06, 0x05, 0x00, 0x00, 0x01, 0x55, 0x06, 0x01, 0x06, 0x06, 0x01, 0x50, 0x02, 0x04, 0x00, 0x00, 0x01},
      {0x24, 0xA0, 0x06, 0x05, 0x00, 0x00, 0x01, 0xA5, 0x06, 0x01, 0x06, 0x06, 0x01, 0x50, 0x02, 0x04, 0x00, 0x00, 0x01},
  };
--// Lift: (0,1) = to light gray, (1,0) = to dark gray (kDarkGrayLut), (1,1) = turned
--// white, which gets its usual one frame, (0,0) = black, or a tone that stays.
-+// Lift: (0,1) = to light gray, (1,0) = to dark gray, (1,1) = turned white, which gets
-+// its usual one frame, (0,0) = black, or a tone that stays. Both grays get one frame
-+// more than in kGrayLuts and kDarkGrayLut, which left them darker than a Direct frame does.
- const uint8_t kHeldLift[5][43] = {
--    {0x20, 0x00, 0x02, 0x02, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
--    {0x21, 0x08, 0x02, 0x02, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
--    {0x22, 0x20, 0x02, 0x02, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
--    {0x23, 0x20, 0x02, 0x01, 0x02, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
--    {0x24, 0x00, 0x02, 0x02, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
-+    {0x20, 0x00, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
-+    {0x21, 0x08, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
-+    {0x22, 0x20, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
-+    {0x23, 0x20, 0x02, 0x02, 0x02, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
-+    {0x24, 0x00, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
++// The same when a gray area turns into the dots of a dimmed page: 25 frames to white,
++// then 25 to black, so that every dot is made next to paper at rest.
++const uint8_t kHeldDots[5][43] = {
++    {0x20, 0x00, 0x19, 0x19, 0x00, 0x00, 0x01},
++    {0x21, 0x00, 0x19, 0x19, 0x00, 0x00, 0x01},
++    {0x22, 0x80, 0x19, 0x19, 0x00, 0x00, 0x01},
++    {0x23, 0x10, 0x19, 0x19, 0x00, 0x00, 0x01},
++    {0x24, 0x90, 0x19, 0x19, 0x00, 0x00, 0x01},
++};
+ // Lift: (0,1) = to light gray, (1,0) = to dark gray, (1,1) = turned white, which gets
+ // its usual one frame, (0,0) = black, or a tone that stays. Both grays get one frame
+ // more than in kGrayLuts and kDarkGrayLut, which left them darker than a Direct frame does.
+@@ -150,6 +165,22 @@ const uint8_t kHeldLift[5][43] = {
+     {0x23, 0x20, 0x02, 0x02, 0x02, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
+     {0x24, 0x00, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
  };
 +#if FREEINK_DISPLAY_LAB
 +// kHeldLift with the lab's frame counts. Every row keeps the same length.
@@ -165,7 +153,12 @@ index 7f860d93..69f5d5d9 100644
  #endif
  }  // namespace
  
-@@ -1041,7 +1064,13 @@ void Uc8179Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+@@ -1038,11 +1069,17 @@ void Uc8179Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+     bus.waitBusy(" 8179_held_ready");
+     stream(CMD_DTM1, Bits::Base0);
+     stream(CMD_DTM2, Bits::Base1);
+-    runHeldPass(bus, changes.wipe ? kHeldWipe : kHeldBase, " 8179_held_base_DRF");
++    runHeldPass(bus, changes.dots ? kHeldDots : changes.wipe ? kHeldWipe : kHeldBase, " 8179_held_base_DRF");
      if (changes.grays) {
        stream(CMD_DTM1, Bits::Tone0);
        stream(CMD_DTM2, Bits::Tone1);
@@ -179,36 +172,175 @@ index 7f860d93..69f5d5d9 100644
      }
      bus.cmd(CMD_VCOM_DATA_INTERVAL);
      bus.data(_cfg.cdiIdle);
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.cpp
+index fb9bb714..02aa3368 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.cpp
+@@ -88,6 +88,13 @@ constexpr uint8_t kWipeLead = 7;
+ constexpr uint8_t kWipeIdle[kWipeLead] = {0x01, 0x06, 0x05, 0x00, 0x00, 0x01, 0x01};
+ constexpr uint8_t kWipeInk[PREBW_LUT_LEN] = {0x01, 0x86, 0x85, 0x00, 0x00, 0x01, 0x01, 0x01, 0x86, 0x81, 0x46,
+                                              0x46, 0x01, 0x01, 0x01, 0x42, 0x44, 0x00, 0x00, 0x01, 0x01};
++// A gray area turns into the dots of a dimmed page: 25 frames to white, then 25 to
++// black, so that every dot is made next to paper at rest. The first bytes of 0x20..0x24.
++constexpr uint8_t kDotsLead[5][kWipeLead] = {
++    {0x01, 0x19, 0x19, 0x00, 0x00, 0x01, 0x01}, {0x01, 0x19, 0x19, 0x00, 0x00, 0x01, 0x01},
++    {0x01, 0x99, 0x19, 0x00, 0x00, 0x01, 0x01}, {0x01, 0x19, 0x59, 0x00, 0x00, 0x01, 0x01},
++    {0x01, 0x99, 0x59, 0x00, 0x00, 0x01, 0x01},
++};
+ #endif
+ 
+ const uint8_t* selectImagePacket() {
+@@ -919,7 +926,7 @@ void Uc8279X4Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+     // To black and white: runGrayscalePrecondition(), but a pixel that keeps its tone idles.
+     stream(CMD_DTM1, 0xFF, Bits::Base0);
+     stream(CMD_DTM2, 0xFF, Bits::Base1);
+-    loadBaseTransition(bus, /*holdWhite=*/true, changes.wipe);
++    loadBaseTransition(bus, /*holdWhite=*/true, changes.wipe, changes.dots);
+     activate(" 8279x4_held_base_DRF");
+     bus.cmd(CMD_PARTIAL_OUT);
+ 
+@@ -1119,7 +1126,7 @@ void Uc8279X4Driver::transitionGrayscaleBase(EpdBus& bus, const uint8_t* fb, boo
+ 
+ // Full window, settings and tables of the pass to black and white. `holdWhite`:
+ // (1,1) is not driven, instead of topping up white that stays.
+-void Uc8279X4Driver::loadBaseTransition(EpdBus& bus, bool holdWhite, bool wipe) {
++void Uc8279X4Driver::loadBaseTransition(EpdBus& bus, bool holdWhite, bool wipe, bool dots) {
+   const uint16_t xEnd = static_cast<uint16_t>(_w - 1);
+   const uint16_t yStart = _cfg.gateOffset;
+   const uint16_t yEnd = static_cast<uint16_t>(_cfg.gateOffset + _h - 1);
+@@ -1152,6 +1159,12 @@ void Uc8279X4Driver::loadBaseTransition(EpdBus& bus, bool holdWhite, bool wipe)
+     // The VCOM row drives nothing.
+     const auto& row = holdWhite && l[0] == 0x21 ? kXtfPreBwMid[0] : l;
+ #if FREEINK_DEVICE_X4PRO
++    if (dots) {
++      uint8_t apart[PREBW_LUT_LEN] = {};
++      memcpy(apart, kDotsLead[l[0] - 0x20], kWipeLead);
++      bus.data(apart, PREBW_LUT_LEN);
++      continue;
++    }
+     if (wipe) {
+       uint8_t longer[PREBW_LUT_LEN];
+       memcpy(longer, kWipeIdle, kWipeLead);
+@@ -1161,6 +1174,7 @@ void Uc8279X4Driver::loadBaseTransition(EpdBus& bus, bool holdWhite, bool wipe)
+     }
+ #else
+     (void)wipe;
++    (void)dots;
+ #endif
+     bus.data(&row[1], PREBW_LUT_LEN);
+   }
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.h b/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.h
+index afb9f556..3ec3b559 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.h
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.h
+@@ -166,7 +166,7 @@ class Uc8279X4Driver : public PanelDriver {
+   void runGrayscalePrecondition(EpdBus& bus);
+   // Window of the visible gates, settings and tables of the pass to black and white.
+   // Follow it with PON, a refresh and PTOUT.
+-  void loadBaseTransition(EpdBus& bus, bool holdWhite, bool wipe = false);
++  void loadBaseTransition(EpdBus& bus, bool holdWhite, bool wipe = false, bool dots = false);
+ #if FREEINK_DEVICE_X4PRO
+   // Load _held from whatever last reached the glass, if known.
+   bool loadShownTones();
+diff --git a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
+index 6f9de2f6..4aa86f72 100644
+--- a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
++++ b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
+@@ -146,13 +146,20 @@ class X4ProHeldGray {
+     // Solid parts go from one ink tone to another: they need a base waveform that wipes
+     // them first. A push to black alone leaves the old picture readable in them.
+     bool wipe = false;
++    // A gray area turns into the dots of a dimmed page. While the paper around a dot is
++    // still being whitened, the dot comes out smaller than one on resting paper, and the
++    // area stays visible in the dots. The base must end all its white before any black.
++    bool dots = false;
+   };
+   Changes changes() const {
+     // Runs of 8 such pixels, in the whole frame. The soft edges of one letter make
+     // hardly any, so a key press keeps the shorter frame.
+     static constexpr uint32_t kWipeFrom = 16;
++    // Bytes of dots (1 pixel in 4, or 3 in 4 at night). Text makes a few by chance;
++    // one tile makes about 2000.
++    static constexpr uint32_t kDotsFrom = 500;
+     Changes out;
+-    uint32_t solid = 0;
++    uint32_t solid = 0, dotted = 0;
+     const View v = view();
+     for (uint32_t i = 0; i < v.size; i++) {
+       const uint8_t d = v.driven(i);
+@@ -160,9 +167,12 @@ class X4ProHeldGray {
+       out.any = true;
+       out.grays |= (d & (v.next0[i] ^ v.next1[i])) != 0;
+       const uint8_t white = static_cast<uint8_t>((v.shown0[i] & v.shown1[i]) | v.soft[i] | (v.next0[i] & v.next1[i]));
+-      solid += static_cast<uint8_t>(d & ~white) == 0xFF;
++      const uint8_t ink = static_cast<uint8_t>(d & ~white);  // one ink tone to another
++      solid += ink == 0xFF;
++      dotted += ink == 0x88 || ink == 0x22 || ink == 0x77 || ink == 0xDD;
+     }
+     out.wipe = solid >= kWipeFrom;
++    out.dots = dotted >= kDotsFrom;
+     return out;
+   }
+   // The held pass is done. The next book page then holds what stays.
 diff --git a/libs/display/FreeInkDisplay/test/host/test_pro.cpp b/libs/display/FreeInkDisplay/test/host/test_pro.cpp
-index 50669142..78d87af6 100644
+index 78d87af6..1f11876d 100644
 --- a/libs/display/FreeInkDisplay/test/host/test_pro.cpp
 +++ b/libs/display/FreeInkDisplay/test/host/test_pro.cpp
-@@ -647,7 +647,7 @@ static void testUc8179HeldGray() {
-       continue;
-     }
-     assert(base == (to == 3 ? -25 : from == 3 ? 25 : 4));
--    assert(lift == (to == 3 ? -1 : to == 1 ? -2 : to == 2 ? -1 : 0));
-+    assert(lift == (to == 3 ? -1 : to == 1 ? -3 : to == 2 ? -2 : 0));
+@@ -721,6 +721,28 @@ static void testUc8179HeldGray() {
+     show(d, bus, GrayscaleMode::Held, b0, b1);
    }
-   // Untouched paper and the gates below the visible panel are not driven either.
-   for (const auto& pass : pixelDrives(bus, 700, 400)) for (int8_t f : pass) assert(f == 0);
-@@ -664,7 +664,8 @@ static void testUc8179HeldGray() {
-   }
-   assert(planes == 2);
  
--  // The same doses as the overlay path, for a pixel that is not gray yet.
-+  // The same doses as the overlay path, for a pixel that is not gray yet, but one
-+  // frame more to white.
-   {
-     Uc8179Driver overlay;
-     freeink::EpdBus ob;
-@@ -683,7 +684,8 @@ static void testUc8179HeldGray() {
-     for (unsigned x = 0; x < 2; ++x) {
-       auto drives = pixelDrives(ob, x, 8);
-       drives.erase(drives.begin());  // the clean first frame
--      assert(drives == pixelDrives(bus, held[x], 8));
-+      const auto passes = pixelDrives(bus, held[x], 8);
-+      assert(drives[0] == passes[0] && net(drives[1]) == net(passes[1]) + 1);
-     }
-     free(overlay._grayBase);
++  // Gray tiles turn into the dots of a dimmed page: every pixel's white ends before
++  // any black starts, so dots over a tile are made exactly like dots over paper.
++  {
++    auto from0 = b0, from1 = b1, to0 = b0, to1 = b1;
++    for (unsigned i = 3000; i < 5000; ++i) {
++      from0[i] = i < 4000 ? 0 : 0xFF;  // light gray, then paper
++      from1[i] = 0xFF;
++      to0[i] = to1[i] = 0x77;
++    }
++    show(d, bus, GrayscaleMode::Held, from0, from1);
++    bus.clear();
++    show(d, bus, GrayscaleMode::Held, to0, to1);
++    const auto tileDot = pixelDrives(bus, 0, 30)[0], tilePaper = pixelDrives(bus, 1, 30)[0];
++    const auto paperDot = pixelDrives(bus, 0, 30+10)[0], paper = pixelDrives(bus, 1, 30+10)[0];
++    assert(tileDot.size() == 50 && paperDot.size() == 50 && net(paper) == 0);
++    for (unsigned f = 0; f < 50; ++f) {
++      assert(tileDot[f] == (f < 25 ? -1 : 1) && paperDot[f] == (f < 25 ? 0 : 1));
++      assert(tilePaper[f] == (f < 25 ? -1 : 0));
++    }
++    show(d, bus, GrayscaleMode::Held, b0, b1);
++  }
++
+   // A change with no new gray skips the lift.
+   auto c0 = b0, c1 = b1;
+   c0[2000] = c1[2000] = 0;
+@@ -972,6 +994,28 @@ static void testUc8279HeldGray() {
+     show(d, bus, GrayscaleMode::Held, b0, b1);
    }
+ 
++  // Gray tiles turn into the dots of a dimmed page: every pixel's white ends before
++  // any black starts, so dots over a tile are made exactly like dots over paper.
++  {
++    auto from0 = b0, from1 = b1, to0 = b0, to1 = b1;
++    for (unsigned i = 3000; i < 5000; ++i) {
++      from0[i] = i < 4000 ? 0 : 0xFF;  // light gray, then paper
++      from1[i] = 0xFF;
++      to0[i] = to1[i] = 0x77;
++    }
++    show(d, bus, GrayscaleMode::Held, from0, from1);
++    bus.clear();
++    show(d, bus, GrayscaleMode::Held, to0, to1);
++    const auto tileDot = drives(bus, 0, 150)[0], tilePaper = drives(bus, 1, 150)[0];
++    const auto paperDot = drives(bus, 0, 150+10)[0], paper = drives(bus, 1, 150+10)[0];
++    assert(tileDot.size() == 50 && paperDot.size() == 50 && net(paper) == 0);
++    for (unsigned f = 0; f < 50; ++f) {
++      assert(tileDot[f] == (f < 25 ? -1 : 1) && paperDot[f] == (f < 25 ? 0 : 1));
++      assert(tilePaper[f] == (f < 25 ? -1 : 0));
++    }
++    show(d, bus, GrayscaleMode::Held, b0, b1);
++  }
++
+   // The same frame again leaves the panel alone; a change without a gray takes one
+   // pass, and without an image before it no reset.
+   bus.clear();

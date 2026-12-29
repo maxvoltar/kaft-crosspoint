@@ -62,6 +62,10 @@ from. "Read in code" is not the same as "seen on a reader".
   4 and 2, so its light gray may be a little lighter. Page text, sleep covers and the sleep clock do
   not use this pass.
   Library covers do, and their dots still count on the old, slightly darker grays.
+- When a gray area turns into the dots of a dimmed page (the control panel opens over the reader
+  menu), the first waveform is 50 frames: 25 to white, then 25 to black. With both at once, dots next
+  to paper that was still being whitened came out lighter, and the menu's tiles stayed visible in the
+  dimmed page (seen on the reader; the cause is read from the code, not measured).
 - A page's soft edges stay as they are while nothing right beside them changes,
   and are drawn fully where something new covers them. When the page returns, what
   stayed is held (`X4ProTextAa::recordFrame`).
