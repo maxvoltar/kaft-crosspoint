@@ -1129,7 +1129,7 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   `src/components/KaftShade.h`, after Figma's UI tokens). On a 16-gray panel
   each token has the design's finer level (placeholder 1, divider 3, track 4,
   tertiary 6, secondary 10, strong 13); on a four-tone panel the nearest of
-  Figma's "4 shades" (0, 5, 10, 15), except the darker one named below. List row icons are icon/secondary, and
+  Figma's "4 shades" (0, 5, 10, 15), except `ICON_TERTIARY` (see below). List row icons are icon/secondary, and
   icon/primary on a highlighted row; the missing-cover icons are
   icon/secondary (`drawRowIcon`, `kaftBookCover`). `CROSSPOINT_GRAY_UI_4TONE` (in
   `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Figma's "Gray"
