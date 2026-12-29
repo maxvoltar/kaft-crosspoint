@@ -411,8 +411,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and white, and on the 4 Plus the owner saw light grays go missing, ghosted text and
   patches of deeper black after it. The windowed gray refresh still uses DU; nothing
   in Kaft calls it.
-- Quick frames (E-Ink 4 Plus): key presses, menus and screen changes take a little over half
-  the time of a page turn (calculated). A few soft edge pixels keep their old tone and are drawn
+- Quick frames (E-Ink 4 Plus): key presses take a little over half
+  the time of a menu or a page turn (calculated). A few soft edge pixels keep their old tone and are drawn
   2 s later: `GfxRenderer::displayGrayFrame`, `settleSoftEdges()`, asked for by
   `ActivityManager::loop`, and `deferSlowPixels()` in `EpdiyDriver.cpp` (SDK). While typing, a key
   joins the frame that still draws the last one, not in night mode (`joinGray16Image()`, `EpdiyJoin.cpp`, SDK).
@@ -420,7 +420,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Even text after a menu closes (E-Ink 4 Plus): a frame drives pixels that stay black a little
   more, so text that was only dimmed came back heavier than text that was under the sheet. Over a book
   page, the frames of a menu, sheet or the control panel, and the one that closes it, leave those
-  pixels alone: `GfxRenderer::markPageCovered` / `uncoverPage`, then `Draw::TunedHold` or `TunedQuickHold` in
+  pixels alone: `GfxRenderer::markPageCovered` / `uncoverPage`, then `Draw::TunedHold` in
   `EpdiyDriver.cpp` (SDK). Not in night mode. Clearing and redrawing all text on closing gave
   an even page too, but the owner found the blink too strong (26 Dec).
 - Edge swipes (owner, 26 Dec: "on all devices, swiping down from the top should always bring up the

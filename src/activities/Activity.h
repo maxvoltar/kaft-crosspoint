@@ -65,7 +65,8 @@ class Activity {
   virtual bool handleHomeGesture() { return false; }
   // The control panel is about to open over this screen: put the frame without this screen's own
   // menu or sheet back in the framebuffer, so the two never stack. Nothing is refreshed; the
-  // panel's first frame shows it. An OptionPopup needs no override, ActivityManager hides it.
+  // panel's first frame shows it. A screen without one can use this as a notice. An OptionPopup needs no override,
+  // ActivityManager hides it.
   virtual void hideOverlay(const RenderLock&) {}
   // The screen draws a toolbar over the page, which it leaves out while OptionPopup::isHidden().
   virtual bool hasSelectionToolbar() const { return false; }

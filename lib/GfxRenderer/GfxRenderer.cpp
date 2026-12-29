@@ -1206,11 +1206,9 @@ bool GfxRenderer::displayGrayFrame(const HalDisplay::RefreshMode refreshMode, co
   if (pageCovered_) holdInkNextFrame();
   // FAST drives the pixels that changed; the cleanup modes drive every pixel.
   const bool fast = refreshMode == HalDisplay::FAST_REFRESH;
-  const bool pageTurn = barePageNext_ && barePageShown_;
-  barePageShown_ = std::exchange(barePageNext_, false);
-  const bool complete = std::exchange(completeNext_, false) || pageTurn;
 #if !defined(SIMULATOR)  // the simulator's HalDisplay has no such call
-  if (fast && !complete) display.quickNextFrame();
+  // Only what answers a key: on a menu or a screen, old text showed until the second frame.
+  if (fast && asyncOk) display.quickNextFrame();
 #endif
   const bool async = asyncOk && display.supportsAsyncRefresh();
   const auto show = [&]() {
@@ -2715,7 +2713,6 @@ void GfxRenderer::settleSoftEdges() const {
 
 void GfxRenderer::uncoverPage() const {
   if (pageCovered_) holdInkNextFrame();
-  barePageNext_ = true;
   bookPageShown_ = true;
   pageCovered_ = false;
 }
@@ -3413,7 +3410,7 @@ void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
 #if CROSSPOINT_GRAY_UI
   if (grayFrameActive_ && displayGrayFrame(refreshMode)) return;
   // A B/W frame was drawn: the recorded levels may no longer match it.
-  if (!grayFrameActive_) grayInkCurrent_ = barePageShown_ = false;
+  if (!grayFrameActive_) grayInkCurrent_ = false;
 #endif
   forgetGray4Frame();
 #if CROSSPOINT_GRAY_UI_4TONE
@@ -3437,7 +3434,7 @@ void GfxRenderer::displayBufferAsync(HalDisplay::RefreshMode refreshMode) const 
   refreshMode = applyPromotedRefresh(refreshMode);
 #if CROSSPOINT_GRAY_UI
   if (grayFrameActive_ && displayGrayFrame(refreshMode, /*asyncOk=*/true)) return;
-  if (!grayFrameActive_) grayInkCurrent_ = barePageShown_ = false;
+  if (!grayFrameActive_) grayInkCurrent_ = false;
 #endif
   forgetGray4Frame();
   // The async path has no turn-off-screen hook, which the sunlight fading fix

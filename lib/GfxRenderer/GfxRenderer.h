@@ -112,10 +112,6 @@ class GfxRenderer {
   bool displayHeld_ = false;
   mutable bool bookPageShown_ = false;  // see uncoverPage()
   mutable bool pageCovered_ = false;    // see markPageCovered()
-  // A gray frame that follows a bare book page with another one is a page turn.
-  mutable bool barePageNext_ = false;
-  mutable bool barePageShown_ = false;
-  mutable bool completeNext_ = false;  // see completeNextFrame()
   // See softEdgesDue().
   mutable std::atomic<bool> softEdgesLeft_{false};
   mutable std::atomic<unsigned long> quickFrameMs_{0};
@@ -431,7 +427,8 @@ class GfxRenderer {
   // framebuffer must stay untouched until waitRefreshComplete(). Falls back to
   // a blocking refresh when fadingFix is enabled or the panel lacks deferral
   // support. A 16-level gray frame is copied first, so the caller may draw the
-  // next one at once. See HalDisplay::displayBufferAsync for the baseline contract.
+  // next one at once. It is also a quick one (see softEdgesDue()), so only for key
+  // presses. See HalDisplay::displayBufferAsync for the baseline contract.
   void displayBufferAsync(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
   void waitRefreshComplete() const;
   // displayBufferAsync()'s frame is still being drawn.
@@ -554,12 +551,11 @@ class GfxRenderer {
   // Call before showing the book page with nothing over it.
   void uncoverPage() const;
   // The book is closed.
-  void leaveBookPage() const { bookPageShown_ = pageCovered_ = barePageShown_ = false; }
-  // On a 16-level panel every fast gray frame but a page turn is a quick one:
-  // a few soft edges may keep their old tone. Once input has paused, softEdgesDue()
-  // turns true and settleSoftEdges() draws them, from the image last shown.
-  // completeNextFrame(): draw them in the next frame, because nothing follows it.
-  void completeNextFrame() const { completeNext_ = true; }
+  void leaveBookPage() const { bookPageShown_ = pageCovered_ = false; }
+  // On a 16-level panel a fast gray frame shown with displayBufferAsync() is a
+  // quick one: a few soft edges may keep their old tone. Once input has paused,
+  // softEdgesDue() turns true and settleSoftEdges() draws them, from the image
+  // last shown. displayBuffer() draws everything in one frame.
   bool softEdgesDue(unsigned long now) const;
   void settleSoftEdges() const;
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15
@@ -581,7 +577,6 @@ class GfxRenderer {
   void leaveBookPage() const {}
   bool softEdgesDue(unsigned long) const { return false; }
   void settleSoftEdges() const {}
-  void completeNextFrame() const {}
 #endif
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the

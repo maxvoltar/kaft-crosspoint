@@ -47,7 +47,8 @@ Level 0 holds three settings for the whole table:
 A pixel that changes is cleared to white and then driven to its new level. A
 gray pixel that does not change is not driven. While a menu, sheet or the control
 panel is over a book page, and when it closes, the black top-up is left out too, so
-the text it dims does not get heavier than the text it covers.
+the text it dims does not get heavier than the text it covers. Both top-ups are left
+out of the frame that finishes a quick one, which gave them already.
 
 One exception, for a black pixel that turns into a gray. If that gray's `black`
 number is as high as or higher than the `black` number of level 15, the pixel

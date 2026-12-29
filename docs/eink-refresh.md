@@ -10,6 +10,8 @@ from. "Read in code" is not the same as "seen on a reader".
 1. **Drive only what changes.** A pixel that keeps its tone gets no drive, also
    when it is gray. A whole-screen effect for a small change is a bug. The small
    top-ups for resting white and black on the Plus are deliberate.
+   They push one way with nothing back, so give them at most once per change:
+   uneven drive ages a panel (E Ink patent US 8,558,783).
 2. **Measure a change by area, not by lines.** Panel lines run from top to
    bottom in portrait, so one wide, low change touches every line. Opening
    Settings changes 13% of the pixels and 100% of the lines.
@@ -21,8 +23,9 @@ from. "Read in code" is not the same as "seen on a reader".
    wrong for one that does not.
 5. **Do not shorten a waveform phase to save time.** The length of a phase
    decides the gray. Use fewer phases of the same length instead.
-6. **A tap is answered first and made perfect later.** Leave the few pixels
-   that make the frame long for a later frame (`quickNextFrame()`).
+6. **Only a key press may be finished later.** It may leave the few pixels that
+   make the frame long for a later frame (`quickNextFrame()`). A menu or a screen is
+   complete in its first frame, even if that takes longer.
 7. **Grays stay.** No fix may trade a gray for black and white or for dots,
    unless the designer chose that.
 8. **Know what the framebuffer hides.** A book page's soft edges are gray on the
@@ -70,19 +73,18 @@ from. "Read in code" is not the same as "seen on a reader".
   black to some grays, needs the second. A handful of such pixels (soft edges)
   doubled every frame.
 - A quick frame leaves those pixels for later. With the real table and simulator
-  frames, a key press takes 13 to 14 phases instead of 26 to 27, and opening or
-  closing a menu or a screen 14 to 16 instead of 25 to 27. At about 20 ms per phase
-  that is about 0.27 s and 0.32 s instead of 0.54 s (calculated).
-- Every fast gray frame is a quick one, except a page turn, so that pages do not
-  change again while someone reads on. The first page of a book, or of a chapter that
-  had to be prepared, and the page after a menu closes are quick: their edges are drawn 2 s later. The renderer decides this
-  in `displayGrayFrame()`, so a screen has nothing to do for it. A frame that nothing
-  follows (the last screen kept during sleep) calls `completeNextFrame()` first.
+  frames, a key press takes 13 to 14 phases instead of 26 to 27. At about
+  20 ms per phase that is about 0.27 s instead of 0.54 s (calculated). Measured on a
+  Plus: 0.27 to 0.32 s, and 0.55 s for one ordinary frame that also powered the panel up.
+- Only the keyboard shows quick frames, for a key pressed or released while the keys keep
+  their labels. It uses `displayBufferAsync()` for them. `displayBuffer()` always draws a
+  complete frame.
 - 2 s after the last quick frame, `settleSoftEdges()` shows the same image again. Only
-  the waiting pixels change tone. Resting white gets its usual small top-up, resting
-  black none (except in night mode), so text does not get heavier.
+  the waiting pixels change tone. Resting white and black get no top-up here, because
+  the quick frame gave one. That holds for any ordinary frame right after a quick one
+  that left pixels waiting.
   `ActivityManager::loop()` asks for it.
-- More than 1/64 of the panel waiting (a list with covers): the frame is an ordinary one.
+- More than 1/64 of the panel waiting: the frame is an ordinary one.
 - A key press can join the one still being drawn (`joinGray16Image()`, `EpdiyJoin.h` in
   the SDK). While a quick frame is drawn, every pixel has a code with its own list of
   steps. A pixel at rest starts its change at the next phase. A pixel that is moving
@@ -90,8 +92,7 @@ from. "Read in code" is not the same as "seen on a reader".
   the running one is not quick, when no code is free (256), when the frame could get
   longer than 96 phases, or when more than 1/64 of the panel would keep an old tone.
   In the simulator a key needed 2 to 26 new codes (calculated, December 2026).
-- Only the keyboard uses this. Its frames are shown without waiting
-  (`displayBufferAsync()`), so the next tap is read and drawn meanwhile. Other screens
+- These frames are shown without waiting, so the next tap is read and drawn meanwhile. Other screens
   still wait for their frame, and so does the keyboard in night mode.
 - If the panel's data stream fails after a key has joined, the screen is cleared and
   drawn again, with a flash.
@@ -118,6 +119,9 @@ from. "Read in code" is not the same as "seen on a reader".
 - A one-pass X4 Pro waveform without dark gray: turned down on its look.
 - The black and white fast mode (DU) for gray changes on the Plus: light grays
   went missing, ghosts and darker patches stayed.
+- Quick frames for menus and screens on the Plus: 0.2 to 0.3 s faster, but old text and
+  edges showed until the second frame. The owner, on the reader, 29 December 2026: "it all looks
+  really bad before the second pass".
 - Scanning only a window of the Plus for tuned grays: shorter phases, other grays.
 
 ## Ideas not built
@@ -132,7 +136,7 @@ from. "Read in code" is not the same as "seen on a reader".
 2. Plus frame choice: `run_epdiy_policy.py` in the same folder. Overlapping key
    presses: `run_epdiy_join.py` checks the drive of every pixel.
 3. Plus frame time on the reader: the serial line `tuned quick frame: ... ms`
-   (`tuned quick hold` for a menu over a page, `tuned hold` for the edges drawn later).
+   (`tuned hold` for the edges drawn later and for a menu over a page).
    `quick frame joined` is a key that did not have to wait. The frame time that follows
    then covers all joined keys; `joinable pass: ... phases` says how long the drive was.
    Do not open the serial port unasked, it restarts the Plus.

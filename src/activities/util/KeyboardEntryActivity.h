@@ -32,6 +32,8 @@ class KeyboardEntryActivity : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  // The control panel is about to cover the keys: the next frame is a complete one.
+  void hideOverlay(const RenderLock&) override { redrawKeys = true; }
   bool preventAutoSleep() override { return true; }
 
   // A secondary value at the right of the header, e.g. the quoted name being renamed.
@@ -131,6 +133,10 @@ class KeyboardEntryActivity : public Activity {
   // The key still drawn pressed. Render task only; a rendered frame keeps it
   // until the clear frame, so unrelated redraws do not drop it.
   int16_t flashShown = NO_FLASH_KEY;
+  // The keys on the glass. Render task only.
+  const freeink::ui::KeyboardLayout* shownLayout = nullptr;
+  bool shownAccent = false;
+  std::atomic<bool> redrawKeys{false};  // something else has been on the glass since
   // Set by render() after a flashed frame is on the panel; loop() turns it into
   // flashClearDue once no tap has arrived for FLASH_IDLE_MS.
   std::atomic<bool> flashPending{false};
