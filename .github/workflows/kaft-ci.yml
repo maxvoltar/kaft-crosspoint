@@ -33,7 +33,7 @@ jobs:
     env:
       PIO_ENV: ${{ matrix.pio_env }}
       # The Sticky builds its core from source, which breaks with 6.2.0 (see ci.yml).
-      PIO_CORE_VERSION: ${{ matrix.pio_env == 'sticky' && '6.1.19' || '6.2.0' }}
+      PIO_CORE_VERSION: ${{ (matrix.pio_env == 'sticky' || matrix.pio_env == 'onepage') && '6.1.19' || '6.2.0' }}
     steps:
       - uses: actions/checkout@v6
         with:
