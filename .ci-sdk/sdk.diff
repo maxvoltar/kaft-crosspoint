@@ -1,6 +1,6 @@
 diff --git a/libs/display/FreeInkDisplay/include/DisplayLabHooks.h b/libs/display/FreeInkDisplay/include/DisplayLabHooks.h
 new file mode 100644
-index 00000000..96809641
+index 00000000..6114262b
 --- /dev/null
 +++ b/libs/display/FreeInkDisplay/include/DisplayLabHooks.h
 @@ -0,0 +1,32 @@
@@ -24,7 +24,7 @@ index 00000000..96809641
 +inline DrawHook onDraw = nullptr;
 +
 +// Metalio E-Ink4-Plus, read by setGray16Levels(). White pushes added when black
-+// turns into one of the lightest grays (inks 1 to 4), and the `black` number from
++// turns into a light gray that is pulled out of black (inks 1 and 4 in Kaft), and the `black` number from
 +// which a gray is pulled out of black instead of cleared first, 0 = that of ink 15.
 +inline uint8_t extraPullToLight = 0;
 +inline uint8_t pullFromBlackAt = 0;
