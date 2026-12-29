@@ -47,6 +47,7 @@ Then find the reader here. The build name is the PlatformIO environment.
 | Seeed reTerminal Sticky | `sticky` | Never tried on a real one. |
 | Xteink X4 Classic | `x4c` | Compile it. Never tried on a real one, and has no touch screen. |
 | Waveshare ESP32-S3-ePaper-3.97 | `ws397` | Compile it. Never tried on a real one, and has no touch screen. |
+| OnePage Reader | `onepage` | Compile it. Never tried on a real one, and has no touch screen. It has less memory than the others, so it may run out. |
 | Xteink X3 and X4 | none | Can't run Kaft: they don't have the extra memory (PSRAM) it needs. Use [CrossPoint](https://crosspointreader.com). |
 
 For any other reader, see [My reader isn't listed](#my-reader-isnt-listed).
@@ -138,8 +139,8 @@ Then do what the `build` job in
 "Install PlatformIO Core" up to "Build Kaft", in a virtual environment. That is
 how Kaft's own files are made. Three things to watch:
 
-- The version of PlatformIO Core matters: `6.1.19` for `sticky`, `6.2.0`
-  for the others.
+- The version of PlatformIO Core matters: `6.1.19` for `sticky` and `onepage`,
+  `6.2.0` for the others.
 - `~/.platformio` in that file is your `PLATFORMIO_CORE_DIR`.
 - Leave `KAFT_RELEASE` out. The reader then shows that this is your own build.
 
@@ -156,8 +157,8 @@ change the reader's settings in `platformio.ini` to get past it.
 Check these before you ask for the go-ahead:
 
 - The backup exists and has the right size.
-- The chip matches: ESP32-S31 for `metalio_eink4_plus`, ESP32-S3 for all the
-  others.
+- The chip matches: ESP32-S31 for `metalio_eink4_plus`, ESP32-C61 for
+  `onepage`, ESP32-S3 for all the others.
 - The battery isn't nearly empty, and the cable can stay in.
 
 ```bash
