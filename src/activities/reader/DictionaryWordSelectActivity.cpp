@@ -73,7 +73,8 @@ void DictionaryWordSelectActivity::performLookup() {
       LOG_ERR("VOCAB", "Could not save successful dictionary lookup");
     }
     auto activity = makeUniqueNoThrow<DictionaryDefinitionActivity>(renderer, mappedInput, std::move(headword),
-                                                                    std::move(definition), dict.definitionsAreHtml());
+                                                                    std::move(definition), dict.definitionsAreHtml(),
+                                                                    DictionaryDefinitionActivity::Text::Book);
     if (!activity || !activity->enableLookup(dict, std::move(lookupText))) {
       LOG_ERR("DICT", "OOM: definition activity");
       popup = Popup::Error;

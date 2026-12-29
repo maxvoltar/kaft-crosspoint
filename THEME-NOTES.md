@@ -501,8 +501,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   loaded from the same flash bytes as the UI font (`loadBundledReaderTtf` in
   `src/SdCardFontSystem.cpp`) and shown as "Allo" in the font list. A font
   from the card still takes its place. Flash is about 79% full.
-- Dictionary definitions and book descriptions draw in the UI body font
-  (`DICT_TEXT_FONT_ID` in `src/util/DictHtmlPages.h`), not the reading font.
+- Dictionary definitions are set like the open book (owner's request, 29 Dec): reading font, size, line
+  height, word and letter spacing, indentation, alignment, hyphenation, focus reading and screen margin
+  (`DictionaryDefinitionActivity::Text::Book`). The margin is never narrower than on other pages.
+  Plain-text dictionaries go through the same layout; a text over 16 KB, or one there is no memory for,
+  falls back to a simple wrap with the font, size, line height and margin only. Book descriptions,
+  clippings and plugin texts share the screen but keep the UI body font (`DICT_TEXT_FONT_ID` in
+  `src/util/DictHtmlPages.h`).
 - Tap targets (reader menu > Advanced settings > Page turning):
   four touch layouts, Columns, Rows, Menu on top and Menu in the middle.
   `ReaderUtils::tapZoneAt` maps a tap to previous, menu or next;

@@ -7,12 +7,14 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <TxtToHtml.h>
 #include <Utf8.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <string_view>
 #include <utility>
 
 #include "CrossPointSettings.h"
@@ -145,6 +147,10 @@ void DictionaryDefinitionActivity::onEnter() {
 bool DictionaryDefinitionActivity::prepareDefinition(Definition& next, const bool forcePlain) {
   std::replace(next.text.begin(), next.text.end(), '\0', '\n');
   if (htmlDefinition && !forcePlain && next.text.size() <= MAX_STYLED_HTML_BYTES && layoutHtmlPages(next)) return true;
+  // Plain text goes through the same layout, so that all of the book's settings apply to it.
+  if (!htmlDefinition && textStyle == Text::Book && !forcePlain && next.text.size() <= MAX_STYLED_HTML_BYTES &&
+      layoutPlainAsHtml(next))
+    return true;
   if (htmlDefinition) {
     if (auto* fcm = renderer.getFontCacheManager()) fcm->releaseSdFontCaches();
     next.text = htmlToPlainText(std::move(next.text), DICTIONARY_PLAIN_HEADWORD_MARKER);
@@ -160,6 +166,19 @@ void DictionaryDefinitionActivity::onExit() {
   }
 }
 
+int DictionaryDefinitionActivity::textFontId() const {
+  return textStyle == Text::Book ? SETTINGS.getReaderFontId() : DICT_TEXT_FONT_ID;
+}
+
+float DictionaryDefinitionActivity::textLineCompression() const {
+  return textStyle == Text::Book ? SETTINGS.getReaderLineCompression() : 1.0f;
+}
+
+int DictionaryDefinitionActivity::textLineHeight() const {
+  return textStyle == Text::Book ? renderer.getLineHeight(textFontId(), textLineCompression())
+                                 : renderer.getLineHeight(textFontId());
+}
+
 DictionaryDefinitionActivity::BodyArea DictionaryDefinitionActivity::bodyArea() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto orientation = renderer.getOrientation();
@@ -173,11 +192,15 @@ DictionaryDefinitionActivity::BodyArea DictionaryDefinitionActivity::bodyArea() 
       std::max(left, orientation == GfxRenderer::Orientation::LandscapeClockwise ? hintGutterWidth : 0);
   const int contentRight =
       std::max(right, orientation == GfxRenderer::Orientation::LandscapeCounterClockwise ? hintGutterWidth : 0);
-  const int x = contentLeft + metrics.contentSidePadding;
-  const int y = std::max(top, isInverted ? metrics.buttonHintsHeight : 0) + metrics.topPadding + metrics.headerHeight +
-                metrics.verticalSpacing;
-  const int bottomArea = std::max(bottom, metrics.buttonHintsHeight) + metrics.verticalSpacing;
-  return {x, y, renderer.getScreenWidth() - contentLeft - contentRight - 2 * metrics.contentSidePadding,
+  // The book's margin, but never closer to the edge or the header than other pages.
+  const int margin = textStyle == Text::Book ? SETTINGS.screenMargin : 0;
+  const int side = std::max(metrics.contentSidePadding, margin);
+  const int gap = std::max(metrics.verticalSpacing, margin);
+  const int x = contentLeft + side;
+  const int y =
+      std::max(top, isInverted ? metrics.buttonHintsHeight : 0) + metrics.topPadding + metrics.headerHeight + gap;
+  const int bottomArea = std::max(bottom, metrics.buttonHintsHeight) + gap;
+  return {x, y, renderer.getScreenWidth() - contentLeft - contentRight - 2 * side,
           renderer.getScreenHeight() - y - bottomArea};
 }
 
@@ -193,7 +216,7 @@ bool DictionaryDefinitionActivity::layoutHtmlPages(Definition& next) {
     return false;
   }
   if (!buildDictionaryHtmlPages(renderer, definition, static_cast<uint16_t>(body.width),
-                                static_cast<uint16_t>(body.height), pages)) {
+                                static_cast<uint16_t>(body.height), pages, textFontId(), textLineCompression())) {
     return false;
   }
   definition.clear();
@@ -201,6 +224,40 @@ bool DictionaryDefinitionActivity::layoutHtmlPages(Definition& next) {
   next.totalPages = static_cast<int>(pages.size());
   next.currentPage = 0;
   return true;
+}
+
+// Turns the lines of a plain definition into paragraphs (a labelled line into a heading, as Dictionary does for
+// HTML) and lays those out. Leaves next.text as it was on failure.
+bool DictionaryDefinitionActivity::layoutPlainAsHtml(Definition& next) {
+  const std::string& text = next.text;
+  // Every line gets at most 9 bytes of tags.
+  const size_t bytes = TxtToHtml::escapedHtmlSize(text) + 9 * (std::count(text.begin(), text.end(), '\n') + 1);
+  const auto heap = HalMemory::getDefaultHeap();
+  if (heap.largestBlockBytes < bytes || heap.freeBytes < bytes + HEAP_HEADROOM) return false;
+  std::string html;
+  html.reserve(bytes);
+  size_t start = 0;
+  while (start < text.size()) {
+    size_t end = text.find('\n', start);
+    if (end == std::string::npos) end = text.size();
+    const bool heading = text[start] == DICTIONARY_PLAIN_HEADWORD_MARKER;
+    if (heading) ++start;
+    if (text.find_first_not_of(" \t\r", start) < end) {
+      html += heading ? "<h2>" : "<p>";
+      TxtToHtml::appendEscapedHtml(html, std::string_view(text).substr(start, end - start));
+      html += heading ? "</h2>" : "</p>";
+    }
+    start = end + 1;
+  }
+  if (html.empty()) return false;
+  // Control bytes are not valid in XML.
+  std::replace_if(html.begin(), html.end(), [](const char c) { return static_cast<unsigned char>(c) < 0x20; }, ' ');
+  std::string plain = std::move(next.text);
+  next.text = std::move(html);
+  if (layoutHtmlPages(next)) return true;
+  next.text = std::move(plain);
+  if (auto* fcm = renderer.getFontCacheManager()) fcm->releaseSdFontCaches();
+  return false;
 }
 
 int DictionaryDefinitionActivity::measureSpan(const int fontId, const char* text, size_t len,
@@ -259,13 +316,13 @@ bool DictionaryDefinitionActivity::wrapText(Definition& next) {
   lines.clear();
   if (!reserveLines(next, definition.size() / 32 + 8)) return false;
 
-  const int fontId = DICT_TEXT_FONT_ID;
+  const int fontId = textFontId();
   if (!prepareFont(definition, fontId)) return false;
 
   const BodyArea body = bodyArea();
   const int maxWidth = body.width;
   const int spaceWidth = renderer.getSpaceWidth(fontId, EpdFontFamily::REGULAR);
-  const int lineHeight = renderer.getLineHeight(fontId);
+  const int lineHeight = textLineHeight();
   next.linesPerPage = std::max(1, body.height / lineHeight);
 
   const char* text = definition.c_str();
@@ -481,8 +538,8 @@ void DictionaryDefinitionActivity::navigateDefinition(const bool back) {
 
 bool DictionaryDefinitionActivity::buildPlainSelectionPages() {
   // Only the selection window gets packed word arenas; the definition keeps its cheap line spans.
-  const int fontId = DICT_TEXT_FONT_ID;
-  const int lineHeight = renderer.getLineHeight(fontId);
+  const int fontId = textFontId();
+  const int lineHeight = textLineHeight();
   const int pageCount = std::min<int>(SELECTION_PAGE_WINDOW, content.totalPages - content.selectionPage);
   const size_t scratchBytes =
       sizeof(PlainSelectionLine) + MAX_LINE_BYTES + 1 +
@@ -701,7 +758,7 @@ void DictionaryDefinitionActivity::drawBody(const int fontId, const int x, const
     pages[currentPage]->render(renderer, fontId, x, startY);
     return;
   }
-  const int lineHeight = renderer.getLineHeight(fontId);
+  const int lineHeight = textLineHeight();
   char buf[MAX_LINE_BYTES + 1];
   const int firstLine = currentPage * linesPerPage;
   const int lastLine = std::min(firstLine + linesPerPage, static_cast<int>(lines.size()));
@@ -746,7 +803,7 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
   // Body: two-pass draw inside a prewarm scope (same pattern as the reader's
   // renderContents) so SD-card font glyphs load from SD in one batch instead
   // of one on-demand overflow read per character on every page turn.
-  const int fontId = DICT_TEXT_FONT_ID;
+  const int fontId = textFontId();
   const BodyArea body = bodyArea();
   auto* fcm = renderer.getFontCacheManager();
   auto scope = fcm->createPrewarmScope();
