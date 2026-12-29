@@ -53,6 +53,8 @@ class Activity {
   virtual bool acceptsRemoteInput() const { return false; }
   // Returns true when the activity schedules its own forced refresh.
   virtual bool handleForcedRefresh() { return false; }
+  // The cable went in or out, so the battery icon changes.
+  virtual void onUsbStateChanged() { requestUpdate(); }
   virtual bool isHomeActivity() const { return false; }
   // The bottom tab this screen sits on (see NavTabBar); None draws no bar.
   virtual NavTabBar::Tab navTab() const { return NavTabBar::Tab::None; }

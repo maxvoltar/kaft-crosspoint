@@ -615,6 +615,10 @@ bool ActivityManager::remoteTurn(const bool forward, const bool chapter) {
 
 bool ActivityManager::handleForcedRefresh() { return currentActivity && currentActivity->handleForcedRefresh(); }
 
+void ActivityManager::usbStateChanged() {
+  if (currentActivity) currentActivity->onUsbStateChanged();
+}
+
 bool ActivityManager::skipLoopDelay() const { return currentActivity && currentActivity->skipLoopDelay(); }
 
 ScreenshotInfo ActivityManager::getScreenshotInfo() const {

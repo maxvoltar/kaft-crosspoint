@@ -417,6 +417,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `ActivityManager::loop`, and `deferSlowPixels()` in `EpdiyDriver.cpp` (SDK). While typing, a key
   joins the frame that still draws the last one, not in night mode (`joinGray16Image()`, `EpdiyJoin.cpp`, SDK).
   See `docs/eink-refresh.md`.
+- Plugging the cable in or out redraws the book page too, so the battery in its status bar follows right
+  away (`EpubReaderActivity::onUsbStateChanged`). A full refresh that is due waits for the next page turn. Upstream
+  waits for the next page turn, as we still do on X4 Pro pages with pictures.
 - Even text after a menu closes (E-Ink 4 Plus): a frame drives pixels that stay black a little
   more, so text that was only dimmed came back heavier than text that was under the sheet. Over a book
   page, the frames of a menu, sheet or the control panel, and the one that closes it, leave those

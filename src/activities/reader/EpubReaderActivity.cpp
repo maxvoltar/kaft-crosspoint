@@ -1833,6 +1833,19 @@ void EpubReaderActivity::render(RenderLock&& lock) {
   ReaderActivity::render(std::move(lock));
 }
 
+// Draws the page again for its battery icon. This is no page turn: a full refresh that is due waits
+// for the next one.
+void EpubReaderActivity::onUsbStateChanged() {
+  if (!SETTINGS.statusBarSpec().showBattery || !pageRendered.load(std::memory_order_acquire)) return;
+  {
+    RenderLock lock(*this);
+    // Where a picture page takes a flash to draw, its battery waits for the next page turn.
+    if (shownPageHasImages && !renderer.hasGray16Panel()) return;
+    if (!forcedRefreshPending) ++pagesUntilFullRefresh;
+  }
+  requestUpdate();
+}
+
 bool EpubReaderActivity::remoteShortcut(const bool readerMenu) {
   if (!section) return false;
   automaticPageTurnActive = false;
@@ -2400,6 +2413,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   } ditherScope{renderer};
   renderer.setDitherImagesInBw(!imageGrayscale);
   const bool pageHasImages = imageGrayscale && page->hasImages();
+  shownPageHasImages = page->hasImages();
   // Images keep every gray level on panels that otherwise render the text
   // overlay with fewer.
   struct FullToneScope {
