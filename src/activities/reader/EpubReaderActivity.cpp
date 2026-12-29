@@ -1795,6 +1795,9 @@ void EpubReaderActivity::beginLoanTimeSync() {
   }
   startActivityForResult(std::move(wifi), [this](const ActivityResult& result) {
     if (result.isCancelled || WiFi.status() != WL_CONNECTED) {
+      // The search for networks turned the radio on, and nothing after this turns it off.
+      WiFi.disconnect(false);
+      WiFi.mode(WIFI_OFF);
       finish();
       return;
     }
@@ -1804,6 +1807,7 @@ void EpubReaderActivity::beginLoanTimeSync() {
     WiFi.disconnect(false);
     delay(30);
     if (!synced) {
+      WiFi.mode(WIFI_OFF);  // a retry turns it on again
       // Reopening would hit the same unverified-time refusal: offer a retry.
       const char* options[2] = {I18N.get(StrId::STR_RETRY), I18N.get(StrId::STR_OK_BUTTON)};
       loadFailurePopup.showMessage("", I18N.get(StrId::STR_CLOCK_SYNC_FAIL), options, 2, 0, [this](const int index) {

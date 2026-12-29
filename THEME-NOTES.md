@@ -1221,7 +1221,10 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   measured). A minute update gives EPDiy the digits on the glass, then drives
   every pixel in the box around the changed digits with the full GC16 table
   (`epdiyGc16AreaNextFrame` in the SDK's `EpdiyDriver.cpp`); driving only the
-  changed pixels left outlines. A wake draws in panel pixels (`PhysicalScope`),
+  changed pixels left outlines. The two pixels around that box get four pushes of
+  the paper's own color with the box's last ones (`RimSteps`): without them a thin
+  light line followed the box on the dark clock (seen on the reader, 29 Dec 2026;
+  the fix is not seen on a reader yet). A wake draws in panel pixels (`PhysicalScope`),
   as bedtime does. Book cover in the digits: at bedtime the cover is cropped and
   scaled to the box of the four digits (`digitsArea`), its tones near the paper
   are moved away from it, and it is kept in
