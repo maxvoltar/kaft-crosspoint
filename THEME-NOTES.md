@@ -462,11 +462,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   Auto warmth on (and able to run: `autowarmth::target() >= 0`, so warm light and a synced clock):
   the warmth row is drawn disabled, as in Figma 269:61240. The label reads "Auto warmth", the fill is
   fill/track (#acaaa7, gray level 5, a local constant: `KaftShade::TRACK` is the lighter #c4c2be), the
-  label and value are text/primary on both sides of the fill (owner's call), the minus and plus are icon/tertiary, and the button shows the auto warmth icon on the light plate.
+  minus and plus are icon/tertiary, and the button shows the auto warmth icon on the light plate. Label
+  and value are text/secondary on both sides of the fill, where Figma has text/primary: black made the
+  row look switched on (owner's feedback, 29 Dec). In four tones the fill is dark, with paper text on it.
   The row has no hit rects, so touch does nothing; buttons never touched warmth. It shows the live
   warmth, which the schedule moves.
-  The label sits on the fill, and tinting also lightens what is under the text, so the fill under the
-  label is drawn darker first (`disabledTrack`). Icons: the warmth button is now the sun (`warmth.svg`
+  Tinting the text also lightens what is under it, so the fill and the plate are drawn darker first
+  (`disabledTrack`). Icons: the warmth button is now the sun (`warmth.svg`
   was the thermometer), `auto-warmth.svg` is new (`icon_cc_autoWarmth`).
   Sleep now
   goes through `enterDeepSleep` / `ActivityManager::goToSleep` from main's loop.

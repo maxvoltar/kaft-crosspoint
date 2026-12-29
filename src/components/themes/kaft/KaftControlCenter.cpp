@@ -53,7 +53,8 @@ int trackFont(const GfxRenderer& r, const Rect& tr, const char* label) {
 }
 
 // Disabled warmth row (auto warmth on). Figma 269:61240: the track fill is fill/track (#acaaa7,
-// level 5), the minus and plus icon/tertiary, label and value text/primary.
+// level 5), the minus and plus icon/tertiary. Label and value are text/secondary, not the design's
+// text/primary, which made the row look switched on.
 #if CROSSPOINT_GRAY_UI_4TONE
 constexpr int DISABLED_FILL_LEVEL = KaftShade::SECONDARY;
 int disabledIconLevel() { return KaftShade::SECONDARY; }  // icon/tertiary is the plate's own gray in four tones
@@ -93,16 +94,28 @@ void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const ch
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
 
-// The same, disabled: the fill in fill/track gray, label and value in text/primary on both sides of it.
+// The same, disabled: the fill in fill/track gray, label and value in text/secondary on both sides of it.
 void disabledTrack(const GfxRenderer& r, const Rect& tr, const char* label, const char* value, const int fill) {
-  grayBlock(r, tr.x, tr.y, fill, tr.height, DISABLED_FILL_LEVEL);
 #if CROSSPOINT_GRAY_UI_4TONE
+  grayBlock(r, tr.x, tr.y, fill, tr.height, DISABLED_FILL_LEVEL);
   trackText(r, tr, label, value, fill);  // the four-tone fill is dark, so its text turns to paper
 #else
+#if CROSSPOINT_GRAY_UI
+  const bool gray = r.isGrayFrame();
+#else
+  constexpr bool gray = false;
+#endif
+  // The gray of the text scales the whole track by 10/15, so the grays under it start 3/2 as dark.
+  grayBlock(r, tr.x, tr.y, fill, tr.height, gray ? DISABLED_FILL_LEVEL * 3 / 2 : DISABLED_FILL_LEVEL);
+  if (gray) grayBlock(r, tr.x + fill, tr.y, tr.width - fill, tr.height, KaftShade::placeholder() * 3 / 2);
   const int pad = D(r, TRACK_PAD);
   const int font = trackFont(r, tr, label);
+  const int valueX = tr.x + tr.width - pad - r.getTextWidth(font, value, BOLD);
   textAt(r, font, tr.x + pad, tr, label, true);
-  textAt(r, font, tr.x + tr.width - pad - r.getTextWidth(font, value, BOLD), tr, value, true);
+  textAt(r, font, valueX, tr, value, true);
+#if CROSSPOINT_GRAY_UI
+  if (gray) r.tintGray(tr.x, tr.y, tr.width, tr.height, KaftShade::SECONDARY);
+#endif
 #endif
 }
 
