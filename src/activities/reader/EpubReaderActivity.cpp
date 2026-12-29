@@ -1840,7 +1840,12 @@ void EpubReaderActivity::onUsbStateChanged() {
   {
     RenderLock lock(*this);
     // Where a picture page takes a flash to draw, its battery waits for the next page turn.
-    if (shownPageHasImages && !renderer.hasGray16Panel()) return;
+#if CROSSPOINT_GRAY_UI
+    const bool picturesFlash = !renderer.hasGray16Panel();
+#else
+    constexpr bool picturesFlash = true;
+#endif
+    if (shownPageHasImages && picturesFlash) return;
     if (!forcedRefreshPending) ++pagesUntilFullRefresh;
   }
   requestUpdate();
