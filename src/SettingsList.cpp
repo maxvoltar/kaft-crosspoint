@@ -398,8 +398,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_CHAPTER_MARKS, &CrossPointSettings::statusBarChapterMarks, "statusBarChapterMarks",
                            StrId::STR_CUSTOMISE_STATUS_BAR));
   emit(SettingInfo::Enum(StrId::STR_TITLE, &CrossPointSettings::statusBarTitle,
-                         {StrId::STR_BOOK, StrId::STR_CHAPTER, StrId::STR_HIDE}, "statusBarTitle",
-                         StrId::STR_CUSTOMISE_STATUS_BAR));
+                         {StrId::STR_BOOK, StrId::STR_CHAPTER, StrId::STR_HIDE, StrId::STR_BOOK_AND_CHAPTER},
+                         "statusBarTitle", StrId::STR_CUSTOMISE_STATUS_BAR));
   emit(SettingInfo::Toggle(StrId::STR_BATTERY, &CrossPointSettings::statusBarBattery, "statusBarBattery",
                            StrId::STR_CUSTOMISE_STATUS_BAR));
 #ifndef KAFT_NO_XTC

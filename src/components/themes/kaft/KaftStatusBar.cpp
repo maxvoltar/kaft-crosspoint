@@ -24,6 +24,7 @@
 #include "components/icons/controlCenterIcons.h"
 #include "components/icons/statusBarIcons.h"
 #include "fontIds.h"
+#include "util/BookChapterTitle.h"
 
 namespace {
 constexpr int PAD = 11;        // 8 Figma px, around the bar
@@ -141,6 +142,19 @@ int textWidth(const GfxRenderer& renderer, const char* text) { return renderer.g
 int drawText(const GfxRenderer& renderer, const int x, const int top, const char* text) {
   renderer.drawText(FONT, x, top, text, true, BOLD);
   return textWidth(renderer, text);
+}
+
+// "[book] - [chapter]" in at most `width`. A long book name is cut short on its own, so the chapter keeps its share.
+std::string bookAndChapter(const GfxRenderer& renderer, const std::string& book, const std::string& chapter,
+                           const int width) {
+  std::string joined = book + bookchapter::SEPARATOR + chapter;
+  if (textWidth(renderer, joined.c_str()) <= width) return joined;
+  constexpr int SLACK = 4;  // widths are of the ink: the space after the book's "…" is not in them
+  const int room = width - renderer.getTextAdvanceX(FONT, bookchapter::SEPARATOR, BOLD) - SLACK;
+  if (room < 6 * ITEM_GAP) return renderer.truncatedText(FONT, book.c_str(), width, BOLD);  // too narrow for both
+  const int bookWidth = bookchapter::bookRoom(room, textWidth(renderer, chapter.c_str()));
+  joined = renderer.truncatedText(FONT, book.c_str(), bookWidth, BOLD) + bookchapter::SEPARATOR + chapter;
+  return renderer.truncatedText(FONT, joined.c_str(), width, BOLD);  // the chapter's end
 }
 
 }  // namespace
@@ -391,7 +405,9 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   // Title: against an empty side; centred on the bar when both sides match.
   const int titleWidth = right - left;
   if (!title.empty() && titleWidth > ITEM_GAP) {
-    const std::string shown = renderer.truncatedText(FONT, title.c_str(), titleWidth, BOLD);
+    const std::string shown = extras && extras->titleChapter
+                                  ? bookAndChapter(renderer, title, *extras->titleChapter, titleWidth)
+                                  : renderer.truncatedText(FONT, title.c_str(), titleWidth, BOLD);
     const int w = textWidth(renderer, shown.c_str());
     const bool leftItems = left > textLeft;
     const bool rightItems = right < textRight;

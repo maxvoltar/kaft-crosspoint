@@ -26,6 +26,7 @@
 #include "components/icons/cover.h"
 #include "components/icons/headerIcons.h"
 #include "fontIds.h"
+#include "util/BookChapterTitle.h"
 
 void BaseTheme::drawWideButton(const GfxRenderer& renderer, const Rect& rect, const char* label,
                                const bool pressed) const {
@@ -1005,6 +1006,7 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   }
 
   // Draw Title
+  if (extras && extras->titleChapter) title += bookchapter::SEPARATOR + *extras->titleChapter;
   if (!title.empty()) {
     textY -= textYOffset;
     // Centered chapter title text

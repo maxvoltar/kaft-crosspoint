@@ -60,7 +60,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   only the book percentage on get Percentage and Book; with both on, the page
   numbers stay. Book pages are estimated (`estimatedBookPage`), which settle as more chapters are laid out.
   Until the first estimate (8 KB of laid-out text), Kaft shows "…/…". Kaft's
-  title sits against an empty side and is centred when both sides match.
+  title sits against an empty side and is centred when both sides match. The title can be the book's name, the
+  chapter's, or both ("[book] - 3. [chapter]", `src/util/BookChapterTitle.h`). The number is the one in the
+  chapter's own name, written one way ("Chapter 3: Storm" gives "3. Storm"); a name without one gets none, as a count
+  of contents entries would include the cover. A chapter named like
+  the book is left out. When both don't fit, Kaft cuts each name short on its own.
   Books with more than 1000 contents entries get no segments. Kaft reserves
   the Medium bar's height for every thickness (`KaftTheme::statusBarReserve`),
   so changing it does not lay the book out again. The gap between the page area

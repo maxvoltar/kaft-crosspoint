@@ -80,6 +80,7 @@
 #include "components/themes/kaft/KaftReaderMenu.h"
 #include "fontIds.h"
 #include "sync/SyncEngine.h"
+#include "util/BookChapterTitle.h"
 #include "util/BookmarkUtil.h"
 #include "util/ButtonNavigator.h"
 #include "util/ScreenshotUtil.h"
@@ -2911,6 +2912,7 @@ void EpubReaderActivity::renderStatusBar() const {
                                        : epub->calculateProgress(currentSpineIndex, sectionChapterProg) * 100;
 
   std::string title;
+  std::string titleChapter;
   int textYOffset = 0;
   const auto sb = SETTINGS.statusBarSpec();
 
@@ -2929,20 +2931,28 @@ void EpubReaderActivity::renderStatusBar() const {
     if (statusBarHeight == 0 || statusBarHeight == UITheme::getInstance().getProgressBarHeight()) {
       textYOffset += UITheme::getInstance().getMetrics().statusBarVerticalMargin;
     }
-  } else if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::CHAPTER_TITLE) {
+  } else if (sb.titleMode != CrossPointSettings::STATUS_BAR_TITLE::HIDE_TITLE) {
     // The lookup reads book.bin; a page render draws the bar several times.
-    if (statusTitleSpine != currentSpineIndex && epub) {
+    if (sb.titleMode != CrossPointSettings::STATUS_BAR_TITLE::BOOK_TITLE && statusTitleSpine != currentSpineIndex &&
+        epub) {
       const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
-      statusTitle = tocIndex != -1 ? epub->getTocItem(tocIndex).title : tr(STR_UNNAMED);
+      statusTitle = tocIndex != -1 ? epub->getTocItem(tocIndex).title : "";
       statusTitleSpine = currentSpineIndex;
     }
-    title = epub ? statusTitle : tr(STR_UNNAMED);
-  } else if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::BOOK_TITLE) {
-    title = epub ? BOOK_TITLES.shown(epub->getPath(), epub->getTitle()) : "";
+    if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::CHAPTER_TITLE) {
+      title = epub && !statusTitle.empty() ? statusTitle : tr(STR_UNNAMED);
+    } else if (epub) {
+      title = BOOK_TITLES.shown(epub->getPath(), epub->getTitle());
+      if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::BOOK_AND_CHAPTER_TITLE) {
+        titleChapter = bookchapter::chapterPart(title, statusTitle);
+        if (title.empty()) title.swap(titleChapter);
+      }
+    }
   }
 
   BaseTheme::StatusBarExtras extras;
   extras.overlayGrayTrack = statusBarOverlayTrack;
+  if (!titleChapter.empty()) extras.titleChapter = &titleChapter;
   if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
     if (SETTINGS.statusBarChapterMarks != 0) {
       if (!chapterMarksLoaded) loadChapterMarks();
@@ -3214,7 +3224,10 @@ constexpr uint8_t kStatusProgressValues[] = {CrossPointSettings::HIDE_PROGRESS, 
                                              CrossPointSettings::BOOK_PROGRESS};
 constexpr StrId kThicknessIds[] = {StrId::STR_PROGRESS_BAR_THIN, StrId::STR_PROGRESS_BAR_MEDIUM,
                                    StrId::STR_PROGRESS_BAR_THICK};
-constexpr StrId kStatusTitleIds[] = {StrId::STR_BOOK, StrId::STR_CHAPTER, StrId::STR_HIDE};
+constexpr StrId kStatusTitleIds[] = {StrId::STR_BOOK, StrId::STR_CHAPTER, StrId::STR_BOOK_AND_CHAPTER, StrId::STR_HIDE};
+constexpr uint8_t kStatusTitleValues[] = {CrossPointSettings::BOOK_TITLE, CrossPointSettings::CHAPTER_TITLE,
+                                          CrossPointSettings::BOOK_AND_CHAPTER_TITLE, CrossPointSettings::HIDE_TITLE};
+static_assert(std::size(kStatusTitleIds) == CrossPointSettings::STATUS_BAR_TITLE_COUNT, "title labels");
 constexpr StrId kClockIds[] = {StrId::STR_DIR_LEFT, StrId::STR_DIR_RIGHT, StrId::STR_HIDE};
 constexpr uint8_t kClockValues[] = {CrossPointSettings::STATUS_BAR_CLOCK_LEFT, CrossPointSettings::STATUS_BAR_CLOCK_RIGHT,
                                     CrossPointSettings::STATUS_BAR_CLOCK_HIDE};
@@ -3232,7 +3245,7 @@ constexpr OptionSheet kStatusBarOptions[] = {
     {StrId::STR_PROGRESS_BAR, &CrossPointSettings::statusBarProgressBar, kStatusProgressIds,
      static_cast<uint8_t>(std::size(kStatusProgressIds)), false, kStatusProgressValues},
     {StrId::STR_TITLE, &CrossPointSettings::statusBarTitle, kStatusTitleIds,
-     static_cast<uint8_t>(std::size(kStatusTitleIds)), false},
+     static_cast<uint8_t>(std::size(kStatusTitleIds)), false, kStatusTitleValues},
     {StrId::STR_CLOCK, &CrossPointSettings::statusBarClock, kClockIds, static_cast<uint8_t>(std::size(kClockIds)),
      false, kClockValues},
 };
