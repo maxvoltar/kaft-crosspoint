@@ -108,7 +108,7 @@ void TtfEpdFont::resolveFaces() {
   }
 }
 
-bool TtfEpdFont::load(const uint16_t pointSize, const bool twoBit, const size_t glyphCacheBytes,
+bool TtfEpdFont::load(const float pointSize, const bool twoBit, const size_t glyphCacheBytes,
                       const uint16_t maxGlyphs) {
   loaded_ = false;
   master_ = nullptr;
@@ -121,7 +121,7 @@ bool TtfEpdFont::load(const uint16_t pointSize, const bool twoBit, const size_t 
   //   ppem = pointSize * 150 / 72, kept in 26.6 so the fractional part survives
   // (glyphs raster and advance at the exact ppem; the per-face sizePx is the
   // rounded form for the integer-pixel Font API).
-  size26_6_ = (static_cast<uint32_t>(pointSize) * FONT_RASTER_DPI * 64u + 36u) / 72u;
+  size26_6_ = static_cast<uint32_t>(pointSize * FONT_RASTER_DPI * 64.0f / 72.0f + 0.5f);
   const uint16_t sizePx = static_cast<uint16_t>((size26_6_ + 32u) >> 6);
   resolveFaces();
   for (int i = 0; i < 4; ++i) {
@@ -166,7 +166,7 @@ bool TtfEpdFont::load(const uint16_t pointSize, const bool twoBit, const size_t 
   return true;
 }
 
-bool TtfEpdFont::loadVariantOf(TtfEpdFont& master, const uint16_t pointSize, const bool twoBit,
+bool TtfEpdFont::loadVariantOf(TtfEpdFont& master, const float pointSize, const bool twoBit,
                                const size_t glyphCacheBytes, const uint16_t maxGlyphs) {
   loaded_ = false;
   TtfEpdFont* root = &master;
@@ -175,7 +175,7 @@ bool TtfEpdFont::loadVariantOf(TtfEpdFont& master, const uint16_t pointSize, con
   master_ = root;
   for (uint8_t& lock : faceLocks_) lock = 0;
   pointSize_ = pointSize;
-  size26_6_ = (static_cast<uint32_t>(pointSize) * FONT_RASTER_DPI * 64u + 36u) / 72u;
+  size26_6_ = static_cast<uint32_t>(pointSize * FONT_RASTER_DPI * 64.0f / 72.0f + 0.5f);
   const uint16_t sizePx = static_cast<uint16_t>((size26_6_ + 32u) >> 6);
   for (int i = 0; i < 4; ++i) {
     Face& f = faces_[i];

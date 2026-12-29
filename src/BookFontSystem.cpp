@@ -14,6 +14,7 @@
 #include <esp_heap_caps.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "CrossPointSettings.h"
@@ -26,6 +27,8 @@ namespace {
 constexpr size_t MAX_FONT_BYTES = 4 * 1024 * 1024;
 // PSRAM left free after a font file is read in.
 constexpr size_t PSRAM_HEADROOM = 512 * 1024;
+constexpr int MIN_POINT_SIZE = 6;
+constexpr int MAX_POINT_SIZE = 72;
 
 // Print sink that fills a preallocated buffer, failing once it is full.
 class BufferPrint final : public Print {
@@ -94,14 +97,19 @@ void BookFontSystem::close() {
   epub_.reset();
 }
 
-int BookFontSystem::fontIdFor(const uint32_t family, const uint8_t pointSize) {
+int BookFontSystem::fontIdFor(const uint32_t family, const uint16_t sizeEighths) {
   uint32_t hash = 2166136261u;
   for (int shift = 0; shift < 32; shift += 8) {
     hash ^= static_cast<uint8_t>(family >> shift);
     hash *= 16777619u;
   }
-  hash ^= pointSize;
+  hash ^= sizeEighths / 8;
   hash *= 16777619u;
+  // Whole sizes keep the id they always had, so books laid out in them stay valid.
+  if (const uint32_t fraction = sizeEighths % 8) {
+    hash ^= fraction;
+    hash *= 16777619u;
+  }
   hash ^= 0x424B4600u;  // "BKF\0" salt keeps book fonts apart from reader and variant ids
   const int id = static_cast<int>(hash);
   return id != 0 ? id : 1;
@@ -111,10 +119,16 @@ int BookFontSystem::resolve(const uint32_t family, const float scale) {
   auto it = std::find_if(families_.begin(), families_.end(),
                          [family](const Family& candidate) { return candidate.hash == family; });
   if (it == families_.end()) return 0;
-  const auto pointSize =
-      static_cast<uint8_t>(std::clamp(static_cast<int>(SETTINGS.fontPointSize * scale + 0.5f), 6, 72));
-  const int id = fontIdFor(family, pointSize);
-  return loadFont(*it, pointSize, id) ? id : 0;
+  // Body text takes the exact size; other runs whole points, so near-equal scales share a font.
+  uint16_t sizeEighths = SETTINGS.fontSizeEighths;
+  const float target = sizeEighths / 8.0f * scale;
+  if (std::fabs(target - sizeEighths / 8.0f) >= 0.5f) {
+    sizeEighths = static_cast<int>(target + 0.5f) * 8;
+  }
+  // load() looks for ids in this range only.
+  sizeEighths = std::clamp<uint16_t>(sizeEighths, MIN_POINT_SIZE * 8, MAX_POINT_SIZE * 8);
+  const int id = fontIdFor(family, sizeEighths);
+  return loadFont(*it, sizeEighths, id) ? id : 0;
 }
 
 void BookFontSystem::setTextWeight(const uint8_t weight) {
@@ -126,9 +140,9 @@ void BookFontSystem::setTextWeight(const uint8_t weight) {
 
 bool BookFontSystem::load(const int fontId) {
   for (Family& family : families_) {
-    for (int pointSize = 6; pointSize <= 72; ++pointSize) {
-      if (fontIdFor(family.hash, static_cast<uint8_t>(pointSize)) == fontId) {
-        return loadFont(family, static_cast<uint8_t>(pointSize), fontId);
+    for (uint16_t size = MIN_POINT_SIZE * 8; size <= MAX_POINT_SIZE * 8; ++size) {
+      if (fontIdFor(family.hash, size) == fontId) {
+        return loadFont(family, size, fontId);
       }
     }
   }
@@ -162,11 +176,14 @@ bool BookFontSystem::readFamilyBytes(Family& family) {
   return !family.bytes[TtfEpdFont::Regular].empty();
 }
 
-bool BookFontSystem::loadFont(Family& family, const uint8_t pointSize, const int fontId) {
+bool BookFontSystem::loadFont(Family& family, const uint16_t sizeEighths, const int fontId) {
+  const float pointSize = sizeEighths / 8.0f;
   // Glyphs a book's font lacks (embedded fonts are often subset to the
   // characters the publisher expected) come from the reader font at the
   // nearest size. Registered only for a font that is loaded.
-  const auto linkFallback = [&] { renderer_->setGlyphFallbackFont(fontId, SETTINGS.getReaderFontId(pointSize)); };
+  const auto linkFallback = [&] {
+    renderer_->setGlyphFallbackFont(fontId, SETTINGS.getReaderFontId(static_cast<uint8_t>(pointSize + 0.5f)));
+  };
   for (auto& loaded : loaded_) {
     if (loaded.fontId == fontId) {
       loaded.lastUse = ++clock_;
@@ -185,7 +202,7 @@ bool BookFontSystem::loadFont(Family& family, const uint8_t pointSize, const int
   }
   auto font = makeUniqueNoThrow<TtfEpdFont>();
   if (!font) {
-    LOG_ERR("BKF", "OOM: TtfEpdFont @%upt", pointSize);
+    LOG_ERR("BKF", "OOM: TtfEpdFont @%u/8pt", sizeEighths);
     return false;
   }
   font->setTextWeight(textWeight_);
@@ -194,7 +211,7 @@ bool BookFontSystem::loadFont(Family& family, const uint8_t pointSize, const int
     if (!bytes.empty()) font->addResidentSource(static_cast<uint8_t>(role), bytes.data(), bytes.size());
   }
   if (!font->load(pointSize, /*twoBit=*/true, /*glyphCacheBytes=*/64 * 1024, /*maxGlyphs=*/512)) {
-    LOG_ERR("BKF", "Failed to load embedded font @%upt", pointSize);
+    LOG_ERR("BKF", "Failed to load embedded font @%u/8pt", sizeEighths);
     return false;
   }
   font->build(" ");
@@ -202,7 +219,7 @@ bool BookFontSystem::loadFont(Family& family, const uint8_t pointSize, const int
   renderer_->registerTtfFont(fontId, font.get());
   loaded_.push_back({fontId, ++clock_, std::move(font)});
   linkFallback();
-  LOG_DBG("BKF", "Loaded embedded font %08x @%upt (heap free %u)", static_cast<unsigned>(family.hash), pointSize,
+  LOG_DBG("BKF", "Loaded embedded font %08x @%u/8pt (heap free %u)", static_cast<unsigned>(family.hash), sizeEighths,
           static_cast<unsigned>(ESP.getFreeHeap()));
   return true;
 }

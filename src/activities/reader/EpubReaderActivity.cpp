@@ -3350,12 +3350,12 @@ void EpubReaderActivity::applyTextSettingLive() {
 
 // One step through the point sizes the active family ships, clamped at both ends.
 void EpubReaderActivity::stepFontSize(const int direction) {
-  const auto sizes = readerSizeSteps(readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName));
+  const auto sizes = readerSizeSteps(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName);
   if (sizes.empty()) return;
-  const int idx = readerSizeStepIndex(sizes, SETTINGS.fontPointSize);
+  const int idx = readerSizeStepIndex(sizes, SETTINGS.fontSizeEighths);
   const int next = std::clamp(idx + direction, 0, static_cast<int>(sizes.size()) - 1);
-  if (next == idx && sizes[next] == SETTINGS.fontPointSize) return;
-  SETTINGS.fontPointSize = sizes[next];
+  if (next == idx && sizes[next] == SETTINGS.fontSizeEighths) return;
+  SETTINGS.fontSizeEighths = sizes[next];
   haptic_feedback::touchAction();
   applyTextSettingLive();
 }
@@ -3439,13 +3439,12 @@ void EpubReaderActivity::commitSliderDraft() {
   sliderDirty = false;
   const Overlay current = overlay;
   if (current == Overlay::FontSize) {
-    const auto sizes =
-        readerSizeSteps(readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName));
+    const auto sizes = readerSizeSteps(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName);
     if (!sizes.empty()) {
       const int last = static_cast<int>(sizes.size()) - 1;
       const int idx = std::clamp((sliderDraft * last + 500) / 1000, 0, last);
-      if (sizes[idx] != SETTINGS.fontPointSize) {
-        SETTINGS.fontPointSize = sizes[idx];
+      if (sizes[idx] != SETTINGS.fontSizeEighths) {
+        SETTINGS.fontSizeEighths = sizes[idx];
         applyTextSettingLive();
         return;
       }
@@ -3906,8 +3905,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
           case ID_SIZE:
             // The same label as the size sheet (real points on Kaft).
             setRow(it, Kind::Row, ID_SIZE, StrId::STR_READER_MENU_FONT_SIZE,
-                   std::to_string(readerSizeLabel(SETTINGS.fontPointSize)) +
-                       (readerSizesInRealPoints() ? "pt" : ""));
+                   readerSizeLabel(SETTINGS.fontSizeEighths) + (readerSizesInRealPoints() ? "pt" : ""));
             break;
 #if CROSSPOINT_VECTOR_FONTS
           case ID_WEIGHT:
@@ -4251,19 +4249,18 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::FontSize: {
       back(StrId::STR_READER_MENU_FONT_SIZE);
-      // Kaft labels real points; the stored size keeps its 150 DPI unit.
-      const auto sizes =
-          readerSizeSteps(readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName));
+      // Kaft labels real points; the stored size is in eighths of a 150 DPI point.
+      const auto sizes = readerSizeSteps(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName);
       if (sizes.empty()) break;
       const int last = static_cast<int>(sizes.size()) - 1;
-      const int idx = readerSizeStepIndex(sizes, SETTINGS.fontPointSize);
+      const int idx = readerSizeStepIndex(sizes, SETTINGS.fontSizeEighths);
       const char* const unit = readerSizesInRealPoints() ? "pt" : "";  // as in the Font sheet's row
-      sheet.titleValue = std::to_string(readerSizeLabel(SETTINGS.fontPointSize)) + unit;
+      sheet.titleValue = readerSizeLabel(SETTINGS.fontSizeEighths) + unit;
       auto& slider = sheet.add(Kind::Slider, ID_SIZE_MINUS);
       slider.id2 = ID_SIZE_PLUS;
       slider.id3 = ID_SIZE_TRACK;
-      slider.label = std::to_string(readerSizeLabel(sizes.front())) + unit;
-      slider.value = std::to_string(readerSizeLabel(sizes.back())) + unit;
+      slider.label = readerSizeLabel(sizes.front()) + unit;
+      slider.value = readerSizeLabel(sizes.back()) + unit;
       slider.level = last > 0 ? idx * 1000 / last : 0;
       break;
     }

@@ -83,21 +83,21 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
 // Build the font size setting dynamically: the options are the point sizes the
 // active family actually ships, so an SD family built at 10/12/14 offers three
 // sizes and a family built at 8..18 offers six. The selected point size persists
-// in SETTINGS.fontPointSize (saved/loaded manually in CrossPointSettings::
+// in SETTINGS.fontSizeEighths (saved/loaded manually in CrossPointSettings::
 // toJson/fromJson — the generic loop skips dynamic entries), while the ENUM
 // contract shared with the web UI stays index-based.
 inline SettingInfo buildFontSizeSetting(const SdCardFontRegistry* registry) {
   // Captured by copy so the indexes keep matching the option labels built here,
   // even if the family changes later.
-  // The reader's size sheet steps: on Kaft, one per real point.
-  const std::vector<uint8_t> sizes = readerSizeSteps(readerFontPointSizes(registry, SETTINGS.sdFontFamilyName));
+  // The reader's size sheet steps.
+  const std::vector<uint16_t> sizes = readerSizeSteps(registry, SETTINGS.sdFontFamilyName);
 
   // "pt" is deliberately not translated — see the matching note in
   // the reader menu's size sheet.
   std::vector<std::string> labels;
   labels.reserve(sizes.size());
-  for (const uint8_t pt : sizes) {
-    labels.push_back(std::to_string(readerSizeLabel(pt)) + " pt");
+  for (const uint16_t size : sizes) {
+    labels.push_back(readerSizeLabel(size) + " pt");
   }
 
   SettingInfo s;
@@ -109,11 +109,11 @@ inline SettingInfo buildFontSizeSetting(const SdCardFontRegistry* registry) {
   s.inTextSettings = true;  // matches the static font-size entry it replaces
 
   s.valueGetter = [sizes]() -> uint8_t {
-    return static_cast<uint8_t>(readerSizeStepIndex(sizes, SETTINGS.fontPointSize));
+    return static_cast<uint8_t>(readerSizeStepIndex(sizes, SETTINGS.fontSizeEighths));
   };
 
   s.valueSetter = [sizes](uint8_t v) {
-    if (v < sizes.size()) SETTINGS.fontPointSize = sizes[v];
+    if (v < sizes.size()) SETTINGS.fontSizeEighths = sizes[v];
   };
 
   return s;

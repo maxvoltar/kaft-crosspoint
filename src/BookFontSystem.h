@@ -54,9 +54,9 @@ class BookFontSystem {
   // Block font, word slots, and a drop cap.
   static constexpr size_t MAX_LOADED = TextBlock::MAX_WORD_FONTS + 2;
 
-  static int fontIdFor(uint32_t family, uint8_t pointSize);
+  static int fontIdFor(uint32_t family, uint16_t sizeEighths);
   bool readFamilyBytes(Family& family);
-  bool loadFont(Family& family, uint8_t pointSize, int fontId);
+  bool loadFont(Family& family, uint16_t sizeEighths, int fontId);
 
   std::shared_ptr<Epub> epub_;
   GfxRenderer* renderer_ = nullptr;

@@ -1177,7 +1177,9 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   `headerOffsetY` is 7 (SDK `BoardConfig.h`).
 - Touch: the pressed state waits 400 ms on the X4 Pro (`MappedInputManager.h`).
 - Font size sheet: real points, 4 to 22 on every reader with a known density, `readerSizeSteps` / `readerSizeLabel` in
-  `src/ReaderFontSizes.cpp`. The stored size stays in the 150 DPI unit.
+  `src/ReaderFontSizes.cpp`. Half points up to 16, whole points above (owner's request, 29 Dec: the step from 9 to 10
+  was too big). The stored size is `fontSizeEighths`, eighths of the 150 DPI unit, because half a real point on the
+  X4 Pro is 0.73 of that unit; `fontSize` in the settings file stays the nearest whole one for older firmware.
 - Sleep clock (`src/util/SleepClock.cpp`, the Plus and the X4 Pro): the Clock sleep
   screen, hours above minutes, the same design as Kaft for KOReader's
   `ui/kaft/clockdigits.lua` (outlines, rounded corners and the 32/556 margin

@@ -65,9 +65,9 @@ class TtfEpdFont {
   void addResidentSource(uint8_t style, const uint8_t* data, uint32_t len);
   void addStreamSource(uint8_t style, freeink::font::FtFont::ReadFn read, void* ctx, unsigned long fileSize);
 
-  // Build the family at the given reader point size from the configured sources.
+  // Build the family at the given reader point size (fractions allowed) from the configured sources.
   // Returns false if the regular source is missing or unparseable.
-  bool load(uint16_t pointSize, bool twoBit = true, size_t glyphCacheBytes = 32 * 1024, uint16_t maxGlyphs = 768);
+  bool load(float pointSize, bool twoBit = true, size_t glyphCacheBytes = 32 * 1024, uint16_t maxGlyphs = 768);
 
   // Weight of a Bold style made from the regular source (wght axis or faux
   // bold) when the family has no bold file. Call before load(). Default 700.
@@ -76,7 +76,7 @@ class TtfEpdFont {
   // Initialize as a sized variant of an existing (master) font family. Borrows
   // the master font's sources and FreeType faces (no re-parsing of font files
   // and no duplicate FT_Face allocations in memory).
-  bool loadVariantOf(TtfEpdFont& master, uint16_t pointSize, bool twoBit = true, size_t glyphCacheBytes = 64 * 1024,
+  bool loadVariantOf(TtfEpdFont& master, float pointSize, bool twoBit = true, size_t glyphCacheBytes = 64 * 1024,
                      uint16_t maxGlyphs = 512);
 
   EpdFontFamily family() const;
@@ -232,7 +232,7 @@ class TtfEpdFont {
   uint8_t faceLocks_[4] = {0, 0, 0, 0};  // face in use by glyph fault (prevents FT_Face deinit)
   uint32_t size26_6_ = 0;                // exact 26.6 ppem (pt @150DPI), no whole-pixel rounding
   uint8_t textWeight_ = 0;               // setTextWeight()
-  uint16_t pointSize_ = 0;
+  float pointSize_ = 0;
   bool loaded_ = false;
   // Set while a glyph fault runs MemoryManager::ensureFree(): the eviction
   // sink calls releaseResidentCaches() on every TTF font, and tearing down

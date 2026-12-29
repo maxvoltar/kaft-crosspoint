@@ -74,10 +74,9 @@ Kaft gray is a tone the X4 Pro can show.
   (`CROSSPOINT_ALLO_ONLY_UI` in `src/BoardFontSizes.h`).
 - The reader's Font size sheet shows real points on both readers
   (`src/ReaderFontSizes.*`): "12pt" looks like 12pt printed on paper. The stored
-  setting keeps CrossPoint's unit, so a reader's text size does not change
-  after updating. The smallest size is about 4 real points on each board.
-  The built-in Allo goes from 4 to 22 real points, one at a time
-  (`builtinReaderSize`).
+  setting is in eighths of CrossPoint's unit, so a reader's text size does not
+  change after updating. TrueType fonts, the built-in Allo too, go from about 4
+  to 22 real points: half points up to 16, whole points above.
 - At a UI scale other than 1.0, built-in fonts are enlarged by
   `lib/GfxRenderer/ScaledFont.cpp`. It reads glyphs through `glyphAt()`,
   because the build packs built-in glyph tables.

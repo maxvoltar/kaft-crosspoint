@@ -134,7 +134,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr uint8_t STORED_BUILTIN_FONT = 1;
   static constexpr uint8_t LEGACY_OPENDYSLEXIC = 2;
   static constexpr uint8_t BUILTIN_FONT_COUNT = FONT_FAMILY_COUNT;
-  // Reader font size is a point size, not an enum slot — see fontPointSize.
+  // Reader font size is a point size, not an enum slot — see fontSizeEighths.
   // Legacy 1.4-and-earlier files stored a 0..3 SMALL/MEDIUM/LARGE/EXTRA_LARGE
   // slot; fromJson() folds that range up (see LEGACY_FONT_SIZE_MAX).
   static constexpr uint8_t LEGACY_FONT_SIZE_MAX = 3;
@@ -327,10 +327,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontButtonRight = FRONT_HW_RIGHT;
   // Reader font settings
   uint8_t fontFamily = NOTOSANS;
-  // Point size of the reader font. Only sizes the active family actually ships
-  // are selectable; SdCardFontSystem::ensureLoaded() snaps this to the nearest
+  // Size of the reader font in eighths of a 150 DPI point: half a real point on
+  // the X4 Pro is 0.73 of one. Only sizes the active family actually ships are
+  // selectable; SdCardFontSystem::ensureLoaded() snaps this to the nearest
   // available size (and persists the snap) whenever the family changes.
-  uint8_t fontPointSize = DEFAULT_FONT_POINT_SIZE;
+  uint16_t fontSizeEighths = DEFAULT_FONT_POINT_SIZE * 8;
+  // The same in whole points, for fonts that only come in those.
+  uint8_t fontPointSize() const { return static_cast<uint8_t>((fontSizeEighths + 4) / 8); }
   uint8_t lineSpacing = LINE_SPACING_120;
   uint8_t paragraphAlignment = BOOK_STYLE;
   // Auto-sleep timeout setting (default 10 minutes). Legacy sleepTimeout enum values are migration-only.

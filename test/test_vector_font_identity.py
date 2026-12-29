@@ -36,7 +36,7 @@ for family in (None, "", "Family", "Other", "Fam\u00edly", "\u5bb6\u65cf"):
             for ui in (False, True):
                 expected = expected_id(family, content_key, point_size, ui)
                 checks.append(
-                    f"assert(computeTtfFontId({literal}, {content_key}u, {point_size}, "
+                    f"assert(computeTtfFontId({literal}, {content_key}u, {point_size} * 8, "
                     f"{str(ui).lower()}) == {expected});"
                 )
 
@@ -45,8 +45,11 @@ harness = (
     + function
     + "\nint main() {\n"
     + "\n".join(checks)
-    + '\nassert(computeTtfFontId("Family", 123, 14) == '
-      'computeTtfFontId("Family", 123, 14, false));\n}\n'
+    + '\nassert(computeTtfFontId("Family", 123, 14 * 8) == '
+      'computeTtfFontId("Family", 123, 14 * 8, false));'
+    # A size between two whole points is a font of its own.
+    + '\nassert(computeTtfFontId("Family", 123, 14 * 8 + 5) != '
+      'computeTtfFontId("Family", 123, 14 * 8));\n}\n'
 )
 
 with tempfile.TemporaryDirectory(prefix="vector-font-identity-") as directory:

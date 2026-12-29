@@ -105,7 +105,9 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   // Font family and size — both use dynamic getter/setters in SettingsList (the
   // option lists depend on the SD font registry), so the generic loop skips them.
   doc["fontFamily"] = STORED_BUILTIN_FONT;
-  doc["fontSize"] = fontPointSize;
+  // "fontSize" stays in whole points, so older firmware can still read it.
+  doc["fontSize"] = fontPointSize();
+  doc["fontSizeEighths"] = fontSizeEighths;
   // SD card font family name — not in SettingsList, save manually
   if (sdFontFamilyName[0] != '\0') {
     doc["sdFontFamilyName"] = sdFontFamilyName;
@@ -290,7 +292,9 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
     storedFontSize = 12 + storedFontSize * 2;  // 0,1,2,3 -> 12,14,16,18
     needsResave = true;
   }
-  fontPointSize = storedFontSize;
+  // The exact size counts only while it belongs to the whole one: older firmware changes just that.
+  fontSizeEighths = doc["fontSizeEighths"] | static_cast<uint16_t>(0);
+  if (fontPointSize() != storedFontSize) fontSizeEighths = storedFontSize * 8;
 
   // Font family — uses dynamic getter/setter in SettingsList so the generic loop skips it.
   const uint8_t storedFontFamily = doc["fontFamily"] | STORED_BUILTIN_FONT;
@@ -461,11 +465,15 @@ void CrossPointSettings::useKaftSleepScreens() {
 
 void CrossPointSettings::clearSdFontFamily() {
   sdFontFamilyName[0] = '\0';
-  fontPointSize = builtinReaderSize(fontPointSize);
+#if CROSSPOINT_ALLO_ONLY_UI
+  fontSizeEighths = vectorReaderSizeEighths(fontSizeEighths);
+#else
+  fontSizeEighths = builtinReaderSize(fontPointSize()) * 8;
+#endif
   saveToFile();
 }
 
-int CrossPointSettings::getReaderFontId() const { return getReaderFontId(fontPointSize); }
+int CrossPointSettings::getReaderFontId() const { return getReaderFontId(fontPointSize()); }
 
 int CrossPointSettings::getReaderFontId(const uint8_t pointSize) const {
   // Check SD card font first
