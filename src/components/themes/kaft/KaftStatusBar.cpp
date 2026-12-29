@@ -290,9 +290,9 @@ void KaftTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
         // gray again, so it keeps the black below.
         const int trackX = marked ? fillW : std::max(0, fillW - radius - 1);
         if (fillW < barW) {
-          renderer.fillRoundedOverlayGray(x0 + trackX, barY, barW - trackX, thickness, radius, trackX == 0, true,
-                                          extras->overlayFlatGray ? GfxRenderer::OverlayGray::Flat
-                                                                  : GfxRenderer::OverlayGray::Light);
+          renderer.fillRoundedOverlayGray(
+              x0 + trackX, barY, barW - trackX, thickness, radius, trackX == 0, true,
+              extras->overlayFlatGray ? GfxRenderer::OverlayGray::Flat : GfxRenderer::OverlayGray::Light);
           if (!marked && fillW > 0) renderer.fillRoundedRect(x0, barY, fillW, thickness, radius, Color::Black);
         }
       } else {
