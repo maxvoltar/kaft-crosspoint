@@ -54,9 +54,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (`grayInkCurrent_` in `lib/GfxRenderer/GfxRenderer.h`).
 - Status bar: the book progress bar is cut into chapter segments
   (`loadChapterMarks` in `src/activities/reader/EpubReaderActivity.cpp`,
-  drawn in `BaseTheme::drawStatusBar`). Page Numbers (Hide, Chapter, Book)
-  replaces Chapter Page Count on the same stored key; Book shows estimated
-  book pages (`estimatedBookPage`), which settle as more chapters are laid out.
+  drawn in `BaseTheme::drawStatusBar`). Book progress shows page numbers or a
+  percentage (`statusBarProgressUnit`), never both, of the chapter or the book
+  (Hide, Chapter, Book, on Chapter Page Count's stored key). Older files with
+  only the book percentage on get Percentage and Book; with both on, the page
+  numbers stay. Book pages are estimated (`estimatedBookPage`), which settle as more chapters are laid out.
   Until the first estimate (8 KB of laid-out text), Kaft shows "…/…". Kaft's
   title sits against an empty side and is centred when both sides match.
   Books with more than 1000 contents entries get no segments. Kaft reserves
@@ -574,8 +576,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (`Sheet::fullScreen`, `bottomReserve`): status row, back header and rows on an
   opaque page, stopping above the reader's real status bar, which stays visible
   as a live preview. Each change re-lays out the book and the panel's bottom
-  edge follows the new bar height; its option screens (page numbers, progress
+  edge follows the new bar height; its option screens (book progress, progress
   bar with chapter markers and thickness, title, clock) are radio lists.
+  Book progress shows one value: Pages or Percentage segments on top, then Hide, Chapter or Book.
+  Page numbers carry no "~"; the Book row says they might be estimated.
   Each text setting opens its own sheet over the book instead of a scrolling
   pop-up: segmented controls (Font weight, Reading orientation with icons,
   Line height 1 to 7, Word spacing -2 to +4 with 0 as normal, Letter spacing), sliders

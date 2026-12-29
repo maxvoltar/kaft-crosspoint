@@ -56,6 +56,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     HIDE_PROGRESS = 2,
     STATUS_BAR_PROGRESS_BAR_COUNT
   };
+  enum STATUS_BAR_PROGRESS_UNIT { PROGRESS_PAGES = 0, PROGRESS_PERCENTAGE = 1, STATUS_BAR_PROGRESS_UNIT_COUNT };
   enum STATUS_BAR_PROGRESS_BAR_THICKNESS {
     PROGRESS_BAR_THIN = 0,
     PROGRESS_BAR_NORMAL = 1,
@@ -258,10 +259,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Kaft sleep clock: the book's cover inside the digits (16-level panels only).
   uint8_t sleepClockCover = 1;
   // Status bar settings
-  // Page numbers in the status bar: 0 hidden, 1 chapter, PAGE_NUMBERS_BOOK book.
+  // Book progress in the status bar: 0 hidden, 1 of the chapter, PAGE_NUMBERS_BOOK of the book.
   static constexpr uint8_t PAGE_NUMBERS_BOOK = 2;
   uint8_t statusBarChapterPageCount = PAGE_NUMBERS_BOOK;
-  uint8_t statusBarBookProgressPercentage = 0;
+  // Shown as page numbers or as a percentage, never both.
+  uint8_t statusBarProgressUnit = PROGRESS_PAGES;
   uint8_t statusBarProgressBar = BOOK_PROGRESS;
   uint8_t statusBarProgressBarThickness = PROGRESS_BAR_THIN;
   // Chapter boundary ticks on the book progress bar (1 = on). Kept while the bar is chapter or hidden.
@@ -533,7 +535,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   struct StatusBarSpec {
     bool showChapterPageCount = false;  // any page numbers
     bool bookPageNumbers = false;       // estimated book pages instead of the chapter's
-    bool showBookProgressPercent = false;
+    bool showProgressPercent = false;   // instead of page numbers, never with them
+    bool chapterPercent = false;        // the percentage is of the chapter, not the book
     uint8_t titleMode = HIDE_TITLE;  // STATUS_BAR_TITLE
     bool showBattery = false;
     bool showBatteryPercent = false;
@@ -549,7 +552,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     // Visibility of the text lane. Clock hardware presence is the caller's
     // concern: pass halClock.isAvailable(), or true for layout reservation.
     bool textLaneVisible(bool clockAvailable) const {
-      return showChapterPageCount || showBookProgressPercent || showsTitle() || showBattery ||
+      return showChapterPageCount || showProgressPercent || showsTitle() || showBattery ||
              (showsClock() && clockAvailable);
     }
   };

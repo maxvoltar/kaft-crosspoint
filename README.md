@@ -39,8 +39,8 @@ choices:
   next page. A list that fills the whole screen, like the chapters of a book
   or your unread books, scrolls when you swipe.
 - **A progress bar that shows the book's shape.** The bar in the reader is cut
-  into chapters, so you can see how far the next break is. Page numbers can
-  count the chapter or the whole book.
+  into chapters, so you can see how far the next break is. Page numbers or a
+  percentage can count the chapter or the whole book.
 - **Real type.** The interface uses the [Allo](https://github.com/joshpuckett/allo)
   typeface. Books use it too, or any `.ttf` or `.otf` font you put on the
   memory card, including variable fonts. Text size and weight are adjustable
@@ -61,8 +61,8 @@ Compared with CrossPoint, these are the biggest differences:
   the only look: CrossPoint's other themes and the UI Theme setting are gone.
 - Your library is the home screen, split into Reading, Unread and Finished.
   Unread and Finished show covers, as a list or a grid (Settings > Library).
-- The reading progress bar is cut into chapters, and page numbers can count
-  the whole book.
+- The reading progress bar is cut into chapters, and page numbers or a
+  percentage can count the whole book.
 - You choose where to tap to turn pages or open the menu, from four layouts.
 - Allo is the built-in typeface, and you can make text heavier.
 - Reads EPUB and text books. XTC books are not supported.

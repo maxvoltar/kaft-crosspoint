@@ -3145,7 +3145,8 @@ enum MenuId : int {
   ID_VOCAB_HISTORY,
   ID_PAGE_TURNING,
   ID_STATUS_BAR,
-  ID_STATUS_BOOK_PERCENT,
+  ID_STATUS_PROGRESS_UNIT,  // + 0..1: Pages or Percentage, the segments of the Book progress screen
+  ID_STATUS_PROGRESS_UNIT_1,
   ID_STATUS_CHAPTER_MARKS,
   ID_STATUS_BATTERY,
   ID_STATUS_THICKNESS,  // + 0..2: the thickness segments of the Progress bar screen
@@ -3204,6 +3205,8 @@ constexpr OptionSheet kPageTurnOptions[] = {
 
 static_assert(std::size(kPageTurnOptions) < ID_STATUS_BAR_OPTION - ID_PAGE_TURN_OPTION, "page turn option ids run over");
 
+constexpr StrId kProgressUnitIds[] = {StrId::STR_PAGES, StrId::STR_PERCENTAGE};
+static_assert(std::size(kProgressUnitIds) == CrossPointSettings::STATUS_BAR_PROGRESS_UNIT_COUNT, "unit labels");
 constexpr StrId kPageNumberIds[] = {StrId::STR_HIDE, StrId::STR_CHAPTER, StrId::STR_BOOK};
 // Display order of the radio rows; the saved values follow in the matching *Values tables.
 constexpr StrId kStatusProgressIds[] = {StrId::STR_HIDE, StrId::STR_CHAPTER, StrId::STR_BOOK};
@@ -3220,11 +3223,11 @@ static_assert(std::size(kThicknessIds) == CrossPointSettings::STATUS_BAR_PROGRES
               "thickness labels");
 
 // Status bar option screens, indexed by statusBarOption; the Status bar rows that
-// open them are ID_STATUS_BAR_OPTION + index. Index 0 page numbers, 1 progress
-// bar (its thickness segments and chapter markers are drawn by buildMenuSheet),
+// open them are ID_STATUS_BAR_OPTION + index. Index 0 book progress, 1 progress
+// bar (buildMenuSheet adds the segments of both and the bar's chapter markers),
 // 2 title, 3 clock. Values are applied with a re-layout.
 constexpr OptionSheet kStatusBarOptions[] = {
-    {StrId::STR_PAGE_NUMBERS, &CrossPointSettings::statusBarChapterPageCount, kPageNumberIds,
+    {StrId::STR_BOOK_PROGRESS, &CrossPointSettings::statusBarChapterPageCount, kPageNumberIds,
      static_cast<uint8_t>(std::size(kPageNumberIds)), false},
     {StrId::STR_PROGRESS_BAR, &CrossPointSettings::statusBarProgressBar, kStatusProgressIds,
      static_cast<uint8_t>(std::size(kStatusProgressIds)), false, kStatusProgressValues},
@@ -4039,19 +4042,24 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     case Overlay::StatusBar: {
       back(StrId::STR_STATUS_BAR);
       // Rows in order; the clock needs an RTC. Hidden rows keep their saved values.
-      int rows[6];
+      int rows[5];
       int n = 0;
       rows[n++] = ID_STATUS_BAR_OPTION + 0;
-      rows[n++] = ID_STATUS_BOOK_PERCENT;
       rows[n++] = ID_STATUS_BAR_OPTION + 1;
       rows[n++] = ID_STATUS_BAR_OPTION + 2;
       rows[n++] = ID_STATUS_BATTERY;
       if (halClock.isAvailable()) rows[n++] = ID_STATUS_BAR_OPTION + 3;
       pagedRows(n, statusBarPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         const int rowId = rows[i];
-        if (rowId == ID_STATUS_BOOK_PERCENT) {
-          setRow(it, Kind::Toggle, rowId, StrId::STR_BOOK_PROGRESS_PERCENTAGE, {},
-                 SETTINGS.statusBarBookProgressPercentage != 0);
+        if (rowId == ID_STATUS_BAR_OPTION + 0) {
+          // "Book, pages": what it counts and how it shows.
+          std::string summary = optionValue(kStatusBarOptions[0]);
+          if (SETTINGS.statusBarChapterPageCount != 0) {
+            std::string unit = I18N.get(kProgressUnitIds[SETTINGS.statusBarProgressUnit % std::size(kProgressUnitIds)]);
+            for (char& c : unit) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+            summary += ", " + unit;
+          }
+          setRow(it, Kind::Row, rowId, StrId::STR_BOOK_PROGRESS, std::move(summary));
         } else if (rowId == ID_STATUS_BATTERY) {
           setRow(it, Kind::Toggle, rowId, StrId::STR_BATTERY, {}, SETTINGS.statusBarBattery != 0);
         } else if (rowId == ID_STATUS_BAR_OPTION + 1) {
@@ -4083,23 +4091,40 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       const OptionSheet& opt = kStatusBarOptions[statusBarOption];
       back(opt.title);
       const int cur = optionIndexOf(opt);
-      if (statusBarOption == 1) {
-        // Progress bar: Hide / Chapter / Book, a Chapter markers child under Book when it is
-        // chosen, and the thickness segments while the bar shows. Entries are paged by height
-        // like other sheets (landscape needs it); the segment block counts as one entry.
-        enum Entry : uint8_t { RADIO0, RADIO1, RADIO2, MARKS, THICKNESS };
+      if (statusBarOption <= 1) {
+        // Both are Hide / Chapter / Book. Book progress has the Pages / Percentage segments on top.
+        // Progress bar has a Chapter markers child under Book when it is chosen, and the thickness
+        // segments while the bar shows. Entries are paged by height like other sheets (landscape
+        // needs it); a segment block counts as one entry.
+        const bool progressBar = statusBarOption == 1;
+        enum Entry : uint8_t { RADIO0, RADIO1, RADIO2, MARKS, THICKNESS, UNIT };
         Entry entries[5];
         int count = 0;
         int focus = 0;
+        if (!progressBar) entries[count++] = UNIT;
+        const auto radioItem = [&](ReaderToolbarUi::Item& it, const int i) {
+          // Book page numbers are an estimate.
+          const bool estimated = !progressBar && optionValueOf(opt, i) == CrossPointSettings::PAGE_NUMBERS_BOOK &&
+                                 SETTINGS.statusBarProgressUnit == CrossPointSettings::PROGRESS_PAGES;
+          setRow(it, Kind::Radio, ID_VALUE_OPTION + i, opt.labels[i], {}, i == cur,
+                 estimated ? I18N.get(StrId::STR_PAGE_NUMBERS_ESTIMATED) : nullptr);
+        };
         for (int i = 0; i < opt.count; ++i) {
           entries[count++] = static_cast<Entry>(RADIO0 + i);
-          if (i == cur) focus = count - 1;
-          if (optionValueOf(opt, i) == CrossPointSettings::BOOK_PROGRESS && i == cur) entries[count++] = MARKS;
+          // Book progress opens on its first page, where the segments are.
+          if (progressBar && i == cur) focus = count - 1;
+          if (progressBar && i == cur && optionValueOf(opt, i) == CrossPointSettings::BOOK_PROGRESS) {
+            entries[count++] = MARKS;
+          }
         }
-        if (SETTINGS.statusBarProgressBar != CrossPointSettings::HIDE_PROGRESS) entries[count++] = THICKNESS;
-        const int rowH = ReaderToolbarUi::rowHeight(renderer, ReaderToolbarUi::Item{});
+        if (progressBar && SETTINGS.statusBarProgressBar != CrossPointSettings::HIDE_PROGRESS) {
+          entries[count++] = THICKNESS;
+        }
         const auto heightOf = [&](const Entry e) {
-          return e == THICKNESS ? ReaderToolbarUi::segmentBlockHeight(renderer, true) : rowH;
+          if (e == THICKNESS || e == UNIT) return ReaderToolbarUi::segmentBlockHeight(renderer, true);
+          ReaderToolbarUi::Item item;
+          if (e != MARKS) radioItem(item, e - RADIO0);
+          return ReaderToolbarUi::rowHeight(renderer, item);
         };
         int total = 0;
         for (int k = 0; k < count; ++k) total += heightOf(entries[k]);
@@ -4146,11 +4171,14 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
               seg.label = I18N.get(kThicknessIds[i]);
               seg.on = i == SETTINGS.statusBarProgressBarThickness;
             }
+          } else if (e == UNIT) {
+            for (int i = 0; i < static_cast<int>(std::size(kProgressUnitIds)); ++i) {
+              auto& seg = sheet.add(Kind::Segment, ID_STATUS_PROGRESS_UNIT + i);
+              seg.label = I18N.get(kProgressUnitIds[i]);
+              seg.on = i == SETTINGS.statusBarProgressUnit;
+            }
           } else {
-            const int i = e - RADIO0;
-            auto& radio = sheet.add(Kind::Radio, ID_VALUE_OPTION + i);
-            radio.label = I18N.get(opt.labels[i]);
-            radio.on = i == cur;
+            radioItem(sheet.add(Kind::Radio, 0), e - RADIO0);
           }
         }
         shownPage = shown;
@@ -4168,10 +4196,8 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
         break;
       }
       pagedRows(opt.count, pickerPage, cur, [&](ReaderToolbarUi::Item& it, const int i) {
-        setRow(it, Kind::Radio, ID_VALUE_OPTION + i, opt.labels[i], {}, i == cur,
-               // Book page numbers are an estimate.
-               statusBarOption == 0 && i == 2 ? I18N.get(StrId::STR_PAGE_NUMBERS_ESTIMATED) : nullptr);
-      }, statusBarOption != 0);
+        setRow(it, Kind::Radio, ID_VALUE_OPTION + i, opt.labels[i], {}, i == cur);
+      }, true);
       break;
     }
 
@@ -4729,9 +4755,15 @@ void EpubReaderActivity::activateMenuId(const int id) {
     case ID_STATUS_BAR:
       openOverlay(Overlay::StatusBar);
       return;
-    case ID_STATUS_BOOK_PERCENT:
-      SETTINGS.statusBarBookProgressPercentage = SETTINGS.statusBarBookProgressPercentage ? 0 : 1;
-      applyTextSettingLive();
+    case ID_STATUS_PROGRESS_UNIT:
+    case ID_STATUS_PROGRESS_UNIT_1:
+      // The same text row either way: save, then redraw the page under the sheet without a re-layout.
+      if (SETTINGS.statusBarProgressUnit != id - ID_STATUS_PROGRESS_UNIT) {
+        SETTINGS.statusBarProgressUnit = static_cast<uint8_t>(id - ID_STATUS_PROGRESS_UNIT);
+        SETTINGS.saveToFile();
+        discardOverlayPage();
+        requestUpdate();
+      }
       return;
     case ID_STATUS_BATTERY:
       SETTINGS.statusBarBattery = SETTINGS.statusBarBattery ? 0 : 1;

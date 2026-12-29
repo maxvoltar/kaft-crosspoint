@@ -847,9 +847,16 @@ int BaseTheme::statusBarReserve(const bool textLane, const int barPx) const {
   return (textLane ? metrics.statusBarVerticalMargin : 0) + (barPx > 0 ? barPx + metrics.progressBarMarginTop : 0);
 }
 
+int BaseTheme::statusBarPercent(const bool ofChapter, const float bookProgress, const int currentPage,
+                                const int pageCount) {
+  if (!ofChapter) return static_cast<int>(bookProgress + 0.5f);
+  // The page can run past the total of a chapter that is still being laid out.
+  return pageCount > 0 ? std::min(100, (currentPage * 100 + pageCount / 2) / pageCount) : 0;
+}
+
 void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                               const int pageCount, std::string title, const int paddingBottom, const int textYOffset,
-                              const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated,
+                              const bool fillMargin, const bool isPageBookmarked, const bool /*pageCountEstimated*/,
                               const StatusBarExtras* extras) const {
   auto metrics = UITheme::getInstance().getMetrics();
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
@@ -878,40 +885,27 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   // chapter ones that would read as book pages.
   const bool showPageNumbers =
       sb.showChapterPageCount && !(sb.bookPageNumbers && extras && extras->bookPageCount <= 0);
-  if (sb.showBookProgressPercent || showPageNumbers) {
+  if (sb.showProgressPercent || showPageNumbers) {
     // Right aligned text for progress counter
     char progressStr[32];
     // Not "%.0f": newlib keeps the buffers of a float conversion for the task's lifetime, and this
     // first runs during chapter layout, where they split the largest free heap block.
-    const int bookPercent = static_cast<int>(bookProgress + 0.5f);
+    const int percent = statusBarPercent(sb.chapterPercent, bookProgress, currentPage, pageCount);
 
-    // Book page numbers are always an estimate (see EpubReaderActivity::estimatedBookPage).
     const bool bookPages = sb.bookPageNumbers && extras && extras->bookPageCount > 0;
     const int shownPage = bookPages ? extras->bookPage : currentPage;
     const int shownCount = bookPages ? extras->bookPageCount : pageCount;
-    // Draw the estimate marker separately so it can use the next UI font size.
-    const bool showEstimate = (pageCountEstimated || bookPages) && showPageNumbers;
 
-    if (sb.showBookProgressPercent && showPageNumbers) {
-      snprintf(progressStr, sizeof(progressStr), "%d/%d  %d%%", shownPage, shownCount, bookPercent);
-    } else if (sb.showBookProgressPercent) {
-      snprintf(progressStr, sizeof(progressStr), "%d%%", bookPercent);
+    if (sb.showProgressPercent) {
+      snprintf(progressStr, sizeof(progressStr), "%d%%", percent);
     } else {
       snprintf(progressStr, sizeof(progressStr), "%d/%d", shownPage, shownCount);
     }
 
-    int progressTextWidth = renderer.getTextWidth(SMALL_FONT_ID, progressStr);
-    const int estimateWidth = showEstimate ? renderer.getTextWidth(UI_10_FONT_ID, "~") : 0;
-    constexpr int estimateGap = 2;
-    const int estimateSpacing = showEstimate ? estimateGap : 0;
-    const int progressX = rightClusterX - estimateWidth - estimateSpacing - progressTextWidth;
-    if (showEstimate) {
-      const int estimateY = textY + (renderer.getLineHeight(SMALL_FONT_ID) - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
-      renderer.drawText(UI_10_FONT_ID, progressX, estimateY, "~");
-    }
-    renderer.drawText(SMALL_FONT_ID, progressX + estimateWidth + estimateSpacing, textY, progressStr);
+    const int progressTextWidth = renderer.getTextWidth(SMALL_FONT_ID, progressStr);
+    renderer.drawText(SMALL_FONT_ID, rightClusterX - progressTextWidth, textY, progressStr);
 
-    rightClusterWidth += estimateWidth + estimateSpacing + progressTextWidth;
+    rightClusterWidth += progressTextWidth;
   }
 
   // Draw Progress Bar
