@@ -1089,8 +1089,8 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
     bool cleaned = false;
     if (held) {
       // Tune here. A change of more of the screen than this, in percent, takes
-      // a Direct frame. Held frames each leave a trace, so once they add up to
-      // kCleanAfterPercent the next change of some size is a Direct one too:
+      // a clean frame (Direct, if there is one). Held frames each leave a trace, so
+      // once they add up to kCleanAfterPercent the next change of some size is one too:
       // never a key press or a switch, which are far below kCleanWithPercent.
       static constexpr int kHeldChangedPercent = 60;
       static constexpr int kCleanAfterPercent = 200;
@@ -1101,12 +1101,13 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
         // readable in the grays.
         changed = cleanBase();
         cleaned = changed >= 0;
+        if (!canDirect && !cleaned) held = false;  // no second flash below
       }
       cleanFirstFrame_ = false;
       small = changed >= 0 && changed <= kHeldChangedPercent;
       if (small) {
         heldChangeSum_ += changed;
-        // Without Direct, a clean frame takes seconds: not in the middle of a scroll.
+        // Without Direct, a clean frame is two refreshes: not in the middle of a scroll.
         if (heldChangeSum_ > kCleanAfterPercent && changed >= kCleanWithPercent && (canDirect || !scroll))
           small = false;
       }
@@ -1119,7 +1120,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
       // Clean up after scrolling: one Direct frame.
     } else if (refreshMode == HalDisplay::FAST_REFRESH && small && !scroll) {
       direct = false;
-    } else if (!canDirect && !(scroll && small)) {
+    } else if (held && !canDirect && !(scroll && small)) {
       held = cleanBase() >= 0;  // else the tones on the glass are unknown: overlay
       heldChangeSum_ = 0;
     }

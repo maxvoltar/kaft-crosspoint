@@ -7,7 +7,8 @@
 // anti-aliased text, icons and corners, on panels that take
 // one. Compiled only where the board has one and the SDK provides the call.
 // The X4 Pro and the Sticky show the same frames in their four tones (see
-// displayGray4Frame). To give the Sticky its dot patterns back, take it out here.
+// displayGray4Frame). To give the Sticky its dot patterns back, take it out here
+// (the SDK then still keeps 240 KB of PSRAM for them, unused).
 #ifndef CROSSPOINT_GRAY_UI
 #if defined(FREEINK_HAS_GRAY16) && (FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_STICKY)
 #define CROSSPOINT_GRAY_UI 1

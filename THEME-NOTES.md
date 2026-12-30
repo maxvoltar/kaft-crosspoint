@@ -1197,14 +1197,16 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   than 25% of panel rows (`kDirectChangedRowsPercent`, `smallGray4Change`) is
   Direct, and a smaller one uses the overlay path (B/W base, then a gray pass),
   which takes every gray back to black. Scroll steps are marked
-  (`markScrollFrame`) and are Direct frames. See `docs/eink-refresh.md`.
+  (`markScrollFrame`) and are Direct frames. The Sticky has no Direct: there a black and white
+  refresh and a Held pass replace it, and scroll steps are Held. See `docs/eink-refresh.md`.
   Covers are dithered between the four
   tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
   anti-aliased path, except while the reader menu sheet is open: then the page
   is drawn into the sheet's gray frame, so a setting change does not flash.
 - Header: the bezel covers the top 9 panel rows, so the X4 Pro's
   `headerOffsetY` is 7 (SDK `BoardConfig.h`).
-- Touch: the pressed state waits 400 ms on the X4 Pro (`MappedInputManager.h`).
+- Touch: the pressed state waits 400 ms on the X4 Pro and the Sticky (`MappedInputManager.h`). The
+  Sticky had 90 ms before it got gray menus.
 - Font size sheet: real points, 4 to 22 on every reader with a known density, `readerSizeSteps` / `readerSizeLabel` in
   `src/ReaderFontSizes.cpp`. Half points up to 16, whole points above (owner's request, 29 Dec: the step from 9 to 10
   was too big). The stored size is `fontSizeEighths`, eighths of the 150 DPI unit, because half a real point on the
