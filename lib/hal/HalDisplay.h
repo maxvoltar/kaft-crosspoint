@@ -6,9 +6,11 @@
 // Gray UI: screens that ask for it are drawn as a 16-level image, with
 // anti-aliased text, icons and corners, on panels that take
 // one. Compiled only where the board has one and the SDK provides the call.
-// The X4 Pro shows the same frames in its four tones (see displayGray4Frame).
+// The X4 Pro and the Sticky show the same frames in their four tones (see
+// displayGray4Frame). To give the Sticky its dot patterns back, take it out here
+// (the SDK then still keeps 240 KB of PSRAM for them, unused).
 #ifndef CROSSPOINT_GRAY_UI
-#if defined(FREEINK_HAS_GRAY16) && (FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO)
+#if defined(FREEINK_HAS_GRAY16) && (FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_STICKY)
 #define CROSSPOINT_GRAY_UI 1
 #else
 #define CROSSPOINT_GRAY_UI 0
@@ -33,7 +35,7 @@
 // gray frames are rounded to them (displayGray4Frame) and Kaft's shades use
 // their four-tone values.
 #ifndef CROSSPOINT_GRAY_UI_4TONE
-#if CROSSPOINT_GRAY_UI && FREEINK_DEVICE_X4PRO
+#if CROSSPOINT_GRAY_UI && (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_STICKY)
 #define CROSSPOINT_GRAY_UI_4TONE 1
 #else
 #define CROSSPOINT_GRAY_UI_4TONE 0

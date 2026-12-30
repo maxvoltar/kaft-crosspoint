@@ -1021,9 +1021,11 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   // for a new screen, the overlay path for a small change on the same one.
   // Where the controller has it, a Held pass replaces the overlay path: it
   // drives only pixels that change, so grays elsewhere do not blink.
+  // Without Direct (the Sticky), a full black and white refresh and a Held pass
+  // on top of it take the place of a Direct frame.
   bool direct = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Direct).supported();
 #if CROSSPOINT_GRAY_UI_4TONE
-  const bool held = direct && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Held).supported();
+  bool held = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Held).supported();
   // Every frame shown records its rows, a clean (non-fast) one included.
   bool small = direct && !held && smallGray4Change(polarity.inverted);
 #else
@@ -1074,12 +1076,21 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
 #if CROSSPOINT_GRAY_UI_4TONE
   // A scroll mark belongs to this frame only, whichever way it is shown.
   const bool scroll = scrollFrame_.exchange(false);
-  if (direct) {
+  if (direct || held) {
+    const bool canDirect = direct;
+    // A full black and white refresh, with the grays as white. A Held pass then
+    // adds them. Returns the share of the screen that pass changes, or -1.
+    const auto cleanBase = [&] {
+      for (size_t i = 0; i < frameBufferSize; ++i) frameBuffer[i] = lsb[i] | msb[i];
+      display.displayBuffer(HalDisplay::HALF_REFRESH);
+      for (size_t i = 0; i < frameBufferSize; ++i) frameBuffer[i] = lsb[i] & msb[i];
+      return display.grayChangePercent(lsb, msb);
+    };
     bool cleaned = false;
     if (held) {
       // Tune here. A change of more of the screen than this, in percent, takes
-      // a Direct frame. Held frames each leave a trace, so once they add up to
-      // kCleanAfterPercent the next change of some size is a Direct one too:
+      // a clean frame (Direct, if there is one). Held frames each leave a trace, so
+      // once they add up to kCleanAfterPercent the next change of some size is one too:
       // never a key press or a switch, which are far below kCleanWithPercent.
       static constexpr int kHeldChangedPercent = 60;
       static constexpr int kCleanAfterPercent = 200;
@@ -1087,31 +1098,35 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
       int changed = display.grayChangePercent(lsb, msb);
       if (cleanFirstFrame_ && changed < 0) {
         // The sleep screen is still on the glass, and a Direct frame leaves it
-        // readable in the grays. So a full black and white refresh comes first,
-        // and a Held pass adds the grays to it.
-        for (size_t i = 0; i < frameBufferSize; ++i) frameBuffer[i] = lsb[i] | msb[i];
-        display.displayBuffer(HalDisplay::HALF_REFRESH);
-        for (size_t i = 0; i < frameBufferSize; ++i) frameBuffer[i] = lsb[i] & msb[i];
-        changed = display.grayChangePercent(lsb, msb);
+        // readable in the grays.
+        changed = cleanBase();
         cleaned = changed >= 0;
+        if (!canDirect && !cleaned) held = false;  // no second flash below
       }
       cleanFirstFrame_ = false;
       small = changed >= 0 && changed <= kHeldChangedPercent;
       if (small) {
         heldChangeSum_ += changed;
-        if (heldChangeSum_ > kCleanAfterPercent && changed >= kCleanWithPercent) small = false;
+        // Without Direct, a clean frame is two refreshes: not in the middle of a scroll.
+        if (heldChangeSum_ > kCleanAfterPercent && changed >= kCleanWithPercent && (canDirect || !scroll))
+          small = false;
       }
     }
     if (cleaned) {
       settleFrame_ = false;
       direct = false;
       heldChangeSum_ = 0;
-    } else if (settleFrame_.exchange(false)) {
+    } else if (settleFrame_.exchange(false) && canDirect) {
       // Clean up after scrolling: one Direct frame.
     } else if (refreshMode == HalDisplay::FAST_REFRESH && small && !scroll) {
       direct = false;
+    } else if (held && !canDirect && !(scroll && small)) {
+      held = cleanBase() >= 0;  // else the tones on the glass are unknown: overlay
+      heldChangeSum_ = 0;
     }
-    if (direct) {
+    if (!canDirect) {
+      // Held scroll steps leave nothing for a settle frame to clean.
+    } else if (direct) {
       scrollGhost_ = false;
       heldChangeSum_ = 0;
     } else if (scroll) {
