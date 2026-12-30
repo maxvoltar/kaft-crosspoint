@@ -50,6 +50,11 @@ StatusConfirm statusConfirmInput(const GfxRenderer& renderer, MappedInputManager
 // bar, plus (other themes) the percent label drawn under it.
 int statusProgressReserve(const GfxRenderer& renderer);
 
+// Least time between two frames of a firmware update's progress. The writing stops while a frame is
+// drawn (requestUpdateAndWait): flash writes stall the CPU, which feeds the Metalio E-Ink 4 Plus
+// panel line by line, so a frame drawn during them stops halfway and leaves a negative image.
+constexpr uint32_t UPDATE_PROGRESS_INTERVAL_MS = 3000;
+
 // Draws the bar at `y` (as returned by drawStatusMessage). Kaft: the Library's thick rounded bar,
 // centred, at most 278 design px wide, no label. Other themes: 16 design px side padding.
 void drawStatusProgress(GfxRenderer& renderer, const Rect& area, int y, int percent);

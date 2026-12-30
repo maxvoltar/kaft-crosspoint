@@ -138,9 +138,9 @@ void SdFirmwareUpdateActivity::onConfirmationResult(const ActivityResult& result
     RenderLock lock(*this);
     state = State::UPDATING;
     writtenBytes = 0;
-    lastRenderedPercent = 101;
   }
   requestUpdateAndWait();
+  lastProgressMs = millis();
   performUpdate();
 }
 
@@ -151,9 +151,10 @@ void SdFirmwareUpdateActivity::performUpdate() {
     auto* self = static_cast<SdFirmwareUpdateActivity*>(ctx);
     self->writtenBytes = written;
     self->firmwareSize = total;
-    // immediate=true: wake the render task directly. We're in a tight sync
-    // loop so the main loop won't drain the requestedUpdate flag for us.
-    self->requestUpdate(true);
+    // Between two flash writes; no write starts until the frame is on the glass.
+    if (millis() - self->lastProgressMs < UPDATE_PROGRESS_INTERVAL_MS) return;
+    self->requestUpdateAndWait();
+    self->lastProgressMs = millis();
   };
 
   // Re-validate at flash time (TOCTOU): SD is removable, so don't trust the
@@ -236,13 +237,7 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
     drawStatusMessage(renderer, area, tr(STR_FIRMWARE_UPDATE_PROMPT), name.c_str(), 0, MessageIcon::KaftLogo);
     GUI.drawWideButton(renderer, statusButtonRect(renderer), tr(STR_UPDATE), false);
   } else if (state == State::UPDATING) {
-    // Throttle redraws to once per percent.
     const unsigned int pct = firmwareSize > 0 ? static_cast<unsigned int>((writtenBytes * 100) / firmwareSize) : 0;
-    if (pct == lastRenderedPercent) {
-      return;
-    }
-    lastRenderedPercent = pct;
-
     const int y = drawStatusMessage(renderer, area, tr(STR_UPDATING), tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF),
                                     statusProgressReserve(renderer), MessageIcon::Refresh);
     drawStatusProgress(renderer, area, y, static_cast<int>(pct));

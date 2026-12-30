@@ -122,6 +122,13 @@ from. "Read in code" is not the same as "seen on a reader".
   still wait for their frame, and so does the keyboard in night mode.
 - If the panel's data stream fails after a key has joined, the screen is cleared and
   drawn again, with a flash.
+- Never draw while the reader's own flash is being written, as a firmware update does. Seen on
+  the reader (December 2026, update to 1.2.1): text repeated every 16 lines at the left edge, a
+  negative of the last good image, and ghosts afterwards. Likely cause (from a photo and the
+  code, not measured): the CPU feeds this panel line by line, and a flash write stalls it. The
+  panel then gets the last two 8-line buffers again and again, and the frame stops halfway,
+  where a full redraw looks like a negative. The update now waits for each progress frame
+  (`UPDATE_PROGRESS_INTERVAL_MS`).
 - The panel's power takes about 85 ms to come up. It stays on 1 s after a frame
   and 3 s after a quick one, because pauses while typing are longer than 1 s.
 

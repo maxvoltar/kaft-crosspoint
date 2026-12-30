@@ -945,7 +945,10 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   (validating, confirm and complete: Kaft logo; updating: refresh) and failed, Check for updates:
   checking, new version and complete (Kaft logo), updating (refresh), no update available / update
   failed, Sync clock: syncing and synced (clock), KOSync sign-in: signing in (CrossPoint), KOReader
-  sync: no credentials (lock). Titles on these screens have no trailing "...". The dropped dots
+  sync: no credentials (lock). While a firmware update is written, the progress is drawn at most once
+  every 3 s and the writing waits for each frame (`UPDATE_PROGRESS_INTERVAL_MS`; why:
+  `docs/eink-refresh.md`). While Check for updates downloads, it shows the size in MB with two
+  decimals ("0.53 / 5.34 MB"). Titles on these screens have no trailing "...". The dropped dots
   (also "Downloading") are a Kaft change to shared translation files, so CrossPoint merges may
   conflict on those lines.
 - Clear reading cache has no screen of its own: an action sheet over Settings (title, "All reading
