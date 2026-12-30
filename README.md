@@ -129,7 +129,8 @@ choices:
 - **Real type.** The interface uses the [Allo](https://github.com/joshpuckett/allo)
   typeface. Books use it too, or any `.ttf` or `.otf` font you put on the
   memory card, including variable fonts. Text size and weight are adjustable
-  for both; a variable font uses its own weights.
+  for both; a variable font uses its own weights. (`.cpfont` files have a fixed
+  weight.)
 - **Even grays.** Icons, covers and the edges of letters use the screen's real
   grays instead of a pattern of dots.
 - **Quiet moments.** The start, sleep and error screens are designed too. When

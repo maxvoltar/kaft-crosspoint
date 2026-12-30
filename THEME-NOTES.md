@@ -683,7 +683,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
     blocks (remote, titled with the other device's name when it sent one, then local), each with an icon
     (`UIIcon::Globe`, `UIIcon::Device`), chapter, page and overall percent lines, and a secondary
     "Use the other device’s place" / "Keep this device’s place" button under the text. The buttons are the tap
-    targets. "Progress found" lost its "!", "Remote:" and "Local:" lost their colons.
+    targets. "Progress found" lost its "!", "Remote:" and "Local:" became "Other device" and "This device".
   - Landscape main menu (`ReaderToolbarUi::buildSheet`): the six tiles sit in one row (`tilesPerRow`), the
     sheet is 121 design px high; sub-sheets keep three across.
   - Pager in the title row in landscape, and Spacing & layout and Advanced settings as live, undimmed
@@ -1006,7 +1006,7 @@ icon/tertiary (`UIIcon::NextTertiary`, drawn from the same mask, no new art). Th
 Files tab and the firmware file picker, the only screens that browse folders. The picker looks like the
 Files tab (Figma comment on "SD card update: pick a file"): the folder's name in the header and the
 path as the breadcrumb bar at the bottom (`FileBrowserActivity::pathInBar` is no longer Books-only;
-other themes keep the "Select firmware file" title and the path line). Other themes keep
+other themes keep the "Choose an update file (.bin)" title and the path line). Other themes keep
 `UITheme::getFileIcon`.
 
 ### No XTC (owner's call)

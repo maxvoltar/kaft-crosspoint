@@ -52,7 +52,7 @@ that change the page, like the font, text size or margins, open over the book,
 so you see the result as you change it.
 
 - **Font** has the typeface, size, weight, word and letter spacing, and focus
-  reading.
+  reading. Weight only works with `.ttf` and `.otf` fonts.
 - **Spacing & layout** has line height, paragraph spacing, indents, alignment and
   margins.
 - **Navigation** has the chapters and Go to %.
