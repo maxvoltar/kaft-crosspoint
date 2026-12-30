@@ -269,6 +269,11 @@ class LibraryListActivity final : public UiTabListActivity {
   // state; Reading draws the shelf (BaseTheme::drawReadingShelf) instead of rows.
   bool kaftShelves() const;
   bool readingTab() const;
+#if CROSSPOINT_GRAY_UI
+  // What the last frame showed (render task only).
+  enum class ShownView : uint8_t { None, Reading, List };
+  ShownView shownView = ShownView::None;
+#endif
   // A list filter is active: a search query, or the Unread / Finished shelf.
   bool filterActive() const;
   bool onShelf(const std::string& path) const;
