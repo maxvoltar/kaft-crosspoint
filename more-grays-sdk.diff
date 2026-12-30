@@ -1,0 +1,1456 @@
+diff --git a/docs/grayscale-capabilities.md b/docs/grayscale-capabilities.md
+index f9e837bd..d3d1de6c 100644
+--- a/docs/grayscale-capabilities.md
++++ b/docs/grayscale-capabilities.md
+@@ -63,8 +63,9 @@ the driver, not to an application-side panel-state flag.
+ 
+ `Held` takes the same complete absolute planes, but drives only the pixels whose
+ tone differs from what the panel shows. The X4 Pro has it on the UC8179 and the
+-UC8279, and the Sticky on both of its controllers, when there is PSRAM for the shown
+-tones. On the UC8279 and the Sticky it has not been tried on a reader yet. Call `grayChangePercent(lsb, msb)` first: -1 means that the shown tones are unknown,
++UC8279, and the Sticky, the Picco and the Metalio E-Ink 4 on all their panels, when there is
++PSRAM for the shown tones (240 KB at 800x480; `-DFREEINK_HELD_GRAY=0` leaves both out). Only the
++UC8179's has been tried on a reader. Call `grayChangePercent(lsb, msb)` first: -1 means that the shown tones are unknown,
+ and a Held pass would then draw nothing. Strips are not accepted. The next B/W
+ refresh is not forced clean, because the driver still knows what is shown.
+ 
+diff --git a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
+index 57b002b6..e5cca939 100644
+--- a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
++++ b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
+@@ -23,8 +23,23 @@
+ #else
+ #define FREEINK_PLUS_VIRTUAL
+ #endif
+-// Likewise for the held gray passes of the X4 Pro and the Sticky.
+-#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_STICKY
++// Held gray passes (GrayscaleMode::Held). A build that sets this to 0 has none, and
++// keeps no memory for them.
++#ifndef FREEINK_HELD_GRAY
++#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_STICKY || FREEINK_DEVICE_PICCO || FREEINK_DEVICE_METALIO_EINK4
++#define FREEINK_HELD_GRAY 1
++#else
++#define FREEINK_HELD_GRAY 0
++#endif
++#endif
++// The same on the SSD1677 and SSD2677, which on the X4 Pro have none.
++#if FREEINK_HELD_GRAY && (FREEINK_DEVICE_STICKY || FREEINK_DEVICE_PICCO || FREEINK_DEVICE_METALIO_EINK4)
++#define FREEINK_SSD_HELD_GRAY 1
++#else
++#define FREEINK_SSD_HELD_GRAY 0
++#endif
++// The X4 Pro's drivers override it in every build.
++#if FREEINK_HELD_GRAY || FREEINK_DEVICE_X4PRO
+ #define FREEINK_HELD_GRAY_VIRTUAL virtual
+ #else
+ #define FREEINK_HELD_GRAY_VIRTUAL
+diff --git a/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.cpp b/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.cpp
+index 5f578659..760a83da 100644
+--- a/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.cpp
+@@ -762,7 +762,11 @@ bool PaperMonoDriver::commitPending(EpdBus& bus, bool useGray) {
+   }
+   _pendingTri = false;
+   const bool corrective = _pendingCorrective;
+-  const bool ran = runUpdate(bus, _pendingBw, useGray, corrective);
++  // Boot splash or first menu in grays: the residue clean is black and white only (runBootCleanPass()).
++  const bool bootClean = useGray && corrective && !_readerRefresh && _bootCleanPaints > 0 &&
++                         runUpdate(bus, _pendingBw, false, true);
++  const bool ran = runUpdate(bus, _pendingBw, useGray, corrective && !bootClean, /*overlayOnly=*/!_readerRefresh) ||
++                   bootClean;
+   if (ran) _needsFull = false;
+   _pendingCorrective = false;
+   if (_lastBw && (ran || !corrective)) {
+diff --git a/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.h b/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.h
+index 315fb9cb..43eea024 100644
+--- a/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.h
++++ b/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.h
+@@ -86,6 +86,10 @@ class PaperMonoDriver final : public PanelDriver {
+   // re-blacken the unchanged background every update. See the comment there.
+   void setBackgroundHint(bool darkBackground) override { _darkBackground = darkBackground; }
+ 
++  // Outside book pages a gray frame drives only the pixels whose tone changes. A page
++  // drives all its ink, which on a menu would blink with every tap.
++  void setReaderRefresh(bool reading) override { _readerRefresh = reading; }
++
+   void setGrayParams(const PaperMonoGrayParams& params);
+   void abortGray() { abortPostRefresh(); }
+   void resetGray();
+@@ -140,6 +144,7 @@ class PaperMonoDriver final : public PanelDriver {
+   uint8_t _bootCleanPaints = 0;
+   bool _lastBwValid = false;
+   bool _preparingGray = false;
++  bool _readerRefresh = false;
+   bool _panelHasGray = false;
+   bool _grayLsbReady = false;
+   bool _grayMsbReady = false;
+diff --git a/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp
+index 73d10ebf..1b4210fc 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp
+@@ -435,6 +435,22 @@ bool Ssd1677Driver::grayscaleWhileInverted() const {
+   return _cfg.piccoWaveforms && _cfg.fastLut != lut_picco_depg_custom_fast;
+ }
+ 
++// Boards whose grays are drawn by held passes, in builds that have them.
++static bool hasHeldGray() {
++  const auto board = BoardConfig::ACTIVE.board;
++  (void)board;
++#if FREEINK_SSD_HELD_GRAY && FREEINK_DEVICE_STICKY
++  if (board == BoardConfig::Board::Sticky) return true;
++#endif
++#if FREEINK_SSD_HELD_GRAY && FREEINK_DEVICE_PICCO
++  if (board == BoardConfig::Board::Picco) return true;
++#endif
++#if FREEINK_SSD_HELD_GRAY && FREEINK_DEVICE_METALIO_EINK4
++  if (board == BoardConfig::Board::MetalioEInk4) return true;
++#endif
++  return false;
++}
++
+ Ssd1677Driver::Ssd1677Driver(const Ssd1677Config& cfg)
+     : _cfg(cfg),
+       _w(BoardConfig::ACTIVE.displayWidth),
+@@ -460,7 +476,7 @@ void Ssd1677Driver::begin(EpdBus& bus) {
+   if (!_textLut && (x4Pro || BoardConfig::isX4Classic())) _textLut = kX4ProTextSsd1677;
+   _textAa.allocate(_textLut != nullptr, _wb, _h);
+   _textAa.setHoldGray(BoardConfig::isX4Classic());
+-  _held.allocate(BoardConfig::ACTIVE.board == BoardConfig::Board::Sticky, _wb, _h);
++  _held.allocate(hasHeldGray(), _wb, _h);
+ #if FREEINK_SSD1677_STOCK_TURNS
+   _stockTextPages = x4Pro && !_cfg.textAaLut;
+   _textAa.setPassHoldsGray(_stockTextPages);
+@@ -1062,6 +1078,7 @@ void Ssd1677Driver::displayImpl(EpdBus& bus, const uint8_t* fb, const uint8_t* p
+     // the multi-flash OTP D7 waveform, using old -> black -> target via FC.
+     // Cold controller RAM has no valid previous image; the demo seeds white.
+     if (cold) bus.fillPlane(CMD_WRITE_RAM_RED, 0xFF, _h, _wb);
++    else if (_held.showsGrays()) writeHeldOld(bus, nullptr);
+     else if (prev) writeRam(bus, CMD_WRITE_RAM_RED, prev, _bufferSize);
+     bus.fillPlane(CMD_WRITE_RAM_BW, 0x00, _h, _wb);
+     refresh(bus, RefreshMode::Fast, false, false);
+@@ -1094,14 +1111,7 @@ void Ssd1677Driver::displayImpl(EpdBus& bus, const uint8_t* fb, const uint8_t* p
+ #endif
+       } else if (_held.showsGrays()) {
+         // The baseline has grays as black: one that turns black would not be driven.
+-        uint8_t row[128];
+-        setRamArea(bus, 0, 0, _w, _h);
+-        bus.cmd(CMD_WRITE_RAM_RED);
+-        auto txn = bus.beginTxn();
+-        for (uint32_t i = 0; i < _bufferSize; i += _wb) {
+-          _held.oldRow(fb, i, row);
+-          txn.writeBytes(row, _wb);
+-        }
++        writeHeldOld(bus, fb);
+       } else if (prev != nullptr) {
+         // Dual-buffer: RED holds the previous frame for the differential compare.
+         // Single-buffer (prev == nullptr): RED already holds it from last refresh.
+@@ -1137,6 +1147,18 @@ void Ssd1677Driver::displayImpl(EpdBus& bus, const uint8_t* fb, const uint8_t* p
+   }
+ }
+ 
++// The old plane for a black and white frame over held grays (X4ProHeldGray::oldRow).
++void Ssd1677Driver::writeHeldOld(EpdBus& bus, const uint8_t* fb) {
++  uint8_t row[128];
++  setRamArea(bus, 0, 0, _w, _h);
++  bus.cmd(CMD_WRITE_RAM_RED);
++  auto txn = bus.beginTxn();
++  for (uint32_t i = 0; i < _bufferSize; i += _wb) {
++    _held.oldRow(fb, i, row);
++    txn.writeBytes(row, _wb);
++  }
++}
++
+ void Ssd1677Driver::displayWindow(EpdBus& bus, const uint8_t* fb, const uint8_t* prev, uint16_t x, uint16_t y,
+                                   uint16_t w, uint16_t h, bool turnOff) {
+   if (w == 0 || h == 0 || x + w > _w || y + h > _h) return;
+@@ -1335,17 +1357,22 @@ bool Ssd1677Driver::displayGrayscaleWindow(EpdBus& bus, const uint8_t* fb, uint1
+   return _textAa.onPanel();
+ }
+ 
+-#if FREEINK_DEVICE_STICKY
++// Applies VSH1 in the final idle phase of DEPG0397's three gray selectors.
++static void endDepgGrayInVsh1(unsigned char (&lut)[110]) {
++  for (const unsigned at : {12u, 22u, 32u}) lut[at] |= 0x01;
++}
++
++#if FREEINK_SSD_HELD_GRAY
+ namespace {
+-// First waveform of a held pass, from the reader text table: the same frames to
++// First waveform of a held pass, from the board's one-pass text table: the same frames to
+ // black and to white, but a pixel that keeps its tone gets none. Rows are
+ // (old, new) as in X4ProHeldGray::Bits::Base0/Base1: 0 = one ink tone to
+ // another, 1 = to white, 2 = white to ink, 3 = not driven.
+ // wipe: all white drive ends before any black starts, and row 0 gets both.
+-void stickyHeldBase(uint8_t (&lut)[110], bool wipe) {
+-  const unsigned char* const black = lut_sticky_text;
+-  const unsigned char* const white = lut_sticky_text + 30;
+-  memcpy(lut, lut_sticky_text, sizeof(lut));
++void heldBase(uint8_t (&lut)[110], const unsigned char* text, bool wipe) {
++  const unsigned char* const black = text;
++  const unsigned char* const white = text + 30;
++  memcpy(lut, text, sizeof(lut));
+   memset(lut, 0, 50);
+   const unsigned blackGroup = wipe ? 2 : 0;
+   for (unsigned g = 0; g < 2; ++g) {
+@@ -1364,6 +1391,9 @@ void stickyHeldBase(uint8_t (&lut)[110], bool wipe) {
+ bool Ssd1677Driver::loadShownTones() {
+   if (!_held.ready() || _needsInitialFull || _needsGrayClear) return false;
+   if (!_held.known() && _textAa.onPanel() && !_textAa.active()) _held.showsPage(_textAa);
++  // A Picco panel without a text table: a page's soft edges came from a pass of their own.
++  if (!_held.known() && _piccoGrayPending && _piccoOld && _piccoGrayMask && !_textAa.active())
++    _held.showsOverlay(_piccoOld, _piccoGrayMask);
+   return _held.known();
+ }
+ 
+@@ -1376,6 +1406,7 @@ int Ssd1677Driver::grayChangePercent(const uint8_t* lsb, const uint8_t* msb) {
+ void Ssd1677Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+   _held.cancel();
+   if (!_held.complete() || !loadShownTones()) return;
++  const uint16_t powerOffMs = _cfg.piccoWaveforms ? 1 : 200;
+   using Bits = X4ProHeldGray::Bits;
+   const auto stream = [&](uint8_t ramCmd, Bits bits) {
+     uint8_t row[128];
+@@ -1392,6 +1423,7 @@ void Ssd1677Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+     bus.data(border);
+     bus.cmd(CMD_DISPLAY_UPDATE_CTRL1);
+     bus.data(CTRL1_NORMAL);
++    if (_cfg.writeSecondUpdateControlByte) bus.data(0x00);
+     bus.cmd(CMD_DISPLAY_UPDATE_CTRL2);
+     bus.data(0xCC);
+     bus.cmd(CMD_MASTER_ACTIVATION);
+@@ -1403,7 +1435,8 @@ void Ssd1677Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+   if (changes.any) {
+     powerOn(bus);
+     uint8_t lut[110];
+-    stickyHeldBase(lut, changes.wipe || changes.dots);
++    // YRD and OPM Picco panels have no text table of their own.
++    heldBase(lut, _textLut ? _textLut : lut_sticky_text, changes.wipe || changes.dots);
+     stream(CMD_WRITE_RAM_RED, Bits::Base0);
+     stream(CMD_WRITE_RAM_BW, Bits::Base1);
+     loadLut(bus, lut, -1);
+@@ -1411,7 +1444,10 @@ void Ssd1677Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+     if (shown && changes.grays) {
+       stream(CMD_WRITE_RAM_RED, Bits::Gray);
+       stream(CMD_WRITE_RAM_BW, Bits::Dark);
+-      loadLut(bus, _cfg.grayLut, -1);
++      // The stock YRD/OPM table carries no voltages and leaves dark gray undriven.
++      memcpy(lut, _cfg.piccoStockGrayscale ? lut_grayscale_sticky : _cfg.grayLut, sizeof(lut));
++      if (_cfg.fastLut == lut_picco_depg_custom_fast) endDepgGrayInVsh1(lut);
++      loadLut(bus, lut, -1);
+       shown = activate(_cfg.borderWaveformGray, "SSD1677 held lift");
+     }
+     setCustomLut(bus, false, nullptr);
+@@ -1421,7 +1457,7 @@ void Ssd1677Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+       _textAa.invalidate();
+       _textAaRestoreOwed = false;
+       _needsInitialFull = true;
+-      if (turnOff) powerOffController(bus);
++      if (turnOff) powerOffController(bus, powerOffMs);
+       return;
+     }
+     // Leave what an overlay pass leaves: the black and white base in both planes.
+@@ -1431,14 +1467,23 @@ void Ssd1677Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+     _textAaRestoreOwed = false;
+     _inGrayscaleMode = false;
+     _absoluteInput = false;
++    if (_cfg.piccoWaveforms) {
++      bus.cmd(CMD_BORDER_WAVEFORM);
++      bus.data(_cfg.borderWaveformInit);
++      // The next black and white frame drives each gray pixel to its target.
++      _piccoAbsoluteRetained = false;
++      _piccoGrayPending = _piccoOld && _piccoGrayMask;
++      if (_piccoGrayPending) _held.writeShown(_piccoOld, _piccoGrayMask);
++      else _needsGrayClear = true;
++    }
+   }
+-  if (turnOff && _isScreenOn) powerOffController(bus);
++  if (turnOff && _isScreenOn) powerOffController(bus, powerOffMs);
+ }
+ #endif
+ 
+ void Ssd1677Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, const unsigned char* lut,
+                                 bool factoryMode) {
+-#if FREEINK_DEVICE_STICKY
++#if FREEINK_SSD_HELD_GRAY
+   if (_held.active()) {
+     displayHeldGray(bus, turnOff);
+     return;
+@@ -1579,12 +1624,9 @@ void Ssd1677Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, co
+   }
+   if (!factoryMode && lut == nullptr && _cfg.fastLut == lut_picco_depg_custom_fast &&
+       selectedLut == lut_grayscale_sticky) {
+-    // Apply VSH1 in the final idle phase of DEPG's three gray selectors.
+     unsigned char adjustedAa[110];
+     memcpy(adjustedAa, selectedLut, sizeof(adjustedAa));
+-    adjustedAa[12] |= 0x01;
+-    adjustedAa[22] |= 0x01;
+-    adjustedAa[32] |= 0x01;
++    endDepgGrayInVsh1(adjustedAa);
+     setCustomLut(bus, true, adjustedAa);
+   } else {
+     setCustomLut(bus, true, selectedLut);
+diff --git a/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.h b/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.h
+index fc4f8d03..7a11b79c 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.h
++++ b/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.h
+@@ -157,7 +157,7 @@ class Ssd1677Driver : public PanelDriver {
+   bool displayRetainedGrayscaleOverlay(EpdBus& bus, const uint8_t* fb, uint16_t x, uint16_t y,
+                                        uint16_t w, uint16_t h) override;
+ 
+-#if FREEINK_DEVICE_STICKY
++#if FREEINK_SSD_HELD_GRAY
+   int grayChangePercent(const uint8_t* lsb, const uint8_t* msb) override;
+ #endif
+ 
+@@ -171,9 +171,9 @@ class Ssd1677Driver : public PanelDriver {
+   // as zero, so that code drives nothing.
+   void loadLut(EpdBus& bus, const unsigned char* data, int silentRow);
+   X4ProTextAa _textAa;
+-  // For GrayscaleMode::Held. Sticky only.
++  // For GrayscaleMode::Held (FREEINK_SSD_HELD_GRAY).
+   X4ProHeldGray _held;
+-#if FREEINK_DEVICE_STICKY
++#if FREEINK_SSD_HELD_GRAY
+   // Load _held from whatever last reached the glass, if known.
+   bool loadShownTones();
+   void displayHeldGray(EpdBus& bus, bool turnOff);
+@@ -212,6 +212,7 @@ class Ssd1677Driver : public PanelDriver {
+   void writeGrayRam(EpdBus& bus, uint8_t command, const uint8_t* data, uint16_t len);
+   void initController(EpdBus& bus);
+   void setRamArea(EpdBus& bus, uint16_t x, uint16_t y, uint16_t w, uint16_t h);
++  void writeHeldOld(EpdBus& bus, const uint8_t* fb);
+   void writeRam(EpdBus& bus, uint8_t ramCmd, const uint8_t* data, uint32_t size);
+   // async: fire MASTER_ACTIVATION and return without waiting on BUSY.
+   void refresh(EpdBus& bus, RefreshMode mode, bool turnOff, bool async = false, bool grayRecovery = false);
+diff --git a/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.cpp
+index 61d26970..c7a90f69 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.cpp
+@@ -179,7 +179,7 @@ void Ssd2677Driver::begin(EpdBus& bus) {
+   initPanel(bus);
+   const PanelGeometry g = geometry();
+   _textAa.allocate(true, g.widthBytes, g.height);
+-  _held.allocate(isSticky(), g.widthBytes, g.height);
++  _held.allocate(FREEINK_SSD_HELD_GRAY, g.widthBytes, g.height);
+ 
+   _needsInitialFull = true;
+   _glassUnknown = true;
+@@ -270,6 +270,7 @@ void Ssd2677Driver::display(EpdBus& bus, const uint8_t* fb, const uint8_t* prev,
+   const bool keepPower = mode == RefreshMode::Fast && !redraw;
+   refreshWith(bus, mode == RefreshMode::Fast ? fastLut : lut_picco_se0400_full, !keepPower);
+   if (_old) memcpy(_old, fb, size);  // new becomes old for the next frame
++  if (_held.ready()) _held.showsFrame(fb);
+   _needsInitialFull = false;
+ }
+ 
+@@ -423,14 +424,14 @@ bool Ssd2677Driver::displayGrayscaleWindow(EpdBus& bus, const uint8_t* fb, uint1
+   return _textAa.onPanel();
+ }
+ 
+-#if FREEINK_DEVICE_STICKY
++#if FREEINK_SSD_HELD_GRAY
+ namespace {
+ // First waveform of a held pass, from the reader table: the same frames to black
+ // and to white, but a pixel that keeps its tone gets none. Tables 1..4 are
+ // (old, new) as in X4ProHeldGray::Bits::Base0/Base1: one ink tone to another,
+ // to white, white to ink, not driven.
+ // wipe: all white drive ends before any black starts, and table 1 gets both.
+-const unsigned char* stickyHeldBase(bool wipe) {
++const unsigned char* heldBase(bool wipe) {
+   static uint8_t lut[LUT_LEN];  // too large for the stack
+   constexpr unsigned TABLE = 88, GROUP = 11;
+   const auto levels = [&](unsigned table, unsigned group, uint8_t first, uint8_t second) {
+@@ -456,6 +457,7 @@ const unsigned char* stickyHeldBase(bool wipe) {
+ bool Ssd2677Driver::loadShownTones() {
+   if (!_held.ready() || _needsInitialFull) return false;
+   if (!_held.known() && _textAa.onPanel() && !_textAa.active()) _held.showsPage(_textAa);
++  if (!_held.known() && _grayPending && _old && _lsb && !_textAa.active()) _held.showsOverlay(_old, _lsb);
+   return _held.known();
+ }
+ 
+@@ -474,8 +476,8 @@ void Ssd2677Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+     uint8_t high[128], low[128], packed[256];
+     bus.cmd(CMD_DATA);
+     auto txn = bus.beginTxn();
+-    for (uint16_t r = g.height; r-- > 0;) {  // bottom to top, see sendPacked()
+-      const uint32_t at = static_cast<uint32_t>(r) * g.widthBytes;
++    for (uint16_t r = 0; r < g.height; ++r) {  // the Sticky's go bottom to top, see sendPacked()
++      const uint32_t at = static_cast<uint32_t>(isSticky() ? g.height - 1 - r : r) * g.widthBytes;
+       _held.row(hi, at, high);
+       _held.row(lo, at, low);
+       for (uint16_t x = 0; x < g.widthBytes; ++x) packPixels(high[x], low[x], &packed[x * 2]);
+@@ -485,23 +487,24 @@ void Ssd2677Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+ 
+   const auto changes = _held.changes();
+   if (changes.any) {
++    if (!isSticky()) powerOn(bus);  // as for a text page
+     // As for a text page: reset + init clears a latched OTP waveform.
+     if (_latchedWaveform != 0 && _latchedWaveform != LATCH_REINIT) initPanel(bus);
+     send(Bits::Base0, Bits::Base1);
+-    refreshWith(bus, stickyHeldBase(changes.wipe || changes.dots), false);
++    refreshWith(bus, heldBase(changes.wipe || changes.dots), false);
+     bool shown = !bus.isBusy();
+     if (shown && changes.grays) {
+       send(Bits::Light, Bits::Dark);
+       refreshWith(bus, kStickyAaLut, false);
+       shown = !bus.isBusy();
+     }
+-    _latchedWaveform = LATCH_REINIT;
++    if (isSticky()) _latchedWaveform = LATCH_REINIT;
+     _imageRetained = _absoluteGray = _grayMaskReady = _grayPending = false;
+     if (!shown) {
+       _held.forget();
+       _textAa.invalidate();
+       _needsInitialFull = true;
+-      if (turnOff) powerOffBetweenFrames(bus);
++      if (turnOff || !isSticky()) powerOffBetweenFrames(bus);
+       return;
+     }
+     _held.commit(_textAa);
+@@ -513,7 +516,8 @@ void Ssd2677Driver::displayHeldGray(EpdBus& bus, bool turnOff) {
+       _needsInitialFull = true;
+     }
+   }
+-  if (turnOff) powerOffBetweenFrames(bus);
++  // Stock powers the Picco off after every redraw.
++  if (turnOff || !isSticky()) powerOffBetweenFrames(bus);
+ }
+ #endif
+ 
+@@ -521,7 +525,7 @@ void Ssd2677Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, co
+                                 bool factoryMode) {
+   (void)lut;
+   (void)factoryMode;
+-#if FREEINK_DEVICE_STICKY
++#if FREEINK_SSD_HELD_GRAY
+   if (_held.active()) {
+     displayHeldGray(bus, turnOff);
+     return;
+diff --git a/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.h b/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.h
+index a8438597..6b5f226d 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.h
++++ b/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.h
+@@ -83,7 +83,7 @@ class Ssd2677Driver : public PanelDriver {
+   void cleanupGrayscaleBuffers(EpdBus& bus, const uint8_t* bw) override;
+   bool canUpdateGrayscaleWindow() const override { return _grayPending && _textAa.canUpdateWindow(); }
+   bool displayGrayscaleWindow(EpdBus& bus, const uint8_t* fb, uint16_t x, uint16_t y, uint16_t w, uint16_t h) override;
+-#if FREEINK_DEVICE_STICKY
++#if FREEINK_SSD_HELD_GRAY
+   int grayChangePercent(const uint8_t* lsb, const uint8_t* msb) override;
+ #endif
+ #if FREEINK_DEVICE_PICCO
+@@ -102,9 +102,9 @@ class Ssd2677Driver : public PanelDriver {
+   void refreshWith(EpdBus& bus, const unsigned char* lut, bool turnOff);
+ 
+   X4ProTextAa _textAa;
+-  // For GrayscaleMode::Held. Sticky only.
++  // For GrayscaleMode::Held (FREEINK_SSD_HELD_GRAY).
+   X4ProHeldGray _held;
+-#if FREEINK_DEVICE_STICKY
++#if FREEINK_SSD_HELD_GRAY
+   // Load _held from whatever last reached the glass, if known.
+   bool loadShownTones();
+   void displayHeldGray(EpdBus& bus, bool turnOff);
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+index 0423a620..aceb1956 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+@@ -407,6 +407,12 @@ void Uc8279cA4Driver::beginGrayscale(EpdBus& bus, const uint8_t* fb, const Grays
+   if (!_overlayPass) return;  // absolute planes carry every pixel: no base pass
+   // Gray3 sends the base with its grays in one refresh: stash it undisplayed.
+   if (!fb) return;
++  // A menu over a B/W screen: that screen is known, so only what differs from it is
++  // driven, without the refresh of the base that a book page takes (displayGray()).
++  if (!_readerRefresh && fallback == RefreshMode::Fast && _grayBase && !_gray3HistoryValid && !_redriveAfterGray &&
++      !_firstRefreshPending && !_basePending && allocateGray3()) {
++    startGray3History();
++  }
+   if (!_grayBase) _grayBase = allocateGrayBuffer();
+   if (!_grayBase) {
+     // No stash buffer: show the B/W frame now so the page still reaches the panel.
+@@ -449,23 +455,32 @@ bool Uc8279cA4Driver::allocateGray3() {
+   return _gray3White && _gray3Middle && _gray3Code;
+ }
+ 
++void Uc8279cA4Driver::startGray3History() {
++  const size_t n = static_cast<size_t>(_widthBytes) * _height;
++  memcpy(_gray3White, _grayBase, n);
++  memset(_gray3Middle, 0, n);
++  if (_gray3Light) memset(_gray3Light, 0, n);
++  _gray3HistoryValid = true;
++}
++
+ // Gray3 page: _grayBase (white / black) with the gray mask (_grayMsb) on top.
+ // Each pixel's code comes from its new level and the level already on the
+ // panel (stock V1.0.3's codes): unchanged white and gray pixels hold, black is
+-// always re-driven, a pixel turning white is cleared, a new gray pixel takes
+-// the gray record. With twoGrays, _grayLsb marks the darker gray pixels: the
++// always re-driven (with holdBlack it holds too), a pixel turning white is
++// cleared, a new gray pixel takes the gray record. With twoGrays, _grayLsb marks the darker gray pixels: the
+ // gray record leaves every new gray pixel at that level, and the pixels of the
+ // lighter level are lightened further by a second refresh (code 01). The codes
+ // are worked out a row at a time on the stack: the DTM1 plane goes straight to
+ // the bus and the DTM2 planes wait in _gray3Code and _gray3Lighten. The same
+ // pass records the page as the new Gray3 history.
+-void Uc8279cA4Driver::writeGray3Page(EpdBus& bus, const bool inverted, const bool twoGrays, Gray3Use& use) {
++void Uc8279cA4Driver::writeGray3Page(EpdBus& bus, const bool inverted, const bool twoGrays, const bool holdBlack,
++                                      Gray3Use& use) {
+   constexpr uint16_t MAX_ROW = 96;
+   const uint16_t w = _widthBytes < MAX_ROW ? _widthBytes : MAX_ROW;
+   uint8_t base[MAX_ROW], gray[MAX_ROW], wasWhite[MAX_ROW], wasGray[MAX_ROW];
+   uint8_t dark[MAX_ROW], wasLight[MAX_ROW] = {}, lighten[MAX_ROW];
+   uint8_t hi[MAX_ROW], lo[MAX_ROW];
+-  uint8_t anyBlack = 0, anyWhiteClear = 0, anyLighten = 0;
++  uint8_t anyBlack = 0, anyWhiteClear = 0, anyGray = 0, anyLighten = 0;
+   bus.cmd(CMD_DTM1);
+   auto txn = bus.beginTxn();
+   size_t out = 0;
+@@ -490,10 +505,12 @@ void Uc8279cA4Driver::writeGray3Page(EpdBus& bus, const bool inverted, const boo
+       wasLight[xb] = light;
+       const auto whiteClear = static_cast<uint8_t>(white & ~wasWhite[xb]);
+       // 10 black, 01 gray, 11 white-clear, 00 hold. DTM1 = bit 1.
+-      hi[xb] = static_cast<uint8_t>(whiteClear | black);
++      const auto drive = static_cast<uint8_t>(holdBlack ? black & (wasWhite[xb] | wasGray[xb]) : black);
++      hi[xb] = static_cast<uint8_t>(whiteClear | drive);
+       lo[xb] = static_cast<uint8_t>(whiteClear | newGray);
+       anyBlack |= static_cast<uint8_t>(hi[xb] & ~lo[xb]);
+       anyWhiteClear |= static_cast<uint8_t>(hi[xb] & lo[xb]);
++      anyGray |= newGray;
+       wasWhite[xb] = white;
+     }
+     txn.writeBytes(hi, w);
+@@ -507,6 +524,7 @@ void Uc8279cA4Driver::writeGray3Page(EpdBus& bus, const bool inverted, const boo
+   for (uint16_t y = 0; y < PADDING_ROWS; ++y) txn.writeBytes(hi, w);
+   use.black = anyBlack != 0;
+   use.whiteClear = anyWhiteClear != 0;
++  use.gray = anyGray != 0;
+   use.lighten = anyLighten != 0;
+ }
+ 
+@@ -557,7 +575,7 @@ void Uc8279cA4Driver::loadGray3LightenLut(EpdBus& bus) {
+   }
+ }
+ 
+-void Uc8279cA4Driver::showGray3(EpdBus& bus, const bool inverted, const bool twoGrays) {
++void Uc8279cA4Driver::showGray3(EpdBus& bus, const bool inverted, const bool twoGrays, const bool holdBlack) {
+   if (!_gray3Session) {
+     hardwareReset(bus);
+     initController(bus, Session::Gray3);
+@@ -565,13 +583,15 @@ void Uc8279cA4Driver::showGray3(EpdBus& bus, const bool inverted, const bool two
+     ensurePowerOn(bus);
+   }
+   Gray3Use use;
+-  writeGray3Page(bus, inverted, twoGrays, use);
++  writeGray3Page(bus, inverted, twoGrays, holdBlack, use);
+   sendGray3Plane(bus, false, _gray3Code);
+   const uint8_t interval = 0x00;
+   bus.cmdData(CMD_VCOM_DATA_INTERVAL, &interval, 1);
+-  loadGray3Lut(bus, use.black, use.whiteClear);
+-  // The idle hook runs during this refresh; the short one below is a plain wait.
+-  refresh(bus, nullptr, /*runIdleHook=*/true);
++  if (!holdBlack || use.black || use.whiteClear || use.gray) {
++    loadGray3Lut(bus, use.black, use.whiteClear);
++    // The idle hook runs during this refresh; the short one below is a plain wait.
++    refresh(bus, nullptr, /*runIdleHook=*/true);
++  }
+   if (use.lighten) {
+     fillControllerRam(bus, CMD_DTM1, 0x00);
+     sendGray3Plane(bus, false, _gray3Lighten);
+@@ -582,7 +602,7 @@ void Uc8279cA4Driver::showGray3(EpdBus& bus, const bool inverted, const bool two
+   _gray3Session = true;
+   _firstRefreshPending = false;
+   _redriveAfterGray = true;
+-  _uiShown = false;
++  _uiShown = !_readerRefresh;
+ }
+ 
+ bool Uc8279cA4Driver::displayGrayscaleWindow(EpdBus& bus, const uint8_t* fb, const uint16_t x, const uint16_t y,
+@@ -679,20 +699,18 @@ void Uc8279cA4Driver::displayGray(EpdBus& bus, const uint8_t* fb, const bool tur
+       // displayBw(), not display(): the hook is still wanted for the Gray3 refresh below.
+       if (_basePending) displayBw(bus, _grayBase, RefreshMode::Half);
+       _cleanupPage = false;
+-      memcpy(_gray3White, _grayBase, n);
+-      memset(_gray3Middle, 0, n);
+-      if (_gray3Light) memset(_gray3Light, 0, n);
+-      _gray3HistoryValid = true;
++      startGray3History();
+     }
+     // Stock's periodic cleanup: the page with black and white swapped (grays
+     // kept), then the page itself, both as Gray3 transitions.
+     const bool cleanup = _cleanupPage;
+-    if (cleanup) showGray3(bus, /*inverted=*/true, twoGrays);
+-    showGray3(bus, /*inverted=*/false, twoGrays);
++    if (cleanup) showGray3(bus, /*inverted=*/true, twoGrays, /*holdBlack=*/false);
++    // A menu frame drives only what changes: re-driving its black would blink with every tap.
++    showGray3(bus, /*inverted=*/false, twoGrays, /*holdBlack=*/!cleanup && !_readerRefresh);
+     // The cleanup drives the paper white around the ink while the ink is
+     // drawn, and the page came out with lighter text than an ordinary page
+     // turn on hardware. One more pass re-drives the black with the paper held.
+-    if (cleanup) showGray3(bus, /*inverted=*/false, twoGrays);
++    if (cleanup) showGray3(bus, /*inverted=*/false, twoGrays, /*holdBlack=*/false);
+     _basePending = false;
+     _cleanupPage = false;
+     return;
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
+index 07ba2d1d..601847a8 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
+@@ -79,11 +79,12 @@ class Uc8279cA4Driver : public PanelDriver {
+   struct Gray3Use {
+     bool black = false;
+     bool whiteClear = false;
++    bool gray = false;
+     bool lighten = false;  // some pixel needs the second refresh
+   };
+-  void showGray3(EpdBus& bus, bool inverted, bool twoGrays);
++  void showGray3(EpdBus& bus, bool inverted, bool twoGrays, bool holdBlack);
+   // Sends the DTM1 plane, fills _gray3Code (and _gray3Lighten) and updates the Gray3 history.
+-  void writeGray3Page(EpdBus& bus, bool inverted, bool twoGrays, Gray3Use& use);
++  void writeGray3Page(EpdBus& bus, bool inverted, bool twoGrays, bool holdBlack, Gray3Use& use);
+   void loadGray3LightenLut(EpdBus& bus);
+   void sendGray3Plane(EpdBus& bus, bool dtm1, const uint8_t* codes);
+   void loadGray3Lut(EpdBus& bus, bool anyBlack, bool anyWhiteClear);
+@@ -97,6 +98,8 @@ class Uc8279cA4Driver : public PanelDriver {
+   }
+   uint8_t* allocateGrayBuffer();
+   bool allocateGray3();
++  // Starts the Gray3 history from the B/W frame in _grayBase.
++  void startGray3History();
+ 
+   uint16_t _width;
+   uint16_t _height;
+diff --git a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
+index 9afae146..ea78badc 100644
+--- a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
++++ b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
+@@ -9,6 +9,7 @@
+ #include <esp_heap_caps.h>
+ #endif
+ 
++#include "PanelDriver.h"
+ #include "X4ProTextAa.h"
+ 
+ namespace freeink {
+@@ -40,7 +41,7 @@ class X4ProHeldGray {
+   }
+   // Constant false in builds whose drivers have no held passes, so the rest compiles away there.
+   bool ready() const {
+-#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_STICKY
++#if FREEINK_HELD_GRAY
+     return _planes != nullptr;
+ #else
+     return false;
+@@ -96,6 +97,16 @@ class X4ProHeldGray {
+     _shownValid = _overPage = true;
+   }
+ 
++  // The glass shows a book page whose soft edges a separate pass drew: its black and
++  // white base and a mask of the edges.
++  void showsOverlay(const uint8_t* base, const uint8_t* edges) {
++    for (uint32_t i = 0; i < _size; i++) shownPlane(0)[i] = static_cast<uint8_t>(base[i] & ~edges[i]);
++    memcpy(shownPlane(1), shownPlane(0), _size);
++    memcpy(soft(), edges, _size);
++    _shownValid = true;
++    _overPage = false;
++  }
++
+   // Share of the pixels whose tone differs from the shown frame, rounded up.
+   int changePercent(const uint8_t* plane0, const uint8_t* plane1) const {
+     uint32_t changed = 0;
+@@ -189,7 +200,8 @@ class X4ProHeldGray {
+     _shownFirst = !_shownFirst;
+   }
+   // For a black and white frame right after grays: does the glass hold any, and an old
+-  // plane that starts each gray opposite its target in fb, so that it is driven there.
++  // plane that starts each gray, a page's soft edges included, opposite its target in fb
++  // (null = all black), so that it is driven there.
+   bool showsGrays() const {
+     if (!ready() || !_shownValid) return false;
+     for (uint32_t i = 0; i < _size; i++)
+@@ -199,8 +211,8 @@ class X4ProHeldGray {
+   void oldRow(const uint8_t* fb, uint32_t offset, uint8_t* out) const {
+     for (uint32_t i = 0; i < _wb; i++) {
+       const uint8_t plane0 = shownPlane(0)[offset + i], plane1 = shownPlane(1)[offset + i];
+-      const uint8_t gray = plane0 ^ plane1;
+-      out[i] = static_cast<uint8_t>((plane0 & plane1) | (~fb[offset + i] & gray));
++      const uint8_t gray = static_cast<uint8_t>((plane0 ^ plane1) | soft()[offset + i]);
++      out[i] = static_cast<uint8_t>((plane0 & plane1) | (fb ? ~fb[offset + i] & gray : gray));
+     }
+   }
+   // The shown frame as its black and white base (grays as black) and a mask of its grays.
+@@ -208,7 +220,7 @@ class X4ProHeldGray {
+     for (uint32_t i = 0; i < _size; i++) {
+       const uint8_t plane0 = shownPlane(0)[i], plane1 = shownPlane(1)[i];
+       base[i] = plane0 & plane1;
+-      gray[i] = plane0 ^ plane1;
++      gray[i] = static_cast<uint8_t>((plane0 ^ plane1) | soft()[i]);
+     }
+   }
+ 
+diff --git a/libs/display/FreeInkDisplay/test/host/held_gray_check.h b/libs/display/FreeInkDisplay/test/host/held_gray_check.h
+new file mode 100644
+index 00000000..94c68467
+--- /dev/null
++++ b/libs/display/FreeInkDisplay/test/host/held_gray_check.h
+@@ -0,0 +1,232 @@
++// Held gray checks shared by the SSD1677 and SSD2677 boards. Include after the drivers.
++#pragma once
++#include <cassert>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <type_traits>
++#include <vector>
++
++using namespace freeink;
++using Bytes = std::vector<uint8_t>;
++
++static const Bytes* lastData(const EpdBus& bus, uint8_t command) {
++  for (auto i = bus.writes.rbegin(); i != bus.writes.rend(); ++i)
++    if (i->command == command) return &i->bytes;
++  return nullptr;
++}
++
++static int count(const EpdBus& bus, uint8_t command) {
++  int n = 0;
++  for (const auto& w : bus.writes) n += w.command == command;
++  return n;
++}
++
++// The drive a pixel gets in each pass: net frames to black (+) or white (-),
++// and all driven frames, read back from the uploaded table and the planes.
++struct Drive { int net = 0, frames = 0; };
++
++static std::vector<Drive> pixelDrives(const EpdBus& bus, bool ssd1677, bool bottomUp, unsigned x, unsigned y) {
++  bool lutRefresh = false;  // SSD1677: not a power-on
++  const Bytes* lut = nullptr;
++  const Bytes *red = nullptr, *bw = nullptr, *data = nullptr;
++  std::vector<Drive> drives;
++  for (const auto& w : bus.writes) {
++    if (w.command == (ssd1677 ? 0x32 : 0x20)) lut = &w.bytes;
++    if (w.command == 0x26) red = &w.bytes;
++    if (w.command == 0x24) bw = &w.bytes;
++    if (w.command == 0x10) data = &w.bytes;
++    if (w.command == 0x22) lutRefresh = w.bytes == Bytes({0xCC});
++    if (w.command != (ssd1677 ? 0x20 : 0x12) || (ssd1677 && !lutRefresh)) continue;
++    Drive d;
++    const auto add = [&d](int sign, int frames) { d.net += sign * frames; d.frames += sign ? frames : 0; };
++    if (ssd1677) {
++      const size_t at = y * 100 + x / 8;  // rows are streamed top first
++      const auto bit = [&](const Bytes* p) { return (*p)[at] >> (7 - x % 8) & 1; };
++      const unsigned row = bit(red) * 2 + bit(bw);
++      for (unsigned g = 0; g < 10; ++g)
++        for (unsigned p = 0; p < 4; ++p) {
++          const unsigned level = (*lut)[row * 10 + g] >> (6 - p * 2) & 3;
++          add(level == 1 ? 1 : level == 2 ? -1 : 0, (*lut)[50 + g * 5 + p] * ((*lut)[50 + g * 5 + 4] + 1));
++        }
++    } else {
++      const unsigned code = (*data)[(bottomUp ? 479 - y : y) * 200 + x / 4] >> (6 - x % 4 * 2) & 3;
++      const auto count6 = [](uint8_t raw) {
++        const uint8_t v = ~raw;
++        return (v >> 4 & 1) | (v >> 7 & 1) << 1 | (v >> 6 & 1) << 2 | (v >> 1 & 1) << 3 | (v & 1) << 4 | (v >> 3 & 1) << 5;
++      };
++      for (unsigned g = 0; g < 8; ++g) {
++        const uint8_t* e = lut->data() + 7 + (code + 1) * 88 + g * 11;
++        for (unsigned p = 0; p < 8; ++p) {
++          static constexpr int white[] = {5, 3, 1, 7}, black[] = {2, 0, 6, 4};
++          const uint8_t level = ~e[1 + p / 4];
++          add((level >> black[p % 4] & 1) - (level >> white[p % 4] & 1), count6(e[3 + p]) * count6(e[0]));
++        }
++      }
++    }
++    drives.push_back(d);
++  }
++  return drives;
++}
++
++struct HeldPanel {
++  const char* name;
++  bool ssd1677;
++  int toBlack, light, dark;  // net frames of the base's black and of the two lifts
++  bool bottomUp = true;      // SSD2677: the Sticky's row order
++};
++
++// Held gray frames: only pixels whose tone changes are driven.
++template <class Driver>
++static void testHeldGray(Driver& d, const HeldPanel& panel) {
++  const bool ssd1677 = panel.ssd1677;
++  const auto drives = [&](const EpdBus& bus, unsigned x, unsigned y) {
++    return pixelDrives(bus, ssd1677, panel.bottomUp, x, y);
++  };
++  EpdBus bus;
++  d.begin(bus);
++  assert(d.grayscaleCapabilities(GrayscaleMode::Held).encoding == GrayscaleEncoding::AbsolutePlanes);
++  assert(!d.grayscaleCapabilities(GrayscaleMode::Direct).supported());
++  const auto show = [&](const Bytes& p0, const Bytes& p1) {
++    d.beginGrayscale(bus, p0.data(), GrayscaleMode::Held, RefreshMode::Fast, false);
++    d.copyGrayscaleLsb(bus, p0.data());
++    d.copyGrayscaleMsb(bus, p1.data());
++    d.displayGray(bus, p0.data(), false, nullptr, true);
++  };
++  // Tones as (plane0, plane1): 0 black, 1 light, 2 dark, 3 white.
++  const auto set = [](Bytes& p0, Bytes& p1, unsigned x, unsigned y, unsigned tone) {
++    const uint8_t bit = 0x80 >> (x % 8);
++    uint8_t &a = p0[y * 100 + x / 8], &b = p1[y * 100 + x / 8];
++    a = tone & 2 ? a | bit : a & ~bit;
++    b = tone & 1 ? b | bit : b & ~bit;
++  };
++  const Bytes white(48000, 0xFF);
++  // Row 8: the 16 (old, new) pairs as single pixels. From row 100: the same as solid blocks.
++  Bytes a0 = white, a1 = white, b0 = white, b1 = white, s0 = white, s1 = white, t0 = white, t1 = white;
++  for (unsigned i = 0; i < 16; ++i) {
++    set(a0, a1, 8 + i * 3, 8, i / 4);
++    set(b0, b1, 8 + i * 3, 8, i % 4);
++    for (unsigned y = 100; y < 124; ++y)
++      for (unsigned x = 0; x < 24; ++x) {
++        set(s0, s1, i * 32 + x, y, i / 4);
++        set(t0, t1, i * 32 + x, y, i % 4);
++      }
++  }
++
++  // Unknown tones: nothing may be drawn.
++  assert(d.grayChangePercent(a0.data(), a1.data()) == -1);
++  bus.clear();
++  show(a0, a1);
++  assert(count(bus, ssd1677 ? 0x20 : 0x12) == 0);
++
++  const int toWhite = -24, toBlack = panel.toBlack, light = panel.light, dark = panel.dark;
++  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
++  assert(d.grayChangePercent(white.data(), white.data()) == 0);
++  bus.clear();
++  show(white, white);
++  assert(bus.writes.empty() && "no change, no refresh");
++
++  // Black and white alone take one pass.
++  Bytes half = white;
++  half[4000] = 0;
++  show(half, half);
++  assert(drives(bus, 0, 40).size() == 1 && drives(bus, 0, 40)[0].net == toBlack);
++
++  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
++  show(a0, a1);
++  bus.clear();
++  show(b0, b1);
++  for (unsigned i = 0; i < 16; ++i) {
++    const unsigned from = i / 4, to = i % 4;
++    const auto p = drives(bus, 8 + i * 3, 8);
++    assert(p.size() == 2);
++    if (from == to) {
++      assert(!p[0].frames && !p[1].frames && "an unchanged tone is not driven");
++      continue;
++    }
++    assert(p[0].net == (to == 3 ? toWhite : from == 3 ? toBlack : 4) && p[0].frames == std::abs(p[0].net));
++    assert(p[1].net == (to == 1 ? light : to == 2 ? dark : 0));
++  }
++  for (const auto& p : drives(bus, 700, 400)) assert(!p.frames);
++
++  // Solid parts that go from one ink tone to another are wiped: white, then black.
++  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
++  show(s0, s1);
++  bus.clear();
++  show(t0, t1);
++  for (unsigned i = 0; i < 16; ++i) {
++    const unsigned from = i / 4, to = i % 4;
++    const auto p = drives(bus, i * 32 + 12, 112);
++    assert(p.size() == 2);
++    if (from == to) {
++      assert(!p[0].frames && !p[1].frames);
++      continue;
++    }
++    const bool wiped = from != 3 && to != 3;
++    assert(p[0].net == (wiped ? toWhite + toBlack : to == 3 ? toWhite : toBlack));
++    assert(p[0].frames == (wiped ? toBlack - toWhite : std::abs(p[0].net)));
++    assert(p[1].net == (to == 1 ? light : to == 2 ? dark : 0));
++  }
++  // The driver ends on the frame's black and white base, grays as black.
++  Bytes base(48000);
++  for (size_t i = 0; i < base.size(); ++i) base[i] = t0[i] & t1[i];
++  if constexpr (std::is_same_v<Driver, Ssd1677Driver>) {
++    assert(*lastData(bus, 0x24) == base && *lastData(bus, 0x26) == base);
++  } else {
++    assert(!memcmp(d._old, base.data(), base.size()) && d._grayPending);
++  }
++
++  // A black and white frame over grays drives every gray, also one that turns black.
++  // The old plane is its complement there.
++  const Bytes black(48000, 0);
++  for (const Bytes* target : {&black, &white}) {
++    d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
++    show(t0, t1);
++    bus.clear();
++    d.display(bus, target->data(), nullptr, RefreshMode::Fast, false);
++    const unsigned now = target == &white;
++    for (unsigned i = 0; i < 16; ++i) {
++      const unsigned tone = i % 4, x = i * 32 + 12;
++      unsigned old;
++      if (ssd1677) {
++        const Bytes* red = nullptr;  // the plane at the refresh, before the baseline is written again
++        for (const auto& w : bus.writes) {
++          if (w.command == 0x26) red = &w.bytes;
++          if (w.command == 0x20) break;
++        }
++        old = (*red)[112 * 100 + x / 8] >> (7 - x % 8) & 1;
++      } else {
++        old = (*lastData(bus, 0x10))[(panel.bottomUp ? 479 - 112 : 112) * 200 + x / 4] >> (7 - x % 4 * 2) & 1;
++      }
++      assert(old == (tone == 0 ? 0u : tone == 3 ? 1u : 1 - now));
++    }
++  }
++  assert(d.grayChangePercent(white.data(), white.data()) == 0);
++
++  // A menu over a book page keeps the page's tones known.
++  d.setReaderRefresh(true);
++  Bytes lsb(48000, 0), msb(48000, 0), page = white;
++  page[0] = 0x1F;
++  lsb[0] = 0x18;
++  msb[0] = 0x08;
++  d.beginGrayscale(bus, page.data(), GrayscaleMode::Overlay, RefreshMode::Fast, false);
++  d.copyGrayscaleLsb(bus, lsb.data());
++  d.copyGrayscaleMsb(bus, msb.data());
++  d.displayGray(bus, page.data(), false, nullptr, false);
++  d.cleanupGrayscaleBuffers(bus, page.data());
++  d.setReaderRefresh(false);
++  assert(d.grayChangePercent(t0.data(), t1.data()) > 0);
++  bus.clear();
++  show(t0, t1);
++  assert(drives(bus, 0, 0).size() == 2 && d.grayChangePercent(t0.data(), t1.data()) == 0);
++
++  // A resync, a sleep or a new start leaves the tones unknown.
++  d.requestResync(1);
++  assert(d.grayChangePercent(t0.data(), t1.data()) == -1);
++  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
++  d.deepSleep(bus);
++  assert(d.grayChangePercent(white.data(), white.data()) == -1);
++  d.begin(bus);
++  assert(d.grayChangePercent(white.data(), white.data()) == -1);
++  std::printf("%s: held grays passed\n", panel.name);
++}
+diff --git a/libs/display/FreeInkDisplay/test/host/run_papermono.py b/libs/display/FreeInkDisplay/test/host/run_papermono.py
+new file mode 100644
+index 00000000..81272e40
+--- /dev/null
++++ b/libs/display/FreeInkDisplay/test/host/run_papermono.py
+@@ -0,0 +1,26 @@
++#!/usr/bin/env python3
++"""Run the Paper Mono driver's gray menu checks with a recording bus."""
++from pathlib import Path
++import os
++import shutil
++import subprocess
++import tempfile
++
++HERE = Path(__file__).resolve().parent
++LIB = HERE.parents[1]
++with tempfile.TemporaryDirectory(prefix="freeink-papermono-test-") as directory:
++    root = Path(directory)
++    for folder in ("src/driver", "src/bus", "include"):
++        (root / folder).mkdir(parents=True)
++    for name in ("PaperMonoDriver.cpp", "PaperMonoDriver.h", "PanelDriver.h"):
++        shutil.copy2(LIB / "src/driver" / name, root / "src/driver" / name)
++    shutil.copy2(LIB / "include/GrayscaleCapabilities.h", root / "include/GrayscaleCapabilities.h")
++    shutil.copy2(HERE / "pro_stubs/EpdBus.h", root / "src/bus/EpdBus.h")
++    for name in ("Arduino.h", "BoardConfig.h", "SPI.h", "esp_heap_caps.h", "sdkconfig.h"):
++        shutil.copy2(HERE / "pro_stubs" / name, root / name)
++    exe = root / "papermono"
++    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-Wall", "-Wextra", "-Wno-unused-parameter",
++                    "-Wno-unused-function", "-DARDUINO=1", "-DDRAM_ATTR=", "-DBOARD_HAS_PSRAM=1", "-DFREEINK_DEVICE_PAPERMONO=1",
++                    "-I" + str(root), "-I" + str(root / "include"), str(HERE / "test_papermono.cpp"),
++                    str(root / "src/driver/PaperMonoDriver.cpp"), "-o", str(exe)], check=True)
++    subprocess.run([str(exe)], check=True)
+diff --git a/libs/display/FreeInkDisplay/test/host/run_picco.py b/libs/display/FreeInkDisplay/test/host/run_picco.py
+index f4ab1799..ff5bf077 100644
+--- a/libs/display/FreeInkDisplay/test/host/run_picco.py
++++ b/libs/display/FreeInkDisplay/test/host/run_picco.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Compile the SSD1677/SSD2677 drivers as Picco and Sticky builds and check each panel."""
++"""Compile the SSD1677/SSD2677 drivers as Picco, Sticky and Metalio E-Ink 4 builds and check each panel."""
+ from pathlib import Path
+ import os
+ import shutil
+@@ -103,6 +103,11 @@ with tempfile.TemporaryDirectory(prefix="freeink-picco-psram-test-") as director
+     for panel in ("depg", "yrd"):
+         subprocess.run([str(exe), panel, "textaa"], check=True)
+     subprocess.run([str(exe), "se0400", "textaa"], check=True)
++    for panel in ("yrd", "depg", "opm", "se0400"):
++        subprocess.run([str(exe), panel, "held"], check=True)
++with tempfile.TemporaryDirectory(prefix="freeink-metalio-psram-test-") as directory:
++    exe = build("MetalioEInk4", "FREEINK_DEVICE_METALIO_EINK4", "test_metalio_held.cpp", directory, ("-DBOARD_HAS_PSRAM=1",))
++    subprocess.run([str(exe)], check=True)
+ with tempfile.TemporaryDirectory(prefix="freeink-sticky-test-") as directory:
+     exe = build("Sticky", "FREEINK_DEVICE_STICKY", "test_sticky_ssd2677.cpp", directory)
+     subprocess.run([str(exe)], check=True)
+diff --git a/libs/display/FreeInkDisplay/test/host/test_metalio_held.cpp b/libs/display/FreeInkDisplay/test/host/test_metalio_held.cpp
+new file mode 100644
+index 00000000..33b98ad7
+--- /dev/null
++++ b/libs/display/FreeInkDisplay/test/host/test_metalio_held.cpp
+@@ -0,0 +1,37 @@
++// Metalio E-Ink 4 (SSD1677): held grays, and its two-step clean over them.
++#include <esp_heap_caps.h>
++
++#define private public
++#include "FreeInkDisplay.h"
++#include "src/driver/Ssd1677Driver.h"
++#include "src/lut/Ssd1677Luts.h"
++#undef private
++
++#include "held_gray_check.h"
++
++int main() {
++  auto& d = static_cast<Ssd1677Driver&>(ssd1677Driver());
++  testHeldGray(d, {"Metalio E-Ink 4", true, 17, -9, -6});
++
++  // The clean goes to black first. Grays count as white there, so that they are driven.
++  EpdBus bus;
++  d.begin(bus);
++  const Bytes white(48000, 0xFF);
++  Bytes p0 = white, p1 = white;
++  p0[0] = 0x0F;  // 2 px black, 2 light, 2 dark, 2 white
++  p1[0] = 0x33;
++  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
++  d.beginGrayscale(bus, p0.data(), GrayscaleMode::Held, RefreshMode::Fast, false);
++  d.copyGrayscaleLsb(bus, p0.data());
++  d.copyGrayscaleMsb(bus, p1.data());
++  d.displayGray(bus, p0.data(), false, nullptr, true);
++  bus.clear();
++  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
++  for (const auto& w : bus.writes) {
++    if (w.command != 0x26) continue;
++    assert(w.bytes[0] == 0x3F && w.bytes[1] == 0xFF);
++    break;
++  }
++  assert(d.grayChangePercent(white.data(), white.data()) == 0);
++  std::puts("Metalio E-Ink 4: clean over held grays passed");
++}
+diff --git a/libs/display/FreeInkDisplay/test/host/test_papermono.cpp b/libs/display/FreeInkDisplay/test/host/test_papermono.cpp
+new file mode 100644
+index 00000000..b9b376e8
+--- /dev/null
++++ b/libs/display/FreeInkDisplay/test/host/test_papermono.cpp
+@@ -0,0 +1,72 @@
++// M5 Paper Mono: menu frames with its one gray drive only the pixels that change.
++#include <esp_heap_caps.h>
++
++#include <cassert>
++#include <cstdio>
++#include <vector>
++
++#define private public
++#include "src/driver/PaperMonoDriver.h"
++#undef private
++
++using namespace freeink;
++using Bytes = std::vector<uint8_t>;
++
++static unsigned activations(const EpdBus& bus) {
++  unsigned n = 0;
++  for (const auto& w : bus.writes) n += w.command == 0x20;
++  return n;
++}
++static const Bytes& plane(const EpdBus& bus, uint8_t command) {
++  for (auto i = bus.writes.rbegin(); i != bus.writes.rend(); ++i)
++    if (i->command == command) return i->bytes;
++  assert(false);
++  return bus.writes.front().bytes;
++}
++static unsigned driven(const EpdBus& bus) {
++  unsigned n = 0;
++  const Bytes &a = plane(bus, 0x24), &b = plane(bus, 0x26);
++  for (size_t i = 0; i < a.size(); ++i) n += __builtin_popcount(a[i] | b[i]);
++  return n;
++}
++
++int main() {
++  PaperMonoDriver d;
++  EpdBus bus;
++  d.begin(bus);
++  const Bytes none(48000, 0);
++  Bytes base(48000, 0xFF), gray(48000, 0);
++  const auto show = [&](RefreshMode mode) {
++    bus.clear();
++    d.displayGrayscaleBase(bus, base.data(), mode, false);
++    d.copyGrayscaleLsb(bus, none.data());
++    d.copyGrayscaleMsb(bus, gray.data());
++    d.displayGray(bus, base.data(), false, nullptr, false);
++    d.cleanupGrayscaleBuffers(bus, base.data());
++  };
++  base[100] = 0x0F;  // 4 px black, of which 2 become gray
++  gray[100] = 0x30;
++
++  // The first frame after a start cleans in black and white, then adds the gray.
++  assert(d._bootCleanPaints > 0);
++  show(RefreshMode::Full);
++  assert(activations(bus) >= 2 && driven(bus) == 2);
++  assert(d._glassNonWhite[100] == 0xF0 && d._glassBlack[100] == 0xC0);
++
++  // The same frame again is not drawn. A change drives its own pixels only.
++  show(RefreshMode::Fast);
++  assert(activations(bus) == 0);
++  base[200] = 0x7F;
++  show(RefreshMode::Fast);
++  assert(activations(bus) == 1 && driven(bus) == 1);
++  gray[100] = 0;  // gray to black
++  show(RefreshMode::Fast);
++  assert(activations(bus) == 1 && driven(bus) == 2 && d._glassBlack[100] == 0xF0);
++
++  // A book page drives all its ink, as before.
++  d.setReaderRefresh(true);
++  gray[100] = 0x30;
++  show(RefreshMode::Fast);
++  assert(activations(bus) == 1 && driven(bus) == 5);
++  std::puts("Paper Mono: menu frames in one gray passed");
++}
+diff --git a/libs/display/FreeInkDisplay/test/host/test_picco.cpp b/libs/display/FreeInkDisplay/test/host/test_picco.cpp
+index 5965b366..0d0c6694 100644
+--- a/libs/display/FreeInkDisplay/test/host/test_picco.cpp
++++ b/libs/display/FreeInkDisplay/test/host/test_picco.cpp
+@@ -15,8 +15,7 @@
+ #include "src/lut/Ssd2677Luts.h"
+ #undef private
+ 
+-using namespace freeink;
+-using Bytes = std::vector<uint8_t>;
++#include "held_gray_check.h"
+ 
+ static uint8_t lastRegister(const EpdBus& bus, uint8_t command) {
+   for (auto i = bus.writes.rbegin(); i != bus.writes.rend(); ++i)
+@@ -633,6 +632,10 @@ int main(int argc, char** argv) {
+     s.begin(bus);
+     expectPackedPairs(s);
+     assert(lastRegister(bus, 0x00) == 0x27 && lastRegister(bus, 0xE9) == 0x01);
++    if (argc > 2 && !strcmp(argv[2], "held")) {
++      testHeldGray(s, {"Picco se0400", false, 24, -4, -3, /*bottomUp=*/false});
++      return 0;
++    }
+     if (argc > 2 && !strcmp(argv[2], "textaa")) {
+       expectOnePassTextAa2677(s);
+       std::printf("Picco se0400: one-pass text AA passed\n");
+@@ -913,6 +916,11 @@ int main(int argc, char** argv) {
+       assert(bus.writes[i].bytes == data[i]);
+     }
+   }
++  if (argc > 2 && !strcmp(argv[2], "held")) {
++    const int late = variant == PiccoDepg0397;  // the lift ends with a frame to black
++    testHeldGray(d, {which, true, 17, -9 + late, -6 + late});
++    return 0;
++  }
+   if (argc > 2 && !strcmp(argv[2], "textaa")) {
+     expectOnePassTextAa(d, variant == PiccoDepg0397);
+     std::printf("Picco %s: one-pass text AA passed\n", which);
+diff --git a/libs/display/FreeInkDisplay/test/host/test_sticky_ssd2677.cpp b/libs/display/FreeInkDisplay/test/host/test_sticky_ssd2677.cpp
+index 206855c1..3993184f 100644
+--- a/libs/display/FreeInkDisplay/test/host/test_sticky_ssd2677.cpp
++++ b/libs/display/FreeInkDisplay/test/host/test_sticky_ssd2677.cpp
+@@ -18,219 +18,7 @@
+ #include "src/lut/Ssd2677Luts.h"
+ #undef private
+ 
+-using namespace freeink;
+-using Bytes = std::vector<uint8_t>;
+-
+-static const Bytes* lastData(const EpdBus& bus, uint8_t command) {
+-  for (auto i = bus.writes.rbegin(); i != bus.writes.rend(); ++i)
+-    if (i->command == command) return &i->bytes;
+-  return nullptr;
+-}
+-
+-static int count(const EpdBus& bus, uint8_t command) {
+-  int n = 0;
+-  for (const auto& w : bus.writes) n += w.command == command;
+-  return n;
+-}
+-
+-// The drive a pixel gets in each pass: net frames to black (+) or white (-),
+-// and all driven frames, read back from the uploaded table and the planes.
+-struct Drive { int net = 0, frames = 0; };
+-
+-static std::vector<Drive> pixelDrives(const EpdBus& bus, bool ssd1677, unsigned x, unsigned y) {
+-  bool lutRefresh = false;  // SSD1677: not a power-on
+-  const Bytes* lut = nullptr;
+-  const Bytes *red = nullptr, *bw = nullptr, *data = nullptr;
+-  std::vector<Drive> drives;
+-  for (const auto& w : bus.writes) {
+-    if (w.command == (ssd1677 ? 0x32 : 0x20)) lut = &w.bytes;
+-    if (w.command == 0x26) red = &w.bytes;
+-    if (w.command == 0x24) bw = &w.bytes;
+-    if (w.command == 0x10) data = &w.bytes;
+-    if (w.command == 0x22) lutRefresh = w.bytes == Bytes({0xCC});
+-    if (w.command != (ssd1677 ? 0x20 : 0x12) || (ssd1677 && !lutRefresh)) continue;
+-    Drive d;
+-    const auto add = [&d](int sign, int frames) { d.net += sign * frames; d.frames += sign ? frames : 0; };
+-    if (ssd1677) {
+-      const size_t at = y * 100 + x / 8;  // rows are streamed top first
+-      const auto bit = [&](const Bytes* p) { return (*p)[at] >> (7 - x % 8) & 1; };
+-      const unsigned row = bit(red) * 2 + bit(bw);
+-      for (unsigned g = 0; g < 10; ++g)
+-        for (unsigned p = 0; p < 4; ++p) {
+-          const unsigned level = (*lut)[row * 10 + g] >> (6 - p * 2) & 3;
+-          add(level == 1 ? 1 : level == 2 ? -1 : 0, (*lut)[50 + g * 5 + p] * ((*lut)[50 + g * 5 + 4] + 1));
+-        }
+-    } else {
+-      const unsigned code = (*data)[(479 - y) * 200 + x / 4] >> (6 - x % 4 * 2) & 3;
+-      const auto count6 = [](uint8_t raw) {
+-        const uint8_t v = ~raw;
+-        return (v >> 4 & 1) | (v >> 7 & 1) << 1 | (v >> 6 & 1) << 2 | (v >> 1 & 1) << 3 | (v & 1) << 4 | (v >> 3 & 1) << 5;
+-      };
+-      for (unsigned g = 0; g < 8; ++g) {
+-        const uint8_t* e = lut->data() + 7 + (code + 1) * 88 + g * 11;
+-        for (unsigned p = 0; p < 8; ++p) {
+-          static constexpr int white[] = {5, 3, 1, 7}, black[] = {2, 0, 6, 4};
+-          const uint8_t level = ~e[1 + p / 4];
+-          add((level >> black[p % 4] & 1) - (level >> white[p % 4] & 1), count6(e[3 + p]) * count6(e[0]));
+-        }
+-      }
+-    }
+-    drives.push_back(d);
+-  }
+-  return drives;
+-}
+-
+-// Held gray frames: only pixels whose tone changes are driven.
+-template <class Driver>
+-static void testHeldGray(Driver& d, bool ssd1677) {
+-  EpdBus bus;
+-  d.begin(bus);
+-  assert(d.grayscaleCapabilities(GrayscaleMode::Held).encoding == GrayscaleEncoding::AbsolutePlanes);
+-  assert(!d.grayscaleCapabilities(GrayscaleMode::Direct).supported());
+-  const auto show = [&](const Bytes& p0, const Bytes& p1) {
+-    d.beginGrayscale(bus, p0.data(), GrayscaleMode::Held, RefreshMode::Fast, false);
+-    d.copyGrayscaleLsb(bus, p0.data());
+-    d.copyGrayscaleMsb(bus, p1.data());
+-    d.displayGray(bus, p0.data(), false, nullptr, true);
+-  };
+-  // Tones as (plane0, plane1): 0 black, 1 light, 2 dark, 3 white.
+-  const auto set = [](Bytes& p0, Bytes& p1, unsigned x, unsigned y, unsigned tone) {
+-    const uint8_t bit = 0x80 >> (x % 8);
+-    uint8_t &a = p0[y * 100 + x / 8], &b = p1[y * 100 + x / 8];
+-    a = tone & 2 ? a | bit : a & ~bit;
+-    b = tone & 1 ? b | bit : b & ~bit;
+-  };
+-  const Bytes white(48000, 0xFF);
+-  // Row 8: the 16 (old, new) pairs as single pixels. From row 100: the same as solid blocks.
+-  Bytes a0 = white, a1 = white, b0 = white, b1 = white, s0 = white, s1 = white, t0 = white, t1 = white;
+-  for (unsigned i = 0; i < 16; ++i) {
+-    set(a0, a1, 8 + i * 3, 8, i / 4);
+-    set(b0, b1, 8 + i * 3, 8, i % 4);
+-    for (unsigned y = 100; y < 124; ++y)
+-      for (unsigned x = 0; x < 24; ++x) {
+-        set(s0, s1, i * 32 + x, y, i / 4);
+-        set(t0, t1, i * 32 + x, y, i % 4);
+-      }
+-  }
+-
+-  // Unknown tones: nothing may be drawn.
+-  assert(d.grayChangePercent(a0.data(), a1.data()) == -1);
+-  bus.clear();
+-  show(a0, a1);
+-  assert(count(bus, ssd1677 ? 0x20 : 0x12) == 0);
+-
+-  const int toWhite = -24, toBlack = ssd1677 ? 17 : 24;
+-  const int light = ssd1677 ? -9 : -4, dark = ssd1677 ? -6 : -3;
+-  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
+-  assert(d.grayChangePercent(white.data(), white.data()) == 0);
+-  bus.clear();
+-  show(white, white);
+-  assert(bus.writes.empty() && "no change, no refresh");
+-
+-  // Black and white alone take one pass.
+-  Bytes half = white;
+-  half[4000] = 0;
+-  show(half, half);
+-  assert(pixelDrives(bus, ssd1677, 0, 40).size() == 1 && pixelDrives(bus, ssd1677, 0, 40)[0].net == toBlack);
+-
+-  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
+-  show(a0, a1);
+-  bus.clear();
+-  show(b0, b1);
+-  for (unsigned i = 0; i < 16; ++i) {
+-    const unsigned from = i / 4, to = i % 4;
+-    const auto p = pixelDrives(bus, ssd1677, 8 + i * 3, 8);
+-    assert(p.size() == 2);
+-    if (from == to) {
+-      assert(!p[0].frames && !p[1].frames && "an unchanged tone is not driven");
+-      continue;
+-    }
+-    assert(p[0].net == (to == 3 ? toWhite : from == 3 ? toBlack : 4) && p[0].frames == std::abs(p[0].net));
+-    assert(p[1].net == (to == 1 ? light : to == 2 ? dark : 0));
+-  }
+-  for (const auto& p : pixelDrives(bus, ssd1677, 700, 400)) assert(!p.frames);
+-
+-  // Solid parts that go from one ink tone to another are wiped: white, then black.
+-  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
+-  show(s0, s1);
+-  bus.clear();
+-  show(t0, t1);
+-  for (unsigned i = 0; i < 16; ++i) {
+-    const unsigned from = i / 4, to = i % 4;
+-    const auto p = pixelDrives(bus, ssd1677, i * 32 + 12, 112);
+-    assert(p.size() == 2);
+-    if (from == to) {
+-      assert(!p[0].frames && !p[1].frames);
+-      continue;
+-    }
+-    const bool wiped = from != 3 && to != 3;
+-    assert(p[0].net == (wiped ? toWhite + toBlack : to == 3 ? toWhite : toBlack));
+-    assert(p[0].frames == (wiped ? toBlack - toWhite : std::abs(p[0].net)));
+-    assert(p[1].net == (to == 1 ? light : to == 2 ? dark : 0));
+-  }
+-  // The driver ends on the frame's black and white base, grays as black.
+-  Bytes base(48000);
+-  for (size_t i = 0; i < base.size(); ++i) base[i] = t0[i] & t1[i];
+-  if constexpr (std::is_same_v<Driver, Ssd1677Driver>) {
+-    assert(*lastData(bus, 0x24) == base && *lastData(bus, 0x26) == base);
+-  } else {
+-    assert(!memcmp(d._old, base.data(), base.size()) && d._grayPending);
+-  }
+-
+-  // A black and white frame over grays drives every gray, also one that turns black.
+-  // The old plane is its complement there.
+-  const Bytes black(48000, 0);
+-  for (const Bytes* target : {&black, &white}) {
+-    d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
+-    show(t0, t1);
+-    bus.clear();
+-    d.display(bus, target->data(), nullptr, RefreshMode::Fast, false);
+-    const unsigned now = target == &white;
+-    for (unsigned i = 0; i < 16; ++i) {
+-      const unsigned tone = i % 4, x = i * 32 + 12;
+-      unsigned old;
+-      if (ssd1677) {
+-        const Bytes* red = nullptr;  // the plane at the refresh, before the baseline is written again
+-        for (const auto& w : bus.writes) {
+-          if (w.command == 0x26) red = &w.bytes;
+-          if (w.command == 0x20) break;
+-        }
+-        old = (*red)[112 * 100 + x / 8] >> (7 - x % 8) & 1;
+-      } else {
+-        old = (*lastData(bus, 0x10))[(479 - 112) * 200 + x / 4] >> (7 - x % 4 * 2) & 1;
+-      }
+-      assert(old == (tone == 0 ? 0u : tone == 3 ? 1u : 1 - now));
+-    }
+-  }
+-  assert(d.grayChangePercent(white.data(), white.data()) == 0);
+-
+-  // A menu over a book page keeps the page's tones known.
+-  d.setReaderRefresh(true);
+-  Bytes lsb(48000, 0), msb(48000, 0), page = white;
+-  page[0] = 0x1F;
+-  lsb[0] = 0x18;
+-  msb[0] = 0x08;
+-  d.beginGrayscale(bus, page.data(), GrayscaleMode::Overlay, RefreshMode::Fast, false);
+-  d.copyGrayscaleLsb(bus, lsb.data());
+-  d.copyGrayscaleMsb(bus, msb.data());
+-  d.displayGray(bus, page.data(), false, nullptr, false);
+-  d.cleanupGrayscaleBuffers(bus, page.data());
+-  d.setReaderRefresh(false);
+-  assert(d.grayChangePercent(t0.data(), t1.data()) > 0);
+-  bus.clear();
+-  show(t0, t1);
+-  assert(pixelDrives(bus, ssd1677, 0, 0).size() == 2 && d.grayChangePercent(t0.data(), t1.data()) == 0);
+-
+-  // A resync, a sleep or a new start leaves the tones unknown.
+-  d.requestResync(1);
+-  assert(d.grayChangePercent(t0.data(), t1.data()) == -1);
+-  d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
+-  d.deepSleep(bus);
+-  assert(d.grayChangePercent(white.data(), white.data()) == -1);
+-  d.begin(bus);
+-  assert(d.grayChangePercent(white.data(), white.data()) == -1);
+-  printf("Sticky %s: held grays passed\n", ssd1677 ? "SSD1677" : "SSD2677");
+-}
++#include "held_gray_check.h"
+ 
+ int main(int argc, char** argv) {
+   const bool originalPanel = argc > 1 && !strcmp(argv[1], "ssd1677");
+@@ -248,8 +36,8 @@ int main(int argc, char** argv) {
+   assert(BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::SSD1677);
+   assert(!strcmp(display.getControllerName(), expected) && fakeSpiRestarts == 1);
+   if (argc > 1 && !strcmp(argv[argc - 1], "held")) {
+-    if (originalPanel) testHeldGray(static_cast<Ssd1677Driver&>(ssd1677Driver()), true);
+-    else testHeldGray(static_cast<Ssd2677Driver&>(ssd2677Driver()), false);
++    if (originalPanel) testHeldGray(static_cast<Ssd1677Driver&>(ssd1677Driver()), {"Sticky SSD1677", true, 17, -9, -6});
++    else testHeldGray(static_cast<Ssd2677Driver&>(ssd2677Driver()), {"Sticky SSD2677", false, 24, -4, -3});
+     return 0;
+   }
+   if (originalPanel && argc > 2) {
+diff --git a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
+index 399ca54a..eaf4a897 100644
+--- a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
++++ b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
+@@ -205,6 +205,7 @@ int main(int argc, char** argv) {
+   page[0] = 0b10001111;
+   lsbMask[0] = 0b00100000;  // dark
+   msbMask[0] = 0b00110000;  // dark | light
++  driver.setReaderRefresh(true);
+   const auto gray3Page = [&](const uint8_t* base, RefreshMode fallback) {
+     driver.beginGrayscale(bus, base, GrayscaleMode::Overlay, fallback, false);
+     driver.writeGrayscalePlaneStrip(bus, GrayPlane::Lsb, lsbMask.data(), 0, 552);
+@@ -455,6 +456,7 @@ int main(int argc, char** argv) {
+   }
+ 
+   {
++    driver.setReaderRefresh(false);
+     // Deep sleep powers a held panel off.
+     const auto offs = bus.powerOffs;
+     driver.deepSleep(bus);
+@@ -511,6 +513,59 @@ int main(int argc, char** argv) {
+            "real sleep/wake must still establish an unknown-glass baseline");
+   }
+   {
++    // Menus in grays. Over a B/W screen: no refresh of the base, only what differs is driven.
++    const auto oldLsb = lsbMask, oldMsb = msbMask;
++    const std::vector<uint8_t> white(bytes, 0xff);
++    auto menu = white;
++    menu[0] = 0b10001111;
++    std::fill(lsbMask.begin(), lsbMask.end(), 0);
++    std::fill(msbMask.begin(), msbMask.end(), 0);
++    lsbMask[0] = 0b00100000;  // dark
++    msbMask[0] = 0b00110000;  // dark | light
++    driver.display(bus, white.data(), nullptr, RefreshMode::Fast, false);
++    driver.setOverlayFullTone(true);
++    auto before = bus.refreshes;
++    gray3Page(menu.data(), RefreshMode::Fast);
++    assert(bus.refreshes == before + 2 && "ink and grays, then the lighter gray");
++    assert(bus.oldAtPrevRefresh[physical0] == 0b01000000 && bus.newAtPrevRefresh[physical0] == 0b00110000);
++    assert(bus.oldAtRefresh[physical0] == 0 && bus.newAtRefresh[physical0] == 0b00010000);
++    // The same frame again reaches the panel not at all.
++    gray3Page(menu.data(), RefreshMode::Fast);
++    assert(bus.refreshes == before + 2);
++    // Dark to light is the second refresh alone.
++    lsbMask[0] = 0;
++    gray3Page(menu.data(), RefreshMode::Fast);
++    assert(bus.refreshes == before + 3 && bus.oldAtRefresh[physical0] == 0 && bus.newAtRefresh[physical0] == 0b00100000);
++    // Something else changes: black and grays that stay are held.
++    menu[1] = 0x7f;
++    before = bus.refreshes;
++    gray3Page(menu.data(), RefreshMode::Fast);
++    assert(bus.refreshes == before + 1 && bus.oldAtRefresh[physical0] == 0 && bus.newAtRefresh[physical0] == 0);
++    assert(bus.oldAtRefresh[physical0 + 1] == 0x80 && bus.newAtRefresh[physical0 + 1] == 0);
++    // A cleanup drives the black again after its inverted page.
++    before = bus.refreshes;
++    gray3Page(menu.data(), RefreshMode::Half);
++    assert(bus.refreshes >= before + 3 && bus.interval == 0x00);
++    // The book page under it is drawn as ever: all its black is driven.
++    driver.setOverlayFullTone(false);
++    driver.setReaderRefresh(true);
++    gray3Page(menu.data(), RefreshMode::Fast);
++    assert((bus.oldAtRefresh[physical0] & 0b01000000) && bus.oldAtRefresh[physical0 + 1] == 0x80);
++    // A menu over a book page without soft edges: the page counts as known too.
++    driver.display(bus, page.data(), nullptr, RefreshMode::Fast, false);
++    driver.setReaderRefresh(false);
++    driver.setOverlayFullTone(true);
++    lsbMask[0] = msbMask[0] = 0;
++    before = bus.refreshes;
++    gray3Page(page.data(), RefreshMode::Fast);
++    assert(bus.refreshes == before && "nothing differs from the page");
++    driver.setOverlayFullTone(false);
++    driver.display(bus, white.data(), nullptr, RefreshMode::Fast, false);
++    lsbMask = oldLsb;
++    msbMask = oldMsb;
++  }
++  {
++    driver.setReaderRefresh(true);
+     // Gray3 codes against a per-pixel reference, over random page turns. Each
+     // pixel has a level (0 white, 1 gray, 3 black); its code depends on the
+     // level shown and the new one. The dark level (both masks) is not gray:
