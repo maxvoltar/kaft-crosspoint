@@ -56,10 +56,6 @@ constexpr int16_t kQuickIconSize = 32;
 // One step of util/LightSteps.h per press, on the -/+ buttons and on the physical
 // Left/Right keys alike (both repeat while held). The sign is the direction.
 constexpr int LIGHT_STEP = 1;
-// The dimmest setting is 1%, not 0: turning the light off is what the lamp
-// button next to the slider is for, so a 0% "on" level would only be a second,
-// worse way to reach the same place.
-constexpr uint8_t MIN_BRIGHTNESS = 1;
 
 uint8_t warmthFromPermille(const int16_t permille) {
   constexpr int steps = 100 / lightsteps::WARMTH_STEP;
@@ -73,10 +69,9 @@ FrontlightPanelActivity::FrontlightPanelActivity(GfxRenderer& renderer, MappedIn
 void FrontlightPanelActivity::onEnter() {
   Activity::onEnter();
 
-  // A stored 0% predates the 1% floor (or came from the web settings): show it
-  // as the floor rather than a level the slider can no longer produce. onExit
-  // persists that, which is the intent — 0 is not a brightness any more.
-  brightness = std::max(MIN_BRIGHTNESS, Frontlight.brightness());
+  // 0% is the light off, so a stored 0% (from the web settings) becomes the dimmest level, also when saved on exit.
+  brightness = std::max(lightsteps::MIN_LIT, Frontlight.brightness());
+  if (Frontlight.brightness() != brightness) Frontlight.setBrightness(brightness);
   warmth = Frontlight.warmth();
   enterWarmth = warmth;
   if (warmth > 0) warmRestore = warmth;
@@ -133,17 +128,34 @@ constexpr bool kSliderRedrawOnChange = CROSSPOINT_GRAY_UI_4TONE;
 void FrontlightPanelActivity::onBrightnessEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   if (event.dragPermille < 0) return;
-  const uint8_t next = lightsteps::brightnessAt(event.dragPermille);
-  const bool turnOn = !self->lightOn && !slideSwitchOwnsLight();
-  if (kSliderRedrawOnChange && next == self->brightness && !turnOn) return;
-  self->brightness = next;
-  Frontlight.setBrightness(self->brightness);
-  if (turnOn) {
-    self->lightOn = true;
-    self->lightOnChanged = true;
-    Frontlight.setOn(true);
+  if (!self->draggingSlider) self->restoreBrightness = self->brightness;
+  const bool changed = self->applyBrightness(lightsteps::brightnessAt(event.dragPermille), self->restoreBrightness);
+  if (kSliderRedrawOnChange && changed) self->requestUpdate();
+}
+
+// What the slider shows: 0% while the light is off, unless a slide switch turns it on and off.
+uint8_t FrontlightPanelActivity::shownBrightness() const {
+  return Frontlight.isOn() || slideSwitchOwnsLight() ? brightness : 0;
+}
+
+// 0% turns the light off and keeps `restore` for when it comes back on. Returns whether anything changed.
+bool FrontlightPanelActivity::applyBrightness(uint8_t next, const uint8_t restore) {
+  const bool switchOwned = slideSwitchOwnsLight();
+  if (switchOwned) next = std::max(lightsteps::MIN_LIT, next);
+  if (next == shownBrightness()) return false;
+  brightness = next > 0 ? next : restore;
+  if (switchOwned) {
+    Frontlight.setBrightness(brightness);
+    return true;
   }
-  if (kSliderRedrawOnChange) self->requestUpdate();
+  // The live state, not lightOn: a button may have toggled the light since the panel opened.
+  if (Frontlight.isOn() != (next > 0)) lightOnChanged = true;
+  lightOn = next > 0;
+  // Off first: a light going out doesn't jump to the level it keeps.
+  if (!lightOn) Frontlight.setOn(false);
+  Frontlight.setBrightness(brightness);
+  if (lightOn) Frontlight.setOn(true);
+  return true;
 }
 
 void FrontlightPanelActivity::onWarmthEvent(const fui::ActionEvent& event, void* user) {
@@ -234,16 +246,7 @@ void FrontlightPanelActivity::runTile(const int idx) {
 }
 
 void FrontlightPanelActivity::adjustBrightness(const int delta) {
-  const uint8_t next = lightsteps::nextBrightness(brightness, delta > 0);
-  if (next == brightness) return;
-  brightness = next;
-  Frontlight.setBrightness(brightness);
-  if (!lightOn && !slideSwitchOwnsLight()) {
-    lightOn = true;
-    lightOnChanged = true;
-    Frontlight.setOn(true);
-  }
-  requestUpdate();
+  if (applyBrightness(lightsteps::nextBrightness(shownBrightness(), delta > 0), brightness)) requestUpdate();
 }
 
 void FrontlightPanelActivity::adjustWarmth(const int delta) {
@@ -447,7 +450,7 @@ void FrontlightPanelActivity::buildThemedPanel(UiScreen& screen) {
   const int sliders[2] = {ACTION_BRIGHTNESS, ACTION_WARMTH};
   const int toggles[2] = {ACTION_TOGGLE, ACTION_WARMTH_TOGGLE};
   BaseTheme::ControlCenterState state;
-  state.percent[0] = brightness;
+  state.percent[0] = shownBrightness();
   state.percent[1] = warmth;
   state.toggleOn[0] = lightOn;
   state.toggleOn[1] = warmth > 0;
@@ -519,7 +522,7 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
   }
 
   if (Frontlight.present()) {
-    addSliderRow(screen, tr(STR_BRIGHTNESS), brightness, ACTION_BRIGHTNESS, ACTION_BRIGHTNESS_STEP,
+    addSliderRow(screen, tr(STR_BRIGHTNESS), shownBrightness(), ACTION_BRIGHTNESS, ACTION_BRIGHTNESS_STEP,
                  /*showToggle=*/!slideSwitchOwnsLight());
     if (Frontlight.hasColorTemperature()) {
       addSliderRow(screen, tr(STR_WARMTH), warmth, ACTION_WARMTH, ACTION_WARMTH_STEP, /*showToggle=*/false);

@@ -299,20 +299,19 @@ void ReaderActivity::moveSideSwipe(const int x, const int y) {
     Frontlight.setWarmth(warmth);
     SETTINGS.frontlightWarmth = warmth;
   } else {
-    uint8_t brightness = Frontlight.brightness();
-    const bool wasOn = Frontlight.isOn();
-    if (!wasOn) {
-      // A light that is off comes on at its lowest level.
-      if (!up) return;
-      brightness = lightsteps::BRIGHTNESS[0];
-      --left;
-    }
-    while (left-- > 0) brightness = lightsteps::nextBrightness(brightness, up);
-    if (wasOn && brightness == Frontlight.brightness()) return;
-    Frontlight.setBrightness(brightness);
-    Frontlight.setOn(true);
-    SETTINGS.frontlightBrightness = brightness;
-    SETTINGS.frontlightOn = 1;
+    // 0% is the light off, except where a slide switch turns it on and off.
+    const uint8_t now = Frontlight.isOn() ? Frontlight.brightness() : 0;
+    uint8_t next = now;
+    while (left-- > 0) next = lightsteps::nextBrightness(next, up);
+    if (slideSwitchOwnsLight()) next = std::max(lightsteps::MIN_LIT, next);
+    if (next == now) return;
+    if (!sideSwipeChanged) sideSwipeRestore = std::max(lightsteps::MIN_LIT, Frontlight.brightness());
+    // Off first: a light going out doesn't jump to the level it keeps for when it comes back on.
+    if (next == 0) Frontlight.setOn(false);
+    SETTINGS.frontlightBrightness = next > 0 ? next : sideSwipeRestore;
+    Frontlight.setBrightness(SETTINGS.frontlightBrightness);
+    if (next > 0) Frontlight.setOn(true);
+    SETTINGS.frontlightOn = next > 0 ? 1 : 0;
   }
   sideSwipeChanged = true;
 }

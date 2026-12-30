@@ -71,7 +71,11 @@ TEST(SideSwipe, ASideWithoutLevelsDoesNothing) {
 }
 
 TEST(LightSteps, OneSwipeCoversTheWholeRange) {
-  uint8_t level = 1;
+  uint8_t level = 0;
   for (int i = 1; i < lightsteps::BRIGHTNESS_COUNT; ++i) level = lightsteps::nextBrightness(level, true);
   EXPECT_EQ(level, 100);
+  for (int i = 1; i < lightsteps::BRIGHTNESS_COUNT; ++i) level = lightsteps::nextBrightness(level, false);
+  EXPECT_EQ(level, 0);
+  EXPECT_EQ(lightsteps::nextBrightness(0, false), 0);
+  EXPECT_EQ(lightsteps::brightnessAt(0), 0);
 }

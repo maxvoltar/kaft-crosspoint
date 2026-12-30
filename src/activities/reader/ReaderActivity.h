@@ -85,6 +85,7 @@ class ReaderActivity : public Activity {
  private:
   SideSwipe sideSwipe;
   bool sideSwipeChanged = false;
+  uint8_t sideSwipeRestore = 0;  // the brightness before this swipe, kept when it turns the light off
   void moveSideSwipe(int x, int y);
   void endSideSwipe();
 

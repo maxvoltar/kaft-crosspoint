@@ -860,8 +860,10 @@ themes still list it at the end). Order:
   and a tap on the triangle, behind a divider, opens it (`ListRowSpec::into`); where only files can be chosen the whole row
   opens it. With buttons, holding Confirm opens a folder.
 
-Light steps (`src/util/LightSteps.h`): brightness has 16 levels, 1, 2, 3, 5, 7, 10, 15, 20, then tens, in the panel and in
-its slider. Warmth reads 0 to 10 and stores 0 to 100%.
+Light steps (`src/util/LightSteps.h`): brightness has 17 levels, 0, 1, 2, 3, 5, 7, 10, 15, 20, then tens, in the panel, in
+its slider and in side swipes. 0% is the light off (owner, 30 Dec): the lamp button brings back
+the level from before the drag or swipe, or 1% after stepping down with the minus button. Where a slide switch
+turns the light on and off, 1% stays the lowest. Warmth reads 0 to 10 and stores 0 to 100%.
 
 Auto warmth (`src/util/AutoWarmth.*`, Display > Auto warmth): the frontlight warmth follows the local
 clock. Day level from the reset hour to the start hour, a straight rise to the peak level at the peak

@@ -67,7 +67,8 @@ files to a `fonts` folder on the memory card. Variable fonts work too. See
 
 ## Light
 
-Tap the sun to open the light controls for brightness and warmth. Auto warmth
+Tap the sun to open the light controls for brightness and warmth. At 0%
+brightness the light is off. Auto warmth
 makes the light warmer in the evening on a schedule you set: Settings >
 Display > Auto warmth. It needs the clock, which is set when the device
 connects to Wi-Fi, or by hand in Settings > System > Clock > Date and time.

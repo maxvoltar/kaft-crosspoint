@@ -6,10 +6,11 @@
 #include <iterator>
 
 // The levels the light settings offer, in percent. Brightness has small steps where the light is low and
-// larger ones where the eye no longer sees the difference; warmth reads as 0 to 10.
+// larger ones where the eye no longer sees the difference, and 0 is the light off; warmth reads as 0 to 10.
 namespace lightsteps {
-inline constexpr uint8_t BRIGHTNESS[] = {1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100};
+inline constexpr uint8_t BRIGHTNESS[] = {0, 1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100};
 inline constexpr int BRIGHTNESS_COUNT = static_cast<int>(std::size(BRIGHTNESS));
+inline constexpr uint8_t MIN_LIT = BRIGHTNESS[1];  // the dimmest level of a light that is on
 inline constexpr int WARMTH_STEP = 10;
 
 inline int nearestBrightness(const int percent) {
