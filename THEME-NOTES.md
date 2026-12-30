@@ -741,7 +741,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   page is selected whole and counts as one); in a definition only Look up works. A tap on a disabled
   tile does nothing. The bar sits at the bottom, over the status bar; when the selection reaches down to it
   the bar moves to the top, and the reader's status bar is drawn (`setStatusBar`). A tap in the bar's gaps
-  keeps the selection; a tap on the page outside the selection cancels, as before.
+  keeps the selection; a tap on the page outside the selection cancels and vibrates
+  like other taps, as does a tap that picks a word.
 - Handles are 40 px teardrops (`ClipSelectionActivity::handleRect`): the start handle above-left of the
   first word, the end handle below-right of the last, the square corner touching the word. Near a
   side of the page, where a handle does not fit, it is mirrored (`handleLeftOfCorner`). Handles and toolbar hide
