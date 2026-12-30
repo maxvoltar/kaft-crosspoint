@@ -1021,6 +1021,7 @@ void EpubReaderActivity::loop() {
   if (!atEndOfBook && SETTINGS.touchReaderControls && mappedInput.wasScreenLongPress(selectionX, selectionY)) {
     automaticPageTurnActive = false;
     pendingManualTurn = 0;
+    haptic_feedback::touchAction();  // one pulse, as for a tap (owner)
     startClipSelection(selectionX, selectionY);
     return;
   }
