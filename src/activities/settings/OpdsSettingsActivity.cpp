@@ -92,10 +92,10 @@ bool OpdsSettingsActivity::saveServer() {
     }
   }
 
-  if (!success) {
-    statusline::set(tr(STR_ERROR_GENERAL_FAILURE), statusline::Tone::Note, statusline::NOTE_MS);
-    requestUpdate();
-  }
+  // There is no Save button, so say it. The message shows in the clock's place.
+  statusline::set(success ? tr(STR_STATUS_SERVER_SAVED) : tr(STR_ERROR_GENERAL_FAILURE), statusline::Tone::Note,
+                  statusline::NOTE_MS);
+  requestUpdate();
 
   return success;
 }
