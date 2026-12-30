@@ -257,7 +257,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t screenInverted = 0;
   // Sleep screen cover mode settings. In Kaft only for your own picture; book covers use sleepBookCoverSize.
   uint8_t sleepScreenCoverMode = FIT;
-  uint8_t sleepBookCoverSize = BOOK_COVER_TILED;
+  uint8_t sleepBookCoverSize = BOOK_COVER_FILL;
   // Sleep screen cover filter
   uint8_t sleepScreenCoverFilter = NO_FILTER;
   // Kaft sleep clock: white digits on black.
