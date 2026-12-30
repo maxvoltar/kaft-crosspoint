@@ -64,9 +64,10 @@ void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, cons
 // Row with a description: label (and value or toggle) on the first line, the
 // description (Regular 15) wrapped to up to three lines under it.
 // `leading`: the text column starts at x = 52 (child and radio rows).
+// `enabled` false: the label is gray; the description says why and stays black.
 int kaftReaderDetailRowHeight(const GfxRenderer& r, const char* detail, int rowWidth, bool leading = false);
-void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value,
-                         const char* detail, bool toggle, bool on, bool divider, bool child = false);
+void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, const char* detail,
+                         bool toggle, bool on, bool divider, bool child = false, bool enabled = true);
 
 // 40x24 toggle pill at the right edge of `rc`, vertically centred.
 void kaftReaderToggle(const GfxRenderer& r, const Rect& rc, bool on);

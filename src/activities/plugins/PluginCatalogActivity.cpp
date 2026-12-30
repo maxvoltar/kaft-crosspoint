@@ -2086,7 +2086,7 @@ void PluginCatalogActivity::buildBrowsingScreen(UiScreen& screen) {
   }
 
   if (rowItems.empty() && GUI.hasRowList()) {
-    drawMessageScreen(renderer, MessageIcon::List, tr(STR_ERROR_TITLE), tr(STR_NO_ENTRIES), nullptr, true);
+    drawMessageScreen(renderer, MessageIcon::List, tr(STR_NO_ENTRIES), nullptr, nullptr, true);
     return;
   }
   if (rowItems.empty()) {

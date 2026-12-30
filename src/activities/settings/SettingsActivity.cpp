@@ -387,6 +387,7 @@ bool SettingsActivity::hasFooterButton() const {
 
 void SettingsActivity::activateIndex(const int index) {
   if (optionPopup.isActive()) return;
+  if (index < 0 || index >= listCount() || !rowItems_[index].enabled) return;
   // Most rows repaint a different surface (sub-activity, new value); a
   // lingering tap flash would gray an unrelated element.
   app.clearTapFlash();
@@ -1066,6 +1067,14 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
     } else {
       rowValues_[i] = settingValueText(setting);
       rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
+#if CROSSPOINT_VECTOR_FONTS
+      if (setting.valuePtr == &CrossPointSettings::uiTextWeight) {
+        const bool works = sdFontSystem.uiFontTakesWeight();
+        rowItems_[i].enabled = works;
+        rowItems_[i].subtitle = works ? nullptr : tr(STR_FONT_WEIGHT_UNAVAILABLE);
+        if (!works) rowItems_[i].value = nullptr;
+      }
+#endif
     }
   }
 

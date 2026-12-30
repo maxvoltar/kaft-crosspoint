@@ -704,6 +704,7 @@ void DictionaryDefinitionActivity::loop() {
     return;
   }
   if (longPress && SETTINGS.touchReaderControls) {
+    haptic_feedback::touchAction();
     startSelection(sx, sy);
     return;
   }

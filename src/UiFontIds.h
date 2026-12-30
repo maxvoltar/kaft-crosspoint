@@ -2,6 +2,8 @@
 
 // UI font ids not made by lib/EpdFont/scripts/build-font-ids.sh (fontIds.h):
 // faces derived at run time rather than built in.
+// With a .cpfont UI font each draws that font, in the UI slot (small, UI 10 or
+// UI 12) of its built-in fallback below.
 
 // Figma caption (13 px, Medium): Allo with its Bold style at wght 600. Without
 // a vector UI font it draws the built-in small UI family.

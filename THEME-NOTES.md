@@ -60,6 +60,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   in `src/CrossPointSettings.h`. Only .ttf/.otf fonts get it: FreeType grows
   each outline before it is rasterized (`applyRenderOptions` in
   `lib/EpdFont/TtfEpdFont.cpp`), so edges stay smooth and spacing is kept.
+  With another reader font the row in the Font sheet is disabled and says why
+  (`EpubReaderActivity::fontWeightWorks`): a `.cpfont` file, or the built-in Noto Sans on
+  readers without Allo. With Publisher fonts on, the book's own fonts take the weight, so the
+  row stays on for a book that has them.
+  Text weight for the interface does the same with a `.cpfont` UI font,
+  or the built-in bitmaps if Allo failed to load (`SdCardFontSystem::uiFontTakesWeight`, in
+  `SettingsActivity::buildScreen`).
 - Menus drawn over a screen keep the gray edges of the text underneath
   (`grayInkCurrent_` in `lib/GfxRenderer/GfxRenderer.h`).
 - Status bar: the book progress bar is cut into chapter segments
@@ -675,8 +682,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   - Sync progress found (`KOReaderSyncActivity::drawKaftResult`, `kaftSyncBlock` in `KaftList.cpp`): two
     blocks (remote, titled with the other device's name when it sent one, then local), each with an icon
     (`UIIcon::Globe`, `UIIcon::Device`), chapter, page and overall percent lines, and a secondary
-    "Apply remote progress" / "Upload local progress" button under the text. The buttons are the tap
-    targets. "Progress found" lost its "!", "Remote:" and "Local:" lost their colons.
+    "Use the other device’s place" / "Keep this device’s place" button under the text. The buttons are the tap
+    targets. "Progress found" lost its "!", "Remote:" and "Local:" became "Other device" and "This device".
   - Landscape main menu (`ReaderToolbarUi::buildSheet`): the six tiles sit in one row (`tilesPerRow`), the
     sheet is 121 design px high; sub-sheets keep three across.
   - Pager in the title row in landscape, and Spacing & layout and Advanced settings as live, undimmed
@@ -749,10 +756,12 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   page is selected whole and counts as one); in a definition only Look up works. A tap on a disabled
   tile does nothing. The bar sits at the bottom, over the status bar; when the selection reaches down to it
   the bar moves to the top, and the reader's status bar is drawn (`setStatusBar`). A tap in the bar's gaps
-  keeps the selection; a tap on the page outside the selection cancels, as before.
+  keeps the selection; a tap on the page outside the selection cancels and vibrates
+  like other taps, as does a tap that picks a word.
 - Handles are 40 px teardrops (`ClipSelectionActivity::handleRect`): the start handle above-left of the
-  first word, the end handle below-right of the last, the square corner touching the word. Handles and
-  toolbar hide while a handle is dragged.
+  first word, the end handle below-right of the last, the square corner touching the word. Near a
+  side of the page, where a handle does not fit, it is mirrored (`handleLeftOfCorner`). Handles and toolbar hide
+  while a handle is dragged.
 - Highlight: one fill per text row, the 30% overlay (`veilGray`, a gray frame; `wantsGrayFrame` is on unless
   the page has pictures, which keep the dither). No outline on the button cursor (Figma "choosing a word with
   buttons"). The reader's own clip highlight and "hold a highlight to remove it" are unchanged.
@@ -779,7 +788,7 @@ Xteink X4 Pro, device art in the "Devices" component 293:9696 / 293:9695). Code:
 `ButtonMappingActivity` (`src/activities/settings/`). A device drawing with a
 numbered badge by each button, then one row per button: 1 Shortcut,
 2 Volume (the shared Side buttons layout), 3 Power, 4 Home. Shortcut, Power and Home list every action
-that is set (tap, double tap, hold; short click, double click for Power; "Ignore" is skipped), comma
+that is set (press, double press, hold; press, double press for Power; "Ignore" is skipped), comma
 separated, first word capitalised and the rest lower case, cut with "…" when too long. The
 design's Home row shows "3"; it is built as 4 to match the badge on the drawing. On the X4 Pro the rows
 follow its drawing: 1 Power, 2 Left, 3 Right, 4 Home. Left and Right are the one side-key setting shown
@@ -798,8 +807,8 @@ Other themes get the rows without art. Rows open `ButtonOptionsActivity` (one cl
 (bold title, current value at the right, optional description) in the reader menu's style; a row with
 choices opens `ButtonChoiceActivity`, a full screen of radio rows (checked on the current value, a tap
 applies and returns; the list scrolls and opens with the current value in view), an on/off row flips on tap and shows On / Off. Shortcut and Home:
-Tap, Double tap, Long press. Volume ("Volume buttons"): Side buttons (value in short form, sheet in full),
-Orient side buttons (with a description). Power: Short click, Double click
+Press, Double press, Hold. Volume ("Volume buttons"): Side buttons (value in short form, sheet in full),
+Orient side buttons (with a description). Power: Press, Double press
 (where the board has it), Quick return from links (only while a power action is Links and footnotes) and a locked
 "Hold: Power off" note. The Power button row is gone from the Controls root, so Controls holds Button mapping
 and Vibration. The Home gestures row is gone from the
@@ -809,7 +818,8 @@ the layout only changes page turning in the reader, so "Disabled" shows as "Up/d
 The drawing scales to the free space and the badges keep their size, at the same gap and the same
 fraction of the drawing's height, so they follow the buttons; a 1 design px divider sits above the rows.
 A tap on the header back button vibrates (`MappedInputManager::wasHeaderBackTap`, checked in
-`ActivityManager::loop`). Art: `assets/kaft/icons/button-device.svg` (4 Plus) and
+`ActivityManager::loop`), and so does holding a word in a book or a definition: one pulse, as for a tap
+(owner, 27 Dec 2026). Art: `assets/kaft/icons/button-device.svg` (4 Plus) and
 `button-device-x4pro.svg`, each with its badge positions in `KaftList.cpp` (`kDeviceArt`),
 `badge-*.svg`, `device-badge-*.svg` (Figma exports, node ids in the design),
 in the icon font.
@@ -903,7 +913,7 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   rows, each a radio list. A choice writes the RTC at once as local time (`HalClock::setUtc`, which
   NTP sync now uses too; seconds reset to 0) and sets `clockHasBeenSynced`. The Clock row shows the
   date ("20 December 2026"), or "Not set". Years 2024-2045. The simulator has no `setUtc`, so there
-  a choice only shows "Could not set the clock".
+  a choice only shows "Couldn’t set the clock".
 - Lists use the designed rows, flush under the header (`setThemedListMargins`), with values in
   label/medium and on/off rows as toggles: Clock, Keyboard layouts, Button options. Long lists
   scroll, with the row that does not fit cut off at the bottom. Keyboard layouts can be any single language; only the
@@ -959,9 +969,9 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   decimals ("0.53 / 5.34 MB"). Titles on these screens have no trailing "...". The dropped dots
   (also "Downloading") are a Kaft change to shared translation files, so CrossPoint merges may
   conflict on those lines.
-- Clear reading cache has no screen of its own: an action sheet over Settings (title, "All reading
-  progress will be lost", a Clear button with the trash icon), then the status line: "Clearing cache"
-  while it works, "Cache cleared" or "Couldn't clear cache" after (`SettingsActivity::confirmClearCache`,
+- Clear reading cache has no screen of its own: an action sheet over Settings (title, "You’ll lose your
+  place in every book. Bookmarks and clippings stay.", a Clear button with the trash icon), then the status line: "Clearing cache"
+  while it works, "Cache cleared" or "Couldn’t clear cache" after (`SettingsActivity::confirmClearCache`,
   `clearAllBookCaches` in `util/BookCacheUtils.cpp`).
 
 - The clock is set on every Wi-Fi join, not only the first: `trustedtime::startSync()` asks for the
@@ -996,7 +1006,7 @@ icon/tertiary (`UIIcon::NextTertiary`, drawn from the same mask, no new art). Th
 Files tab and the firmware file picker, the only screens that browse folders. The picker looks like the
 Files tab (Figma comment on "SD card update: pick a file"): the folder's name in the header and the
 path as the breadcrumb bar at the bottom (`FileBrowserActivity::pathInBar` is no longer Books-only;
-other themes keep the "Select firmware file" title and the path line). Other themes keep
+other themes keep the "Choose an update file (.bin)" title and the path line). Other themes keep
 `UITheme::getFileIcon`.
 
 ### No XTC (owner's call)
@@ -1017,11 +1027,11 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 ### Sync, OPDS and plugins (Figma section "6 · Sync, OPDS & plugins", errors in "8 · Errors")
 
 - CrossPoint sign-in (`KOReaderAuthActivity`): success and account created use the CrossPoint icon,
-  failures the lock icon (`drawStatusMessage(..., icon)`). "Successfully authenticated" lost its "!".
-- Sync result in the reader (`KOReaderSyncActivity`): "No remote progress found" is a message screen with
-  the CrossPoint icon and an "Upload local progress" button (the button rect takes the tap, Confirm still
+  failures the lock icon (`drawStatusMessage(..., icon)`). Success says "Signed in".
+- Sync result in the reader (`KOReaderSyncActivity`): "This book hasn’t been synced yet" is a message screen with
+  the CrossPoint icon and a "Keep this device’s place" button (the button rect takes the tap, Confirm still
   uploads); "Sync failed" uses the sync icon and shows the reason as the line.
-- Document matching starts on Binary, as in KOReader and Kaft for KOReader (CrossPoint: Filename), and is
+- Match books by (`STR_DOCUMENT_MATCHING`) starts on File contents (Binary), as in KOReader and Kaft for KOReader (CrossPoint: Filename), and is
   the first choice. Configs from before move to Binary once (`kaftBinaryDefault` in koreader.json); a later
   choice of Filename stays. When the server has nothing under the chosen id, the other id is asked too, also
   with Ask every time and Sync on sleep (`syncEngine::pull`), so progress saved before the change is found.
@@ -1053,7 +1063,8 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 - Control panel without Bluetooth: the two other tiles stretch to fill the row; they keep the height.
 - Catalog errors (`CatalogActivity::buildStatusScreen`): one message screen for all catalog states: icon from
   `errorIconFor` (lock for credentials, cloud for feed and download failures, list for an empty catalog,
-  Wi-Fi failed, plugins for the plugin hub install), title "Error", the reason, and a Retry button. Only the
+  Wi-Fi failed, plugins for the plugin hub install), title "Error", the reason, and a Retry button. An empty catalog
+  is not an error: "Nothing here" is its title, without a reason, also in plugin catalogs. Only the
   button retries now (a tap elsewhere does nothing). Retry after a failed OPDS download downloads the same
   book again (`retryDownload`); after other failures it reloads the feed.
 - Plugins picker (`PluginCatalogActivity`): themed rows with the plugin icon and a trailing triangle on rows
@@ -1097,7 +1108,7 @@ patterns B and E).
   white, so the page is copied to PSRAM first (`takeBuildPageSnapshot`, 104 KB,
   freed after the build) and put back before the line is painted. The forced
   full refresh after the build message is gone.
-- Bluetooth: "Connecting Bluetooth" and the other link notes use the same
+- Bluetooth: "Connecting your remote" and the other link notes use the same
   reader slot (`readerNote`), whether or not the status bar shows a title.
   The string lost its "…": the status line uses no ellipsis.
 - Wi-Fi: with a saved network, `WifiSelectionActivity` draws no screen while it
@@ -1180,7 +1191,7 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   Figma's "4 shades" (0, 5, 10, 15), except `ICON_TERTIARY` (see below). List row icons are icon/secondary, and
   icon/primary on a highlighted row; the missing-cover icons are
   icon/secondary (`drawRowIcon`, `kaftBookCover`). `CROSSPOINT_GRAY_UI_4TONE` (in
-  `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Figma's "Gray"
+  `lib/hal/HalDisplay.h`, every reader with gray menus but the Plus) picks the set at build time. Figma's "Gray"
   collection has both sets as modes, "16 grays (Metalio)" and "4 grays (X4
   Pro)"; the UI tokens alias it. The "4 grays" mode shows the tokens' X4 Pro
   values. The panel itself rounds any other level (text edges, covers, veils)
@@ -1191,7 +1202,9 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   Plus, as level 1 inverted is all but black). The second layer of icons (`ICON_TERTIARY`) is
   dark gray on the X4 Pro, where the light gray is too faint for small shapes (owner's feedback,
   27 Dec). Dividers were too until 29 Dec: the owner then picked the light gray of a calm redraw.
-- Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
+- Grays: the X4 Pro, Seeed Sticky, BOOX Picco, Metalio E-Ink 4 and EEGO A4 have four tones, the M5 Paper
+  Mono three. Only the X4 Pro's are seen on a reader, see `docs/eink-refresh.md` (also for how to turn
+  them off on one reader). Gray UI frames are on for them; each level
   (text edges included) goes to the nearest tone, flat (`displayGray4Frame` in
   `lib/GfxRenderer/GfxRenderer.cpp`). A change of up to 60% of
   the pixels (`kHeldChangedPercent`, measured by `grayChangePercent`) is a Held
@@ -1204,14 +1217,17 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   than 25% of panel rows (`kDirectChangedRowsPercent`, `smallGray4Change`) is
   Direct, and a smaller one uses the overlay path (B/W base, then a gray pass),
   which takes every gray back to black. Scroll steps are marked
-  (`markScrollFrame`) and are Direct frames. See `docs/eink-refresh.md`.
+  (`markScrollFrame`) and are Direct frames on the X4 Pro. The Sticky, Picco and E-Ink 4 have no Direct: there a black and white
+  refresh and a Held pass replace it, and scroll steps are Held. The EEGO A4 and the Paper Mono always take the
+  overlay path (`CROSSPOINT_GRAY_UI_OVERLAY`). See `docs/eink-refresh.md`.
   Covers are dithered between the four
   tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
   anti-aliased path, except while the reader menu sheet is open: then the page
   is drawn into the sheet's gray frame, so a setting change does not flash.
 - Header: the bezel covers the top 9 panel rows, so the X4 Pro's
   `headerOffsetY` is 7 (SDK `BoardConfig.h`).
-- Touch: the pressed state waits 400 ms on the X4 Pro (`MappedInputManager.h`).
+- Touch: the pressed state waits 400 ms on the four-tone readers (`MappedInputManager.cpp`). All but
+  the X4 Pro had 90 ms before they got gray menus.
 - Font size sheet: real points, 4 to 22 on every reader with a known density, `readerSizeSteps` / `readerSizeLabel` in
   `src/ReaderFontSizes.cpp`. Half points up to 16, whole points above (owner's request, 29 Dec: the step from 9 to 10
   was too big). The stored size is `fontSizeEighths`, eighths of the 150 DPI unit, because half a real point on the

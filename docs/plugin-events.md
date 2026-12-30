@@ -88,13 +88,13 @@ seconds. Reverse turns, chapter skips, failed turns, and shorter displays are
 excluded and re-anchor the timer. At least 10 active seconds and a valid
 positive start time are required. EPUB retains basis-point precision; TXT/XTC
 may report whole-percent steps. The file is hashed only for an emit-worthy
-summary, and only when a subscriber exists or KOSync document matching is
-set to Binary, which is Kaft's default.
+summary, and only when a subscriber exists or **Match books by** is
+set to File contents, which is Kaft's default.
 
 The firmware also appends every emit-worthy summary to its own history,
 `/.crosspoint/reading_sessions.jsonl`, with or without a subscriber. That
 history is what **Sync Progress** uploads to a CrossPoint Sync server. Its
-`doc` field follows the KOSync document matching setting, so it can differ
+`doc` field follows the **Match books by** setting, so it can differ
 from the binary `document` that plugins receive. Each line also stores the
 book's SD path and title so the file can be read on its own; those two fields
 are never uploaded.
@@ -270,7 +270,7 @@ writer of a key wins. Use `bookfusion_id`, not `id`.
 
 **Consumers.**
 
-1. **KOSync progress uploads.** When *Send book metadata* is enabled in the
+1. **KOSync progress uploads.** When *Send book details* is enabled in the
    KOSync settings, the sidecar's fields are merged verbatim into the
    `metadata` object of every progress upload (the reserved keys `filename`,
    `title`, `authors` cannot be overridden). Third-party KOSync servers ignore

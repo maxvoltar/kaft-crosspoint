@@ -202,8 +202,9 @@ class GfxRenderer {
   mutable int heldChangeSum_ = 0;
   // Nothing is known of the glass at the start: the first gray frame cleans it.
   mutable bool cleanFirstFrame_ = true;
-  // Scroll steps (markScrollFrame) are Direct frames. The settle frame below is
-  // for a scroll step that is not, which currently never happens.
+  // Scroll steps (markScrollFrame) are Direct frames, or Held ones on a panel
+  // without Direct. The settle frame below is for a scroll step on a panel with
+  // Direct that did not take it, which currently never happens.
   mutable std::atomic<bool> scrollFrame_{false};
   mutable std::atomic<bool> settleFrame_{false};
   mutable std::atomic<bool> scrollGhost_{false};

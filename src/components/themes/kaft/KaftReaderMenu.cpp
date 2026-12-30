@@ -1,17 +1,18 @@
 // Kaft reader menu pieces (see KaftReaderMenu.h). Sizes are design pixels
 // through designToLogical; text uses the bundled UI faces, bold for the
 // design's Medium and SemiBold weights.
+#include "KaftReaderMenu.h"
+
 #include <GfxRenderer.h>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 
-#include "KaftReaderMenu.h"
 #include "KaftTheme.h"
+#include "UiFontIds.h"
 #include "components/MaskIcon.h"
 #include "components/icons/kaftIcons.h"
-#include "UiFontIds.h"
 #include "fontIds.h"
 
 namespace {
@@ -31,7 +32,8 @@ constexpr int SUB_ROW = 40;  // sub-header first line; the header is this + 8 pa
 constexpr int PLATE_RADIUS = 8;
 constexpr int SECONDARY_LEVEL = KaftShade::SECONDARY;  // text/secondary
 constexpr int DISABLED_LEVEL = KaftShade::TERTIARY;  // text/tertiary
-// A disabled tile's icon and label: in four tones text/tertiary is the tile's own gray.
+// A disabled tile's icon and label, and a disabled row's label: in four tones text/tertiary is the
+// tile's own gray, and too light for a label.
 constexpr int TILE_DISABLED_LEVEL = CROSSPOINT_GRAY_UI_4TONE ? KaftShade::SECONDARY : DISABLED_LEVEL;
 constexpr int SLIDER_PAD_X = 16;  // Figma 255:41841 / 261:54866: 16 left and right, 12 above and below
 constexpr int SLIDER_PAD_Y = 12;
@@ -408,13 +410,13 @@ int kaftReaderDetailRowHeight(const GfxRenderer& r, const char* detail, const in
   return 2 * kaftReaderPx(r, PAD) + kaftReaderPx(r, DETAIL_FIRST_LINE) + lines.count * kaftReaderPx(r, DETAIL_LINE);
 }
 
-void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value,
-                         const char* detail, const bool toggle, const bool on, const bool divider, const bool child) {
+void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, const char* detail,
+                         const bool toggle, const bool on, const bool divider, const bool child, const bool enabled) {
   const int pad = kaftReaderPx(r, PAD);
   const Rect first(rc.x, rc.y + pad, rc.width, kaftReaderPx(r, DETAIL_FIRST_LINE));
   const int labelX = rc.x + pad + (child ? kaftReaderPx(r, LEAD) : 0);
   if (child) icon(r, icon_k_child, Rect(rc.x + pad, first.y, kaftReaderPx(r, 24), first.height), ICON_GRAY_LEVEL);
-  centredY(r, LABEL_FONT, first, labelX, label, 0, BOLD);
+  centredY(r, LABEL_FONT, first, labelX, label, enabled ? 0 : TILE_DISABLED_LEVEL, BOLD);
   if (toggle) {
     kaftReaderToggle(r, kaftReaderToggleRect(r, first), on);
   } else if (value && *value) {
@@ -709,8 +711,8 @@ int KaftTheme::selectionHandleSize(const GfxRenderer& r) const { return kaftRead
 
 void KaftTheme::drawSelectionTeardrop(const GfxRenderer& r, const Rect rect, const bool above,
                                       const bool leftOfWord) const {
-  // The square corner is the one touching the word: bottom-right for a start handle at the word's left,
-  // top-left for an end handle at its right, mirrored for the other side.
+  // The square corner is the one touching the word: bottom-right for a start handle left of it,
+  // top-left for an end handle right of it, mirrored for the other side.
   const bool squareTop = !above;
   const bool squareLeft = !leftOfWord;
   r.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, rect.width / 2, !(squareTop && squareLeft),

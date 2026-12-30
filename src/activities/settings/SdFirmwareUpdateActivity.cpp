@@ -119,7 +119,7 @@ void SdFirmwareUpdateActivity::promptConfirmation() {
     RenderLock lock(*this);
     state = State::CONFIRMING;
   }
-  // render() shows "Update firmware?" with the file name and an Update button; loop() reads the answer.
+  // render() shows "Install this update?" with the file name and an Update button; loop() reads the answer.
   requestUpdate();
 }
 

@@ -756,7 +756,7 @@ void OpdsBookBrowserActivity::downloadLcpBook(const OpdsEntry& book) {
         options);
     if (!ok || licenseText.empty()) {
       LOG_ERR("OPDS", "LCP license fetch failed (status %d)", status);
-      fail(StrId::STR_FETCH_FEED_FAILED);
+      fail(StrId::STR_DOWNLOAD_FAILED);
       return;
     }
   }
@@ -1181,7 +1181,7 @@ void OpdsBookBrowserActivity::performSearch(const std::string& query) {
   beginLoading();
 
   if (!ensureSearchTemplate()) {
-    fail(StrId::STR_FETCH_FEED_FAILED);
+    fail(StrId::STR_OPDS_SEARCH_FAILED);
     return;
   }
 

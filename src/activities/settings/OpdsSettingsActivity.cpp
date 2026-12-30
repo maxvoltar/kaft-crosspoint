@@ -93,7 +93,7 @@ bool OpdsSettingsActivity::saveServer() {
   }
 
   // There is no Save button, so say it. The message shows in the clock's place.
-  statusline::set(success ? tr(STR_STATUS_SERVER_SAVED) : tr(STR_ERROR_GENERAL_FAILURE), statusline::Tone::Note,
+  statusline::set(success ? tr(STR_STATUS_SERVER_SAVED) : tr(STR_SERVER_SAVE_FAILED), statusline::Tone::Note,
                   statusline::NOTE_MS);
   requestUpdate();
 
@@ -184,7 +184,7 @@ void OpdsSettingsActivity::handleSelection(const int selected) {
       if (result.isCancelled) return;
       if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
         LOG_ERR("OPS", "Failed to remove OPDS server at index %d", serverIndex);
-        statusline::set(tr(STR_ERROR_GENERAL_FAILURE), statusline::Tone::Note, statusline::NOTE_MS);
+        statusline::set(tr(STR_SERVER_DELETE_FAILED), statusline::Tone::Note, statusline::NOTE_MS);
         requestUpdate();
         return;
       }

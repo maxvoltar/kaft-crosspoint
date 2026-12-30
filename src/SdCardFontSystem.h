@@ -51,6 +51,10 @@ class SdCardFontSystem {
 #if CROSSPOINT_VECTOR_FONTS
   // Push the UI and reader text weights to the loaded .ttf/.otf faces.
   void applyTextWeights();
+  // False while books are read in a .cpfont or built-in bitmap font: their letters can't be made heavier.
+  bool readerFontTakesWeight() const { return ttfFontId_ != 0; }
+  // The same for the interface font.
+  bool uiFontTakesWeight() const { return uiTtf_[0] != nullptr; }
 #endif
   /// Bind the UI font to an installed family or the built-ins (empty name).
   /// Returns false on failure, with the built-ins restored. The caller holds
@@ -88,6 +92,7 @@ class SdCardFontSystem {
 
  private:
   bool loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRenderer& renderer);
+  void unloadUiCpfonts(GfxRenderer& renderer);
   void restoreBuiltinUiFonts(GfxRenderer& renderer);
   void clearCpfontUiFallbacks(GfxRenderer& renderer);
   void handleMissingFamily() const;

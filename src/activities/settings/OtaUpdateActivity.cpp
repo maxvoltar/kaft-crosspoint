@@ -132,7 +132,7 @@ void OtaUpdateActivity::render(RenderLock&&) {
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else if (state == FINISHED) {
-    drawStatusMessage(renderer, area, tr(STR_UPDATE_COMPLETE), tr(STR_POWER_ON_HINT), 0, MessageIcon::KaftLogo);
+    drawStatusMessage(renderer, area, tr(STR_UPDATE_COMPLETE), tr(STR_RESTARTING_HINT), 0, MessageIcon::KaftLogo);
   }
 
   renderer.displayBuffer();

@@ -5,10 +5,10 @@ The gray UI (`CROSSPOINT_GRAY_UI`) shows every screen except book pages as a
 to be measured on the glass. This page explains the table, the serial commands
 that change it on a running device, and how to run a tuning session.
 
-It has been done for one device: the Metalio E-Ink4-Plus. The gray UI is
-compiled only for that board, and the numbers in `kGrayUiLevels`
-(`lib/GfxRenderer/GfxRenderer.cpp`) are that panel's. Another panel needs its
-own driver support in the SDK and its own session.
+It has been done for one device: the Metalio E-Ink4-Plus. The numbers in
+`kGrayUiLevels` (`lib/GfxRenderer/GfxRenderer.cpp`) are that panel's. Another
+panel needs its own driver support in the SDK and its own session. The readers with
+three or four tones do not use this table (see `eink-refresh.md`).
 
 ## Where 16 levels are used
 
