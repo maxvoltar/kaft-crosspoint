@@ -164,7 +164,7 @@ int textInset(const GfxRenderer& r, const bool hasIcon, const bool hasCover = fa
   return D(r, PAD) + (hasCover ? D(r, COVER_W + ICON_GAP) : hasIcon ? D(r, ICON + ICON_GAP) : 0);
 }
 
-// A toggle keeps its column free for the whole row, description included.
+// The toggle's column on the title line; a description runs under it.
 int toggleColumn(const GfxRenderer& r, const bool toggle) { return toggle ? D(r, TOGGLE_W + ICON_GAP) : 0; }
 
 // Flat gray box (dither where the frame has no grays).
@@ -437,8 +437,7 @@ int KaftTheme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, cons
   // A cover row keeps the two-line height when the author is missing.
   if (!spec.description && !cover) return heading + rowListMinHeight(r) - noDivider;
   const int trailing = spec.trailingIcon != UIIcon::None ? D(r, ICON + ICON_GAP) : 0;  // as drawRowListRow wraps
-  const int textW =
-      width - textInset(r, spec.icon != UIIcon::None, cover) - D(r, PAD) - toggleColumn(r, spec.toggle) - trailing;
+  const int textW = width - textInset(r, spec.icon != UIIcon::None, cover) - D(r, PAD) - trailing;
   const int lines = spec.description ? descriptionLines(r, spec.description, textW, spec.descriptionLines) : 1;
   // A cover row hugs its text (Figma: 76 + divider); the cover fits inside.
   const int body = D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines);
@@ -557,8 +556,8 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     drawRowIcon(r, spec.trailingIcon, *trailing, x, row.y + (twoLine ? pad : (body - size) / 2), size, highlight);
     textRight = x - D(r, ICON_GAP);
   }
-  // The description runs under the title and the value, up to any toggle or trailing icon.
-  const int descriptionRight = textRight;
+  // The description runs under the title and the value, also under a toggle, up to any trailing icon.
+  const int descriptionRight = textRight + toggleColumn(r, spec.toggle);
   if (spec.count > 0) {
     // In a 24 px box at the end of the title line, like a trailing icon.
     const int w = kaftCountBadgeWidth(r, spec.count);

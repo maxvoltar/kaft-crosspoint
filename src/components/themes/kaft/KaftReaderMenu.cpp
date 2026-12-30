@@ -361,21 +361,19 @@ constexpr int DETAIL_FIRST_LINE = 24;
 constexpr int DETAIL_LINE = 20;
 
 // `leading`: the text column starts after a 24 px icon and 12 px gap (child and radio rows).
-int detailTextWidth(const GfxRenderer& r, const int rowWidth, const bool toggle, const bool leading) {
-  // A toggle row keeps the toggle's column free under it too.
-  return rowWidth - 2 * kaftReaderPx(r, PAD) - (toggle ? kaftReaderPx(r, 40 + 12) : 0) -
-         (leading ? kaftReaderPx(r, LEAD) : 0);
+// The description runs the full width, also under a toggle (owner, 29 Dec 2026).
+int detailTextWidth(const GfxRenderer& r, const int rowWidth, const bool leading) {
+  return rowWidth - 2 * kaftReaderPx(r, PAD) - (leading ? kaftReaderPx(r, LEAD) : 0);
 }
 
 // The description lines under a first line that ends at `top`, clipped to the text column.
-void detailLines(const GfxRenderer& r, const Rect& rc, const int top, const char* detail, const bool toggle,
-                 const bool leading) {
+void detailLines(const GfxRenderer& r, const Rect& rc, const int top, const char* detail, const bool leading) {
   const int pad = kaftReaderPx(r, PAD);
   const int x = rc.x + pad + (leading ? kaftReaderPx(r, LEAD) : 0);
-  const int textW = detailTextWidth(r, rc.width, toggle, leading);
+  const int textW = detailTextWidth(r, rc.width, leading);
   const TileLines lines = wrapLines(r, LABEL_FONT, detail, textW, REGULAR, 3);
   const int lineH = kaftReaderPx(r, DETAIL_LINE);
-  // Clipped to the text column: an over-long second line never reaches the toggle or the edge.
+  // Clipped to the text column: an over-long second line never reaches the edge.
   const auto clip = r.getClipRect();
   r.setClipRect(x, top, std::max(0, textW), lines.count * lineH);
   for (int i = 0; i < lines.count; ++i) {
@@ -385,9 +383,8 @@ void detailLines(const GfxRenderer& r, const Rect& rc, const int top, const char
 }
 }  // namespace
 
-int kaftReaderDetailRowHeight(const GfxRenderer& r, const char* detail, const int rowWidth, const bool toggle,
-                              const bool leading) {
-  const TileLines lines = wrapLines(r, LABEL_FONT, detail, detailTextWidth(r, rowWidth, toggle, leading), REGULAR, 3);
+int kaftReaderDetailRowHeight(const GfxRenderer& r, const char* detail, const int rowWidth, const bool leading) {
+  const TileLines lines = wrapLines(r, LABEL_FONT, detail, detailTextWidth(r, rowWidth, leading), REGULAR, 3);
   // Summed per part, the same way kaftReaderDetailRow places them.
   return 2 * kaftReaderPx(r, PAD) + kaftReaderPx(r, DETAIL_FIRST_LINE) + lines.count * kaftReaderPx(r, DETAIL_LINE);
 }
@@ -408,7 +405,7 @@ void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label
     const int w = r.getTextWidth(VALUE_FONT, shown, BOLD);
     centredY(r, VALUE_FONT, first, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
   }
-  detailLines(r, rc, first.y + first.height, detail, toggle, child);
+  detailLines(r, rc, first.y + first.height, detail, child);
   if (divider) {
     const int line = std::max(1, kaftReaderPx(r, 1));
     kaftGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, KaftShade::DIVIDER);
@@ -460,7 +457,7 @@ void kaftReaderRadioRow(const GfxRenderer& r, const Rect& rc, const char* label,
   r.setClipRect(labelX, text.y, std::max(0, labelRight - labelX), text.height);
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
-  if (hasDetail) detailLines(r, rc, text.y + text.height, detail, false, true);
+  if (hasDetail) detailLines(r, rc, text.y + text.height, detail, true);
   if (divider) kaftGrayFill(r, rc.x, rc.y + body, rc.width, line, KaftShade::DIVIDER);
 }
 

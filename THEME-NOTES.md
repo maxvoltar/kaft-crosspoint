@@ -823,7 +823,7 @@ top and "Installed plugins" under it; off shows the switch only.
 
 Sections (`SettingsActivity`): Kaft list rows (`drawThemedRowList`), values in label/medium
 (`UiListActivity::rowValueMedium`), on/off settings as the Figma toggle (`ListRowSpec::toggle`,
-drawn with the reader menu's `kaftReaderToggle`; a description keeps the toggle's column free). A
+drawn with the reader menu's `kaftReaderToggle`; a description runs under the toggle, full width). A
 setting with choices opens `ButtonChoiceActivity` (radio rows), which now also takes runtime
 labels. Rows that don't fit are reached by scrolling.
 Kaft shows only the designed rows: a shared setting with no row here is logged, not shown (other

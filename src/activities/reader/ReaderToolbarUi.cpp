@@ -189,8 +189,7 @@ int ReaderToolbarUi::rowHeight(const GfxRenderer& r, const Item& it) {
   if (!it.detail || !*it.detail) return kaftReaderRowHeight(r);
   int t = 0, rt = 0, b = 0, l = 0;
   r.getOrientedViewableTRBL(&t, &rt, &b, &l);
-  return kaftReaderDetailRowHeight(r, it.detail, r.getScreenWidth() - l - rt, it.kind == Kind::Toggle,
-                                   it.child || it.kind == Kind::Radio);
+  return kaftReaderDetailRowHeight(r, it.detail, r.getScreenWidth() - l - rt, it.child || it.kind == Kind::Radio);
 }
 
 // One pass sets every rect relative to the sheet top, the dock then fixes the
