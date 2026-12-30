@@ -116,7 +116,7 @@ from. "Read in code" is not the same as "seen on a reader".
   SE0400NQW47 (SSD2677).
 - YRD0426 and OPM040B3 take the Sticky's text and lift tables: their stock gray table does not
   drive dark gray.
-- Those two draw a page's soft edges in a pass of their own. `X4ProHeldGray::showsOverlay` takes
+- YRD0426 and OPM040B3 draw a page's soft edges in a pass of their own. `X4ProHeldGray::showsOverlay` takes
   that page as known, so a menu over it does not flash.
 - A clean frame on the E-Ink 4 goes to black first. Grays count as white in its old plane, or
   they would not be driven to black.
@@ -135,12 +135,13 @@ from. "Read in code" is not the same as "seen on a reader".
 - One gray between black and white. Light gray is drawn in it and dark gray in black, so
   secondary text is black, and a disabled tile looks like one that is on. Pictures are dithered between the
   three tones; that the gray is halfway is an estimate.
-- Overlay path. Outside the reader only pixels that change are driven. A book page still drives all its ink.
+- Overlay path. In a fast frame outside the reader only pixels that change are driven. A book page still drives all its ink.
 - The first clean frame after a start is black and white, then the gray is added.
 
 **Going back to dot patterns** on one reader: add `-DCROSSPOINT_GRAY_UI=0` and `-DFREEINK_HELD_GRAY=0`
 to its three environments in `platformio.ini`. The second frees the 240 KB that the SDK keeps for the
-shown tones (Sticky, Picco and E-Ink 4). The 400 ms wait goes back to 90 ms with it.
+shown tones (Sticky, Picco and E-Ink 4). The 400 ms wait goes back to 90 ms with it. Pictures
+and sleep screens never used the new passes of the EEGO A4 and the Paper Mono, so nothing else changes.
 
 **Metalio E-Ink 4 Plus** (`EpdiyDriver`, `my_waveform_tuned_set`)
 

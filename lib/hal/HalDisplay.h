@@ -34,7 +34,8 @@
 #define CROSSPOINT_GRAY_UI_FULL_TONE 0
 #endif
 
-// The panel shows four tones (white, light, dark, black), not 16 levels:
+// The panel shows four tones (white, light, dark, black; three on the Paper Mono, see
+// CROSSPOINT_GRAY_UI_ONE_GRAY), not 16 levels:
 // gray frames are rounded to them (displayGray4Frame) and Kaft's shades use
 // their four-tone values.
 #ifndef CROSSPOINT_GRAY_UI_4TONE

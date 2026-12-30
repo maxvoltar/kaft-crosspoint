@@ -1208,7 +1208,7 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   is drawn into the sheet's gray frame, so a setting change does not flash.
 - Header: the bezel covers the top 9 panel rows, so the X4 Pro's
   `headerOffsetY` is 7 (SDK `BoardConfig.h`).
-- Touch: the pressed state waits 400 ms on the four-tone readers (`MappedInputManager.h`). All but
+- Touch: the pressed state waits 400 ms on the four-tone readers (`MappedInputManager.cpp`). All but
   the X4 Pro had 90 ms before they got gray menus.
 - Font size sheet: real points, 4 to 22 on every reader with a known density, `readerSizeSteps` / `readerSizeLabel` in
   `src/ReaderFontSizes.cpp`. Half points up to 16, whole points above (owner's request, 29 Dec: the step from 9 to 10
