@@ -41,6 +41,9 @@ jobs:
           # The dev version string counts commits.
           fetch-depth: 0
 
+      - name: Apply the SDK patch (test build only)
+        run: git -C freeink-sdk apply ../sticky-sdk.diff
+
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
