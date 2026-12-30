@@ -1014,6 +1014,8 @@ void EpubReaderActivity::loop() {
     return;
   }
 
+  if (!atEndOfBook && handleSideSwipe()) return;
+
   int selectionX = 0;
   int selectionY = 0;
   if (!atEndOfBook && SETTINGS.touchReaderControls && mappedInput.wasScreenLongPress(selectionX, selectionY)) {
@@ -3153,6 +3155,7 @@ enum MenuId : int {
   ID_DELETE_CACHE,
   ID_AUTO_TURN,
   ID_TAP_TARGETS,
+  ID_SIDE_SWIPES,
   ID_SIZE_MINUS,
   ID_SIZE_PLUS,
   ID_SIZE_TRACK,
@@ -3671,10 +3674,11 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   };
   // Visible rows of the Advanced settings and Page turning sheets, in order; Page turning's
   // are also counted for the "N options" value of its row.
-  const auto advancedRows = [](int (&rows)[5]) {
+  const auto advancedRows = [](int (&rows)[6]) {
     int n = 0;
     rows[n++] = ID_STATUS_BAR;
     rows[n++] = ID_PAGE_TURNING;
+    if (BoardConfig::hasTouch() && Frontlight.present()) rows[n++] = ID_SIDE_SWIPES;
     rows[n++] = ID_EMBEDDED;
 #if CROSSPOINT_VECTOR_FONTS
     // Publisher fonts only apply with the book's styles on; the saved value is kept while hidden.
@@ -3994,10 +3998,15 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::Advanced: {
       back(StrId::STR_ADVANCED_SETTINGS);
-      int rows[5];
+      int rows[6];
       const int n = advancedRows(rows);
       pagedRows(n, settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (rows[i]) {
+          case ID_SIDE_SWIPES:
+            setRow(it, Kind::Toggle, ID_SIDE_SWIPES, StrId::STR_SIDE_SWIPES, {}, SETTINGS.sideSwipes != 0,
+                   I18N.get(Frontlight.hasColorTemperature() ? StrId::STR_SIDE_SWIPES_DETAIL
+                                                             : StrId::STR_SIDE_SWIPES_DETAIL_BRIGHTNESS));
+            break;
           case ID_EMBEDDED:
             setRow(it, Kind::Toggle, ID_EMBEDDED, StrId::STR_EMBEDDED_STYLE, {}, SETTINGS.embeddedStyle,
                    I18N.get(StrId::STR_EMBEDDED_STYLE_DETAIL));
@@ -4751,6 +4760,11 @@ void EpubReaderActivity::activateMenuId(const int id) {
     case ID_HYPHENATION:
       SETTINGS.hyphenationEnabled = SETTINGS.hyphenationEnabled ? 0 : 1;
       applyTextSettingLive();
+      return;
+    case ID_SIDE_SWIPES:
+      SETTINGS.sideSwipes = SETTINGS.sideSwipes ? 0 : 1;
+      SETTINGS.saveToFile();
+      repaintOverlay();
       return;
     case ID_EMBEDDED:
       SETTINGS.embeddedStyle = SETTINGS.embeddedStyle ? 0 : 1;

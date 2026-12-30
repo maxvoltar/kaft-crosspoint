@@ -56,7 +56,8 @@ so you see the result as you change it.
 - **Spacing & layout** has line height, paragraph spacing, indents, alignment and
   margins.
 - **Navigation** has the chapters and Go to %.
-- **Advanced settings** has the status bar, the dictionary and page turning.
+- **Advanced settings** has the status bar, page turning, side swipes and the
+  dictionary.
 
 ## Fonts
 
@@ -70,6 +71,10 @@ Tap the sun to open the light controls for brightness and warmth. Auto warmth
 makes the light warmer in the evening on a schedule you set: Settings >
 Display > Auto warmth. It needs the clock, which is set when the device
 connects to Wi-Fi, or by hand in Settings > System > Clock > Date and time.
+
+While you read, swipe up or down on the left side of the page for brightness, or
+on the right side for warmth if auto warmth is off. To turn this off: reader
+menu > Advanced settings > Side swipes.
 
 ## Sleep
 

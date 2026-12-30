@@ -441,6 +441,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   it closes an open sheet or series; on a shelf it scrolls. Dragging a text selection is not a
   swipe home. In USB drive mode the swipe down does nothing, and
   the swipe up only works while the reader waits for a computer.
+- Side swipes (owner, 30 Dec; asked for on X): on a book's page, a finger sliding up or down along the
+  left third changes the brightness, along the right third the warmth, unless the auto warmth schedule
+  sets it or the light is off. The light follows the finger in the control panel's steps, nothing is drawn, and the setting is
+  saved when the finger is lifted (`util/SideSwipe.h`, `ReaderActivity::handleSideSwipe`). Swipes that start
+  in the top or bottom edge stay edge swipes. On/off: Advanced settings > Side swipes (`sideSwipes`).
 - One overlay at a time: the control panel only opens through
   `ActivityManager::openControlPanel()`. The reader puts the clean page back
   (`hideOverlay`) and repaints its sheet from the page snapshot afterwards
@@ -565,7 +570,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   Advanced settings has Dictionary (a radio list of the
   scanned folders, read once when the sheet opens) and Status bar (first row, value "Customize"), then Page
   turning (Tap targets, Next/Previous page gestures and Auto page turn), with its option
-  sheets. Pictures always show, and a held button or tap turns one page (owner, 27 Dec 2026). The buttons act everywhere, so their mapping lives in Settings >
+  sheets, then Side swipes (only with touch and a light). Pictures always show, and a held button or tap turns one page (owner, 27 Dec 2026). The buttons act everywhere, so their mapping lives in Settings >
   Controls > Button mapping (see below). Haptic feedback lives
   in Settings > Controls > Haptic feedback (it applies everywhere), not in the
   reader menu. More actions holds only the three

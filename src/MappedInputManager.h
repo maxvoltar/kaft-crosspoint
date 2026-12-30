@@ -134,6 +134,10 @@ class MappedInputManager {
 
   // travelY: vertical distance the finger moved, in screen pixels (never negative).
   SwipeDir wasSwipe(int* startX = nullptr, int* startY = nullptr, int* travelY = nullptr) const;
+  // Where a finished swipe began and ended, in screen coordinates.
+  bool swipeEnds(int& startX, int& startY, int& endX, int& endY) const {
+    return decodeSwipe(startX, startY, endX, endY);
+  }
   // Back = left-to-right swipe anchored at the left edge. Public so swipe-mode
   // page turns (reader) can exclude it from a plain SwipeDir::Right.
   bool wasBackGesture() const;

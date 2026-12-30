@@ -8,6 +8,7 @@
 #include "EndOfBookOptions.h"
 #include "ReaderSession.h"
 #include "activities/Activity.h"
+#include "util/SideSwipe.h"
 
 class ReaderActivity : public Activity {
   friend class ActivityManager;  // turns pages for a Bluetooth remote (ActivityManager::remoteTurn)
@@ -63,6 +64,10 @@ class ReaderActivity : public Activity {
   // Small per-book state the Library reads without opening the book; on exit and sleep.
   virtual void cacheLibraryState() {}
 
+  // A finger sliding along a side of the page changes the light. True while it owns the touch.
+  bool handleSideSwipe();
+  // A slow slide keeps the processor at full speed.
+  bool preventAutoSleep() override { return sideSwipe.active(); }
   bool handleBackNavigation();
   /** True while the end-of-book suggestion menu is on screen and owning input. */
   bool endOfBookMenuActive() const;
@@ -76,6 +81,12 @@ class ReaderActivity : public Activity {
   void disableFastInitialRefresh();
   void notePageTurn(bool forward, bool succeeded);
   void flushReaderSession();
+
+ private:
+  SideSwipe sideSwipe;
+  bool sideSwipeChanged = false;
+  void moveSideSwipe(int x, int y);
+  void endSideSwipe();
 
  public:
   ~ReaderActivity() override = default;

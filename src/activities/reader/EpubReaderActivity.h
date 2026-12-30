@@ -402,7 +402,7 @@ class EpubReaderActivity final : public ReaderActivity {
 
   bool skipLoopDelay() override;
   // Auto page turn is reading without input, so it must not trip the sleep timeout.
-  bool preventAutoSleep() override { return automaticPageTurnActive; }
+  bool preventAutoSleep() override { return automaticPageTurnActive || ReaderActivity::preventAutoSleep(); }
 
   ScreenshotInfo getScreenshotInfo() const override;
   CrossPointPosition getCurrentPosition() const;

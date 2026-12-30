@@ -181,6 +181,9 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                             StrId::STR_TAP_TARGETS_MENU_TOP, StrId::STR_TAP_TARGETS_MENU_MIDDLE},
                            "tapTargets", StrId::STR_CAT_CONTROLS)
                .withDeviceHidden());
+    emit(SettingInfo::Toggle(StrId::STR_SIDE_SWIPES, &CrossPointSettings::sideSwipes, "sideSwipes",
+                             StrId::STR_CAT_CONTROLS)
+             .withDeviceHidden());
   }
   // No Settings row on the Metalio (no such buttons); still persisted and read
   // by the input code, so a saved value keeps working.
