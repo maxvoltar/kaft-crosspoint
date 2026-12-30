@@ -7,10 +7,9 @@ class GfxRenderer;
 // Draws a 1-bit mask (srcW x srcH, row-major, MSB first) scaled to w x h
 // logical pixels at (x, y). `inkIsZero` says which bit value is ink. Boards
 // with the 16-level gray UI smooth the edges (GfxRenderer::drawMask); others,
-// like the desktop preview, get a plain 50% threshold. `level` >= 0 (0 paper ..
-// 15 ink) draws the ink at that gray, as a checker where there are no grays.
+// like the desktop preview, get a plain 50% threshold.
 void drawMaskIcon(const GfxRenderer& renderer, const uint8_t* bits, int srcW, int srcH, bool inkIsZero, int x, int y,
-                  int w, int h, bool black = true, int level = -1);
+                  int w, int h, bool black = true);
 
 // Kaft's sizes are fixed in logical units, the ones the 4 Plus uses at its
 // uiScale of 1.5. Each board's uiScale is set from its pixel density, so the

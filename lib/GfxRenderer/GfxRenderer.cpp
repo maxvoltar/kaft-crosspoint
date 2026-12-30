@@ -4119,7 +4119,7 @@ bool GfxRenderer::getCodepointMetrics(const int fontId, const uint32_t cp, const
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
     const bool ok = getCodepointMetrics(fontId, cp, style, advanceFP, top);
-    advanceFP = static_cast<int32_t>(lroundf(advanceFP / uiScale_));
+    advanceFP = static_cast<int32_t>(lroundf(advanceFP / unitScale()));
     top = lp(top);
     return ok;
   }

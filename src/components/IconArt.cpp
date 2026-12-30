@@ -14,11 +14,12 @@ namespace {
 // bytes stay in flash; the face is made at the first icon and kept (a few KB, in PSRAM).
 freeink::font::FtFont* iconFont() {
   static freeink::font::FtFont font;
-  if (!font.ready() && !font.init(ICON_FONT, ICON_FONT_SIZE, 24)) {
-    LOG_ERR("ICON", "Icon font: init failed (%d)", font.lastInitError());
-    return nullptr;
+  static bool failed = false;  // one try: every icon of every frame asks
+  if (!font.ready() && !failed) {
+    failed = !font.init(ICON_FONT, ICON_FONT_SIZE, 24);
+    if (failed) LOG_ERR("ICON", "Icon font: init failed (%d)", font.lastInitError());
   }
-  return &font;
+  return failed ? nullptr : &font;
 }
 }  // namespace
 

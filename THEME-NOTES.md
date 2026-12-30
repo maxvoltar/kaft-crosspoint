@@ -838,7 +838,7 @@ themes still list it at the end). Order:
 - System: Language, Keyboard layouts, Show hidden files, Show file extensions, Clock ("5 options"),
   SD card firmware update, About, Clear reading cache; Check for updates is the button under the list
   (`BaseTheme::drawWideButton`; a list row on boards without touch).
-- Display: Auto warmth, UI font, Show battery % (Always / Hidden in reader / Never: the stored
+- Display: Auto warmth, Scale (4 Plus and X4 Pro; the sizes read the same in every language), UI font, Show battery % (Always / Hidden in reader / Never: the stored
   `hideBatteryPercentage` values in the same order), Sleep screen, Time to sleep, Refresh frequency.
   The light always comes back on wake if it was on; there is no option. UI font opens a screen with
   Font, Size and Text weight.

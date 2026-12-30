@@ -73,8 +73,9 @@ class GfxRenderer {
  private:
   float uiScale_ = 1.0f;    // the board's scale times the Scale setting
   float bookScale_ = 1.0f;  // the board's scale alone
-  // Per task: input and rendering run beside each other.
-  static constinit thread_local uint8_t bookScopes_;
+  // Per task: input and rendering run beside each other. local-exec: the default model reads it
+  // through a GOT on RISC-V, and the firmware's linker script drops that section.
+  [[gnu::tls_model("local-exec")]] static constinit thread_local uint8_t bookScopes_;
   float unitScale() const { return bookScopes_ != 0 ? bookScale_ : uiScale_; }
 #if CROSSPOINT_HIRES_UI_ICONS
   const HiResIcon* hiResIcons_ = nullptr;
