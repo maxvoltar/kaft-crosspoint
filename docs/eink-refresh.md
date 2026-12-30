@@ -108,8 +108,40 @@ from. "Read in code" is not the same as "seen on a reader".
   close together, start with the lift tables (`lut_grayscale_sticky`, `lut_picco_se0400_gray`). Other
   passes and boards share them, so make a copy to tune.
 - The pressed state of a touch waits 400 ms, as on the X4 Pro (was 90 ms).
-- To go back to dot patterns, take `FREEINK_DEVICE_STICKY` out of the condition that sets
-  `CROSSPOINT_GRAY_UI` in `lib/hal/HalDisplay.h`. The SDK then still keeps its memory for the shown tones.
+
+**Metalio E-Ink 4 and BOOX Picco** (same drivers as the Sticky). Never seen on a reader.
+
+- Everything above for the Sticky holds, with each panel's own text and lift tables. The E-Ink 4 has
+  an SSD1677. A Picco has one of four panels, found at start: YRD0426, DEPG0397 or OPM040B3 (SSD1677), or
+  SE0400NQW47 (SSD2677).
+- YRD0426 and OPM040B3 take the Sticky's text and lift tables: their stock gray table does not
+  drive dark gray.
+- YRD0426 and OPM040B3 draw a page's soft edges in a pass of their own. `X4ProHeldGray::showsOverlay` takes
+  that page as known, so a menu over it does not flash.
+- A clean frame on the E-Ink 4 goes to black first. Grays count as white in its old plane, or
+  they would not be driven to black.
+
+**EEGO A4** (`Uc8279cA4Driver`). Never seen on a reader.
+
+- Overlay path with both grays (`setOverlayFullTone`), the pass that draws pages with pictures. The
+  grays are made as black with the ink, and a short second refresh lifts the light ones.
+- No Direct frames: the driver has them, but each flashes the whole screen twice.
+- Outside the reader the driver holds black that stays black, and skips a refresh that drives
+  nothing. A book page still drives all its black.
+- A menu over a black and white screen starts from that screen, not with a clean refresh.
+
+**M5 Paper Mono** (`PaperMonoDriver`). Never seen on a reader.
+
+- One gray between black and white. Light gray is drawn in it and dark gray in black, so
+  secondary text is black, and a disabled tile looks like one that is on. Pictures are dithered between the
+  three tones; that the gray is halfway is an estimate.
+- Overlay path. In a fast frame outside the reader only pixels that change are driven. A book page still drives all its ink.
+- The first clean frame after a start is black and white, then the gray is added.
+
+**Going back to dot patterns** on one reader: add `-DCROSSPOINT_GRAY_UI=0` and `-DFREEINK_HELD_GRAY=0`
+to its three environments in `platformio.ini`. The second frees the 240 KB that the SDK keeps for the
+shown tones (Sticky, Picco and E-Ink 4). The 400 ms wait goes back to 90 ms with it. Pictures
+and sleep screens never used the new passes of the EEGO A4 and the Paper Mono, so nothing else changes.
 
 **Metalio E-Ink 4 Plus** (`EpdiyDriver`, `my_waveform_tuned_set`)
 
@@ -184,7 +216,8 @@ from. "Read in code" is not the same as "seen on a reader".
 ## How to check a change
 
 1. X4 Pro drive per pixel: `python3 freeink-sdk/libs/display/FreeInkDisplay/test/host/run_pro.py`
-   (`testUc8179HeldGray`, `testUc8279HeldGray`). Sticky: `run_picco.py` (`testHeldGray`).
+   (`testUc8179HeldGray`, `testUc8279HeldGray`). Sticky, Picco and
+   E-Ink 4: `run_picco.py` (`testHeldGray`). EEGO A4: `run_uc8279c_a4.py`. Paper Mono: `run_papermono.py`.
 2. Plus frame choice: `run_epdiy_policy.py` in the same folder. Overlapping key
    presses: `run_epdiy_join.py` checks the drive of every pixel.
 3. Plus frame time on the reader: the serial line `tuned quick frame: ... ms`
