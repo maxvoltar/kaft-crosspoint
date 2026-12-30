@@ -5,8 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// Top-level groups on the Settings screen, in display order. End doubles as
-// "no section" where one is optional.
+// Top-level groups on the Settings screen (their order there: SettingsListActivity::rebuildRows).
+// End doubles as "no section" where one is optional.
 enum class SettingsSection : uint8_t { General, Display, Controls, Library, End };
 
 inline constexpr size_t SETTINGS_SECTION_COUNT = static_cast<size_t>(SettingsSection::End);

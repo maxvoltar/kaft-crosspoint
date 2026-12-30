@@ -6,9 +6,9 @@
 #include "SettingsSection.h"
 #include "activities/UiListActivity.h"
 
-// Settings root (Figma "Settings"): Browse files, Plugins, Wi-Fi, Bluetooth and
-// Progress sync, then one row per SettingsSection, each opening a
-// SettingsActivity with that group's settings. System shows the version.
+// Settings root (Figma "Settings"). Rows run from books (Browse files, Plugins, Library)
+// to connections (Wi-Fi, Bluetooth, Progress sync) to the reader itself (Display, Controls,
+// System). A SettingsSection row opens a SettingsActivity with that group's settings.
 class SettingsListActivity final : public UiListActivity {
   // Section opened on the first loop pass (End = none).
   SettingsSection pendingSection;

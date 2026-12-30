@@ -88,17 +88,17 @@ called `sleep` to see a random picture from that folder each time.
 
 ## Settings
 
-- **System**: language, keyboards, clock, updates and about.
+- **Library**: how books are shown, the folder your books are in, hidden books
+  and refreshing the library. When you pick a folder, tap its name to choose it
+  or the triangle to look inside.
+- **Wi-Fi**, **Bluetooth**, **Progress sync** and **Plugins** each have their own
+  row in Settings.
 - **Display**: auto warmth, interface font and text size, battery, sleep,
   screen refresh and screen offset. Use Screen offset when the screen is not
   centered in its case: move each edge until it lines up.
 - **Controls**: what each button does, including the power button, and
   vibration.
-- **Library**: how books are shown, the folder your books are in, hidden books
-  and refreshing the library. When you pick a folder, tap its name to choose it
-  or the triangle to look inside.
-- **Wi-Fi**, **Bluetooth**, **Progress sync** and **Plugins** each have their own
-  row at the top of Settings.
+- **System**: language, keyboards, clock, updates and about.
 
 ## Updates
 

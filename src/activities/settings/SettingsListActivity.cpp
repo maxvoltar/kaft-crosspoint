@@ -122,23 +122,28 @@ void SettingsListActivity::rebuildRows() {
   // Kaft has no Home menu, so this row is the only way into Plugins.
   auto& plugins = add(Row::Plugins, tr(STR_PLUGINS), icon_blocks_32);
   plugins.value = SETTINGS.pluginsEnabled ? pluginCount_.c_str() : tr(STR_STATE_OFF);
+  const auto addSection = [&](const SettingsSection section) -> fui::ListItem& {
+    const auto s = static_cast<size_t>(section);
+    auto& row = add(Row::Section, I18N.get(SETTINGS_SECTION_TITLES[s]), *SECTION_ICONS[s]);
+    rowSections_[rowCount_ - 1] = section;
+    return row;
+  };
+  addSection(SettingsSection::Library);
   add(Row::Wifi, tr(STR_WIFI), icon_wifi_32);
   if (bleturner::status().compiledIn) {
     auto& bluetooth = add(Row::Bluetooth, tr(STR_BLUETOOTH), icon_bluetooth_32);
     const bool linked = SETTINGS.ble.enabled && bleturner::status().connected && SETTINGS.ble.peerName[0];
     bluetooth.value = linked ? SETTINGS.ble.peerName : SETTINGS.ble.enabled ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
   }
-  version_ = std::string(tr(STR_VERSION)) + " " CROSSPOINT_VERSION;
   syncUser_ = KOREADER_STORE.getUsername();
   auto& sync = add(Row::Sync, tr(STR_KOREADER_SYNC), icon_refresh_cw_32);
   if (!syncUser_.empty()) sync.value = syncUser_.c_str();
-  for (size_t s = 0; s < SETTINGS_SECTION_COUNT; ++s) {
-    auto& row = add(Row::Section, I18N.get(SETTINGS_SECTION_TITLES[s]), *SECTION_ICONS[s]);
-    rowSections_[rowCount_ - 1] = static_cast<SettingsSection>(s);
-    // Other themes show the version in the header (drawChrome).
-    if (static_cast<SettingsSection>(s) == SettingsSection::General && GUI.hasRowList())
-      row.value = version_.c_str();
-  }
+  addSection(SettingsSection::Display);
+  addSection(SettingsSection::Controls);
+  auto& systemRow = addSection(SettingsSection::General);
+  version_ = std::string(tr(STR_VERSION)) + " " CROSSPOINT_VERSION;
+  // Other themes show the version in the header (drawChrome).
+  if (GUI.hasRowList()) systemRow.value = version_.c_str();
 }
 
 void SettingsListActivity::buildScreen(UiScreen& screen) {

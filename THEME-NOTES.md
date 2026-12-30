@@ -707,8 +707,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   the list reader menu. Old settings files still load: unknown keys are
   ignored. The Reader section is gone from Settings: all its rows were
   hidden on the device, and the last visible one, Clear reading cache, moved to
-  System (`SettingsSection::General`). Settings now has System, Display,
-  Controls and Library, with Wi-Fi, Bluetooth, Progress sync and Plugins as rows of their own. Browse files is the first row of Settings
+  System (`SettingsSection::General`). Settings now has Library, Display,
+  Controls and System, with Wi-Fi, Bluetooth, Progress sync and Plugins as rows of their own. Browse files is the first row of Settings
   (see "Settings screens" below) and the only way into the file browser on touch. It opens the file browser as a child of
   Settings (`closeToCaller`), so Back at the root returns to Settings. The
   header draws the Figma back box at x=8 and the title from x=52
@@ -813,11 +813,11 @@ bottom (above the bezel inset only) with no line under the last row (`ListRowSpe
 ### Settings screens (Figma section 328:73153)
 
 Root (`SettingsListActivity`, Figma "Settings"; the split of the old Connectivity section is the owner's pick): Browse
-files, Plugins (Off, or the number of installed plugins, one `PluginLocations::scanPlugins()` per visit), Wi-Fi,
-Bluetooth (when compiled in: Off / On / the remote's name while connected), Progress sync (the user name), System
-("Version " + `CROSSPOINT_VERSION` as its value, owner's pick), Display, Controls, Library, each with a 24 px
-icon in the secondary gray (`assets/kaft/icons/settings-*.svg`, `plugins.svg`, `advanced.svg`). Rows start right under
-the header. There is no Wi-Fi switch: these readers only turn Wi-Fi on while something needs it (owner's
+files, Plugins (Off, or the number of installed plugins, one `PluginLocations::scanPlugins()` per visit), Library, Wi-Fi,
+Bluetooth (when compiled in: Off / On / the remote's name while connected), Progress sync (the user name), Display,
+Controls, System ("Version " + `CROSSPOINT_VERSION` as its value, owner's pick): books first, then connections, then
+the reader itself (owner, 30 Dec 2026). Each has a 24 px icon in the secondary gray
+(`assets/kaft/icons/settings-*.svg`, `plugins.svg`, `advanced.svg`). Rows start right under the header. There is no Wi-Fi switch: these readers only turn Wi-Fi on while something needs it (owner's
 pick; Kaft for KOReader shows one on readers that keep Wi-Fi on). Plugins (`PluginCatalogActivity`) has the on/off switch on
 top and "Installed plugins" under it; off shows the switch only.
 
