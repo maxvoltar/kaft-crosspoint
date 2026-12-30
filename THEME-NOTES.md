@@ -1120,7 +1120,8 @@ patterns B and E).
   `set()` notes (Settings library refresh, OPDS save errors) show nothing.
 - No waiting message anywhere ends in an ellipsis or says "Loading" (owner, 20 Dec 2026): the English
   copy was rewritten in reader words ("Getting the list", "Setting the clock", "Signing in") and the
-  ellipsis removed from every language file.
+  ellipsis removed from every language file. One exception: "Opening book…" (owner, 30 Dec 2026), which
+  readers that know how far they are show as "Opening book (45%)".
 - Copy: "One moment" (restarts, setting a sleep cover) is the one generic
   message; nothing more specific is true there.
 - Unused strings left in `english.yaml` (`STR_LOADING_POPUP`,

@@ -76,7 +76,7 @@ the status line (`src/components/StatusLine.h`), described in
   with no message.
 - Copy talks about the reader's own things ("Finding your books", "Preparing
   this chapter"), never "Loading" or "Indexing". Sentence case, short (about 20
-  characters), no ellipsis, no full stop.
+  characters), no ellipsis, no full stop. Only "Opening book…" has one.
 - Draw a message into the frame that is being drawn anyway (`statusline::set`);
   paint it on its own (`statusline::show`) only for work that blocks.
 - Show a full screen only when the person must act (choose, type) or on errors.
