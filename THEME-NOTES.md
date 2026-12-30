@@ -801,7 +801,8 @@ the layout only changes page turning in the reader, so "Disabled" shows as "Up/d
 The drawing scales to the free space and the badges keep their size, at the same gap and the same
 fraction of the drawing's height, so they follow the buttons; a 1 design px divider sits above the rows.
 A tap on the header back button vibrates (`MappedInputManager::wasHeaderBackTap`, checked in
-`ActivityManager::loop`). Art: `assets/kaft/icons/button-device.svg` (4 Plus) and
+`ActivityManager::loop`), and so does holding a word in a book or a definition: one pulse, as for a tap
+(owner, 27 Dec 2026). Art: `assets/kaft/icons/button-device.svg` (4 Plus) and
 `button-device-x4pro.svg`, each with its badge positions in `KaftList.cpp` (`kDeviceArt`),
 `badge-*.svg`, `device-badge-*.svg` (Figma exports, node ids in the design),
 generated into `buttonDeviceArt.h` and `kaftIcons.h` by `make_screen_art.py`.
@@ -1197,7 +1198,7 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   than 25% of panel rows (`kDirectChangedRowsPercent`, `smallGray4Change`) is
   Direct, and a smaller one uses the overlay path (B/W base, then a gray pass),
   which takes every gray back to black. Scroll steps are marked
-  (`markScrollFrame`) and are Direct frames. The Sticky has no Direct: there a black and white
+  (`markScrollFrame`) and are Direct frames on the X4 Pro. The Sticky has no Direct: there a black and white
   refresh and a Held pass replace it, and scroll steps are Held. See `docs/eink-refresh.md`.
   Covers are dithered between the four
   tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own

@@ -1125,7 +1125,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
       heldChangeSum_ = 0;
     }
     if (!canDirect) {
-      // Held scroll steps leave nothing for a settle frame to clean.
+      // No settle frame here: what Held scroll steps leave counts toward the next clean frame.
     } else if (direct) {
       scrollGhost_ = false;
       heldChangeSum_ = 0;

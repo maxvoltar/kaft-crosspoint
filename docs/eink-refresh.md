@@ -108,7 +108,8 @@ from. "Read in code" is not the same as "seen on a reader".
   close together, start with the lift tables (`lut_grayscale_sticky`, `lut_picco_se0400_gray`). Other
   passes and boards share them, so make a copy to tune.
 - The pressed state of a touch waits 400 ms, as on the X4 Pro (was 90 ms).
-- To go back to dot patterns, take `FREEINK_DEVICE_STICKY` out of `CROSSPOINT_GRAY_UI` in `lib/hal/HalDisplay.h`.
+- To go back to dot patterns, take `FREEINK_DEVICE_STICKY` out of the condition that sets
+  `CROSSPOINT_GRAY_UI` in `lib/hal/HalDisplay.h`. The SDK then still keeps its memory for the shown tones.
 
 **Metalio E-Ink 4 Plus** (`EpdiyDriver`, `my_waveform_tuned_set`)
 
