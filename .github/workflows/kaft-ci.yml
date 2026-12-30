@@ -80,6 +80,13 @@ jobs:
       - name: Build Kaft
         run: pio run -e "$PIO_ENV"
 
+      - name: Show the PSRAM settings (test build only)
+        if: matrix.pio_env == 'sticky'
+        run: |
+          cat ~/.platformio/platforms/*/boards/esp32-s3-devkitc1-n16r8.json | grep -n "PSRAM\|memory_type" || true
+          grep -h "CONFIG_SPIRAM" sdkconfig* | sort -u | head -20 || true
+          strings -n 6 .pio/build/sticky/firmware.elf | grep -c "SSD1677 held base" || true
+
       - name: Keep the firmware
         uses: actions/upload-artifact@v6
         with:

@@ -43,7 +43,7 @@ index 136e60be..57b002b6 100644
      (void)msb;
      return -1;
 diff --git a/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp
-index 18a647c2..1c698844 100644
+index 18a647c2..73d10ebf 100644
 --- a/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp
 @@ -460,6 +460,7 @@ void Ssd1677Driver::begin(EpdBus& bus) {
@@ -54,7 +54,24 @@ index 18a647c2..1c698844 100644
  #if FREEINK_SSD1677_STOCK_TURNS
    _stockTextPages = x4Pro && !_cfg.textAaLut;
    _textAa.setPassHoldsGray(_stockTextPages);
-@@ -1119,6 +1120,7 @@ void Ssd1677Driver::displayImpl(EpdBus& bus, const uint8_t* fb, const uint8_t* p
+@@ -1091,6 +1092,16 @@ void Ssd1677Driver::displayImpl(EpdBus& bus, const uint8_t* fb, const uint8_t* p
+ #if defined(SSD1677_PROBE_DEBUG) && SSD1677_PROBE_DEBUG
+         EPD_LOG("[SSD1677] dark FAST: 8+rest+9 frames, Sticky voltages, RED=complement(target)\n");
+ #endif
++      } else if (_held.showsGrays()) {
++        // The baseline has grays as black: one that turns black would not be driven.
++        uint8_t row[128];
++        setRamArea(bus, 0, 0, _w, _h);
++        bus.cmd(CMD_WRITE_RAM_RED);
++        auto txn = bus.beginTxn();
++        for (uint32_t i = 0; i < _bufferSize; i += _wb) {
++          _held.oldRow(fb, i, row);
++          txn.writeBytes(row, _wb);
++        }
+       } else if (prev != nullptr) {
+         // Dual-buffer: RED holds the previous frame for the differential compare.
+         // Single-buffer (prev == nullptr): RED already holds it from last refresh.
+@@ -1119,6 +1130,7 @@ void Ssd1677Driver::displayImpl(EpdBus& bus, const uint8_t* fb, const uint8_t* p
    _ramHoldsTurn = false;
    rememberFrame(fb);
  #endif
@@ -62,7 +79,16 @@ index 18a647c2..1c698844 100644
    if (!async && _pendingPowerOff) {
      _pendingPowerOff = false;
      powerOffController(bus);
-@@ -1144,6 +1146,7 @@ void Ssd1677Driver::displayWindow(EpdBus& bus, const uint8_t* fb, const uint8_t*
+@@ -1130,7 +1142,7 @@ void Ssd1677Driver::displayWindow(EpdBus& bus, const uint8_t* fb, const uint8_t*
+   if (w == 0 || h == 0 || x + w > _w || y + h > _h) return;
+   if (x % 8 != 0 || w % 8 != 0) return;  // window must be byte-aligned
+   if (!fb) return;
+-  if (_cfg.piccoWaveforms) {
++  if (_cfg.piccoWaveforms || _held.showsGrays()) {
+     displayImpl(bus, fb, prev, RefreshMode::Fast, turnOff, false);
+     return;
+   }
+@@ -1144,6 +1156,7 @@ void Ssd1677Driver::displayWindow(EpdBus& bus, const uint8_t* fb, const uint8_t*
      return;
    }
  
@@ -70,7 +96,7 @@ index 18a647c2..1c698844 100644
    // The refresh compares the whole panel, so RED outside the window must match.
  #if FREEINK_SSD1677_STOCK_TURNS
    syncTurnRam(bus);
-@@ -1209,6 +1212,11 @@ void Ssd1677Driver::seedPreviousFrame(EpdBus& bus, const uint8_t* buf) {
+@@ -1209,6 +1222,11 @@ void Ssd1677Driver::seedPreviousFrame(EpdBus& bus, const uint8_t* buf) {
  }
  
  void Ssd1677Driver::beginGrayscale(EpdBus& bus, const uint8_t* fb, GrayscaleMode mode, RefreshMode fallback, bool turnOff) {
@@ -82,7 +108,7 @@ index 18a647c2..1c698844 100644
    if (mode == GrayscaleMode::Overlay && _readerRefresh && _textAa.ready()) {
      if (fallback != RefreshMode::Fast || _needsInitialFull) {
        // Stock runs a clean refresh asked for inside the reader as the clean
-@@ -1251,6 +1259,7 @@ void Ssd1677Driver::writeGrayRam(EpdBus& bus, uint8_t command, const uint8_t* da
+@@ -1251,6 +1269,7 @@ void Ssd1677Driver::writeGrayRam(EpdBus& bus, uint8_t command, const uint8_t* da
  }
  
  void Ssd1677Driver::copyGrayscaleLsb(EpdBus& bus, const uint8_t* lsb) {
@@ -90,7 +116,7 @@ index 18a647c2..1c698844 100644
  #if FREEINK_SSD1677_STOCK_TURNS
    syncTurnRam(bus);
  #endif
-@@ -1262,6 +1271,7 @@ void Ssd1677Driver::copyGrayscaleLsb(EpdBus& bus, const uint8_t* lsb) {
+@@ -1262,6 +1281,7 @@ void Ssd1677Driver::copyGrayscaleLsb(EpdBus& bus, const uint8_t* lsb) {
  }
  
  void Ssd1677Driver::copyGrayscaleMsb(EpdBus& bus, const uint8_t* msb) {
@@ -98,7 +124,7 @@ index 18a647c2..1c698844 100644
  #if FREEINK_SSD1677_STOCK_TURNS
    syncTurnRam(bus);
  #endif
-@@ -1315,8 +1325,115 @@ bool Ssd1677Driver::displayGrayscaleWindow(EpdBus& bus, const uint8_t* fb, uint1
+@@ -1315,8 +1335,116 @@ bool Ssd1677Driver::displayGrayscaleWindow(EpdBus& bus, const uint8_t* fb, uint1
    return _textAa.onPanel();
  }
  
@@ -188,6 +214,7 @@ index 18a647c2..1c698844 100644
 +      _textAa.invalidate();
 +      _textAaRestoreOwed = false;
 +      _needsInitialFull = true;
++      if (turnOff) powerOffController(bus);
 +      return;
 +    }
 +    // Leave what an overlay pass leaves: the black and white base in both planes.
@@ -214,7 +241,7 @@ index 18a647c2..1c698844 100644
  #if FREEINK_SSD1677_STOCK_TURNS
    syncTurnRam(bus);
    // What follows puts gray on the glass: the next B/W refresh is not a turn.
-@@ -1616,6 +1733,7 @@ void Ssd1677Driver::imageGrayLevels(uint8_t levels[4]) const {
+@@ -1616,6 +1744,7 @@ void Ssd1677Driver::imageGrayLevels(uint8_t levels[4]) const {
  
  void Ssd1677Driver::deepSleep(EpdBus& bus) {
    _textAa.invalidate();
@@ -277,7 +304,7 @@ index dfeccbc8..fc4f8d03 100644
    uint8_t* _piccoOld = nullptr;
    uint8_t* _piccoGrayMask = nullptr;
 diff --git a/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.cpp
-index c8cbcea6..ef95e7a3 100644
+index c8cbcea6..61d26970 100644
 --- a/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.cpp
 @@ -179,6 +179,7 @@ void Ssd2677Driver::begin(EpdBus& bus) {
@@ -324,7 +351,7 @@ index c8cbcea6..ef95e7a3 100644
    if (_textAa.active()) { _textAa.stage(1, msb, 0, geometry().height); return; }
    if (!msb || !_lsb) return;
    if (_absoluteGray) {
-@@ -414,10 +423,110 @@ bool Ssd2677Driver::displayGrayscaleWindow(EpdBus& bus, const uint8_t* fb, uint1
+@@ -414,10 +423,111 @@ bool Ssd2677Driver::displayGrayscaleWindow(EpdBus& bus, const uint8_t* fb, uint1
    return _textAa.onPanel();
  }
  
@@ -406,6 +433,7 @@ index c8cbcea6..ef95e7a3 100644
 +      _held.forget();
 +      _textAa.invalidate();
 +      _needsInitialFull = true;
++      if (turnOff) powerOffBetweenFrames(bus);
 +      return;
 +    }
 +    _held.commit(_textAa);
@@ -435,7 +463,7 @@ index c8cbcea6..ef95e7a3 100644
    if (_textAa.active()) {
      if (!_textAa.compose()) { _textAa.invalidate(); _needsInitialFull = true; return; }
      // Text codes: white plane in the high bit, gray / driven-white plane in the low bit.
-@@ -537,6 +646,7 @@ void Ssd2677Driver::imageGrayLevels(uint8_t levels[4]) const {
+@@ -537,6 +647,7 @@ void Ssd2677Driver::imageGrayLevels(uint8_t levels[4]) const {
  
  void Ssd2677Driver::deepSleep(EpdBus& bus) {
    _textAa.invalidate();
@@ -495,7 +523,7 @@ index 41728f0d..a8438597 100644
    bool _afterReader = false;  // last frame presented a book page
    bool _darkBackground = false;  // facade renders inverted frames
 diff --git a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
-index 273af9da..5dd11768 100644
+index 273af9da..9afae146 100644
 --- a/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
 +++ b/libs/display/FreeInkDisplay/src/driver/X4ProHeldGray.h
 @@ -38,9 +38,9 @@ class X4ProHeldGray {
@@ -530,10 +558,25 @@ index 273af9da..5dd11768 100644
            case Bits::White: break;
          }
        }
-@@ -184,6 +188,14 @@ class X4ProHeldGray {
+@@ -184,6 +188,29 @@ class X4ProHeldGray {
      page.recordFrame(v.next0, v.next1, edges, _overPage);
      _shownFirst = !_shownFirst;
    }
++  // For a black and white frame right after grays: does the glass hold any, and an old
++  // plane that starts each gray opposite its target in fb, so that it is driven there.
++  bool showsGrays() const {
++    if (!ready() || !_shownValid) return false;
++    for (uint32_t i = 0; i < _size; i++)
++      if (shownPlane(0)[i] != shownPlane(1)[i]) return true;
++    return false;
++  }
++  void oldRow(const uint8_t* fb, uint32_t offset, uint8_t* out) const {
++    for (uint32_t i = 0; i < _wb; i++) {
++      const uint8_t plane0 = shownPlane(0)[offset + i], plane1 = shownPlane(1)[offset + i];
++      const uint8_t gray = plane0 ^ plane1;
++      out[i] = static_cast<uint8_t>((plane0 & plane1) | (~fb[offset + i] & gray));
++    }
++  }
 +  // The shown frame as its black and white base (grays as black) and a mask of its grays.
 +  void writeShown(uint8_t* base, uint8_t* gray) const {
 +    for (uint32_t i = 0; i < _size; i++) {
@@ -565,7 +608,7 @@ index d0798396..f4ab1799 100644
 +    subprocess.run([str(exe), "held"], check=True)
 +    subprocess.run([str(exe), "ssd1677", "held"], check=True)
 diff --git a/libs/display/FreeInkDisplay/test/host/test_sticky_ssd2677.cpp b/libs/display/FreeInkDisplay/test/host/test_sticky_ssd2677.cpp
-index cc633939..18d8deaf 100644
+index cc633939..206855c1 100644
 --- a/libs/display/FreeInkDisplay/test/host/test_sticky_ssd2677.cpp
 +++ b/libs/display/FreeInkDisplay/test/host/test_sticky_ssd2677.cpp
 @@ -6,7 +6,9 @@
@@ -578,7 +621,7 @@ index cc633939..18d8deaf 100644
  #include <vector>
  #define private public
  #include "FreeInkDisplay.h"
-@@ -31,6 +33,188 @@ static int count(const EpdBus& bus, uint8_t command) {
+@@ -31,6 +33,205 @@ static int count(const EpdBus& bus, uint8_t command) {
    return n;
  }
  
@@ -726,13 +769,30 @@ index cc633939..18d8deaf 100644
 +    assert(!memcmp(d._old, base.data(), base.size()) && d._grayPending);
 +  }
 +
-+  // A black and white frame over grays: the next one is known again, and drives them all.
-+  bus.clear();
-+  d.display(bus, white.data(), nullptr, RefreshMode::Fast, false);
-+  if (!ssd1677) {
-+    const Bytes& data = *lastData(bus, 0x10);
-+    for (unsigned i = 0; i < 16; ++i)
-+      assert((data[(479 - 112) * 200 + i * 8 + 3] & 0xC0) == (i % 4 == 3 ? 0xC0 : 0x40) && "every gray and black to white");
++  // A black and white frame over grays drives every gray, also one that turns black.
++  // The old plane is its complement there.
++  const Bytes black(48000, 0);
++  for (const Bytes* target : {&black, &white}) {
++    d.display(bus, white.data(), nullptr, RefreshMode::Half, false);
++    show(t0, t1);
++    bus.clear();
++    d.display(bus, target->data(), nullptr, RefreshMode::Fast, false);
++    const unsigned now = target == &white;
++    for (unsigned i = 0; i < 16; ++i) {
++      const unsigned tone = i % 4, x = i * 32 + 12;
++      unsigned old;
++      if (ssd1677) {
++        const Bytes* red = nullptr;  // the plane at the refresh, before the baseline is written again
++        for (const auto& w : bus.writes) {
++          if (w.command == 0x26) red = &w.bytes;
++          if (w.command == 0x20) break;
++        }
++        old = (*red)[112 * 100 + x / 8] >> (7 - x % 8) & 1;
++      } else {
++        old = (*lastData(bus, 0x10))[(479 - 112) * 200 + x / 4] >> (7 - x % 4 * 2) & 1;
++      }
++      assert(old == (tone == 0 ? 0u : tone == 3 ? 1u : 1 - now));
++    }
 +  }
 +  assert(d.grayChangePercent(white.data(), white.data()) == 0);
 +
@@ -767,7 +827,7 @@ index cc633939..18d8deaf 100644
  int main(int argc, char** argv) {
    const bool originalPanel = argc > 1 && !strcmp(argv[1], "ssd1677");
    // An SSD2677 answers CMD 0x70 with 0x07 first; the probe restarts the shared
-@@ -46,6 +230,11 @@ int main(int argc, char** argv) {
+@@ -46,6 +247,11 @@ int main(int argc, char** argv) {
    // The board profile still says SSD1677; diagnostics must follow the selected driver.
    assert(BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::SSD1677);
    assert(!strcmp(display.getControllerName(), expected) && fakeSpiRestarts == 1);
