@@ -397,10 +397,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // UI font size in percent of its normal size: 75..125 in steps of 5.
   uint8_t uiFontScale = 100;
   // Scale (Settings > Display): the size of the whole interface. Book pages keep theirs
-  // (GfxRenderer::BookScope). The steps are those of Kaft on the Kindle, relative to its M. Its XL
-  // is left out until Figma has the screens that don't fit there.
-  enum INTERFACE_SCALE : uint8_t { SCALE_XS, SCALE_S, SCALE_M, SCALE_L, INTERFACE_SCALE_COUNT };
-  static constexpr const char* INTERFACE_SCALE_NAMES[INTERFACE_SCALE_COUNT] = {"XS", "S", "M", "L"};
+  // (GfxRenderer::BookScope). The steps are those of Kaft on the Kindle, relative to its M.
+  enum INTERFACE_SCALE : uint8_t { SCALE_XS, SCALE_S, SCALE_M, SCALE_L, SCALE_XL, INTERFACE_SCALE_COUNT };
+  static constexpr const char* INTERFACE_SCALE_NAMES[INTERFACE_SCALE_COUNT] = {"XS", "S", "M", "L", "XL"};
   uint8_t interfaceScale = SCALE_M;
   static bool hasInterfaceScale();
   float interfaceScaleFactor() const;

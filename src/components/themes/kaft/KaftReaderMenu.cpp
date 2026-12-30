@@ -111,9 +111,8 @@ TileLines wrapLines(const GfxRenderer& r, const int font, const char* text, cons
 }
 
 // Tile labels break after the first word ("Spacing" / "& layout"), or where the
-// greedy wrap does if that fits better. A word is never broken: what stays too
-// wide is cut with an ellipsis.
-TileLines tileLabelLines(const GfxRenderer& r, const int font, const char* text, const int maxW,
+// greedy wrap does if that fits better. What stays too wide is cut with an ellipsis.
+TileLines wordLabelLines(const GfxRenderer& r, const int font, const char* text, const int maxW,
                          const EpdFontFamily::Style style) {
   const auto fits = [&](const char* line) { return r.getTextWidth(font, line, style) <= maxW; };
   TileLines out;
@@ -137,6 +136,27 @@ TileLines tileLabelLines(const GfxRenderer& r, const int font, const char* text,
     const std::string cut = r.truncatedText(font, out.line[i], maxW, style);
     snprintf(out.line[i], sizeof(out.line[i]), "%s", cut.c_str());
   }
+  return out;
+}
+
+// A soft hyphen in the label marks where a first word too wide for the tile breaks ("Advan-" / "ced se…").
+TileLines tileLabelLines(const GfxRenderer& r, const int font, const char* text, const int maxW,
+                         const EpdFontFamily::Style style) {
+  constexpr char SOFT_HYPHEN[] = "\xC2\xAD";
+  const char* soft = strstr(text, SOFT_HYPHEN);
+  if (!soft) return wordLabelLines(r, font, text, maxW, style);
+  const int head = static_cast<int>(soft - text);
+  const char* rest = soft + sizeof(SOFT_HYPHEN) - 1;
+  TileLines out;
+  snprintf(out.line[0], sizeof(out.line[0]), "%.*s%.*s", head, text, static_cast<int>(strcspn(rest, " ")), rest);
+  if (r.getTextWidth(font, out.line[0], style) <= maxW) {
+    char whole[sizeof(out.line[0])];
+    snprintf(whole, sizeof(whole), "%.*s%s", head, text, rest);
+    return wordLabelLines(r, font, whole, maxW, style);
+  }
+  out.count = 2;
+  snprintf(out.line[0], sizeof(out.line[0]), "%.*s-", head, text);
+  snprintf(out.line[1], sizeof(out.line[1]), "%s", r.truncatedText(font, rest, maxW, style).c_str());
   return out;
 }
 
@@ -218,9 +238,8 @@ void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const IconArt* art, co
   const int lh = r.getLineHeight(SMALL);
   const int iconSize = kaftReaderPx(r, 24);
   const int textH = (labelLines.count + subCount) * lh;
-  // A short landscape tile takes from the gap first, so icon and text stay off its edges.
-  const int gap =
-      std::clamp(rc.height - iconSize - textH - 2 * kaftReaderPx(r, 4), kaftReaderPx(r, 2), kaftReaderPx(r, 8));
+  // A short tile (landscape, Scale XL) takes from the gap first, so icon and text stay off its edges.
+  const int gap = std::clamp(rc.height - iconSize - textH - 2 * kaftReaderPx(r, 4), 0, kaftReaderPx(r, 8));
   const int contentH = iconSize + gap + textH;
   int y = rc.y + (rc.height - contentH) / 2;
   if (art) icon(r, *art, Rect(rc.x, y, rc.width, iconSize), enabled ? 0 : TILE_DISABLED_LEVEL);

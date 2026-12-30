@@ -95,8 +95,9 @@ called `sleep` to see a random picture from that folder each time.
   row in Settings.
 - **Display**: auto warmth, scale, interface font and text size, battery, sleep,
   screen refresh and screen offset. Scale (Metalio E-Ink 4 Plus and Xteink X4
-  Pro) sizes the whole interface; the text of your books keeps its size. Use Screen offset when the screen is not
-  centered in its case: move each edge until it lines up.
+  Pro), from XS to XL, sizes the whole interface; the text of your books keeps
+  its size. Use Screen offset when the screen is not centered in its case: move
+  each edge until it lines up.
 - **Controls**: what each button does, including the power button, and
   vibration.
 - **System**: language, keyboards, clock, updates and about.

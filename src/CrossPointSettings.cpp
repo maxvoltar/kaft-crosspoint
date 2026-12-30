@@ -518,6 +518,6 @@ int CrossPointSettings::getReaderFontId(const uint8_t pointSize) const {
 bool CrossPointSettings::hasInterfaceScale() { return BoardConfig::isMetalioEInk4Plus() || BoardConfig::isX4Pro(); }
 
 float CrossPointSettings::interfaceScaleFactor() const {
-  static constexpr float FACTORS[INTERFACE_SCALE_COUNT] = {0.7f / 0.9f, 0.8f / 0.9f, 1.0f, 1.0f / 0.9f};
+  static constexpr float FACTORS[INTERFACE_SCALE_COUNT] = {0.7f / 0.9f, 0.8f / 0.9f, 1.0f, 1.0f / 0.9f, 1.15f / 0.9f};
   return hasInterfaceScale() && interfaceScale < INTERFACE_SCALE_COUNT ? FACTORS[interfaceScale] : 1.0f;
 }

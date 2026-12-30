@@ -3874,7 +3874,8 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       tile(ID_NAVIGATION, StrId::STR_NAVIGATION, &icon_k_list, std::to_string(bookPercent) + "%");
       tile(ID_TYPOGRAPHY, StrId::STR_FONT, &icon_k_type, fontFamilyLabel());
       tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_device);
-      tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_settings);
+      // Has an invisible soft hyphen where "Advanced" may break on a narrow tile.
+      tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS_TILE, &icon_k_settings);
       // The action toggles: on a bookmarked page it removes the bookmark.
       tile(ID_ADD_BOOKMARK, currentPageBookmarked ? StrId::STR_REMOVE_BOOKMARK : StrId::STR_ADD_BOOKMARK,
            &icon_k_bookmarks);

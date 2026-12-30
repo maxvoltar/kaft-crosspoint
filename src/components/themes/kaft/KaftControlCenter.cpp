@@ -79,17 +79,23 @@ void grayBlock(const GfxRenderer& r, const int x, const int y, const int w, cons
   r.fillRectDither(x, y, w, h, Color::LightGray);
 }
 
+// The label, cut with an ellipsis 4 design px before the value (Scale XL).
+std::string trackLabel(const GfxRenderer& r, const Rect& tr, const int font, const char* label, const int valueX) {
+  return r.truncatedText(font, label, valueX - D(r, 4) - (tr.x + D(r, TRACK_PAD)), BOLD);
+}
+
 // Label and value in a track: ink on the gray, paper over the black fill.
 void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const char* value, const int fill) {
   const int pad = D(r, TRACK_PAD);
   const int font = trackFont(r, tr, label);
   const int valueX = tr.x + tr.width - pad - r.getTextWidth(font, value, BOLD);
+  const std::string shown = trackLabel(r, tr, font, label, valueX);
   const auto clip = r.getClipRect();
   r.setClipRect(tr.x + fill, tr.y, tr.width - fill, tr.height);
-  textAt(r, font, tr.x + pad, tr, label, true);
+  textAt(r, font, tr.x + pad, tr, shown.c_str(), true);
   textAt(r, font, valueX, tr, value, true);
   r.setClipRect(tr.x, tr.y, fill, tr.height);
-  textAt(r, font, tr.x + pad, tr, label, false);
+  textAt(r, font, tr.x + pad, tr, shown.c_str(), false);
   textAt(r, font, valueX, tr, value, false);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
@@ -111,7 +117,7 @@ void disabledTrack(const GfxRenderer& r, const Rect& tr, const char* label, cons
   const int pad = D(r, TRACK_PAD);
   const int font = trackFont(r, tr, label);
   const int valueX = tr.x + tr.width - pad - r.getTextWidth(font, value, BOLD);
-  textAt(r, font, tr.x + pad, tr, label, true);
+  textAt(r, font, tr.x + pad, tr, trackLabel(r, tr, font, label, valueX).c_str(), true);
   textAt(r, font, valueX, tr, value, true);
 #if CROSSPOINT_GRAY_UI
   if (gray) r.tintGray(tr.x, tr.y, tr.width, tr.height, KaftShade::SECONDARY);
@@ -188,10 +194,11 @@ void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const Icon
               const char* status, const bool on) {
   kaftPlate(r, rc, radius, true, true, on);
   const int iconSize = D(r, 24);
-  const int gap = D(r, 8);
   const int lineH = r.getLineHeight(TILE_FONT);
   const TileLabel lines = splitTileLabel(label);
   const int lineCount = lines.count + (status != nullptr ? 1 : 0);
+  // A short tile (Scale XL) takes from the gap first, like the reader menu's.
+  const int gap = std::clamp(rc.height - iconSize - lineCount * lineH - 2 * D(r, 4), 0, D(r, 8));
   const int top = rc.y + (rc.height - (iconSize + gap + lineCount * lineH)) / 2;
   icon(r, art, Rect(rc.x, top, rc.width, iconSize), !on);
 

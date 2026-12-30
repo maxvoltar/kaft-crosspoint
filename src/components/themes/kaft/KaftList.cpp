@@ -672,10 +672,10 @@ constexpr DeviceArt kDeviceArt = {&icon_device_plus,
 #endif
 }  // namespace
 
-// Button mapping: the device drawing with a badge by each button and the words under it, centred in
-// `area`, then the 1 design px divider above the rows at the bottom of `area`. The drawing scales to fill the area
-// (within the width); the badges keep their size and gap to the art, at the same fraction of its height, so they follow
-// the buttons.
+// Button mapping: the device drawing with a badge by each button and the words under it (or the
+// words alone), centred in `area`, then the 1 design px divider above the rows at the bottom of
+// `area`. The drawing scales to fill the area (within the width); the badges keep their size and
+// gap to the art, at the same fraction of its height, so they follow the buttons.
 void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* title, const char* body) const {
   const DeviceArt& d = kDeviceArt;
   const float k = static_cast<float>(D(r, 1000)) / 1000.0f;  // logical px per design px
@@ -695,7 +695,13 @@ void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* t
   float f = (availH / k - 2 * padY) / d.artH;
   const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - leftExtra - rightExtra) / d.artW;
   if (fWidth < f) f = fWidth;
-  if (f <= 0.2f) return;
+  // Too little room for the drawing (a large Scale): the words alone, if they fit.
+  if (f < 0.4f) {
+    if (title && area.height >= D(r, WORDS_H + 2 * 8)) {
+      drawEmptyState(r, Rect(area.x, area.y + D(r, 4), area.width, area.height), EmptyIcon::None, title, body);
+    }
+    return;
+  }
   const int artW = L(d.artW * f);
   const int artH = L(d.artH * f);
   const int blockW = artW + L(leftExtra + rightExtra);

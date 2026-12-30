@@ -186,7 +186,7 @@ void drawSegments(const GfxRenderer& r, const int x0, const int y, const int wid
     layout.segment[i] = rc;
     const bool selected = i == spec.selected;
     kaftPlate(r, rc, D(r, 8), i == 0, i == count - 1, selected);
-    const std::string text = r.truncatedText(PILL_FONT, spec.labels[i], rc.width - 2 * D(r, 8), BOLD);
+    const std::string text = r.truncatedText(PILL_FONT, spec.labels[i], rc.width - 2 * D(r, 4), BOLD);
     r.drawText(PILL_FONT, rc.x + (rc.width - r.getTextWidth(PILL_FONT, text.c_str(), BOLD)) / 2,
                rc.y + (rc.height - r.getLineHeight(PILL_FONT)) / 2, text.c_str(), !selected, BOLD);
     if (i == spec.focused) {

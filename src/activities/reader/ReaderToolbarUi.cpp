@@ -404,19 +404,25 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   // boxes sit where KaftHeader puts every other screen's title row: 8 above
   // the row's 1 px foot, so the gap under the status bar matches.
   const int titleY = headerTop + headerRowH - px(r, 1) - px(r, 8) - button;
+  // A tall sheet in landscape (Scale L and up) would cut through the title: the row goes then.
+  const bool titleHidden = sheetTop < titleY + (button + px(r, 16)) / 2;
   int headerHits = 0;
   for (int i = 0; i < sheet_.count; ++i) {
     Item& it = sheet_.items[i];
     if (it.kind != Kind::Header || overPage || full) continue;
     const bool leftSide = headerHits == 0;
     ++headerHits;
+    if (titleHidden) {
+      it.rect = {};
+      continue;
+    }
     const int x = leftSide ? l + px(r, GAP) : W - rt - px(r, GAP) - button;
     it.rect = box(x, titleY, button, button);
     if (it.icon) {
       drawIconArt(r, *it.icon, x + (button - headerIcon) / 2, titleY + (button - headerIcon) / 2, headerIcon, true);
     }
   }
-  if (!overPage && !full && !sheet_.headerTitle.empty()) {
+  if (!overPage && !full && !titleHidden && !sheet_.headerTitle.empty()) {
     // Centred between the two buttons; a long title ends in "…" before them.
     const int inset = button + 2 * px(r, GAP);
     const int maxW = rowW - 2 * inset;
@@ -522,7 +528,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   }
   for (int i = 0; i < sheet_.count; ++i) {
     const Item& it = sheet_.items[i];
-    if (it.kind == Kind::Caption || (overPage && it.kind == Kind::Header)) continue;
+    if (it.kind == Kind::Caption || (it.kind == Kind::Header && (overPage || titleHidden))) continue;
     // Off the panel, or crossing its foot over the live status bar: no touch target.
     if (full && it.kind != Kind::Back && it.rect.y + it.rect.height > dock.height) continue;
     if (it.kind == Kind::Pager) {

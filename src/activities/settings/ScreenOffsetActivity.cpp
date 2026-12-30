@@ -32,7 +32,8 @@ constexpr int CENTRE_GAP = 16;
 constexpr int MOVE_ICON = 96;
 constexpr int TITLE_LINE = 24;
 constexpr int BODY_LINE = 18;
-constexpr int BODY_LINES = 2;
+constexpr int BODY_LINES = 2;      // as designed
+constexpr int BODY_LINES_MAX = 3;  // a narrow centre column (Scale XL)
 constexpr int TEXT_GAP = 4;
 constexpr int READOUT_LINE = 17;
 constexpr int ICON = 24;
@@ -58,6 +59,7 @@ struct Layout {
   Rect done;
   int moveY, titleY, bodyY, doneY, readoutY;
   int centreX, centreW;
+  int bodyLines;
 };
 
 Layout layoutFor(const GfxRenderer& r) {
@@ -92,8 +94,10 @@ Layout layoutFor(const GfxRenderer& r) {
 
   l.centreX = leftX + box + D(r, CENTRE_PAD_X);
   l.centreW = rightX - D(r, CENTRE_PAD_X) - l.centreX;
+  l.bodyLines = std::max<int>(
+      BODY_LINES, r.wrappedText(UI_SMALL_FONT_ID, tr(STR_SCREEN_OFFSET_HINT), l.centreW, BODY_LINES_MAX).size());
   const int stack =
-      D(r, MOVE_ICON + TITLE_LINE + TEXT_GAP + BODY_LINE * BODY_LINES + BOX + 2 * READOUT_LINE) + 3 * D(r, CENTRE_GAP);
+      D(r, MOVE_ICON + TITLE_LINE + TEXT_GAP + BODY_LINE * l.bodyLines + BOX + 2 * READOUT_LINE) + 3 * D(r, CENTRE_GAP);
   const int top = midTop + D(r, CENTRE_PAD_TOP);
   const int free = midBottom - D(r, CENTRE_PAD_BOTTOM) - top;
   int y = top + (free - stack) / 2;
@@ -101,7 +105,7 @@ Layout layoutFor(const GfxRenderer& r) {
   y += D(r, MOVE_ICON + CENTRE_GAP);
   l.titleY = y;
   l.bodyY = y + D(r, TITLE_LINE + TEXT_GAP);
-  y += D(r, TITLE_LINE + TEXT_GAP + BODY_LINE * BODY_LINES + CENTRE_GAP);
+  y += D(r, TITLE_LINE + TEXT_GAP + BODY_LINE * l.bodyLines + CENTRE_GAP);
   l.doneY = y;
   l.done = Rect(l.centreX, y, l.centreW, box);
   y += box + D(r, CENTRE_GAP);
@@ -218,7 +222,7 @@ void ScreenOffsetActivity::render(RenderLock&&) {
 
   drawCentred(renderer, UI_12_FONT_ID, Rect(l.centreX, l.titleY, l.centreW, D(renderer, TITLE_LINE)),
               tr(STR_SCREEN_OFFSET), false, BOLD);
-  const auto lines = renderer.wrappedText(UI_SMALL_FONT_ID, tr(STR_SCREEN_OFFSET_HINT), l.centreW, BODY_LINES);
+  const auto lines = renderer.wrappedText(UI_SMALL_FONT_ID, tr(STR_SCREEN_OFFSET_HINT), l.centreW, l.bodyLines);
   for (size_t i = 0; i < lines.size(); ++i) {
     drawCentred(
         renderer, UI_SMALL_FONT_ID,

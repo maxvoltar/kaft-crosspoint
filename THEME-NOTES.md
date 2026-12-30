@@ -42,10 +42,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   reader is awake (`InputManager::startPlusTouch()` in the SDK). By default it slows
   down when nobody touches it, and a tap has to be seen twice to count. Uses about 4 mA
   more by the controller's datasheet; `prepareForDeepSleep()` lets it slow down again.
-- Scale, XS to L (Settings > Display > Scale; 4 Plus and X4 Pro): the size of the whole interface, applied at once.
+- Scale, XS to XL (Settings > Display > Scale; 4 Plus and X4 Pro): the size of the whole interface, applied at once.
   `interfaceScale` in `src/CrossPointSettings.h`, with the Kindle version's steps relative to its M (0.78, 0.89, 1,
-  1.11). Its XL (1.28) is left out until Figma has the screens that don't fit there: control panel, reader menu tiles,
-  Button mapping, Library tabs. `GfxRenderer::setUiScaleFactor` multiplies the board's `uiScale`, and
+  1.11, 1.28). At XL (Figma 724:21592) labels are cut with "…" in the control panel's sliders and on tiles, the menu's
+  "Advanced" breaks at the soft hyphen in `STR_ADVANCED_SETTINGS_TILE`, and Button mapping shows its words without the
+  drawing. `GfxRenderer::setUiScaleFactor` multiplies the board's `uiScale`, and
   `SdCardFontSystem` sizes the UI fonts with it. Cover thumbnails are made again at the new size.
   Book pages keep their size: `Section`, `Page::render`, dictionary pages and the page margins count in the board's own
   units inside a `GfxRenderer::BookScope`. `Page::render` takes its position in the caller's units; compare a tap with
