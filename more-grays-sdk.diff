@@ -45,10 +45,18 @@ index 57b002b6..e5cca939 100644
  #else
  #define FREEINK_HELD_GRAY_VIRTUAL
 diff --git a/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.cpp b/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.cpp
-index 5f578659..760a83da 100644
+index 5f578659..2471e12c 100644
 --- a/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.cpp
-@@ -762,7 +762,11 @@ bool PaperMonoDriver::commitPending(EpdBus& bus, bool useGray) {
+@@ -749,6 +749,7 @@ void PaperMonoDriver::stashTarget(const uint8_t* fb, RefreshMode mode) {
+   memcpy(_pendingBw, fb, BUFFER_SIZE);
+   _pendingTri = true;
+   _pendingCorrective = _needsFull || mode == RefreshMode::Full;
++  _pendingFast = mode == RefreshMode::Fast;
+   _pendingGeneration = _renderGeneration;
+ }
+ 
+@@ -762,7 +763,11 @@ bool PaperMonoDriver::commitPending(EpdBus& bus, bool useGray) {
    }
    _pendingTri = false;
    const bool corrective = _pendingCorrective;
@@ -56,27 +64,27 @@ index 5f578659..760a83da 100644
 +  // Boot splash or first menu in grays: the residue clean is black and white only (runBootCleanPass()).
 +  const bool bootClean = useGray && corrective && !_readerRefresh && _bootCleanPaints > 0 &&
 +                         runUpdate(bus, _pendingBw, false, true);
-+  const bool ran = runUpdate(bus, _pendingBw, useGray, corrective && !bootClean, /*overlayOnly=*/!_readerRefresh) ||
-+                   bootClean;
++  const bool changesOnly = bootClean || (_pendingFast && !_readerRefresh);
++  const bool ran = runUpdate(bus, _pendingBw, useGray, corrective && !bootClean, changesOnly) || bootClean;
    if (ran) _needsFull = false;
    _pendingCorrective = false;
    if (_lastBw && (ran || !corrective)) {
 diff --git a/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.h b/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.h
-index 315fb9cb..43eea024 100644
+index 315fb9cb..064c22ef 100644
 --- a/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.h
 +++ b/libs/display/FreeInkDisplay/src/driver/PaperMonoDriver.h
 @@ -86,6 +86,10 @@ class PaperMonoDriver final : public PanelDriver {
    // re-blacken the unchanged background every update. See the comment there.
    void setBackgroundHint(bool darkBackground) override { _darkBackground = darkBackground; }
  
-+  // Outside book pages a gray frame drives only the pixels whose tone changes. A page
-+  // drives all its ink, which on a menu would blink with every tap.
++  // Outside book pages a fast gray frame drives only the pixels whose tone changes. A
++  // page drives all its ink, which on a menu would blink with every tap.
 +  void setReaderRefresh(bool reading) override { _readerRefresh = reading; }
 +
    void setGrayParams(const PaperMonoGrayParams& params);
    void abortGray() { abortPostRefresh(); }
    void resetGray();
-@@ -140,6 +144,7 @@ class PaperMonoDriver final : public PanelDriver {
+@@ -140,11 +144,13 @@ class PaperMonoDriver final : public PanelDriver {
    uint8_t _bootCleanPaints = 0;
    bool _lastBwValid = false;
    bool _preparingGray = false;
@@ -84,6 +92,12 @@ index 315fb9cb..43eea024 100644
    bool _panelHasGray = false;
    bool _grayLsbReady = false;
    bool _grayMsbReady = false;
+   bool _pendingTri = false;
+   bool _pendingCorrective = false;
++  bool _pendingFast = false;
+   bool _displayCommitted = false;
+   bool _controllerPowered = false;
+   bool _windowBaselineValid = false;
 diff --git a/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp
 index 73d10ebf..1b4210fc 100644
 --- a/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.cpp
@@ -1025,10 +1039,10 @@ index 00000000..33b98ad7
 +}
 diff --git a/libs/display/FreeInkDisplay/test/host/test_papermono.cpp b/libs/display/FreeInkDisplay/test/host/test_papermono.cpp
 new file mode 100644
-index 00000000..b9b376e8
+index 00000000..8954ad1a
 --- /dev/null
 +++ b/libs/display/FreeInkDisplay/test/host/test_papermono.cpp
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,77 @@
 +// M5 Paper Mono: menu frames with its one gray drive only the pixels that change.
 +#include <esp_heap_caps.h>
 +
@@ -1094,7 +1108,12 @@ index 00000000..b9b376e8
 +  show(RefreshMode::Fast);
 +  assert(activations(bus) == 1 && driven(bus) == 2 && d._glassBlack[100] == 0xF0);
 +
-+  // A book page drives all its ink, as before.
++  // A picture or a sleep screen (not a fast frame) and a book page drive all their ink.
++  show(RefreshMode::Half);
++  assert(activations(bus) == 0);
++  gray[100] = 0x10;
++  show(RefreshMode::Half);
++  assert(activations(bus) == 1 && driven(bus) == 5);
 +  d.setReaderRefresh(true);
 +  gray[100] = 0x30;
 +  show(RefreshMode::Fast);
