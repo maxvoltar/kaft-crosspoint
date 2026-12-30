@@ -567,7 +567,22 @@ bool SdCardFontSystem::loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRend
       return false;
     }
   }
+  // Bitmap fonts have no Medium: those ids share the slot's font, so nothing more is loaded.
+  for (const auto& face : kUiMediumFaces) {
+    const int slotId = kUiFontSizes[face.fallbackSlot].fontId;
+    renderer.removeFont(face.fontId);
+    renderer.insertFont(face.fontId, renderer.getFontMap().at(slotId));
+    renderer.registerSdCardFont(face.fontId, renderer.getSdCardFonts().at(slotId));
+  }
   return true;
+}
+
+void SdCardFontSystem::unloadUiCpfonts(GfxRenderer& renderer) {
+  // The Medium ids go first: they point at the fonts freed here.
+  for (const auto& face : kUiMediumFaces) {
+    if (renderer.isSdCardFont(face.fontId)) renderer.removeFont(face.fontId);
+  }
+  uiCpfonts_.unloadAll(renderer);
 }
 
 bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
@@ -575,7 +590,7 @@ bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
   unloadUiTtf(renderer);
   uiTtfFailed_.store(false, std::memory_order_relaxed);
 #endif
-  uiCpfonts_.unloadAll(renderer);
+  unloadUiCpfonts(renderer);
   activeUiFontName_[0] = '\0';
   bundledUiActive_ = false;
   rebuildScaledUiFonts(renderer);
@@ -607,7 +622,7 @@ bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
     unloadUiTtf(renderer);
     uiTtfFailed_.store(false, std::memory_order_relaxed);
 #endif
-    uiCpfonts_.unloadAll(renderer);
+    unloadUiCpfonts(renderer);
   }
 #if CROSSPOINT_VECTOR_FONTS
   // No UI font chosen (or, on a board without raster faces, any UI font that
