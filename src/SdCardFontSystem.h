@@ -92,6 +92,7 @@ class SdCardFontSystem {
 
  private:
   bool loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRenderer& renderer);
+  void unloadUiCpfonts(GfxRenderer& renderer);
   void restoreBuiltinUiFonts(GfxRenderer& renderer);
   void clearCpfontUiFallbacks(GfxRenderer& renderer);
   void handleMissingFamily() const;
