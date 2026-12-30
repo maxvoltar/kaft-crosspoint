@@ -22,8 +22,8 @@ class MappedInputManager {
   // A touch is reported as pressed (and its row or key highlighted) once held
   // this long. A gray UI frame takes about 0.4 s and a highlight drawn first
   // delays what the tap opens or types, so there a quick tap is not reported
-  // as pressed at all and draws only its result. The X4 Pro and the
-  // Sticky wait longer, as their pressed-state frame is slower to draw; the keyboard's 440 ms long press
+  // as pressed at all and draws only its result. The four-tone
+  // readers wait longer, as their pressed-state frame is slower to draw; the keyboard's 440 ms long press
   // still needs a press reported before it.
   static const unsigned long TOUCH_DOWN_SELECT_DELAY_MS;
 

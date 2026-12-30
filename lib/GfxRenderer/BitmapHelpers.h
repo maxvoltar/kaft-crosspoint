@@ -37,15 +37,16 @@ inline uint8_t quantizePanelLevel(const int value, int& levelValue) {
   return level;
 }
 // The same levels for flat areas, without error diffusion: a 4x4 ordered dither
-// between the two levels around `lum`.
-inline uint8_t ditherPanelLevel(const int lum, const int x, const int y) {
+// between the two levels around `lum`. `level` is the index of the lightest one.
+inline uint8_t ditherLevel(const uint8_t* levels, int level, const int lum, const int x, const int y) {
   static constexpr uint8_t kBayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-  const uint8_t* levels = g_panelGrayLevels;
-  int level = 3;
   while (level > 0 && lum <= levels[level - 1]) --level;
   if (level == 0) return 0;
   const int step = levels[level] - levels[level - 1];
   return (levels[level] - lum) * 16 / step > kBayer[y & 3][x & 3] ? level - 1 : level;
+}
+inline uint8_t ditherPanelLevel(const int lum, const int x, const int y) {
+  return ditherLevel(g_panelGrayLevels, 3, lum, x, y);
 }
 uint8_t quantizeSimple(int gray);
 uint8_t quantize1bit(int gray, int x, int y);

@@ -923,8 +923,21 @@ bool GfxRenderer::beginGrayFrame() const {
 
 namespace {
 // Four-tone panel: pictures are dithered between its tones (inks 0, 5, 10, 15)
-// with a 4x4 ordered pattern, so covers keep their shading.
-int ditherFourTone(const int lum, const int x, const int y) { return (3 - ditherPanelLevel(lum, x, y)) * 5; }
+// with a 4x4 ordered pattern, so covers keep their shading. Night mode complements
+// every ink on its way to the panel, so there the picture is stored complemented.
+int ditherPicture(const int lum, const int x, const int y, const bool complement) {
+#if CROSSPOINT_GRAY_UI_ONE_GRAY
+  // Black, the gray and white. The gray is about halfway (estimated from its drive, not
+  // measured), and it is stored as light gray in night mode too: dark gray would be drawn black.
+  static constexpr uint8_t kLevels[3] = {0, 128, 255};
+  const int level = ditherLevel(kLevels, 2, lum, x, y);
+  if (level == 1) return 5;
+  const int ink = level == 0 ? 15 : 0;
+#else
+  const int ink = (3 - ditherPanelLevel(lum, x, y)) * 5;
+#endif
+  return complement ? 15 - ink : ink;
+}
 }  // namespace
 
 // Same placement as the bitmap draw that just ran: display row and column,
@@ -959,8 +972,9 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
       screenX += x;
       if (screenX < 0) continue;
       if (screenX >= getScreenWidth()) break;
-      const int ink = fullGray ? 15 - lum[col] / 17 : ditherFourTone(lum[col], screenX, screenY);
-      grayBlend(screenX, screenY, preInvert ? 15 - ink : ink, 256);
+      const int full = lum[col] / 17;
+      const int ink = fullGray ? (preInvert ? full : 15 - full) : ditherPicture(lum[col], screenX, screenY, preInvert);
+      grayBlend(screenX, screenY, ink, 256);
     }
   }
 }
@@ -1021,9 +1035,10 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
   // for a new screen, the overlay path for a small change on the same one.
   // Where the controller has it, a Held pass replaces the overlay path: it
   // drives only pixels that change, so grays elsewhere do not blink.
-  // Without Direct (the Sticky), a full black and white refresh and a Held pass
+  // Without Direct (Sticky, Picco, E-Ink 4), a full black and white refresh and a Held pass
   // on top of it take the place of a Direct frame.
-  bool direct = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Direct).supported();
+  bool direct = grays && !CROSSPOINT_GRAY_UI_OVERLAY &&
+                display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Direct).supported();
 #if CROSSPOINT_GRAY_UI_4TONE
   bool held = grays && display.grayscaleCapabilities(HalDisplay::GrayscaleMode::Held).supported();
   // Every frame shown records its rows, a clean (non-fast) one included.
@@ -1059,7 +1074,7 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
         // track) round to white. To keep them visible, lower kLightFrom to 1.
         static constexpr int kLightFrom = 3;
         const int ink = grayUnder(px + k, py);
-        const int drawn = ink < kLightFrom ? 0 : ink < 8 ? 1 : ink < 13 ? 2 : 3;
+        const int drawn = ink < kLightFrom ? 0 : ink < 8 ? 1 : ink < 13 && !CROSSPOINT_GRAY_UI_ONE_GRAY ? 2 : 3;
         const int tone = flip ? 3 - drawn : drawn;
         const uint8_t bit = 0x80 >> k;
         // Without a gray pass, light goes to white, dark to black.
@@ -1157,7 +1172,13 @@ bool GfxRenderer::displayGray4Frame(const HalDisplay::RefreshMode refreshMode) c
     display.displayGrayscaleBase(refreshMode);
     display.copyGrayscaleLsbBuffers(lsb);
     display.copyGrayscaleMsbBuffers(msb);
+#if CROSSPOINT_GRAY_UI_OVERLAY
+    display.setOverlayFullTone(true);  // both grays, not only the light one
+#endif
     display.displayGrayBuffer(fadingFix);
+#if CROSSPOINT_GRAY_UI_OVERLAY
+    display.setOverlayFullTone(false);
+#endif
     display.cleanupGrayscaleBuffers(frameBuffer);
   } else {
     forgetGray4Frame();
@@ -2677,10 +2698,7 @@ void GfxRenderer::drawGrayImage(const uint8_t* gray, const int srcWidth, const i
       if (px < 0 || px >= panelWidth || py < 0 || py >= panelHeight) continue;
       const uint8_t lum = row[(lx - x) * srcWidth / width];
       uint8_t level = shown[lum];
-      if (!fullGray) {
-        const int ink = ditherFourTone(lum, lx, ly);
-        level = tone[preInvert ? 15 - ink : ink];
-      }
+      if (!fullGray) level = tone[ditherPicture(lum, lx, ly, preInvert)];
       grayInk_[py * panelWidth + px] = level;
       uint8_t& bits = frameBuffer[py * panelWidthBytes + px / 8];
       const uint8_t mask = 0x80u >> (px & 7);
