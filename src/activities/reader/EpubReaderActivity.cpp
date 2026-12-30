@@ -20,7 +20,6 @@
 #include <WiFi.h>
 
 #include "HomeButtonSettings.h"
-#include "components/icons/controlCenterIcons.h"
 #include "components/icons/kaftIcons.h"
 #include "util/PluginEvents.h"
 #ifdef SIMULATOR
@@ -732,10 +731,7 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
   const uint32_t layoutSignature =
       readerRenderSpecSignature(SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight));
 
-  int marginTop, marginRight, marginBottom, marginLeft;
-  renderer.getOrientedViewableTRBL(&marginTop, &marginRight, &marginBottom, &marginLeft);
-  marginTop += SETTINGS.screenMargin;
-  marginLeft += SETTINGS.screenMargin;
+  const PageOrigin origin = pageOrigin();
 
   std::string chapterTitle;
   const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
@@ -743,8 +739,8 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
   std::string bookTitle = epub->getTitle();
   std::string author = epub->getAuthor();
 
-  auto activity = makeUniqueNoThrow<ClipSelectionActivity>(renderer, mappedInput, std::move(pages), marginLeft,
-                                                           marginTop, initialX, initialY, mode);
+  auto activity = makeUniqueNoThrow<ClipSelectionActivity>(renderer, mappedInput, std::move(pages), origin.left,
+                                                           origin.top, initialX, initialY, mode);
   if (activity && restoreSelection.valid) activity->setInitialSelection(restoreSelection);
   // Themed selection: the page's status bar shows when the toolbar moves to the top.
   if (activity && UITheme::getInstance().isKaft()) activity->setStatusBar([this] { renderStatusBar(); });
@@ -788,8 +784,7 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
         requestUpdate();
         return;
       }
-      int top, right, bottom, left;
-      renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+      const PageOrigin origin = pageOrigin();
       std::string chapter = chapterTitle;
       if (section && currentSpineIndex == spineIndex) {
         // TOC anchors are indexed by rendered page, not by the selected word's offset.
@@ -814,9 +809,8 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
         vocabulary.series = vocabularyMetadata->series;
         vocabulary.seriesIndex = vocabularyMetadata->seriesIndex;
       }
-      auto lookup = makeUniqueNoThrow<DictionaryWordSelectActivity>(
-          renderer, mappedInput, std::move(page), left + SETTINGS.screenMargin, top + SETTINGS.screenMargin,
-          clipping.text, std::move(vocabulary));
+      auto lookup = makeUniqueNoThrow<DictionaryWordSelectActivity>(renderer, mappedInput, std::move(page), origin.left,
+                                                                    origin.top, clipping.text, std::move(vocabulary));
       if (!lookup) {
         LOG_ERR("CLIP", "OOM: dictionary lookup activity");
         requestUpdate();
@@ -860,13 +854,9 @@ void EpubReaderActivity::openFootnoteSelect(const bool reopenMenuOnCancel) {
   auto page = section->loadPage(section->currentPage);
   if (!page) return;
 
-  int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
-  renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
-                                   &orientedMarginLeft);
-  orientedMarginTop += SETTINGS.screenMargin;
-  orientedMarginLeft += SETTINGS.screenMargin;
+  const PageOrigin origin = pageOrigin();
   auto selector = makeUniqueNoThrow<EpubReaderFootnoteSelectActivity>(renderer, mappedInput, std::move(page),
-                                                                      orientedMarginLeft, orientedMarginTop);
+                                                                      origin.left, origin.top);
   if (!selector) {
     LOG_ERR("ERA", "OOM: EpubReaderFootnoteSelectActivity");
     return;
@@ -1164,8 +1154,9 @@ void EpubReaderActivity::loop() {
     int touchX = 0;
     int touchY = 0;
     if (mappedInput.wasScreenTapped(touchX, touchY)) {
-      const auto* link = EpubReaderUtils::linkAtPoint(currentPageLinks, touchX, touchY, currentPageLinkMarginLeft,
-                                                      currentPageLinkMarginTop);
+      const auto* link =
+          EpubReaderUtils::linkAtPoint(currentPageLinks, renderer.uiToBook(touchX - currentPageLinkMarginLeft),
+                                       renderer.uiToBook(touchY - currentPageLinkMarginTop));
       if (link) {
         navigateToHref(link->href, true);
         haptic_feedback::touchAction();
@@ -1948,6 +1939,9 @@ void EpubReaderActivity::renderBook() {
     return;
   }
 
+  // The page is laid out in book units, so it keeps its size at every Scale. The status bar is
+  // part of the interface.
+  auto bookUnits = std::make_optional<GfxRenderer::BookScope>(renderer);
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
                                    &orientedMarginLeft);
@@ -1960,7 +1954,8 @@ void EpubReaderActivity::renderBook() {
   if (automaticPageTurnActive &&
       (statusBarHeight == 0 || statusBarHeight == UITheme::getInstance().getProgressBarHeight())) {
     orientedMarginBottom +=
-        SETTINGS.screenMargin + statusBarHeight + UITheme::getInstance().getMetrics().statusBarVerticalMargin;
+        SETTINGS.screenMargin +
+        bookUnits->in(statusBarHeight + UITheme::getInstance().getMetrics().statusBarVerticalMargin);
   } else if (statusBarHeight > 0) {
     // The status bar is measured from the glass edge (KaftStatusBar), not from the
     // bezel inset, so the inset isn't counted again; the text stops the design's
@@ -1969,13 +1964,17 @@ void EpubReaderActivity::renderBook() {
     const int statusLane = SETTINGS.statusBarSpec().textLaneVisible(true)
                                ? std::max(0, statusBarHeight - std::min(UITheme::getStatusBarOffsetY(renderer), 11))
                                : statusBarHeight;
-    orientedMarginBottom = statusLane + designToLogical(renderer, 12);
+    orientedMarginBottom = bookUnits->in(statusLane) + designToLogical(renderer, 12);
   } else {
     orientedMarginBottom += SETTINGS.screenMargin;  // no status bar: the same margin as the top
   }
 
   const uint16_t viewportWidth = renderer.getScreenWidth() - orientedMarginLeft - orientedMarginRight;
   const uint16_t viewportHeight = renderer.getScreenHeight() - orientedMarginTop - orientedMarginBottom;
+  bookUnits.reset();
+  for (int* margin : {&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom, &orientedMarginLeft}) {
+    *margin = renderer.bookToUi(*margin);
+  }
   updateStatusLineSlot(orientedMarginTop, orientedMarginLeft, orientedMarginRight);
   buildViewportWidth = viewportWidth;
   buildViewportHeight = viewportHeight;
@@ -2787,9 +2786,20 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   }
 }
 
-int EpubReaderActivity::clippingAtPoint(const Page& page, const int x, const int y) const {
+// The page's top left corner in the interface's units. Its margins are in book units: they keep
+// their size at every Scale.
+EpubReaderActivity::PageOrigin EpubReaderActivity::pageOrigin() const {
+  const GfxRenderer::BookScope book(renderer);
   int top, right, bottom, left;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  return {renderer.bookToUi(top + SETTINGS.screenMargin), renderer.bookToUi(left + SETTINGS.screenMargin)};
+}
+
+int EpubReaderActivity::clippingAtPoint(const Page& page, const int tapX, const int tapY) const {
+  const PageOrigin origin = pageOrigin();
+  const GfxRenderer::BookScope book(renderer);
+  const int x = book.in(tapX - origin.left);
+  const int y = book.in(tapY - origin.top);
   const int fontId = SETTINGS.getReaderFontId();
   const uint32_t signature =
       readerRenderSpecSignature(SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight));
@@ -2807,8 +2817,7 @@ int EpubReaderActivity::clippingAtPoint(const Page& page, const int x, const int
                                                  style, block->getBlockStyle().characterSpacing);
       if (width <= 0) continue;
       const uint16_t index = wordIndex++;
-      const Rect rect =
-          clippingWordRect(renderer, fontId, line, i, top + SETTINGS.screenMargin, left + SETTINGS.screenMargin, width);
+      const Rect rect = clippingWordRect(renderer, fontId, line, i, 0, 0, width);
       if (x < rect.x || x >= rect.x + rect.width || y < rect.y || y >= rect.y + rect.height) continue;
       const auto range = block->wordSourceRange(i);
       for (size_t j = 0; j < CLIPPINGS.clippingCount(); ++j) {
@@ -2821,8 +2830,8 @@ int EpubReaderActivity::clippingAtPoint(const Page& page, const int x, const int
   return -1;
 }
 
-bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int fontId, const int orientedMarginTop,
-                                                const int orientedMarginLeft) const {
+bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int fontId, const int pageTop,
+                                                const int pageLeft) const {
   if (!section || !CLIPPINGS.hasClippings() || section->currentPage < 0 || section->currentPage >= section->pageCount) {
     return false;
   }
@@ -2834,6 +2843,9 @@ bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
   if (!chapterClippings) return false;
 
   const auto started = millis();
+  const GfxRenderer::BookScope book(renderer);  // as Page::render
+  const int orientedMarginTop = book.in(pageTop);
+  const int orientedMarginLeft = book.in(pageLeft);
   size_t highlightedWords = 0;
   const uint16_t currentPage = static_cast<uint16_t>(section->currentPage);
   const uint32_t layoutSignature =
@@ -3666,7 +3678,7 @@ void EpubReaderActivity::closeOverlayToPage() {
 
 void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int bookPercent) {
   using Kind = ReaderToolbarUi::Kind;
-  const auto tile = [&sheet](const int id, const StrId label, const MaskArt* icon, std::string sub = {}) {
+  const auto tile = [&sheet](const int id, const StrId label, const IconArt* icon, std::string sub = {}) {
     auto& t = sheet.add(Kind::Tile, id);
     t.label = I18N.get(label);
     t.sub = std::move(sub);
@@ -4347,7 +4359,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::Orientation: {
       back(StrId::STR_ORIENTATION);
-      const MaskArt* icons[] = {&icon_cc_portrait, &icon_cc_landscape, &icon_cc_portraitInverted,
+      const IconArt* icons[] = {&icon_cc_portrait, &icon_cc_landscape, &icon_cc_portraitInverted,
                                 &icon_cc_landscapeInverted};
       const int cur = SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT;
       for (int i = 0; i < static_cast<int>(std::size(icons)); ++i) {

@@ -290,20 +290,30 @@ std::unique_ptr<PageBorderBox> PageBorderBox::deserialize(HalFile& file) {
 }
 
 // Backgrounds precede every border, including borders inside shaded containers.
-void Page::render(GfxRenderer& renderer, const int fontId, const int xOffset, const int yOffset) const {
+// The offsets are in the caller's units, everything on the page in book units.
+void Page::render(GfxRenderer& renderer, const int fontId, const int callerX, const int callerY) const {
+  const GfxRenderer::BookScope book(renderer);
+  const int xOffset = book.in(callerX);
+  const int yOffset = book.in(callerY);
   renderBoxBackgrounds(elements, renderer, xOffset, yOffset);
   renderFilteredPageElements(elements, renderer, fontId, xOffset, yOffset, isBorderBox);
   renderFilteredPageElements(elements, renderer, fontId, xOffset, yOffset,
                              [](const PageElement& element) { return !isBorderBox(element); });
 }
 
-void Page::renderImages(GfxRenderer& renderer, const int fontId, const int xOffset, const int yOffset) const {
+void Page::renderImages(GfxRenderer& renderer, const int fontId, const int callerX, const int callerY) const {
+  const GfxRenderer::BookScope book(renderer);
+  const int xOffset = book.in(callerX);
+  const int yOffset = book.in(callerY);
   renderFilteredPageElements(elements, renderer, fontId, xOffset, yOffset,
                              [](const PageElement& element) { return element.getTag() == TAG_PageImage; });
 }
 
-void Page::renderWithImagePlaceholders(GfxRenderer& renderer, const int fontId, const int xOffset,
-                                       const int yOffset) const {
+void Page::renderWithImagePlaceholders(GfxRenderer& renderer, const int fontId, const int callerX,
+                                       const int callerY) const {
+  const GfxRenderer::BookScope book(renderer);
+  const int xOffset = book.in(callerX);
+  const int yOffset = book.in(callerY);
   renderBoxBackgrounds(elements, renderer, xOffset, yOffset);
   renderFilteredPageElements(elements, renderer, fontId, xOffset, yOffset, isBorderBox);
   for (const auto& element : elements) {

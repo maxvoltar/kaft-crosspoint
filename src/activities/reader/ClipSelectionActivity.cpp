@@ -158,6 +158,8 @@ bool ClipSelectionActivity::extractWords() {
   }
   rowCount = 0;
   const bool needsFontPrewarm = renderer.isSdCardFont(fontId);
+  // The pages are laid out in book units, the boxes are in the interface's, as the taps.
+  const GfxRenderer::BookScope book(renderer);
   bool paragraphStartPending = false;
 
   for (size_t pageOffset = 0; pageOffset < pageCount(); ++pageOffset) {
@@ -204,10 +206,11 @@ bool ClipSelectionActivity::extractWords() {
 
         WordBox& word = isRtl ? words[lineStart + (rtlWordCount < remaining ? rtlWordCount : rtlWordCount % remaining)]
                               : words[wordCount++];
-        word.x = static_cast<int16_t>(marginLeft + line.xPos + block->wordXpos(i));
-        word.y = static_cast<int16_t>(marginTop + line.yPos + rubyShift + block->wordYOffset(renderer, fontId, i));
-        word.width = static_cast<int16_t>(width);
-        word.height = static_cast<int16_t>(renderer.getLineHeight(wordFont));
+        word.x = static_cast<int16_t>(marginLeft + renderer.bookToUi(line.xPos + block->wordXpos(i)));
+        word.y = static_cast<int16_t>(
+            marginTop + renderer.bookToUi(line.yPos + rubyShift + block->wordYOffset(renderer, fontId, i)));
+        word.width = static_cast<int16_t>(std::max(1, renderer.bookToUi(width)));
+        word.height = static_cast<int16_t>(renderer.bookToUi(renderer.getLineHeight(wordFont)));
         word.row = rowCount;
         word.pageOffset = static_cast<uint8_t>(pageOffset);
         word.pageWordIndex = pageWordIndex++;

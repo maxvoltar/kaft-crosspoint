@@ -16,7 +16,6 @@
 #include "components/HeaderBackTapTarget.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
-#include "components/icons/controlCenterIcons.h"
 #include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 
@@ -95,8 +94,7 @@ bool nextSegment(const char*& p, const char*& start, int& len) {
 
 void drawChevron(const GfxRenderer& r, const Band& band, const int x) {
   const int size = D(r, CHEVRON);
-  drawMaskIcon(r, icon_k_chevronRight.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, band.top + (band.height - size) / 2,
-               size, size, true, MASK_SECONDARY_LEVEL);
+  drawIconGlyph(r, icon_k_chevronRight.ink, x, band.top + (band.height - size) / 2, size, true, ICON_GRAY_LEVEL);
 }
 }  // namespace
 
@@ -109,8 +107,7 @@ int drawBackBox(const GfxRenderer& renderer, const Band& band, const bool backBu
     const int box = D(renderer, CONTENT);
     const int boxX = band.x0 - D(renderer, 16) + D(renderer, 8);
     const int icon = D(renderer, 24);
-    drawMaskArt(renderer, icon_k_chevronLeft, KAFT_ICON_SRC, boxX + (box - icon) / 2,
-                band.top + (band.height - icon) / 2, icon, true);
+    drawIconArt(renderer, icon_k_chevronLeft, boxX + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
     HeaderBackTapTarget::set(boxX, band.top, box, box);
     return boxX + box + D(renderer, 4);
   }
@@ -224,10 +221,10 @@ void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const Segme
   const int box = D(r, CONTENT);
   const int icon = D(r, 24);
   int x = band.x1;
-  const auto action = [&](const MaskArt& art, Rect& hit) {
+  const auto action = [&](const IconArt& art, Rect& hit) {
     x -= box;
     hit = Rect(x, band.top, box, band.height);
-    drawMaskArt(r, art, KAFT_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
+    drawIconArt(r, art, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
   };
   if (spec.online) action(icon_k_cloud, layout.online);
   if (spec.search) action(icon_k_search, layout.search);
@@ -254,8 +251,7 @@ bool KaftTheme::drawSearchHeader(const GfxRenderer& r, Rect rect, const char* ti
     const int icon = D(r, 24);
     const int x = band.x1 - box;
     searchHit = Rect(x, band.top, box, band.height);
-    drawMaskArt(r, icon_k_search, KAFT_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon,
-                true);
+    drawIconArt(r, icon_k_search, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
     reserve = box + D(r, 8);  // 8 px between a long title and the icon
   }
   drawTitleRow(r, band, title ? title : "", nullptr, true, reserve);
@@ -269,7 +265,7 @@ bool KaftTheme::drawAddHeader(const GfxRenderer& r, Rect rect, const char* title
   const int icon = D(r, 24);
   const int x = band.x1 - box;
   addHit = Rect(x, band.top, box, band.height);
-  drawMaskArt(r, icon_cc_plus, CC_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
+  drawIconArt(r, icon_cc_plus, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
   drawTitleRow(r, band, title ? title : "", nullptr, true, box + D(r, 8));
   return true;
 }
@@ -284,13 +280,12 @@ void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* t
   const int box = D(r, CONTENT);
   const int icon = D(r, 24);
   const int logoX = band.x0 - D(r, 16) + D(r, 8);
-  drawMaskArt(r, icon_k_logo, KAFT_ICON_SRC, logoX + (box - icon) / 2, band.top + (band.height - icon) / 2, icon,
-              true);
+  drawIconArt(r, icon_k_logo, logoX + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
   int x = band.x1;
-  const auto action = [&](const MaskArt& art, Rect& hit) {
+  const auto action = [&](const IconArt& art, Rect& hit) {
     x -= box;
     hit = Rect(x, band.top, box, band.height);
-    drawMaskArt(r, art, KAFT_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
+    drawIconArt(r, art, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
   };
   // Control panel on the far right, where the reader's header has it; then settings, a
   // divider (1 x 24 px with 8 px either side, Figma "Header" actions) and add books.
@@ -405,8 +400,7 @@ void KaftTheme::drawBreadcrumbBar(const GfxRenderer& r, Rect rect, const char* r
     if (!fits && !pieces[i].more && !last) w = share;
     if (last) w = std::min(w, x0 + avail - x);
     if (pieces[i].more) {
-      drawMaskIcon(r, icon_k_more.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, iconY, chevron, chevron, true,
-                   MASK_SECONDARY_LEVEL);
+      drawIconGlyph(r, icon_k_more.ink, x, iconY, chevron, true, ICON_GRAY_LEVEL);
     } else {
       const std::string shown = r.truncatedText(PILL_FONT, pieces[i].text, w, BOLD);
       r.drawText(PILL_FONT, x, textY, shown.c_str(), true, BOLD);
@@ -421,8 +415,7 @@ void KaftTheme::drawBreadcrumbBar(const GfxRenderer& r, Rect rect, const char* r
     x += w;
     if (!last) {
       x += D(r, CRUMB_GAP);
-      drawMaskIcon(r, icon_k_chevronRight.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, iconY, chevron, chevron, true,
-                   MASK_SECONDARY_LEVEL);
+      drawIconGlyph(r, icon_k_chevronRight.ink, x, iconY, chevron, true, ICON_GRAY_LEVEL);
       x += chevron + D(r, CRUMB_GAP);
     }
   }

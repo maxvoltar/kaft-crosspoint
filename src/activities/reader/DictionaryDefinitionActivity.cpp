@@ -193,7 +193,7 @@ DictionaryDefinitionActivity::BodyArea DictionaryDefinitionActivity::bodyArea() 
   const int contentRight =
       std::max(right, orientation == GfxRenderer::Orientation::LandscapeCounterClockwise ? hintGutterWidth : 0);
   // The book's margin, but never closer to the edge or the header than other pages.
-  const int margin = textStyle == Text::Book ? SETTINGS.screenMargin : 0;
+  const int margin = textStyle == Text::Book ? renderer.bookToUi(SETTINGS.screenMargin) : 0;
   const int side = std::max(metrics.contentSidePadding, margin);
   const int gap = std::max(metrics.verticalSpacing, margin);
   const int x = contentLeft + side;
@@ -546,6 +546,7 @@ bool DictionaryDefinitionActivity::buildPlainSelectionPages() {
   // Only the selection window gets packed word arenas; the definition keeps its cheap line spans.
   const int fontId = textFontId();
   const int lineHeight = textLineHeight();
+  const GfxRenderer::BookScope book(renderer);  // as every Page
   const int pageCount = std::min<int>(SELECTION_PAGE_WINDOW, content.totalPages - content.selectionPage);
   const size_t scratchBytes =
       sizeof(PlainSelectionLine) + MAX_LINE_BYTES + 1 +
@@ -594,7 +595,7 @@ bool DictionaryDefinitionActivity::buildPlainSelectionPages() {
         LOG_ERR("DICT", "OOM: selection line (%u byte budget)", static_cast<unsigned>(lineBytes));
         return false;
       }
-      auto element = makeUniqueNoThrow<PageLine>(std::move(block), 0, (row - firstLine) * lineHeight);
+      auto element = makeUniqueNoThrow<PageLine>(std::move(block), 0, book.in((row - firstLine) * lineHeight));
       if (!element) {
         LOG_ERR("DICT", "OOM: selection element (%u bytes)", static_cast<unsigned>(sizeof(PageLine)));
         return false;

@@ -163,7 +163,7 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
 void EpubReaderChapterSelectionActivity::drawChrome() {
   GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_CHAPTERS));
   const CloseGeom close = closeGeom(renderer);
-  drawMaskArt(renderer, icon_k_x, KAFT_ICON_SRC, close.iconX, close.iconY, close.iconSize);
+  drawIconArt(renderer, icon_k_x, close.iconX, close.iconY, close.iconSize);
 }
 
 void EpubReaderChapterSelectionActivity::closeTrampoline(const fui::ActionEvent&, void* user) {

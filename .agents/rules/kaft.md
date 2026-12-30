@@ -130,9 +130,11 @@ change. Read the entry for the area you are changing. In short:
 - Kaft draws through hooks on `BaseTheme` (`hasRowList`, `hasOptionPicker`,
   `hasKeyboard`, ...). Activities keep input, state and hit rects; the theme
   only draws. Follow this split for new screens.
-- Icons and screen art: export from Figma into `assets/kaft/`, then run
-  `python3 scripts/make_screen_art.py` to regenerate the icon headers. Do not
-  hand-edit the generated headers.
+- Icons: export the SVG from Figma into `assets/kaft/icons/`, add it to `ICONS` in
+  `scripts/make_icon_font.py` and run it; draw it with `drawIconArt`. Boot, sleep and crash art:
+  `scripts/make_screen_art.py`. Do not hand-edit the generated headers.
+- Sizes: draw in design px (`designToLogical`), never in panel px, or the Scale setting does not
+  reach it. Book pages are the exception (`GfxRenderer::BookScope`).
 - Strings: every user-facing string uses `tr(STR_*)`. Add keys to
   `lib/I18n/translations/english.yaml` and regenerate; see the
   [translation workflow](generated-files-cache.md#translation-workflow).

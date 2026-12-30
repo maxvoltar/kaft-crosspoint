@@ -12,7 +12,6 @@
 
 #include "KaftTheme.h"
 #include "components/MaskIcon.h"
-#include "components/icons/controlCenterIcons.h"
 #include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 
@@ -31,7 +30,7 @@ int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 // Matched by label so the shared OptionPopup needs no flag; callers pass the
 // bare tr(STR_DELETE) / tr(STR_FORGET_BUTTON) / tr(STR_CLEAR_BUTTON) (the reading cache) /
 // tr(STR_REMOVE_FROM_DEVICE) (the book sheet).
-const MaskArt* optionIcon(const std::string& label) {
+const IconArt* optionIcon(const std::string& label) {
   for (const char* text : {tr(STR_DELETE), tr(STR_FORGET_BUTTON), tr(STR_CLEAR_BUTTON), tr(STR_REMOVE_FROM_DEVICE)}) {
     if (label == text) return &icon_k_trash;
   }
@@ -153,7 +152,7 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
     const bool current = index == spec.current;
     kaftPlate(renderer, rc, radius, true, true, current);
     const int textY = rc.y + (rc.height - renderer.getLineHeight(PILL_FONT)) / 2;
-    if (const MaskArt* art = optionIcon(spec.options[index])) {
+    if (const IconArt* art = optionIcon(spec.options[index])) {
       // 18 px icon, 4 px gap, label: centred as one group.
       const int icon = D(renderer, 18);
       const int gap = D(renderer, 4);
@@ -161,8 +160,7 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
                                                        labelWidth - icon - gap, EpdFontFamily::BOLD);
       const int groupW = icon + gap + renderer.getTextWidth(PILL_FONT, label.c_str(), EpdFontFamily::BOLD);
       const int gx = rc.x + (rc.width - groupW) / 2;
-      drawMaskArt(renderer, *art, art == &icon_cc_plus ? CC_ICON_SRC : KAFT_ICON_SRC, gx, rc.y + (rc.height - icon) / 2,
-                  icon, !current);
+      drawIconArt(renderer, *art, gx, rc.y + (rc.height - icon) / 2, icon, !current);
       renderer.drawText(PILL_FONT, gx + icon + gap, textY, label.c_str(), !current, EpdFontFamily::BOLD);
     } else {
       const std::string label =

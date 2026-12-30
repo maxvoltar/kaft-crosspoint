@@ -109,7 +109,7 @@ Layout layoutFor(const GfxRenderer& r) {
   return l;
 }
 
-const MaskArt& iconFor(const Arrow arrow) {
+const IconArt& iconFor(const Arrow arrow) {
   switch (arrow) {
     case Arrow::Up:
       return icon_k_arrowUp;
@@ -209,12 +209,12 @@ void ScreenOffsetActivity::render(RenderLock&&) {
   const Layout l = layoutFor(renderer);
   const int icon = D(renderer, ICON);
   for (const Button& b : l.buttons) {
-    drawMaskArt(renderer, iconFor(b.arrow), KAFT_ICON_SRC, b.box.x + (b.box.width - icon) / 2,
-                b.box.y + (b.box.height - icon) / 2, icon, true);
+    drawIconArt(renderer, iconFor(b.arrow), b.box.x + (b.box.width - icon) / 2, b.box.y + (b.box.height - icon) / 2,
+                icon, true);
   }
 
   const int move = D(renderer, MOVE_ICON);
-  drawMaskArt(renderer, icon_k_arrowMove, KAFT_MOVE_SRC, l.centreX + (l.centreW - move) / 2, l.moveY, move, true);
+  drawIconArt(renderer, icon_k_arrowMove, l.centreX + (l.centreW - move) / 2, l.moveY, move, true);
 
   drawCentred(renderer, UI_12_FONT_ID, Rect(l.centreX, l.titleY, l.centreW, D(renderer, TITLE_LINE)),
               tr(STR_SCREEN_OFFSET), false, BOLD);

@@ -93,15 +93,15 @@ void drawLabel(const GfxRenderer& r, const Rect& rc, const char* text, const int
   r.drawText(font, x, y, text, black, style);
 }
 
-void drawGlyph(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool black) {
+void drawGlyph(const GfxRenderer& r, const Rect& rc, const IconArt& art, const bool black) {
   const int size = designToLogical(r, ICON_SIZE);
-  drawMaskArt(r, art, KAFT_ICON_SRC, rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, black);
+  drawIconArt(r, art, rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, black);
 }
 
 // What a key shows, before its cap is chosen.
 struct Face {
   const char* label = nullptr;
-  const MaskArt* glyph = nullptr;
+  const IconArt* glyph = nullptr;
   int font = CHAR_FONT;
   bool bold = true;  // UI_KEY_FONT_ID's Medium weight is its Bold style
   bool active = false;    // ink border (shift, mode)
@@ -251,8 +251,8 @@ void KaftTheme::drawTextField(const GfxRenderer& renderer, const Rect rect, cons
 // The 24 design px clear icon, centred in its 40 px touch target (Figma 460:78162).
 void KaftTheme::drawTextFieldClear(const GfxRenderer& renderer, const Rect button) const {
   const int icon = designToLogical(renderer, 24);
-  drawMaskArt(renderer, icon_k_clear, KAFT_ICON_SRC, button.x + (button.width - icon) / 2,
-              button.y + (button.height - icon) / 2, icon, true);
+  drawIconArt(renderer, icon_k_clear, button.x + (button.width - icon) / 2, button.y + (button.height - icon) / 2, icon,
+              true);
 }
 
 // 24 design px radio mark and its label, as on Kaft for KOReader. Button focus is an ink plate.
@@ -268,8 +268,8 @@ void KaftTheme::drawTextFieldCheckbox(const GfxRenderer& renderer, const Rect ro
     renderer.fillRoundedRect(row.x - pad, row.y, width, row.height, designToLogical(renderer, KEY_RADIUS),
                              Color::Black);
   }
-  drawMaskArt(renderer, checked ? icon_k_radioChecked : icon_k_radioUnchecked, KAFT_ICON_SRC, row.x,
-              row.y + (row.height - icon) / 2, icon, !selected);
+  drawIconArt(renderer, checked ? icon_k_radioChecked : icon_k_radioUnchecked, row.x, row.y + (row.height - icon) / 2,
+              icon, !selected);
   renderer.drawText(font, textX, row.y + (row.height - renderer.getLineHeight(font)) / 2, line.c_str(), !selected,
                     EpdFontFamily::BOLD);
 }

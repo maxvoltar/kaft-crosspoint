@@ -8,7 +8,7 @@
 #include "activities/ActivityManager.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
-#include "icons/tabIcons.h"
+#include "icons/kaftIcons.h"
 
 namespace {
 constexpr int TAB_COUNT = 5;
@@ -37,18 +37,18 @@ Layout layoutFor(const GfxRenderer& renderer) {
   return l;
 }
 
-const uint8_t* iconFor(const int index) {
+const IconArt& iconFor(const int index) {
   switch (index) {
     case 0:
-      return kTabIconHome;
+      return icon_k_home;
     case 1:
-      return kTabIconLibrary;
+      return icon_k_library;
     case 2:
-      return kTabIconFolder;
+      return icon_tab_folder;
     case 3:
-      return kTabIconTransfer;
+      return icon_tab_transfer;
     default:
-      return kTabIconSettings;
+      return icon_k_settings;
   }
 }
 }  // namespace
@@ -75,8 +75,7 @@ void draw(const GfxRenderer& renderer, const Tab selected) {
     const int itemW = l.edge(i + 1) - x;
     const bool on = static_cast<int>(selected) == i;
     if (on) renderer.fillRoundedRect(x, l.itemY, itemW, l.itemH, l.radius, Color::Black);
-    drawMaskIcon(renderer, iconFor(i), TAB_ICON_SRC, TAB_ICON_SRC, false, x + (itemW - l.icon) / 2,
-                 l.itemY + (l.itemH - l.icon) / 2, l.icon, l.icon, !on);
+    drawIconArt(renderer, iconFor(i), x + (itemW - l.icon) / 2, l.itemY + (l.itemH - l.icon) / 2, l.icon, !on);
   }
 }
 

@@ -68,7 +68,8 @@ void EpubReaderFootnoteSelectActivity::loopThemedTouch() {
   const int slop = UITheme::getInstance().getMetrics().verticalSpacing / 2;
   const int minWidth = UITheme::getInstance().getMetrics().minTouchHeight;
   for (int i = 0; i < static_cast<int>(footnoteLinks.size()); ++i) {
-    if (footnoteLinks[i].link->contains(x - marginLeft, y - marginTop, slop, minWidth)) {
+    if (footnoteLinks[i].link->contains(renderer.uiToBook(x - marginLeft), renderer.uiToBook(y - marginTop),
+                                        renderer.uiToBook(slop), renderer.uiToBook(minWidth))) {
       if (i == selected) {
         performJump();
       } else {
@@ -84,6 +85,13 @@ void EpubReaderFootnoteSelectActivity::loopThemedTouch() {
   finish();
 }
 
+// On the screen, in the interface's units; links count in book units.
+Rect EpubReaderFootnoteSelectActivity::selectedLinkRect() const {
+  const PageLink& link = *footnoteLinks[selected].link;
+  return Rect{marginLeft + renderer.bookToUi(link.x), marginTop + renderer.bookToUi(link.y),
+              renderer.bookToUi(link.width), renderer.bookToUi(link.height)};
+}
+
 void EpubReaderFootnoteSelectActivity::renderThemed() {
   renderer.clearScreen();
   if (page) {
@@ -91,8 +99,7 @@ void EpubReaderFootnoteSelectActivity::renderThemed() {
   }
   if (drawStatusBar) drawStatusBar();
   if (!footnoteLinks.empty()) {
-    const PageLink* link = footnoteLinks[selected].link;
-    GUI.drawSelectionFill(renderer, Rect{link->x + marginLeft, link->y + marginTop, link->width, link->height});
+    GUI.drawSelectionFill(renderer, selectedLinkRect());
   }
   drawHints();
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
@@ -137,14 +144,13 @@ void EpubReaderFootnoteSelectActivity::loop() {
 
 bool EpubReaderFootnoteSelectActivity::drawHighlightWithSnapshot() {
   if (footnoteLinks.empty()) return false;
-  const PageLink* link = footnoteLinks[selected].link;
-
-  const int x = link->x + marginLeft;
-  const int y = link->y + marginTop;
+  const Rect link = selectedLinkRect();
+  const int x = link.x;
+  const int y = link.y;
   int hx = x - 2;
   int hy = y - 2;
-  int hw = link->width + 4;
-  int hh = link->height + 4;
+  int hw = link.width + 4;
+  int hh = link.height + 4;
 
   if (hx < 0) {
     hw += hx;
@@ -165,8 +171,8 @@ bool EpubReaderFootnoteSelectActivity::drawHighlightWithSnapshot() {
   snapshotH = static_cast<int16_t>(hh);
   snapshotIdx = saved ? selected : -1;
 
-  renderer.fillRectDither(x, y, link->width, link->height, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);
-  renderer.drawRect(x - 2, y - 2, link->width + 4, link->height + 4, true);
+  renderer.fillRectDither(x, y, link.width, link.height, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);
+  renderer.drawRect(x - 2, y - 2, link.width + 4, link.height + 4, true);
   return saved;
 }
 

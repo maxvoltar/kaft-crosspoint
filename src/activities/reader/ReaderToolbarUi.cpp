@@ -413,8 +413,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
     const int x = leftSide ? l + px(r, GAP) : W - rt - px(r, GAP) - button;
     it.rect = box(x, titleY, button, button);
     if (it.icon) {
-      drawMaskArt(r, *it.icon, KAFT_ICON_SRC, x + (button - headerIcon) / 2, titleY + (button - headerIcon) / 2,
-                  headerIcon, true);
+      drawIconArt(r, *it.icon, x + (button - headerIcon) / 2, titleY + (button - headerIcon) / 2, headerIcon, true);
     }
   }
   if (!overPage && !full && !sheet_.headerTitle.empty()) {

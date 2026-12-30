@@ -14,8 +14,7 @@
 #include "KaftTheme.h"
 #include "UiFontIds.h"
 #include "components/MaskIcon.h"
-#include "components/icons/controlCenterIcons.h"
-#include "components/icons/statusBarIcons.h"
+#include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 #include "util/LightSteps.h"
 
@@ -29,16 +28,15 @@ int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 // `ink` false is paper ink on a dark plate; the secondary gray of two-tone icons
 // then lands at the same fraction toward the plate (level 6 of 15 either way).
-void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const bool ink) {
+void icon(const GfxRenderer& r, const IconArt& art, const Rect& rc, const bool ink) {
   const int s = D(r, 24);
-  drawMaskArt(r, art, CC_ICON_SRC, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, ink);
+  drawIconArt(r, art, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, ink);
 }
 
 // A single-layer icon at a flat gray level (the disabled minus and plus).
-void iconLevel(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const int level) {
+void iconLevel(const GfxRenderer& r, const IconArt& art, const Rect& rc, const int level) {
   const int s = D(r, 24);
-  drawMaskIcon(r, art.ink, CC_ICON_SRC, CC_ICON_SRC, true, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, s,
-               true, level);
+  drawIconGlyph(r, art.ink, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, true, level);
 }
 
 void textAt(const GfxRenderer& r, const int font, const int x, const Rect& rc, const char* text, const bool ink) {
@@ -186,7 +184,7 @@ void kaftPlate(const GfxRenderer& r, const Rect& rc, const int radius, const boo
 // A quick-setting tile: icon, then the label (one or two lines) and an optional
 // status line, centred. Off tiles are light with a black icon and label, and the
 // status in the secondary gray; on tiles are black with paper ink.
-void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const MaskArt& art, const char* label,
+void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const IconArt& art, const char* label,
               const char* status, const bool on) {
   kaftPlate(r, rc, radius, true, true, on);
   const int iconSize = D(r, 24);
@@ -261,7 +259,7 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
                                                     static_cast<int16_t>(W - l - r), static_cast<int16_t>(strip)});
   }
 
-  const MaskArt rowIcon[2] = {icon_cc_light, icon_cc_warmth};
+  const IconArt rowIcon[2] = {icon_cc_light, icon_cc_warmth};
   for (int i = 0; i < 2; ++i) {
     if (layout.track[i].width <= 0) continue;
     const auto& tr = layout.track[i];
@@ -298,7 +296,7 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
   }
 
   const char* labels[CC_TILES] = {tr(STR_SLEEP_DEVICE), tr(STR_INVERT_COLORS), tr(STR_BLUETOOTH)};
-  const MaskArt tileIcon[CC_TILES] = {icon_cc_sleep, icon_cc_inverted, icon_bluetooth};
+  const IconArt tileIcon[CC_TILES] = {icon_cc_sleep, icon_cc_inverted, icon_bluetooth};
   for (int i = 0; i < spec.tileCount; ++i) {
     const bool on = state.tileOn[i];
     const char* status = nullptr;

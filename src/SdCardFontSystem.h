@@ -169,10 +169,10 @@ class SdCardFontSystem {
   SdCardFontManager uiCpfonts_;
   int cpfontUiIds_[3] = {};
   const EpdFontFamily* builtinUiFonts_[3] = {};
-  // Built-in UI faces resized to SETTINGS.uiFontScale; unused at 100%.
+  // Built-in UI faces resized to the UI font's Size and the Scale; unused at the normal size.
   std::vector<std::unique_ptr<ScaledFont>> scaledUiFaces_;
   std::optional<EpdFontFamily> scaledUiFamilies_[3];
-  uint8_t scaledUiPercent_ = 100;
+  float scaledUiTextScale_ = 1.0f;
   const EpdFontFamily* builtinUiFont(size_t slot) const;
   void rebuildScaledUiFonts(GfxRenderer& renderer);
   char activeUiFontName_[SdCardFontRegistry::FAMILY_NAME_CAPACITY] = "";
