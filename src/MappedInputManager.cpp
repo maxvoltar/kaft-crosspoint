@@ -20,7 +20,7 @@ constexpr unsigned long SHORTCUT_BUTTON_LONG_PRESS_MS = 500;
 
 namespace fui = freeink::ui;
 
-#if CROSSPOINT_GRAY_UI && FREEINK_DEVICE_X4PRO
+#if CROSSPOINT_GRAY_UI_4TONE
 const unsigned long MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS = 400;
 #else
 const unsigned long MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS = CROSSPOINT_GRAY_UI ? 240 : 90;

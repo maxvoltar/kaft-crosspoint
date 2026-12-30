@@ -1172,7 +1172,7 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   Figma's "4 shades" (0, 5, 10, 15), except `ICON_TERTIARY` (see below). List row icons are icon/secondary, and
   icon/primary on a highlighted row; the missing-cover icons are
   icon/secondary (`drawRowIcon`, `kaftBookCover`). `CROSSPOINT_GRAY_UI_4TONE` (in
-  `lib/hal/HalDisplay.h`, X4 Pro) picks the set at build time. Figma's "Gray"
+  `lib/hal/HalDisplay.h`, X4 Pro and Seeed Sticky) picks the set at build time. Figma's "Gray"
   collection has both sets as modes, "16 grays (Metalio)" and "4 grays (X4
   Pro)"; the UI tokens alias it. The "4 grays" mode shows the tokens' X4 Pro
   values. The panel itself rounds any other level (text edges, covers, veils)
@@ -1183,7 +1183,8 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   Plus, as level 1 inverted is all but black). The second layer of icons (`ICON_TERTIARY`) is
   dark gray on the X4 Pro, where the light gray is too faint for small shapes (owner's feedback,
   27 Dec). Dividers were too until 29 Dec: the owner then picked the light gray of a calm redraw.
-- Grays: the X4 Pro has four tones. Gray UI frames are on for it; each level
+- Grays: the X4 Pro and the Seeed Sticky have four tones (the Sticky's are not seen on a reader yet,
+  see `docs/eink-refresh.md`). Gray UI frames are on for them; each level
   (text edges included) goes to the nearest tone, flat (`displayGray4Frame` in
   `lib/GfxRenderer/GfxRenderer.cpp`). A change of up to 60% of
   the pixels (`kHeldChangedPercent`, measured by `grayChangePercent`) is a Held

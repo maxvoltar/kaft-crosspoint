@@ -90,7 +90,21 @@ from. "Read in code" is not the same as "seen on a reader".
   also gives resting white its 2 frames. Pages with images and the UC8279 still use the edge gray.
 - Both drivers share `X4ProHeldGray.h`: the tones on the glass and what to drive.
 - Counting lines (`smallGray4Change`) is only used when the memory for Held could not
-  be allocated. An SSD1677 panel has neither Direct nor Held and always takes the overlay path.
+  be allocated. An X4 Pro with an SSD1677 panel has neither Direct nor Held and always takes the overlay path.
+
+**Seeed Sticky with an SSD1677 or SSD2677 controller** (`displayGray4Frame`, `Ssd1677Driver`,
+`Ssd2677Driver`). Never seen on a reader: everything here comes from the code and host tests.
+
+- Two passes, no Direct: Held as on the X4 Pro, and where the X4 Pro takes a Direct frame,
+  a full black and white refresh followed by a Held pass that adds the grays. Scroll steps are Held too.
+- Held reuses drive that the Sticky already runs: to black and to white as on a book page, then
+  the lift from the soft edges of letters. On the SSD1677 that is 17 frames to black, 24 to white, and 9 (light) or
+  6 (dark) back from black. On the SSD2677 it is 24, 24, and 4 or 3.
+- Solid parts that go from one ink tone to another are wiped first, as on the X4 Pro.
+- Those lifts were made for thin edges. If large areas look uneven, or light and dark too
+  close together, start with the lift tables (`lut_grayscale_sticky`, `lut_picco_se0400_gray`). Other
+  passes and boards share them, so make a copy to tune.
+- To go back to dot patterns, take `FREEINK_DEVICE_STICKY` out of `CROSSPOINT_GRAY_UI` in `lib/hal/HalDisplay.h`.
 
 **Metalio E-Ink 4 Plus** (`EpdiyDriver`, `my_waveform_tuned_set`)
 
