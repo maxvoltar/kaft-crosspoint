@@ -743,8 +743,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   the bar moves to the top, and the reader's status bar is drawn (`setStatusBar`). A tap in the bar's gaps
   keeps the selection; a tap on the page outside the selection cancels, as before.
 - Handles are 40 px teardrops (`ClipSelectionActivity::handleRect`): the start handle above-left of the
-  first word, the end handle below-right of the last, the square corner touching the word. Handles and
-  toolbar hide while a handle is dragged.
+  first word, the end handle below-right of the last, the square corner touching the word. Near a
+  side of the page, where a handle does not fit, it is mirrored (`handleLeftOfCorner`). Handles and toolbar hide
+  while a handle is dragged.
 - Highlight: one fill per text row, the 30% overlay (`veilGray`, a gray frame; `wantsGrayFrame` is on unless
   the page has pictures, which keep the dither). No outline on the button cursor (Figma "choosing a word with
   buttons"). The reader's own clip highlight and "hold a highlight to remove it" are unchanged.

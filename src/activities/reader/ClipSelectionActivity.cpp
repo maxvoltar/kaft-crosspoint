@@ -548,8 +548,12 @@ void ClipSelectionActivity::loop() {
                            selectionGeometry::contains(handleRect(first, true), touchX, touchY);
       const bool onEnd = words[last].pageOffset == currentPageOffset &&
                          selectionGeometry::contains(handleRect(last, false), touchX, touchY);
-      if (!onStart && !onEnd && !selectionContains(touchX, touchY)) cancel();
+      if (!onStart && !onEnd && !selectionContains(touchX, touchY)) {
+        haptic_feedback::touchAction();
+        cancel();
+      }
     } else {
+      haptic_feedback::touchAction();
       const int hit = wordAt(touchX, touchY);
       if (hit < 0) {
         cancel();
@@ -688,16 +692,27 @@ bool ClipSelectionActivity::handleButtons(const uint8_t buttons) {
   return false;
 }
 
+// Whether the teardrop hangs to the left of the word's corner that it marks. One that does not fit
+// between the page's margins is mirrored, so its square corner still touches the word.
+bool ClipSelectionActivity::handleLeftOfCorner(const int index, const bool start) const {
+  const WordBox& word = words[index];
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int size = GUI.selectionHandleSize(renderer);
+  const int side = std::max(0, marginLeft - safe.x);
+  if (start != word.isRtl) return word.x - size >= safe.x + side;
+  return word.x + word.width + size > safe.x + safe.width - side;
+}
+
 Rect ClipSelectionActivity::handleRect(const int index, const bool start) const {
   const WordBox& word = words[index];
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   if (themedToolbar()) {
     // Figma: a 40 px teardrop whose square corner touches the word: the start handle above-left, the end
-    // handle below-right (mirrored for right-to-left text).
+    // handle below-right (mirrored for right-to-left text). See handleLeftOfCorner() for the page's sides.
     const int size = GUI.selectionHandleSize(renderer);
-    const bool left = start != word.isRtl;
     const int side = std::max(0, marginLeft - safe.x);
-    const int x = left ? word.x - size : word.x + word.width;
+    const int corner = start != word.isRtl ? word.x : word.x + word.width;
+    const int x = handleLeftOfCorner(index, start) ? corner - size : corner;
     const int y = word.y + textOffset() + (start ? -size : word.height);
     return Rect{std::clamp(x, safe.x + side, std::max(safe.x + side, safe.x + safe.width - side - size)),
                 std::clamp(y, safe.y, std::max(safe.y, safe.y + safe.height - size)), size, size};
@@ -958,10 +973,10 @@ void ClipSelectionActivity::drawSelection() const {
     drawHighlight(first, last, offsetX, offset);
     if (rangeStart >= 0 && mappedInput.hasTouch() && !OptionPopup::isHidden()) {
       if (words[first].pageOffset == currentPageOffset) {
-        GUI.drawSelectionTeardrop(renderer, handleRect(first, true), true, !words[first].isRtl);
+        GUI.drawSelectionTeardrop(renderer, handleRect(first, true), true, handleLeftOfCorner(first, true));
       }
       if (words[last].pageOffset == currentPageOffset) {
-        GUI.drawSelectionTeardrop(renderer, handleRect(last, false), false, words[last].isRtl);
+        GUI.drawSelectionTeardrop(renderer, handleRect(last, false), false, handleLeftOfCorner(last, false));
       }
     }
     return;

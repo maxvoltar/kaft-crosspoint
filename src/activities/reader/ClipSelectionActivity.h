@@ -106,6 +106,7 @@ class ClipSelectionActivity final : public Activity {
   void loopButtons();
   bool handleButtons(uint8_t buttons);
   Rect handleRect(int index, bool start) const;
+  bool handleLeftOfCorner(int index, bool start) const;
   Rect actionRect() const;
   int selectionTop() const;
   int selectionBottom() const;

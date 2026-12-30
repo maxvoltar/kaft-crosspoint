@@ -357,7 +357,7 @@ class BaseTheme {
   virtual void drawSelectionToolbar(const GfxRenderer&, bool /*atTop*/, const SelectionTool* /*tools*/,
                                     int /*count*/) const {}
   // `above`: the handle sits above-left or above-right of the word it marks (the start), else below.
-  // `leftOfWord`: it sits at the word's left edge, else at its right edge.
+  // `leftOfWord`: it hangs to the left of the corner it marks, else to the right.
   virtual void drawSelectionTeardrop(const GfxRenderer&, Rect /*rect*/, bool /*above*/, bool /*leftOfWord*/) const {}
   virtual int selectionHandleSize(const GfxRenderer&) const { return 0; }
   // Highlight over a run of words. Gray frames darken the paper by the design's 30% overlay.

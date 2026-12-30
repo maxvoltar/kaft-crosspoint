@@ -690,8 +690,8 @@ int KaftTheme::selectionHandleSize(const GfxRenderer& r) const { return kaftRead
 
 void KaftTheme::drawSelectionTeardrop(const GfxRenderer& r, const Rect rect, const bool above,
                                       const bool leftOfWord) const {
-  // The square corner is the one touching the word: bottom-right for a start handle at the word's left,
-  // top-left for an end handle at its right, mirrored for the other side.
+  // The square corner is the one touching the word: bottom-right for a start handle left of it,
+  // top-left for an end handle right of it, mirrored for the other side.
   const bool squareTop = !above;
   const bool squareLeft = !leftOfWord;
   r.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, rect.width / 2, !(squareTop && squareLeft),
