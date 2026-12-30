@@ -32,7 +32,8 @@ constexpr int SUB_ROW = 40;  // sub-header first line; the header is this + 8 pa
 constexpr int PLATE_RADIUS = 8;
 constexpr int SECONDARY_LEVEL = KaftShade::SECONDARY;  // text/secondary
 constexpr int DISABLED_LEVEL = KaftShade::TERTIARY;  // text/tertiary
-// A disabled tile's icon and label: in four tones text/tertiary is the tile's own gray.
+// A disabled tile's icon and label, and a disabled row's label: in four tones text/tertiary is the
+// tile's own gray, and too light for a label.
 constexpr int TILE_DISABLED_LEVEL = CROSSPOINT_GRAY_UI_4TONE ? KaftShade::SECONDARY : DISABLED_LEVEL;
 constexpr int SLIDER_PAD_X = 16;  // Figma 255:41841 / 261:54866: 16 left and right, 12 above and below
 constexpr int SLIDER_PAD_Y = 12;
@@ -389,13 +390,13 @@ int kaftReaderDetailRowHeight(const GfxRenderer& r, const char* detail, const in
   return 2 * kaftReaderPx(r, PAD) + kaftReaderPx(r, DETAIL_FIRST_LINE) + lines.count * kaftReaderPx(r, DETAIL_LINE);
 }
 
-void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value,
-                         const char* detail, const bool toggle, const bool on, const bool divider, const bool child) {
+void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, const char* detail,
+                         const bool toggle, const bool on, const bool divider, const bool child, const bool enabled) {
   const int pad = kaftReaderPx(r, PAD);
   const Rect first(rc.x, rc.y + pad, rc.width, kaftReaderPx(r, DETAIL_FIRST_LINE));
   const int labelX = rc.x + pad + (child ? kaftReaderPx(r, LEAD) : 0);
   if (child) icon(r, icon_k_child, Rect(rc.x + pad, first.y, kaftReaderPx(r, 24), first.height), MASK_SECONDARY_LEVEL);
-  centredY(r, LABEL_FONT, first, labelX, label, 0, BOLD);
+  centredY(r, LABEL_FONT, first, labelX, label, enabled ? 0 : TILE_DISABLED_LEVEL, BOLD);
   if (toggle) {
     kaftReaderToggle(r, kaftReaderToggleRect(r, first), on);
   } else if (value && *value) {

@@ -53,7 +53,8 @@ class ReaderToolbarUi : public UiAppHost {
     int level = 0;          // Slider: fill in permille 0..1000
     bool on = false;        // Toggle state, Radio checked
     int pressed = -1;       // Keypad: key drawn pressed (grid order), -1 = none
-    bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
+    bool enabled = true;    // Pager: previous/next available (disabled ones draw gray); a Row with a detail:
+                            // false = gray label, no input
     bool enabled2 = true;
     bool divider = false;   // Row/Toggle/Radio: rule below (not on the last row of a run)
     bool child = false;     // Row/Toggle: a property of the row above (arrow icon, label and description at x = 52)
@@ -155,7 +156,7 @@ class ReaderToolbarUi : public UiAppHost {
  private:
   static void screenFn(UiScreen& screen, void* user);
   static void onAction(const freeink::ui::ActionEvent& event, void* user);
-  static bool isTouchOnly(Kind kind);
+  static bool cursorSkips(const Item& item);
   void buildSheet(UiScreen& screen);
   // Height a sheet's bottom pager row takes: 0 without one.
   static int pagerRowHeight(const GfxRenderer& renderer, bool withPager);

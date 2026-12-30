@@ -250,6 +250,7 @@ class SettingsActivity final : public UiListActivity {
 
   int listCount() const override { return static_cast<int>(rowItems_.size()); }
   bool rowValueMedium(int) const override { return true; }
+  bool rowMuted(int index) const override { return !rowItems_[index].enabled; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   bool handleCustomInput() override;

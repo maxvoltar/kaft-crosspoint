@@ -82,9 +82,10 @@ ReaderToolbarUi::Routed ReaderToolbarUi::route(const MappedInputManager& input) 
   return out;
 }
 
-// Text and the number entry are touch-only: the button cursor steps over them.
-bool ReaderToolbarUi::isTouchOnly(const Kind kind) {
-  return kind == Kind::Caption || kind == Kind::NumberField || kind == Kind::Keypad;
+// The button cursor steps over text, the number entry (touch-only) and disabled rows.
+bool ReaderToolbarUi::cursorSkips(const Item& item) {
+  return item.kind == Kind::Caption || item.kind == Kind::NumberField || item.kind == Kind::Keypad ||
+         (item.kind == Kind::Row && !item.enabled);
 }
 
 bool ReaderToolbarUi::moveCursor(const int direction) {
@@ -92,17 +93,16 @@ bool ReaderToolbarUi::moveCursor(const int direction) {
   // Header buttons sit outside the cursor's path: it starts on the first body item.
   if (sheet_.cursor < 0) {
     int first = 0;
-    while (first < sheet_.count && (sheet_.items[first].kind == Kind::Header || isTouchOnly(sheet_.items[first].kind)))
+    while (first < sheet_.count && (sheet_.items[first].kind == Kind::Header || cursorSkips(sheet_.items[first])))
       ++first;
     if (first >= sheet_.count) return false;
     int last = sheet_.count - 1;
-    while (last > first && (sheet_.items[last].kind == Kind::Header || isTouchOnly(sheet_.items[last].kind))) --last;
+    while (last > first && (sheet_.items[last].kind == Kind::Header || cursorSkips(sheet_.items[last]))) --last;
     sheet_.cursor = direction > 0 ? first : last;
     return true;
   }
-  // A caption or the number entry is touch-only: the cursor steps over it.
   int next = sheet_.cursor + (direction > 0 ? 1 : -1);
-  while (next >= 0 && next < sheet_.count && isTouchOnly(sheet_.items[next].kind)) next += direction > 0 ? 1 : -1;
+  while (next >= 0 && next < sheet_.count && cursorSkips(sheet_.items[next])) next += direction > 0 ? 1 : -1;
   if (next < 0 || next >= sheet_.count) return false;
   sheet_.cursor = next;
   return true;
@@ -110,7 +110,8 @@ bool ReaderToolbarUi::moveCursor(const int direction) {
 
 int ReaderToolbarUi::cursorId() const {
   if (sheet_.cursor < 0 || sheet_.cursor >= sheet_.count) return 0;
-  return sheet_.items[sheet_.cursor].id;
+  const Item& item = sheet_.items[sheet_.cursor];
+  return cursorSkips(item) ? 0 : item.id;
 }
 
 void ReaderToolbarUi::onAction(const fui::ActionEvent& event, void* user) {
@@ -467,8 +468,8 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
       case Kind::Toggle: {
         const bool toggle = it.kind == Kind::Toggle;
         if (it.detail && *it.detail) {
-          kaftReaderDetailRow(r, rc, it.label.c_str(), it.value.c_str(), it.detail, toggle, it.on, it.divider,
-                              it.child);
+          kaftReaderDetailRow(r, rc, it.label.c_str(), it.value.c_str(), it.detail, toggle, it.on, it.divider, it.child,
+                              it.enabled);
           break;
         }
         kaftReaderRow(r, rc, it.label.c_str(), toggle ? nullptr : it.value.c_str(), it.divider, it.child);
@@ -524,6 +525,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   for (int i = 0; i < sheet_.count; ++i) {
     const Item& it = sheet_.items[i];
     if (it.kind == Kind::Caption || (overPage && it.kind == Kind::Header)) continue;
+    if (it.kind == Kind::Row && !it.enabled) continue;
     // Off the panel, or crossing its foot over the live status bar: no touch target.
     if (full && it.kind != Kind::Back && it.rect.y + it.rect.height > dock.height) continue;
     if (it.kind == Kind::Pager) {

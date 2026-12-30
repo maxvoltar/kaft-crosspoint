@@ -304,6 +304,9 @@ class EpubReaderActivity final : public ReaderActivity {
   bool setScreenMarginIndex(int index);
   void buildMenuSheet(ReaderToolbarUi::Sheet& sheet, int bookPercent);
   std::string fontFamilyLabel() const;
+#if CROSSPOINT_VECTOR_FONTS
+  bool fontWeightWorks() const;
+#endif
   // Persist + re-paginate + re-render under the open panel (live preview).
   void applyTextSettingLive();
   void stepFontSize(int direction);
