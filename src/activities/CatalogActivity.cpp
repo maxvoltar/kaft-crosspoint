@@ -339,7 +339,10 @@ bool CatalogActivity::buildStatusScreen(UiScreen& screen, const bool boldError, 
       break;
     case State::ERROR:
       if (UITheme::getInstance().isKaft()) {
-        drawMessageScreen(renderer, errorIcon, tr(STR_ERROR_TITLE), errorMessage.c_str(), tr(STR_RETRY), true);
+        // An empty catalog is not an error: its message is the title.
+        const bool empty = errorIcon == BaseTheme::EmptyIcon::List;
+        drawMessageScreen(renderer, errorIcon, empty ? errorMessage.c_str() : tr(STR_ERROR_TITLE),
+                          empty ? nullptr : errorMessage.c_str(), tr(STR_RETRY), true);
         break;
       }
       if (mappedInput.hasTouch()) {

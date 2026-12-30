@@ -159,7 +159,7 @@ void ClockSyncActivity::render(RenderLock&&) {
                         MessageIcon::WifiFailed);
       break;
     case FAILED:
-      drawStatusMessage(renderer, area, tr(STR_CLOCK_SYNC_FAIL), tr(STR_CHECK_SERIAL_OUTPUT), 0, MessageIcon::Error);
+      drawStatusMessage(renderer, area, tr(STR_CLOCK_SYNC_FAIL), tr(STR_CLOCK_SYNC_FAIL_HINT), 0, MessageIcon::Error);
       break;
   }
 

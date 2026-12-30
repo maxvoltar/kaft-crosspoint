@@ -305,20 +305,20 @@ const char* KOReaderSyncClient::errorString(Error error) {
     case OK:
       return "Success";
     case NO_CREDENTIALS:
-      return "No credentials configured";
+      return "Not signed in";
     case NETWORK_ERROR:
-      return "Network error";
+      return "Couldn’t reach the server";
     case AUTH_FAILED:
-      return "Authentication failed";
+      return "Check your username and password.";
     case SERVER_ERROR:
-      return "Server error (try again later)";
+      return "The server has a problem. Try again later.";
     case JSON_ERROR:
-      return "JSON parse error";
+      return "Couldn’t read the server’s answer";
     case NOT_FOUND:
       return "No progress found";
     case LOW_MEMORY:
-      return "Not enough memory for sync — please retry";
+      return "Not enough memory to sync. Try again.";
     default:
-      return "Unknown error";
+      return "Something went wrong. Try again.";
   }
 }

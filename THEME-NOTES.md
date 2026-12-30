@@ -682,7 +682,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   - Sync progress found (`KOReaderSyncActivity::drawKaftResult`, `kaftSyncBlock` in `KaftList.cpp`): two
     blocks (remote, titled with the other device's name when it sent one, then local), each with an icon
     (`UIIcon::Globe`, `UIIcon::Device`), chapter, page and overall percent lines, and a secondary
-    "Apply remote progress" / "Upload local progress" button under the text. The buttons are the tap
+    "Use the other device’s place" / "Keep this device’s place" button under the text. The buttons are the tap
     targets. "Progress found" lost its "!", "Remote:" and "Local:" lost their colons.
   - Landscape main menu (`ReaderToolbarUi::buildSheet`): the six tiles sit in one row (`tilesPerRow`), the
     sheet is 121 design px high; sub-sheets keep three across.
@@ -788,7 +788,7 @@ Xteink X4 Pro, device art in the "Devices" component 293:9696 / 293:9695). Code:
 `ButtonMappingActivity` (`src/activities/settings/`). A device drawing with a
 numbered badge by each button, then one row per button: 1 Shortcut,
 2 Volume (the shared Side buttons layout), 3 Power, 4 Home. Shortcut, Power and Home list every action
-that is set (tap, double tap, hold; short click, double click for Power; "Ignore" is skipped), comma
+that is set (press, double press, hold; press, double press for Power; "Ignore" is skipped), comma
 separated, first word capitalised and the rest lower case, cut with "…" when too long. The
 design's Home row shows "3"; it is built as 4 to match the badge on the drawing. On the X4 Pro the rows
 follow its drawing: 1 Power, 2 Left, 3 Right, 4 Home. Left and Right are the one side-key setting shown
@@ -807,8 +807,8 @@ Other themes get the rows without art. Rows open `ButtonOptionsActivity` (one cl
 (bold title, current value at the right, optional description) in the reader menu's style; a row with
 choices opens `ButtonChoiceActivity`, a full screen of radio rows (checked on the current value, a tap
 applies and returns; the list scrolls and opens with the current value in view), an on/off row flips on tap and shows On / Off. Shortcut and Home:
-Tap, Double tap, Long press. Volume ("Volume buttons"): Side buttons (value in short form, sheet in full),
-Orient side buttons (with a description). Power: Short click, Double click
+Press, Double press, Hold. Volume ("Volume buttons"): Side buttons (value in short form, sheet in full),
+Orient side buttons (with a description). Power: Press, Double press
 (where the board has it), Quick return from links (only while a power action is Links and footnotes) and a locked
 "Hold: Power off" note. The Power button row is gone from the Controls root, so Controls holds Button mapping
 and Vibration. The Home gestures row is gone from the
@@ -913,7 +913,7 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   rows, each a radio list. A choice writes the RTC at once as local time (`HalClock::setUtc`, which
   NTP sync now uses too; seconds reset to 0) and sets `clockHasBeenSynced`. The Clock row shows the
   date ("20 December 2026"), or "Not set". Years 2024-2045. The simulator has no `setUtc`, so there
-  a choice only shows "Could not set the clock".
+  a choice only shows "Couldn’t set the clock".
 - Lists use the designed rows, flush under the header (`setThemedListMargins`), with values in
   label/medium and on/off rows as toggles: Clock, Keyboard layouts, Button options. Long lists
   scroll, with the row that does not fit cut off at the bottom. Keyboard layouts can be any single language; only the
@@ -969,9 +969,9 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   decimals ("0.53 / 5.34 MB"). Titles on these screens have no trailing "...". The dropped dots
   (also "Downloading") are a Kaft change to shared translation files, so CrossPoint merges may
   conflict on those lines.
-- Clear reading cache has no screen of its own: an action sheet over Settings (title, "All reading
-  progress will be lost", a Clear button with the trash icon), then the status line: "Clearing cache"
-  while it works, "Cache cleared" or "Couldn't clear cache" after (`SettingsActivity::confirmClearCache`,
+- Clear reading cache has no screen of its own: an action sheet over Settings (title, "You’ll lose your
+  place in every book. Bookmarks and clippings stay.", a Clear button with the trash icon), then the status line: "Clearing cache"
+  while it works, "Cache cleared" or "Couldn’t clear cache" after (`SettingsActivity::confirmClearCache`,
   `clearAllBookCaches` in `util/BookCacheUtils.cpp`).
 
 - The clock is set on every Wi-Fi join, not only the first: `trustedtime::startSync()` asks for the
@@ -1027,11 +1027,11 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 ### Sync, OPDS and plugins (Figma section "6 · Sync, OPDS & plugins", errors in "8 · Errors")
 
 - CrossPoint sign-in (`KOReaderAuthActivity`): success and account created use the CrossPoint icon,
-  failures the lock icon (`drawStatusMessage(..., icon)`). "Successfully authenticated" lost its "!".
-- Sync result in the reader (`KOReaderSyncActivity`): "No remote progress found" is a message screen with
-  the CrossPoint icon and an "Upload local progress" button (the button rect takes the tap, Confirm still
+  failures the lock icon (`drawStatusMessage(..., icon)`). Success says "Signed in".
+- Sync result in the reader (`KOReaderSyncActivity`): "This book hasn’t been synced yet" is a message screen with
+  the CrossPoint icon and a "Keep this device’s place" button (the button rect takes the tap, Confirm still
   uploads); "Sync failed" uses the sync icon and shows the reason as the line.
-- Document matching starts on Binary, as in KOReader and Kaft for KOReader (CrossPoint: Filename), and is
+- Match books by (`STR_DOCUMENT_MATCHING`) starts on File contents (Binary), as in KOReader and Kaft for KOReader (CrossPoint: Filename), and is
   the first choice. Configs from before move to Binary once (`kaftBinaryDefault` in koreader.json); a later
   choice of Filename stays. When the server has nothing under the chosen id, the other id is asked too, also
   with Ask every time and Sync on sleep (`syncEngine::pull`), so progress saved before the change is found.
@@ -1063,7 +1063,8 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 - Control panel without Bluetooth: the two other tiles stretch to fill the row; they keep the height.
 - Catalog errors (`CatalogActivity::buildStatusScreen`): one message screen for all catalog states: icon from
   `errorIconFor` (lock for credentials, cloud for feed and download failures, list for an empty catalog,
-  Wi-Fi failed, plugins for the plugin hub install), title "Error", the reason, and a Retry button. Only the
+  Wi-Fi failed, plugins for the plugin hub install), title "Error", the reason, and a Retry button. An empty catalog
+  is not an error: "Nothing here" is its title, without a reason, also in plugin catalogs. Only the
   button retries now (a tap elsewhere does nothing). Retry after a failed OPDS download downloads the same
   book again (`retryDownload`); after other failures it reloads the feed.
 - Plugins picker (`PluginCatalogActivity`): themed rows with the plugin icon and a trailing triangle on rows
@@ -1107,7 +1108,7 @@ patterns B and E).
   white, so the page is copied to PSRAM first (`takeBuildPageSnapshot`, 104 KB,
   freed after the build) and put back before the line is painted. The forced
   full refresh after the build message is gone.
-- Bluetooth: "Connecting Bluetooth" and the other link notes use the same
+- Bluetooth: "Connecting your remote" and the other link notes use the same
   reader slot (`readerNote`), whether or not the status bar shows a title.
   The string lost its "…": the status line uses no ellipsis.
 - Wi-Fi: with a saved network, `WifiSelectionActivity` draws no screen while it
