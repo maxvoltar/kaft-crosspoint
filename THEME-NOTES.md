@@ -1198,7 +1198,7 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   than 25% of panel rows (`kDirectChangedRowsPercent`, `smallGray4Change`) is
   Direct, and a smaller one uses the overlay path (B/W base, then a gray pass),
   which takes every gray back to black. Scroll steps are marked
-  (`markScrollFrame`) and are Direct frames. The Sticky has no Direct: there a black and white
+  (`markScrollFrame`) and are Direct frames on the X4 Pro. The Sticky has no Direct: there a black and white
   refresh and a Held pass replace it, and scroll steps are Held. See `docs/eink-refresh.md`.
   Covers are dithered between the four
   tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
