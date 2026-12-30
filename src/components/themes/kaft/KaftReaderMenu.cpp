@@ -111,7 +111,8 @@ TileLines wrapLines(const GfxRenderer& r, const int font, const char* text, cons
 }
 
 // Tile labels break after the first word ("Spacing" / "& layout"), or where the
-// greedy wrap does if that fits better. What stays too wide is cut with an ellipsis.
+// greedy wrap does if that fits better. A word is not broken here: what stays too
+// wide is cut with an ellipsis.
 TileLines wordLabelLines(const GfxRenderer& r, const int font, const char* text, const int maxW,
                          const EpdFontFamily::Style style) {
   const auto fits = [&](const char* line) { return r.getTextWidth(font, line, style) <= maxW; };
