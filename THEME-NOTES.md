@@ -916,8 +916,9 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
 - OPDS server fields: the "For Calibre, add /opds to your URL" hint is the URL row's description.
   A Kaft row with a description draws its value (or toggle) on the title line and the description
   under both.
-- Each OPDS server field is saved when its keyboard closes. There is no Save button, so the status line
-  says "Server saved" (`OpdsSettingsActivity::saveServer`).
+- Each OPDS server field is saved when its keyboard is confirmed. There is no Save button, so the status
+  line says "Server saved" (`OpdsSettingsActivity::saveServer`). From the first save on, the header shows
+  the server's name instead of "Add server".
 - Flow screens share one layout (`src/components/StatusMessage.*`): the header, then a title
   (heading, 16 px SemiBold) and a body (15 px) centred in the free space, a progress bar under them
   while working, and a wide button at the bottom where the screen asks to confirm (Check for
@@ -1119,11 +1120,11 @@ patterns B and E).
   and the full refresh after a build pill; reader notes and the Bluetooth note
   take the status bar title there. They lose the bookmark toast, "Going to
   sleep", the Wi-Fi connecting screen and the sync step screens like Kaft, and
-  `set()` notes (Settings library refresh, OPDS save errors) show nothing.
+  `set()` notes (Settings library refresh, OPDS save notes) show nothing.
 - No waiting message anywhere ends in an ellipsis or says "Loading" (owner, 20 Dec 2026): the English
   copy was rewritten in reader words ("Getting the list", "Setting the clock", "Signing in") and the
-  ellipsis removed from every language file. One exception: "Opening book…" (owner, 30 Dec 2026), which
-  readers that know how far they are show as "Opening book (45%)".
+  ellipsis removed from every language file. One exception: "Opening book…" (owner, 30 Dec 2026). The
+  Kindle and Kobo version adds a percentage; this one doesn't know how far it is.
 - Copy: "One moment" (restarts, setting a sleep cover) is the one generic
   message; nothing more specific is true there.
 - Unused strings left in `english.yaml` (`STR_LOADING_POPUP`,

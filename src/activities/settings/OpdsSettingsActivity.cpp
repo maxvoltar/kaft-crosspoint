@@ -256,9 +256,10 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
 }
 
 const char* OpdsSettingsActivity::headerTitle() const {
-  // Reuse STR_OPDS_BROWSER as the "edit existing server" title.
-  // New server creation uses STR_ADD_SERVER.
-  return isNewServer ? tr(STR_ADD_SERVER) : tr(STR_OPDS_BROWSER);
+  if (isNewServer) return tr(STR_ADD_SERVER);
+  // The same name as in the list of servers.
+  if (!editServer.name.empty()) return editServer.name.c_str();
+  return editServer.url.empty() ? tr(STR_OPDS_BROWSER) : editServer.url.c_str();
 }
 
 void OpdsSettingsActivity::drawFooter() {
