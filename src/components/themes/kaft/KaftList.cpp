@@ -579,21 +579,20 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     textRight = x - D(r, ICON_GAP);
   }
 
+  const int titleY = row.y + (twoLine ? pad + (D(r, TITLE_BOX) - lineH) / 2 : (body - lineH) / 2);
+  drawFit(r, textX, titleY, spec.title, textRight - textX, BOLD);
+#if CROSSPOINT_GRAY_UI
+  // A muted row's title takes the value's gray.
+  if (spec.muted)
+    r.tintGray(textX, titleY, std::min(textRight - textX, r.getTextWidth(FONT, spec.title, BOLD)), lineH, VALUE_LEVEL);
+#endif
   if (twoLine) {
-    drawFit(r, textX, row.y + pad + (D(r, TITLE_BOX) - lineH) / 2, spec.title, textRight - textX, BOLD);
     const auto lines = r.wrappedText(FONT, spec.description, descriptionRight - textX, spec.descriptionLines);
     int y = row.y + pad + D(r, TITLE_BOX);
     for (const auto& line : lines) {
       r.drawText(FONT, textX, y + (D(r, DESC_LINE) - lineH) / 2, line.c_str());
       y += D(r, DESC_LINE);
     }
-  } else {
-    const int titleY = row.y + (body - lineH) / 2;
-    drawFit(r, textX, titleY, spec.title, textRight - textX, BOLD);
-#if CROSSPOINT_GRAY_UI
-    // A muted row's title takes the value's gray.
-    if (spec.muted) r.tintGray(textX, titleY, std::min(textRight - textX, r.getTextWidth(FONT, spec.title, BOLD)), lineH, VALUE_LEVEL);
-#endif
   }
 
   if (spec.divider) kaftGrayFill(r, row.x, row.y + body, row.width, divider, KaftShade::DIVIDER);

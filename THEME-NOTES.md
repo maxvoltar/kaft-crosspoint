@@ -60,6 +60,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   in `src/CrossPointSettings.h`. Only .ttf/.otf fonts get it: FreeType grows
   each outline before it is rasterized (`applyRenderOptions` in
   `lib/EpdFont/TtfEpdFont.cpp`), so edges stay smooth and spacing is kept.
+  With another reader font the row in the Font sheet is disabled and says why
+  (`EpubReaderActivity::fontWeightWorks`): a `.cpfont` file, or the built-in Noto Sans on
+  readers without Allo. With Publisher fonts on, the book's own fonts take the weight, so the
+  row stays on for a book that has them.
+  Text weight for the interface does the same with a `.cpfont` UI font,
+  or the built-in bitmaps if Allo failed to load (`SdCardFontSystem::uiFontTakesWeight`, in
+  `SettingsActivity::buildScreen`).
 - Menus drawn over a screen keep the gray edges of the text underneath
   (`grayInkCurrent_` in `lib/GfxRenderer/GfxRenderer.h`).
 - Status bar: the book progress bar is cut into chapter segments

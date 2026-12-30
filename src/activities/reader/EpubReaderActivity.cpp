@@ -3385,6 +3385,15 @@ std::string EpubReaderActivity::fontFamilyLabel() const {
   if (SETTINGS.sdFontFamilyName[0] != '\0') return SETTINGS.sdFontFamilyName;
   return I18N.get(kFamily[SETTINGS.fontFamily % CrossPointSettings::FONT_FAMILY_COUNT]);
 }
+
+#if CROSSPOINT_VECTOR_FONTS
+// The reader font takes extra weight, or the book's own fonts do.
+bool EpubReaderActivity::fontWeightWorks() const {
+  return sdFontSystem.readerFontTakesWeight() ||
+         (SETTINGS.embeddedStyle && SETTINGS.publisherFonts && bookFontSystem.hasFonts());
+}
+#endif
+
 // Live apply: persist, re-paginate, and let renderBook() redraw the page with
 // the open panel back on top -- the book itself is the preview.
 void EpubReaderActivity::applyTextSettingLive() {
@@ -3956,8 +3965,14 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
             break;
 #if CROSSPOINT_VECTOR_FONTS
           case ID_WEIGHT:
-            setRow(it, Kind::Row, ID_WEIGHT, StrId::STR_READER_MENU_FONT_WEIGHT,
-                   kWeightLabels[SETTINGS.readerTextWeight % std::size(kWeightLabels)]);
+            if (fontWeightWorks()) {
+              setRow(it, Kind::Row, ID_WEIGHT, StrId::STR_READER_MENU_FONT_WEIGHT,
+                     kWeightLabels[SETTINGS.readerTextWeight % std::size(kWeightLabels)]);
+            } else {
+              setRow(it, Kind::Row, ID_WEIGHT, StrId::STR_READER_MENU_FONT_WEIGHT, {}, false,
+                     I18N.get(StrId::STR_FONT_WEIGHT_UNAVAILABLE));
+              it.enabled = false;
+            }
             break;
 #endif
           case ID_WORD_SPACING:
