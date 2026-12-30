@@ -320,7 +320,12 @@ class EpubReaderActivity final : public ReaderActivity {
   ClipSelectionActivity::Selection lookupReturnSelection;
   void startClipSelection(int initialX = -1, int initialY = -1,
                           ClipSelectionActivity::Mode mode = ClipSelectionActivity::Mode::Clip);
-  int clippingAtPoint(const Page& page, int x, int y) const;
+  struct PageOrigin {
+    int top;
+    int left;
+  };
+  PageOrigin pageOrigin() const;
+  int clippingAtPoint(const Page& page, int tapX, int tapY) const;
   void openClippings();
   void applyProgressChange(const ProgressChangeResult& progress);
   // fromMenu: the reader menu is on screen, showing "Syncing progress…" on its button.

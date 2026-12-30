@@ -28,6 +28,7 @@ enum class SettingAction {
   KeyboardLayouts,
   UiFont,
   UiFontScale,
+  InterfaceScale,
   ControlsSide,
   ControlsHaptic,
   OpenUiFont,
@@ -239,6 +240,8 @@ class SettingsActivity final : public UiListActivity {
   void openGroup(SettingsGroup target);
   void applyUiFont(int choice);
   void applyUiFontScale(int choice);
+  void applyInterfaceScale(int choice);
+  void resizeUi(uint8_t& field, uint8_t value);
   void refreshLibrary();
   void chooseBooksFolder();
   void openValueChoice(const SettingInfo& setting);

@@ -14,8 +14,7 @@
 #include "KaftTheme.h"
 #include "UiFontIds.h"
 #include "components/MaskIcon.h"
-#include "components/icons/controlCenterIcons.h"
-#include "components/icons/statusBarIcons.h"
+#include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 #include "util/LightSteps.h"
 
@@ -29,16 +28,15 @@ int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 // `ink` false is paper ink on a dark plate; the secondary gray of two-tone icons
 // then lands at the same fraction toward the plate (level 6 of 15 either way).
-void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const bool ink) {
+void icon(const GfxRenderer& r, const IconArt& art, const Rect& rc, const bool ink) {
   const int s = D(r, 24);
-  drawMaskArt(r, art, CC_ICON_SRC, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, ink);
+  drawIconArt(r, art, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, ink);
 }
 
 // A single-layer icon at a flat gray level (the disabled minus and plus).
-void iconLevel(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const int level) {
+void iconLevel(const GfxRenderer& r, const IconArt& art, const Rect& rc, const int level) {
   const int s = D(r, 24);
-  drawMaskIcon(r, art.ink, CC_ICON_SRC, CC_ICON_SRC, true, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, s,
-               true, level);
+  drawIconGlyph(r, art.ink, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, true, level);
 }
 
 void textAt(const GfxRenderer& r, const int font, const int x, const Rect& rc, const char* text, const bool ink) {
@@ -81,17 +79,23 @@ void grayBlock(const GfxRenderer& r, const int x, const int y, const int w, cons
   r.fillRectDither(x, y, w, h, Color::LightGray);
 }
 
+// The label, cut with an ellipsis 4 design px before the value (Scale XL).
+std::string trackLabel(const GfxRenderer& r, const Rect& tr, const int font, const char* label, const int valueX) {
+  return r.truncatedText(font, label, valueX - D(r, 4) - (tr.x + D(r, TRACK_PAD)), BOLD);
+}
+
 // Label and value in a track: ink on the gray, paper over the black fill.
 void trackText(const GfxRenderer& r, const Rect& tr, const char* label, const char* value, const int fill) {
   const int pad = D(r, TRACK_PAD);
   const int font = trackFont(r, tr, label);
   const int valueX = tr.x + tr.width - pad - r.getTextWidth(font, value, BOLD);
+  const std::string shown = trackLabel(r, tr, font, label, valueX);
   const auto clip = r.getClipRect();
   r.setClipRect(tr.x + fill, tr.y, tr.width - fill, tr.height);
-  textAt(r, font, tr.x + pad, tr, label, true);
+  textAt(r, font, tr.x + pad, tr, shown.c_str(), true);
   textAt(r, font, valueX, tr, value, true);
   r.setClipRect(tr.x, tr.y, fill, tr.height);
-  textAt(r, font, tr.x + pad, tr, label, false);
+  textAt(r, font, tr.x + pad, tr, shown.c_str(), false);
   textAt(r, font, valueX, tr, value, false);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
@@ -113,7 +117,7 @@ void disabledTrack(const GfxRenderer& r, const Rect& tr, const char* label, cons
   const int pad = D(r, TRACK_PAD);
   const int font = trackFont(r, tr, label);
   const int valueX = tr.x + tr.width - pad - r.getTextWidth(font, value, BOLD);
-  textAt(r, font, tr.x + pad, tr, label, true);
+  textAt(r, font, tr.x + pad, tr, trackLabel(r, tr, font, label, valueX).c_str(), true);
   textAt(r, font, valueX, tr, value, true);
 #if CROSSPOINT_GRAY_UI
   if (gray) r.tintGray(tr.x, tr.y, tr.width, tr.height, KaftShade::SECONDARY);
@@ -186,14 +190,15 @@ void kaftPlate(const GfxRenderer& r, const Rect& rc, const int radius, const boo
 // A quick-setting tile: icon, then the label (one or two lines) and an optional
 // status line, centred. Off tiles are light with a black icon and label, and the
 // status in the secondary gray; on tiles are black with paper ink.
-void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const MaskArt& art, const char* label,
+void drawTile(const GfxRenderer& r, const Rect& rc, const int radius, const IconArt& art, const char* label,
               const char* status, const bool on) {
   kaftPlate(r, rc, radius, true, true, on);
   const int iconSize = D(r, 24);
-  const int gap = D(r, 8);
   const int lineH = r.getLineHeight(TILE_FONT);
   const TileLabel lines = splitTileLabel(label);
   const int lineCount = lines.count + (status != nullptr ? 1 : 0);
+  // A short tile (Scale XL) takes from the gap first, like the reader menu's.
+  const int gap = std::clamp(rc.height - iconSize - lineCount * lineH - 2 * D(r, 4), 0, D(r, 8));
   const int top = rc.y + (rc.height - (iconSize + gap + lineCount * lineH)) / 2;
   icon(r, art, Rect(rc.x, top, rc.width, iconSize), !on);
 
@@ -261,7 +266,7 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
                                                     static_cast<int16_t>(W - l - r), static_cast<int16_t>(strip)});
   }
 
-  const MaskArt rowIcon[2] = {icon_cc_light, icon_cc_warmth};
+  const IconArt rowIcon[2] = {icon_cc_light, icon_cc_warmth};
   for (int i = 0; i < 2; ++i) {
     if (layout.track[i].width <= 0) continue;
     const auto& tr = layout.track[i];
@@ -298,7 +303,7 @@ void KaftTheme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec
   }
 
   const char* labels[CC_TILES] = {tr(STR_SLEEP_DEVICE), tr(STR_INVERT_COLORS), tr(STR_BLUETOOTH)};
-  const MaskArt tileIcon[CC_TILES] = {icon_cc_sleep, icon_cc_inverted, icon_bluetooth};
+  const IconArt tileIcon[CC_TILES] = {icon_cc_sleep, icon_cc_inverted, icon_bluetooth};
   for (int i = 0; i < spec.tileCount; ++i) {
     const bool on = state.tileOn[i];
     const char* status = nullptr;

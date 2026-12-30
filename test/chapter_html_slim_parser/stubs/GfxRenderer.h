@@ -36,6 +36,11 @@ class GfxRenderer {
     explicit FrameBufferLoan(GfxRenderer&) {}
     void end() {}
   };
+  // The fixture has no interface scale: book units are the caller's units.
+  struct BookScope {
+    explicit BookScope(const GfxRenderer&) {}
+    int in(const int v) const { return v; }
+  };
   // Fixture metrics: every glyph is 8 px wide, a space is 4 px, kerning is zero.
   static int trackingBetween(uint32_t left, uint32_t right, int8_t tracking) {
     return left == 0 || left == ' ' || right == ' ' ? 0 : tracking;

@@ -13,15 +13,11 @@
 #endif
 
 #include "CrossPointSettings.h"
+#include "KaftReaderMenu.h"
 #include "KaftTheme.h"
 #include "UiFontIds.h"
 #include "components/MaskIcon.h"
 #include "components/icons/kaftIcons.h"
-#include "components/icons/statusBarIcons.h"
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO
-#include "components/icons/buttonDeviceArt.h"
-#endif
-#include "KaftReaderMenu.h"
 #include "fontIds.h"
 
 namespace {
@@ -49,7 +45,7 @@ constexpr int COVER_ICON = 18;                          // placeholder icon
 constexpr int ICON_LEVEL = KaftShade::SECONDARY;        // icon/secondary: row and cover placeholder icons
 constexpr int HIGHLIGHT_ICON_LEVEL = KaftShade::INK;  // icon/primary: row icons on the highlight
 
-const MaskArt* iconArt(const UIIcon icon) {
+const IconArt* iconArt(const UIIcon icon) {
   switch (icon) {
     case UIIcon::None:
       return nullptr;
@@ -145,18 +141,17 @@ bool ownColors(const UIIcon icon) {
          icon == UIIcon::RadioUnchecked || icon == UIIcon::BookInSeries;
 }
 
-void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y,
-                 const int size, const bool highlighted) {
+void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const IconArt& art, const int x, const int y, const int size,
+                 const bool highlighted) {
   if (icon == UIIcon::NextTertiary) {
-    drawMaskIcon(r, art.dark, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true, MASK_SECONDARY_LEVEL);
+    drawIconGlyph(r, art.dark, x, y, size, true, ICON_GRAY_LEVEL);
     return;
   }
   if (!ownColors(icon) && art.ink) {
-    drawMaskIcon(r, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, size, size, true,
-                 highlighted ? HIGHLIGHT_ICON_LEVEL : ICON_LEVEL);
+    drawIconGlyph(r, art.ink, x, y, size, true, highlighted ? HIGHLIGHT_ICON_LEVEL : ICON_LEVEL);
     return;
   }
-  drawMaskArt(r, art, KAFT_ICON_SRC, x, y, size, true);
+  drawIconArt(r, art, x, y, size, true);
 }
 
 // The icon text starts at: the row's content left plus icon (or cover) and gap.
@@ -362,9 +357,8 @@ void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListR
   r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, D(r, COVER_RADIUS));
   if (!art) {
     const int size = D(r, COVER_ICON);
-    const MaskArt& icon = cover == Cover::Pending ? icon_k_time : icon_k_image;
-    drawMaskIcon(r, icon.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, box.x + (box.width - size) / 2,
-                 box.y + (box.height - size) / 2, size, size, true, ICON_LEVEL);
+    const IconArt& icon = cover == Cover::Pending ? icon_k_time : icon_k_image;
+    drawIconGlyph(r, icon.ink, box.x + (box.width - size) / 2, box.y + (box.height - size) / 2, size, true, ICON_LEVEL);
   }
 }
 
@@ -457,7 +451,7 @@ int kaftSyncBlock(const GfxRenderer& r, const Rect& area, const UIIcon icon, con
   const int pad = D(r, PAD);
   const int textX = area.x + textInset(r, true);
   const int lineH = r.getLineHeight(FONT);
-  if (const MaskArt* art = iconArt(icon)) drawRowIcon(r, icon, *art, area.x + pad, area.y + pad, D(r, ICON), false);
+  if (const IconArt* art = iconArt(icon)) drawRowIcon(r, icon, *art, area.x + pad, area.y + pad, D(r, ICON), false);
   drawFit(r, textX, area.y + pad + (D(r, TITLE_BOX) - lineH) / 2, title, area.x + area.width - pad - textX, BOLD);
   int y = area.y + pad + D(r, TITLE_BOX);
   for (int i = 0; i < lineCount; ++i) {
@@ -504,7 +498,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   const int body = row.height - (spec.divider ? divider : 0);
   if (spec.segmentCount > 0) {
     if (highlight) kaftPlate(r, Rect(row.x, row.y, row.width, body), 0, false, false, false);
-    if (const MaskArt* art = iconArt(spec.icon)) {
+    if (const IconArt* art = iconArt(spec.icon)) {
       const int size = D(r, ICON);
       drawRowIcon(r, spec.icon, *art, row.x + pad, row.y + (body - size) / 2, size, highlight);
     }
@@ -526,7 +520,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   }
 
   // Icon. A row with a description aligns it to the title line.
-  const MaskArt* art = cover ? nullptr : iconArt(spec.icon);
+  const IconArt* art = cover ? nullptr : iconArt(spec.icon);
   if (art) {
     const int size = D(r, ICON);
     drawRowIcon(r, spec.icon, *art, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size, highlight);
@@ -550,7 +544,7 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     textRight -= toggleColumn(r, true);
   }
   // Trailing icon at the right edge, the value (if any) to its left.
-  if (const MaskArt* trailing = iconArt(spec.trailingIcon)) {
+  if (const IconArt* trailing = iconArt(spec.trailingIcon)) {
     const int size = D(r, ICON);
     const int x = textRight - size;
     drawRowIcon(r, spec.trailingIcon, *trailing, x, row.y + (twoLine ? pad : (body - size) / 2), size, highlight);
@@ -638,15 +632,14 @@ void KaftTheme::drawStrongButton(const GfxRenderer& r, const Rect& rect, const c
 namespace {
 // One badge by a button: on the art's right or left, its centre at a fraction of the art's height.
 struct DeviceBadge {
-  const MaskArt* art;
+  const IconArt* art;
   bool right;
   float fraction;
 };
 // Figma "Button mapping": the device drawing at its natural size in design px, its gap to the area
 // edge, the badge gaps to the art, and the badges.
 struct DeviceArt {
-  const uint8_t* mask;
-  int maskW, maskH;
+  const IconArt* art;
   float artW, artH;
   float padY;
   float leftGap, rightGap;
@@ -654,16 +647,24 @@ struct DeviceArt {
 };
 #if FREEINK_DEVICE_X4PRO
 // 293:9695 in 338:59534: 1 power (top right), 2 left key, 3 right key, 4 home (left of the button).
-constexpr DeviceArt kDeviceArt = {kButtonDeviceX4ProMask, BUTTON_DEVICE_X4_PRO_W, BUTTON_DEVICE_X4_PRO_H,
-                                  131.5f, 204.8f, 41.7f, 7.9f, 8.6f,
+constexpr DeviceArt kDeviceArt = {&icon_device_x4pro,
+                                  131.5f,
+                                  204.8f,
+                                  41.7f,
+                                  7.9f,
+                                  8.6f,
                                   {{&icon_k_deviceBadge1, true, 0.117f},
                                    {&icon_k_deviceBadge3, true, 0.297f},
                                    {&icon_k_deviceBadge2, false, 0.297f},
                                    {&icon_k_deviceBadge4, false, 0.937f}}};
 #else
 // 293:9696: 1 shortcut, 2 volume, 3 power (right side), 4 home (left of the button).
-constexpr DeviceArt kDeviceArt = {kButtonDeviceMask, BUTTON_DEVICE_W, BUTTON_DEVICE_H,
-                                  123.4f, 205.6f, 41.7f, 9.5f, 7.1f,
+constexpr DeviceArt kDeviceArt = {&icon_device_plus,
+                                  123.4f,
+                                  205.6f,
+                                  41.7f,
+                                  9.5f,
+                                  7.1f,
                                   {{&icon_k_deviceBadge1, true, 0.235f},
                                    {&icon_k_deviceBadge2, true, 0.459f},
                                    {&icon_k_deviceBadge3, true, 0.658f},
@@ -671,10 +672,10 @@ constexpr DeviceArt kDeviceArt = {kButtonDeviceMask, BUTTON_DEVICE_W, BUTTON_DEV
 #endif
 }  // namespace
 
-// Button mapping: the device drawing with a badge by each button and the words under it, centred in
-// `area`, then the 1 design px divider above the rows at the bottom of `area`. The drawing scales to fill the area
-// (within the width); the badges keep their size and gap to the art, at the same fraction of its height, so they follow
-// the buttons.
+// Button mapping: the device drawing with a badge by each button and the words under it (or the
+// words alone), centred in `area`, then the 1 design px divider above the rows at the bottom of
+// `area`. The drawing scales to fill the area (within the width); the badges keep their size and
+// gap to the art, at the same fraction of its height, so they follow the buttons.
 void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* title, const char* body) const {
   const DeviceArt& d = kDeviceArt;
   const float k = static_cast<float>(D(r, 1000)) / 1000.0f;  // logical px per design px
@@ -694,18 +695,24 @@ void KaftTheme::drawButtonDevice(GfxRenderer& r, const Rect& area, const char* t
   float f = (availH / k - 2 * padY) / d.artH;
   const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - leftExtra - rightExtra) / d.artW;
   if (fWidth < f) f = fWidth;
-  if (f <= 0.2f) return;
+  // Too little room for the drawing (a large Scale): the words alone, if they fit.
+  if (f < 0.4f) {
+    if (title && area.height >= D(r, WORDS_H + 2 * 8)) {
+      drawEmptyState(r, Rect(area.x, area.y + D(r, 4), area.width, area.height), EmptyIcon::None, title, body);
+    }
+    return;
+  }
   const int artW = L(d.artW * f);
   const int artH = L(d.artH * f);
   const int blockW = artW + L(leftExtra + rightExtra);
   const int artX = area.x + (area.width - blockW) / 2 + L(leftExtra);
   const int artY = area.y + (static_cast<int>(availH) - artH) / 2;
-  drawMaskIcon(r, d.mask, d.maskW, d.maskH, true, artX, artY, artW, artH);
+  drawIconArt(r, *d.art, artX, artY, artH);
   const int size = D(r, ICON);
   for (const DeviceBadge& b : d.badges) {
     const int x = b.right ? artX + artW + L(d.rightGap) : artX - L(d.leftGap) - size;
     const int y = artY + static_cast<int>(lroundf(b.fraction * artH)) - size / 2;
-    drawMaskArt(r, *b.art, KAFT_ICON_SRC, x, y, size);
+    drawIconArt(r, *b.art, x, y, size);
   }
   // drawEmptyState lifts its text 4 design px above centre.
   if (title) {

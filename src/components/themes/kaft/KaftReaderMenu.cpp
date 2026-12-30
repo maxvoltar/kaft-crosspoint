@@ -1,18 +1,18 @@
 // Kaft reader menu pieces (see KaftReaderMenu.h). Sizes are design pixels
 // through designToLogical; text uses the bundled UI faces, bold for the
 // design's Medium and SemiBold weights.
+#include "KaftReaderMenu.h"
+
 #include <GfxRenderer.h>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 
-#include "KaftReaderMenu.h"
 #include "KaftTheme.h"
-#include "components/MaskIcon.h"
-#include "components/icons/controlCenterIcons.h"
-#include "components/icons/kaftIcons.h"
 #include "UiFontIds.h"
+#include "components/MaskIcon.h"
+#include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 
 namespace {
@@ -112,9 +112,9 @@ TileLines wrapLines(const GfxRenderer& r, const int font, const char* text, cons
 }
 
 // Tile labels break after the first word ("Spacing" / "& layout"), or where the
-// greedy wrap does if that fits better. A word is never broken: what stays too
+// greedy wrap does if that fits better. A word is not broken here: what stays too
 // wide is cut with an ellipsis.
-TileLines tileLabelLines(const GfxRenderer& r, const int font, const char* text, const int maxW,
+TileLines wordLabelLines(const GfxRenderer& r, const int font, const char* text, const int maxW,
                          const EpdFontFamily::Style style) {
   const auto fits = [&](const char* line) { return r.getTextWidth(font, line, style) <= maxW; };
   TileLines out;
@@ -141,17 +141,38 @@ TileLines tileLabelLines(const GfxRenderer& r, const int font, const char* text,
   return out;
 }
 
+// A soft hyphen in the label marks where a first word too wide for the tile breaks ("Advan-" / "ced se…").
+TileLines tileLabelLines(const GfxRenderer& r, const int font, const char* text, const int maxW,
+                         const EpdFontFamily::Style style) {
+  constexpr char SOFT_HYPHEN[] = "\xC2\xAD";
+  const char* soft = strstr(text, SOFT_HYPHEN);
+  if (!soft) return wordLabelLines(r, font, text, maxW, style);
+  const int head = static_cast<int>(soft - text);
+  const char* rest = soft + sizeof(SOFT_HYPHEN) - 1;
+  TileLines out;
+  snprintf(out.line[0], sizeof(out.line[0]), "%.*s%.*s", head, text, static_cast<int>(strcspn(rest, " ")), rest);
+  if (r.getTextWidth(font, out.line[0], style) <= maxW) {
+    char whole[sizeof(out.line[0])];
+    snprintf(whole, sizeof(whole), "%.*s%s", head, text, rest);
+    return wordLabelLines(r, font, whole, maxW, style);
+  }
+  out.count = 2;
+  snprintf(out.line[0], sizeof(out.line[0]), "%.*s-", head, text);
+  snprintf(out.line[1], sizeof(out.line[1]), "%s", r.truncatedText(font, rest, maxW, style).c_str());
+  return out;
+}
+
 // The art is drawn `size` design px, centred in `slot`. A `level` > 0 draws the ink
 // layer at that gray (a tint over the rect would also lighten the plate under it).
-void icon(const GfxRenderer& r, const MaskArt& art, const Rect& slot, const int level, const bool black = true,
+void icon(const GfxRenderer& r, const IconArt& art, const Rect& slot, const int level, const bool black = true,
           const int size = 24) {
   const int s = kaftReaderPx(r, size);
   const int x = slot.x + (slot.width - s) / 2;
   const int y = slot.y + (slot.height - s) / 2;
   if (level > 0 && art.ink) {
-    drawMaskIcon(r, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, s, s, black, level);
+    drawIconGlyph(r, art.ink, x, y, s, black, level);
   } else {
-    drawMaskArt(r, art, KAFT_ICON_SRC, x, y, s, black);
+    drawIconArt(r, art, x, y, s, black);
   }
 }
 
@@ -197,7 +218,7 @@ void kaftReaderVeil(const GfxRenderer& r, const int bottom) {
 
 void kaftReaderPaper(const GfxRenderer& r, const Rect& rc) { r.fillRect(rc.x, rc.y, rc.width, rc.height, false); }
 
-void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label, const char* sub,
+void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const IconArt* art, const char* label, const char* sub,
                     const bool enabled) {
   const int radius = kaftReaderPx(r, PLATE_RADIUS);
   kaftPlate(r, rc, radius, true, true, false);
@@ -219,9 +240,8 @@ void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, co
   const int lh = r.getLineHeight(SMALL);
   const int iconSize = kaftReaderPx(r, 24);
   const int textH = (labelLines.count + subCount) * lh;
-  // A short landscape tile takes from the gap first, so icon and text stay off its edges.
-  const int gap =
-      std::clamp(rc.height - iconSize - textH - 2 * kaftReaderPx(r, 4), kaftReaderPx(r, 2), kaftReaderPx(r, 8));
+  // A short tile (landscape, Scale XL) takes from the gap first, so icon and text stay off its edges.
+  const int gap = std::clamp(rc.height - iconSize - textH - 2 * kaftReaderPx(r, 4), 0, kaftReaderPx(r, 8));
   const int contentH = iconSize + gap + textH;
   int y = rc.y + (rc.height - contentH) / 2;
   if (art) icon(r, *art, Rect(rc.x, y, rc.width, iconSize), enabled ? 0 : TILE_DISABLED_LEVEL);
@@ -340,7 +360,7 @@ void kaftReaderRow(const GfxRenderer& r, const Rect& rc, const char* label, cons
   const int body = rc.height - (divider ? line : 0);
   const Rect text(rc.x, rc.y, rc.width, body);
   const int lead = child ? kaftReaderPx(r, LEAD) : 0;
-  if (child) icon(r, icon_k_child, Rect(rc.x + pad, rc.y, kaftReaderPx(r, 24), body), MASK_SECONDARY_LEVEL);
+  if (child) icon(r, icon_k_child, Rect(rc.x + pad, rc.y, kaftReaderPx(r, 24), body), ICON_GRAY_LEVEL);
   const int labelX = rc.x + pad + lead;
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
   if (value && *value) {
@@ -394,7 +414,7 @@ void kaftReaderDetailRow(const GfxRenderer& r, const Rect& rc, const char* label
   const int pad = kaftReaderPx(r, PAD);
   const Rect first(rc.x, rc.y + pad, rc.width, kaftReaderPx(r, DETAIL_FIRST_LINE));
   const int labelX = rc.x + pad + (child ? kaftReaderPx(r, LEAD) : 0);
-  if (child) icon(r, icon_k_child, Rect(rc.x + pad, first.y, kaftReaderPx(r, 24), first.height), MASK_SECONDARY_LEVEL);
+  if (child) icon(r, icon_k_child, Rect(rc.x + pad, first.y, kaftReaderPx(r, 24), first.height), ICON_GRAY_LEVEL);
   centredY(r, LABEL_FONT, first, labelX, label, 0, BOLD);
   if (toggle) {
     kaftReaderToggle(r, kaftReaderToggleRect(r, first), on);
@@ -429,7 +449,7 @@ void kaftReaderToggle(const GfxRenderer& r, const Rect& rc, const bool on) {
 }
 
 void kaftReaderRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value,
-                        const MaskArt* trailing, const bool checked, const bool divider, const char* detail) {
+                        const IconArt* trailing, const bool checked, const bool divider, const char* detail) {
   const int pad = kaftReaderPx(r, PAD);
   const int gap = kaftReaderPx(r, 12);
   const int line = std::max(1, kaftReaderPx(r, 1));
@@ -496,7 +516,7 @@ void kaftReaderPager(const GfxRenderer& r, const Rect& rc, const char* text, con
 }
 
 void kaftReaderSegment(const GfxRenderer& r, const Rect& rc, const char* label, const bool selected, const bool first,
-                       const bool last, const MaskArt* art) {
+                       const bool last, const IconArt* art) {
   groupPlate(r, rc, first, last, selected);
   if (art && (!label || !*label)) {
     icon(r, *art, rc, 0, !selected);  // paper ink on the dark selected plate
@@ -516,7 +536,7 @@ void kaftReaderRule(const GfxRenderer& r, const Rect& rc) {
   kaftGrayFill(r, rc.x, rc.y, rc.width, rc.height, KaftShade::DIVIDER);
 }
 
-void kaftReaderButton(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label) {
+void kaftReaderButton(const GfxRenderer& r, const Rect& rc, const IconArt* art, const char* label) {
   kaftPlate(r, rc, kaftReaderPx(r, PLATE_RADIUS), true, true, false);
   constexpr int ICON = 18;
   const int size = kaftReaderPx(r, ICON);
@@ -631,7 +651,7 @@ int barTileHeight(const GfxRenderer& r) {
   return kaftReaderPx(r, r.getScreenWidth() > r.getScreenHeight() ? BAR_TILE_LANDSCAPE : BAR_TILE_PORTRAIT);
 }
 
-const MaskArt* selectionArt(const BaseTheme::SelectionIcon kind) {
+const IconArt* selectionArt(const BaseTheme::SelectionIcon kind) {
   switch (kind) {
     case BaseTheme::SelectionIcon::Lookup:
       return &icon_k_book;

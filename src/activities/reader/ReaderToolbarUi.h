@@ -3,6 +3,7 @@
 #include <array>
 #include <string>
 
+#include "components/IconArt.h"
 #include "components/MaskIcon.h"
 #include "components/UiAppHost.h"
 
@@ -55,9 +56,9 @@ class ReaderToolbarUi : public UiAppHost {
     int pressed = -1;       // Keypad: key drawn pressed (grid order), -1 = none
     bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
     bool enabled2 = true;
-    bool divider = false;   // Row/Toggle/Radio: rule below (not on the last row of a run)
-    bool child = false;     // Row/Toggle: a property of the row above (arrow icon, label and description at x = 52)
-    const MaskArt* icon = nullptr;
+    bool divider = false;  // Row/Toggle/Radio: rule below (not on the last row of a run)
+    bool child = false;    // Row/Toggle: a property of the row above (arrow icon, label and description at x = 52)
+    const IconArt* icon = nullptr;
     std::string label;
     std::string sub;       // Tile: second line
     std::string value;     // Row: right-hand value; Slider: max label

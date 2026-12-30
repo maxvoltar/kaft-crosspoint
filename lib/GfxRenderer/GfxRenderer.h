@@ -71,15 +71,23 @@ class GfxRenderer {
 #endif
 
  private:
-  float uiScale_ = 1.0f;
+  float uiScale_ = 1.0f;    // the board's scale times the Scale setting
+  float bookScale_ = 1.0f;  // the board's scale alone
+  // Per task: input and rendering run beside each other. local-exec: the default model reads it
+  // through a GOT on RISC-V, and the firmware's linker script drops that section.
+  [[gnu::tls_model("local-exec")]] static constinit thread_local uint8_t bookScopes_;
+  float unitScale() const { return bookScopes_ != 0 ? bookScale_ : uiScale_; }
 #if CROSSPOINT_HIRES_UI_ICONS
   const HiResIcon* hiResIcons_ = nullptr;
   size_t hiResIconCount_ = 0;
   const HiResIcon* hiResIcon(const uint8_t* bits, int size) const;
 #endif
   mutable bool uiScaleActive_ = false;
-  int sp(const int v) const { return static_cast<int>(lroundf(static_cast<float>(v) * uiScale_)); }
-  int lp(const int v) const { return static_cast<int>(lroundf(static_cast<float>(v) / uiScale_)); }
+  int sp(const int v) const { return static_cast<int>(lroundf(static_cast<float>(v) * unitScale())); }
+  int lp(const int v) const { return static_cast<int>(lroundf(static_cast<float>(v) / unitScale())); }
+  static int convertUnits(const int v, const float from, const float to) {
+    return from == to ? v : static_cast<int>(lroundf(static_cast<float>(v) * from / to));
+  }
   // Line widths never scale below one physical pixel.
   int spw(const int v) const { return v <= 0 ? v : std::max(1, sp(v)); }
   void spRect(int& x, int& y, int& w, int& h) const {
@@ -533,6 +541,11 @@ class GfxRenderer {
     hiResIconCount_ = count;
   }
 #endif
+  // Draws 8-bit coverage (a glyph from FreeType, row-major) in physical pixels: call inside a
+  // PhysicalScope, or with no UI scale. Soft edges are gray in a gray frame, cut at half elsewhere.
+  // `black` and `level` as in drawMask().
+  void drawCoverage(const uint8_t* coverage, int width, int height, int x, int y, bool black = true,
+                    int level = -1) const;
   // Dim the rect with a sparse pattern of 1-pixel black dots, one panel pixel
   // in 4, on the panel grid. Pure black and white, so it needs
   // no gray pass, and it is idempotent. Works in any frame, and on boards without gray UI.
@@ -590,7 +603,26 @@ class GfxRenderer {
   // and measure call takes and returns logical coordinates, multiplied by the
   // scale on the way to the panel; glyphs, icons and bitmaps are drawn at
   // physical resolution. 1.0 (every board but the dense ones) is the identity.
-  float uiScale() const { return uiScale_; }
+  float uiScale() const { return unitScale(); }
+  // The Scale setting on top of the board's scale. Only for boards that have a
+  // UI scale, and under the render lock. The UI fonts have to follow
+  // (SdCardFontSystem::applyUiFont).
+  void setUiScaleFactor(float factor);
+  // Book pages keep their size at every Scale: their layout and drawing count
+  // in the board's own units. Rounded; the identity at the normal size.
+  int uiToBook(const int v) const { return convertUnits(v, uiScale_, bookScale_); }
+  int bookToUi(const int v) const { return convertUnits(v, bookScale_, uiScale_); }
+  // While alive, this task's measure and draw calls take and return book units.
+  struct BookScope {
+    const GfxRenderer& renderer;
+    const float callerScale;
+    explicit BookScope(const GfxRenderer& r) : renderer(r), callerScale(r.unitScale()) { ++bookScopes_; }
+    ~BookScope() { --bookScopes_; }
+    BookScope(const BookScope&) = delete;
+    BookScope& operator=(const BookScope&) = delete;
+    // A length or position the caller gave in its own units.
+    int in(const int v) const { return convertUnits(v, callerScale, renderer.bookScale_); }
+  };
   // Converts a rect in the caller's units to physical pixels (unchanged when
   // no UI scale is active).
   void physicalRect(int& x, int& y, int& width, int& height) const {

@@ -38,6 +38,7 @@ class EpubReaderFootnoteSelectActivity final : public Activity {
  private:
   void buildFootnoteLinks();
   void performJump();
+  Rect selectedLinkRect() const;
   bool drawHighlightWithSnapshot();
   void drawHints() const;
   bool themed() const;

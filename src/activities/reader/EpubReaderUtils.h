@@ -41,15 +41,13 @@ inline bool saveProgress(const Epub& epub, int spineIndex, int pageNumber, int p
   return true;
 }
 
-inline const PageLink* linkAtPoint(const std::vector<PageLink>& links, const int x, const int y, const int marginLeft,
-                                   const int marginTop) {
+// The point is on the page, in the links' units (book units).
+inline const PageLink* linkAtPoint(const std::vector<PageLink>& links, const int pageX, const int pageY) {
   // Finger slop, plus a floor on the target width: a note marker is often a single superscript
   // digit only a few pixels wide. The box is never grown vertically beyond its own line, so
   // taps on the lines above and below still reach the page-turn zones.
   constexpr int TOUCH_SLOP = 6;
   constexpr int MIN_TOUCH_WIDTH = 28;
-  const int pageX = x - marginLeft;
-  const int pageY = y - marginTop;
   for (const auto& link : links) {
     if (link.contains(pageX, pageY, TOUCH_SLOP, MIN_TOUCH_WIDTH)) {
       return &link;

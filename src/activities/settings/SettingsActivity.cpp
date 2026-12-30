@@ -258,6 +258,7 @@ void SettingsActivity::rebuildSettings() {
           break;
         default: {
           if (autowarmth::available()) addAction(StrId::STR_AUTO_WARMTH, SettingAction::OpenAutoWarmth);
+          if (SETTINGS.hasInterfaceScale()) addAction(StrId::STR_INTERFACE_SCALE, SettingAction::InterfaceScale);
           addAction(StrId::STR_UI_FONT, SettingAction::OpenUiFont);
           take(&CrossPointSettings::hideBatteryPercentage, StrId::STR_SHOW_BATTERY);
           // Shown as "Show battery %": the stored order (hide never / in reader / always) reads
@@ -684,6 +685,21 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         });
         return;
       }
+      case SettingAction::InterfaceScale: {
+        std::vector<std::string> options(std::begin(CrossPointSettings::INTERFACE_SCALE_NAMES),
+                                         std::end(CrossPointSettings::INTERFACE_SCALE_NAMES));
+        pendingChoice_ = -1;
+        auto activity = makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, StrId::STR_INTERFACE_SCALE,
+                                                                std::move(options), SETTINGS.interfaceScale,
+                                                                [this](const int idx) { pendingChoice_ = idx; });
+        if (!activity) return;
+        startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+          if (pendingChoice_ >= 0) applyInterfaceScale(pendingChoice_);
+          pendingChoice_ = -1;
+          requestUpdate();
+        });
+        return;
+      }
       case SettingAction::HiddenBooks:
         if (auto activity = makeUniqueNoThrow<HiddenBooksActivity>(renderer, mappedInput)) {
           startActivityForResult(std::move(activity), resultHandler);
@@ -843,16 +859,28 @@ void SettingsActivity::applyUiFont(const int choice) {
 }
 
 void SettingsActivity::applyUiFontScale(const int choice) {
-  const auto pct = static_cast<uint8_t>(75 + choice * 5);
-  const uint8_t previous = SETTINGS.uiFontScale;
-  if (pct == previous || pct > 125) return;
-  SETTINGS.uiFontScale = pct;
+  const int pct = 75 + choice * 5;
+  if (pct <= 125) resizeUi(SETTINGS.uiFontScale, static_cast<uint8_t>(pct));
+}
+
+void SettingsActivity::applyInterfaceScale(const int choice) {
+  if (choice < CrossPointSettings::INTERFACE_SCALE_COUNT) {
+    resizeUi(SETTINGS.interfaceScale, static_cast<uint8_t>(choice));
+  }
+}
+
+// Sets `field`, one of the settings the UI fonts are sized by, and puts it back when they don't load.
+void SettingsActivity::resizeUi(uint8_t& field, const uint8_t value) {
+  if (field == value) return;
   {
     RenderLock lock;
+    const uint8_t previous = std::exchange(field, value);
+    renderer.setUiScaleFactor(SETTINGS.interfaceScaleFactor());
     char active[sizeof(SETTINGS.uiFontFamilyName)];
     snprintf(active, sizeof(active), "%s", sdFontSystem.activeUiFontName());
     if (!sdFontSystem.applyUiFont(renderer, active)) {
-      SETTINGS.uiFontScale = previous;
+      field = previous;
+      renderer.setUiScaleFactor(SETTINGS.interfaceScaleFactor());
       sdFontSystem.applyUiFont(renderer, active);
       resetUi();
       const char* const errorOptions[] = {tr(STR_OK_BUTTON)};
@@ -911,6 +939,8 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
     }
     case SettingAction::UiFontScale:
       return std::to_string(SETTINGS.uiFontScale) + "%";
+    case SettingAction::InterfaceScale:
+      return CrossPointSettings::INTERFACE_SCALE_NAMES[SETTINGS.interfaceScale];
     case SettingAction::RefreshLibrary:
       return tr(STR_TAP_TO_REFRESH);
     case SettingAction::BooksFolder: {

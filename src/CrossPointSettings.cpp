@@ -116,6 +116,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
     doc["uiFontFamilyName"] = uiFontFamilyName;
   }
   if (uiFontScale != 100) doc["uiFontScale"] = uiFontScale;
+  if (interfaceScale != SCALE_M) doc["interfaceScale"] = interfaceScale;
   if (screenInsetsCustom) {
     JsonArray insets = doc["screenInsets"].to<JsonArray>();  // top, right, bottom, left
     insets.add(screenInsetTop);
@@ -331,6 +332,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   uiFontFamilyName[sizeof(uiFontFamilyName) - 1] = '\0';
   const int storedUiScale = doc["uiFontScale"] | 100;
   uiFontScale = static_cast<uint8_t>(std::clamp(storedUiScale - storedUiScale % 5, 75, 125));
+  const int storedScale = doc["interfaceScale"] | static_cast<int>(SCALE_M);
+  interfaceScale = static_cast<uint8_t>(std::clamp<int>(storedScale, SCALE_XS, INTERFACE_SCALE_COUNT - 1));
   screenInsetsCustom = 0;
   if (doc["screenInsets"].is<JsonArrayConst>() && doc["screenInsets"].size() == 4) {
     const JsonArrayConst insets = doc["screenInsets"].as<JsonArrayConst>();
@@ -510,4 +513,11 @@ int CrossPointSettings::getReaderFontId(const uint8_t pointSize) const {
     default:
       return NOTOSANS_14_FONT_ID;
   }
+}
+
+bool CrossPointSettings::hasInterfaceScale() { return BoardConfig::isMetalioEInk4Plus() || BoardConfig::isX4Pro(); }
+
+float CrossPointSettings::interfaceScaleFactor() const {
+  static constexpr float FACTORS[INTERFACE_SCALE_COUNT] = {0.7f / 0.9f, 0.8f / 0.9f, 1.0f, 1.0f / 0.9f, 1.15f / 0.9f};
+  return hasInterfaceScale() && interfaceScale < INTERFACE_SCALE_COUNT ? FACTORS[interfaceScale] : 1.0f;
 }

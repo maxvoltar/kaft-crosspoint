@@ -117,7 +117,7 @@ void layoutCard(const int layout, const Box in, const int gap, const int line, c
   }
 }
 
-const MaskArt& iconFor(const TapZone zone) {
+const IconArt& iconFor(const TapZone zone) {
   switch (zone) {
     case TapZone::Prev:
       return icon_k_arrowLeft;
@@ -258,8 +258,7 @@ void drawCard(const GfxRenderer& renderer, const Box card, const int layout, con
   for (int i = 0; i < parts.lineCount; ++i) drawDivider(renderer, parts.lines[i], ink);
   for (int i = 0; i < parts.zoneCount; ++i) {
     const Box& z = parts.zones[i].box;
-    drawMaskArt(renderer, iconFor(parts.zones[i].zone), KAFT_ICON_SRC, z.x + (z.w - icon) / 2,
-                z.y + (z.h - icon) / 2, icon, ink);
+    drawIconArt(renderer, iconFor(parts.zones[i].zone), z.x + (z.w - icon) / 2, z.y + (z.h - icon) / 2, icon, ink);
   }
 }
 }  // namespace

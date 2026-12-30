@@ -42,9 +42,19 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   reader is awake (`InputManager::startPlusTouch()` in the SDK). By default it slows
   down when nobody touches it, and a tap has to be seen twice to count. Uses about 4 mA
   more by the controller's datasheet; `prepareForDeepSleep()` lets it slow down again.
+- Scale, XS to XL (Settings > Display > Scale; 4 Plus and X4 Pro): the size of the whole interface, applied at once.
+  `interfaceScale` in `src/CrossPointSettings.h`, with the Kindle version's steps relative to its M (0.78, 0.89, 1,
+  1.11, 1.28). At XL (Figma 724:21592) labels are cut with "…" in the control panel's sliders and on tiles, the menu's
+  "Advanced" breaks at the soft hyphen in `STR_ADVANCED_SETTINGS_TILE`, and Button mapping shows its words without the
+  drawing. `GfxRenderer::setUiScaleFactor` multiplies the board's `uiScale`, and
+  `SdCardFontSystem` sizes the UI fonts with it. Cover thumbnails are made again at the new size.
+  Book pages keep their size: `Section`, `Page::render`, dictionary pages and the page margins count in the board's own
+  units inside a `GfxRenderer::BookScope`. `Page::render` takes its position in the caller's units; compare a tap with
+  something on a page through `uiToBook`, and place something on a page through `bookToUi`. The in-book status bar
+  follows Scale, so a new Scale lays the open chapter out again.
 - UI font size, 75–125% (Settings > Display > UI font size):
   `uiFontScale` in `src/CrossPointSettings.h`, applied in
-  `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPointSize`).
+  `src/SdCardFontSystem.cpp` (`rebuildScaledUiFonts`, `scaledUiPoints`).
 - Text weight, Normal to +3 (Settings > Display > UI text weight; for books,
   reader menu > Font > Weight): `uiTextWeight` and `readerTextWeight`
   in `src/CrossPointSettings.h`. Only .ttf/.otf fonts get it: FreeType grows
@@ -114,16 +124,15 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `kaft-<tag>-<board tag>.bin` (`src/network/OtaUpdater.cpp`):
   `metalio_eink4_plus` or `x4pro`. Release tags are the bare version. The
   README has the release steps.
-- Artwork comes from Figma exports kept in `assets/kaft/` (node ids in the
-  header of the script). One command rebuilds `src/images/ScreenArt.h`,
-  `src/components/icons/tabIcons.h`, `statusBarIcons.h`,
-  `controlCenterIcons.h` and `kaftIcons.h` (list, header and picker icons):
-  `python3 scripts/make_screen_art.py` (needs `rsvg-convert` and ImageMagick
-  `magick`). All masks are drawn through `drawMaskIcon`
-  (`src/components/MaskIcon.h`).
-  The 24 design px icons are stored larger than they are drawn (96 px for the 4 Plus's 48, 72 px for the X4 Pro's 35),
-  because only a scaled mask gets gray edges: a mask drawn at its own size stays hard-edged. The 96 design px icons
-  of the empty and message screens likewise (288 px for the 4 Plus's 192, 192 px for the X4 Pro's 140).
+- Icons are one small font (125 glyphs, 30 KB), packed from the Figma SVGs in `assets/kaft/icons/` by
+  `python3 scripts/make_icon_font.py` (needs `pip install fonttools skia-pathops`; node ids in its header). To add an
+  icon: export its SVG there, add it to `ICONS` in the script and run it. It writes `components/icons/iconFontData.h`
+  (the font, only for `IconArt.cpp`) and `kaftIcons.h` (one `IconArt` per icon: a glyph per tone and the ink's
+  bounds). `drawIconArt` (`src/components/IconArt.h`) draws one at any size through FreeType, with the gray edges text
+  has. Builds without `CROSSPOINT_VECTOR_FONTS` don't draw them; no Kaft build is one.
+- Boot, sleep and crash screens keep bitmaps (`src/images/ScreenArt.h`, `python3 scripts/make_screen_art.py`, needs
+  `rsvg-convert` and ImageMagick `magick`), drawn by `drawMaskIcon` (`src/components/MaskIcon.h`): they have to draw
+  before, or without, any font.
 - Wi-Fi icon in the header status row (`wifiIcon` in `KaftStatusBar.cpp`): black parts show the signal, in the same
   four levels as the network list, read when the row is drawn or a status line is painted in it (a change of strength
   alone redraws nothing). With the radio on and no connection (looking, joining, or after a drop) all parts are gray
@@ -212,7 +221,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   fallback showed every gray as solid black over a half-finished refresh.
 - Empty Library tabs (Figma "Unread: empty", "Finished: empty", "Reading: nothing opened yet"):
   `BaseTheme::drawEmptyState` / `KaftTheme::drawEmptyState` (`kaft/KaftLibrary.cpp`) draw a 96 px
-  icon (tertiary gray, `components/icons/emptyStateIcons.h`, from `assets/kaft/icons/empty-*.svg`),
+  icon (tertiary gray, from `assets/kaft/icons/empty-*.svg`),
   an 18 px SemiBold title and a 14 px line in text/secondary, centred in the area between the title
   row and the bottom band. `LibraryListActivity::drawKaftChrome` calls it for Unread and Finished
   with no books, and the Reading shelf's `NothingReading` mode uses it. "Welcome" (no books on the
@@ -468,8 +477,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (`GfxRenderer::veilDots`, on every board, also without gray UI; the owner's dot-pattern test of 20 Dec: pure black
   and white, so no gray pass for the dim; it was a 20% `veilGray`). With inverted
   colors black dots would show white and lighten, so there it dims toward black: one
-  pixel in 4 stays, the rest turn to paper (Figma overlay/primary, 75% at night). Icons:
-  `controlCenterIcons.h`, made by `scripts/make_screen_art.py`.
+  pixel in 4 stays, the rest turn to paper (Figma overlay/primary, 75% at night).
   The panel has 3 square tiles (sleep device, invert colors, Bluetooth; the
   Bluetooth tile only when compiled in): refresh, orientation and the touch
   reader controls tile of the generic sheet are left out on Kaft. An off tile's icon is black, as in the
@@ -807,7 +815,7 @@ A tap on the header back button vibrates (`MappedInputManager::wasHeaderBackTap`
 (owner, 27 Dec 2026). Art: `assets/kaft/icons/button-device.svg` (4 Plus) and
 `button-device-x4pro.svg`, each with its badge positions in `KaftList.cpp` (`kDeviceArt`),
 `badge-*.svg`, `device-badge-*.svg` (Figma exports, node ids in the design),
-generated into `buttonDeviceArt.h` and `kaftIcons.h` by `make_screen_art.py`.
+in the icon font.
 Theme hook `BaseTheme::drawButtonDevice` (Kaft: `KaftList.cpp`) draws the art at
 the design offsets, with less space around it to make room for the words; `ListRowSpec::muted` and `UiListActivity::rowTrailingIcon/rowMuted`
 carry the locked "Hold" note row of the Power screen. The art sits above the rows, which end flush at the
@@ -834,7 +842,7 @@ themes still list it at the end). Order:
 - System: Language, Keyboard layouts, Show hidden files, Show file extensions, Clock ("5 options"),
   SD card firmware update, About, Clear reading cache; Check for updates is the button under the list
   (`BaseTheme::drawWideButton`; a list row on boards without touch).
-- Display: Auto warmth, UI font, Show battery % (Always / Hidden in reader / Never: the stored
+- Display: Auto warmth, Scale (4 Plus and X4 Pro; the sizes read the same in every language), UI font, Show battery % (Always / Hidden in reader / Never: the stored
   `hideBatteryPercentage` values in the same order), Sleep screen, Time to sleep, Refresh frequency.
   The light always comes back on wake if it was on; there is no option. UI font opens a screen with
   Font, Size and Text weight.
@@ -1368,8 +1376,7 @@ their own unit.
   move each edge by 1 panel px per tap (`STEP` in the file; the readout is in panel
   px too), live; the area outside the insets is drawn ink. Done, Back or Confirm
   leave, and `onExit` saves once. The move, up and down arrows are exported from
-  Figma into `assets/kaft/icons/` (`make_screen_art.py` adds them to `kaftIcons.h`;
-  the 96 px move icon is `KAFT_MOVE_SRC`). Strings: `STR_SCREEN_OFFSET*`.
+  Figma into `assets/kaft/icons/` (icon font). Strings: `STR_SCREEN_OFFSET*`.
 - Not following the insets yet: the reader status bar (measured from the glass
   edge on purpose, `KaftStatusBar.cpp`), the Kaft header (fixed `topPadding`),
   and `NavTabBar` (unused on Kaft).

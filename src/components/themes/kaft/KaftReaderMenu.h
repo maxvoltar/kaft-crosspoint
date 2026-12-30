@@ -5,6 +5,7 @@
 // them out and registers the touch targets. Grays are Kaft's gray tokens
 // (KaftShade in src/components/KaftShade.h).
 
+#include "components/IconArt.h"
 #include "components/MaskIcon.h"
 #include "components/themes/BaseTheme.h"
 
@@ -22,7 +23,7 @@ void kaftReaderPaper(const GfxRenderer& r, const Rect& rc);
 
 // Square tile: 24 px icon, label (UI_TILE_FONT_ID), optional second line (secondary).
 // `enabled` false draws the icon and label in the tertiary gray (a tile that does nothing now).
-void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const MaskArt* icon, const char* label, const char* sub,
+void kaftReaderTile(const GfxRenderer& r, const Rect& rc, const IconArt* icon, const char* label, const char* sub,
                     bool enabled = true);
 
 // Sub-sheet header: back chevron button on the left, title (SemiBold 18), divider.
@@ -76,7 +77,7 @@ Rect kaftReaderToggleRect(const GfxRenderer& r, const Rect& row);
 // and trailing secondary icon at the right. Divider below unless last. With a
 // `detail` the row is kaftReaderDetailRowHeight(..., leading = true) tall.
 void kaftReaderRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value,
-                        const MaskArt* trailing, bool checked, bool divider, const char* detail = nullptr);
+                        const IconArt* trailing, bool checked, bool divider, const char* detail = nullptr);
 
 // Pager: full-width row on the paper, chevron left, "Page x of y" centred, chevron right.
 // `compact`: the same parts at the right of a sub-sheet's title row, with 40 px chevron targets.
@@ -92,7 +93,7 @@ Rect kaftReaderCompactPagerRect(const GfxRenderer& r, const Rect& header, const 
 // text, else the light plate. `first`/`last` round the control's outer corners.
 // With `art` and an empty label the 24 px icon is drawn centred instead of text.
 void kaftReaderSegment(const GfxRenderer& r, const Rect& rc, const char* label, bool selected, bool first, bool last,
-                       const MaskArt* art = nullptr);
+                       const IconArt* art = nullptr);
 
 // Centred secondary text (Medium 15) in `rc`.
 void kaftReaderCaption(const GfxRenderer& r, const Rect& rc, const char* text);
@@ -101,7 +102,7 @@ void kaftReaderCaption(const GfxRenderer& r, const Rect& rc, const char* text);
 void kaftReaderRule(const GfxRenderer& r, const Rect& rc);
 
 // Full-width plate button with an optional leading icon, label centred.
-void kaftReaderButton(const GfxRenderer& r, const Rect& rc, const MaskArt* icon, const char* label);
+void kaftReaderButton(const GfxRenderer& r, const Rect& rc, const IconArt* icon, const char* label);
 
 // Button-cursor outline around a focused target.
 void kaftReaderFocus(const GfxRenderer& r, const Rect& rc);

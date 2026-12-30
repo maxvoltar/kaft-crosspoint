@@ -707,6 +707,7 @@ void setupDisplayAndFonts(bool seamless = false) {
     setPanelGrayLevels(levels);
   }
   renderer.begin();
+  renderer.setUiScaleFactor(SETTINGS.interfaceScaleFactor());  // before the UI fonts are sized
   activityManager.begin();
   LOG_DBG("MAIN", "Display initialized");
 

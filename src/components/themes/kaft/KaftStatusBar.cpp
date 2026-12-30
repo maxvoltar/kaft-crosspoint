@@ -21,8 +21,7 @@
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "components/WifiSignal.h"
-#include "components/icons/controlCenterIcons.h"
-#include "components/icons/statusBarIcons.h"
+#include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 #include "util/BookChapterTitle.h"
 
@@ -51,46 +50,23 @@ constexpr int TRACK_LEVEL = KaftShade::TRACK;     // fill/track
 // Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }
 
-// Ink bounds of a status icon, in mask pixels: the union of all layers.
-struct InkBox {
-  int left, right, top, bottom;
-};
-
-InkBox inkBox(const MaskArt& art) {
-  InkBox box{STATUS_ICON_SRC, -1, STATUS_ICON_SRC, -1};
-  for (int y = 0; y < STATUS_ICON_SRC; ++y) {
-    for (int x = 0; x < STATUS_ICON_SRC; ++x) {
-      const int i = y * STATUS_ICON_SRC + x;
-      const int bit = 0x80 >> (i & 7);
-      const auto has = [&](const uint8_t* layer) { return layer && !(layer[i >> 3] & bit); };
-      const bool inked = has(art.ink) || has(art.gray) || has(art.dark);
-      if (!inked) continue;
-      box.left = std::min(box.left, x);
-      box.right = std::max(box.right, x);
-      box.top = std::min(box.top, y);
-      box.bottom = std::max(box.bottom, y);
-    }
-  }
-  if (box.right < 0) box = {0, STATUS_ICON_SRC - 1, 0, STATUS_ICON_SRC - 1};
-  return box;
-}
+// An IconArt bound at the size the status icons are drawn.
+int iconEdge(const int bound) { return (bound * ICON_BOX + ICON_BOUNDS / 2) / ICON_BOUNDS; }
+int iconWidth(const IconArt& art) { return iconEdge(art.right) - iconEdge(art.left); }
 
 // Draws an icon at its design size with its glyph's left edge on `x` (or its
 // right edge on `x` when `alignRight`), centred on the text row. Returns the
 // glyph's width.
-int drawIcon(const GfxRenderer& renderer, const MaskArt& art, const int x, const int rowY,
+int drawIcon(const GfxRenderer& renderer, const IconArt& art, const int x, const int rowY,
              const bool alignRight = false) {
-  const InkBox box = inkBox(art);
-  const auto scaled = [](const int v) { return (v * ICON_BOX + STATUS_ICON_SRC / 2) / STATUS_ICON_SRC; };
-  const int glyphW = scaled(box.right + 1) - scaled(box.left);
-  const int glyphLeft = alignRight ? x - glyphW : x;
-  const int iconX = glyphLeft - scaled(box.left);
-  const int iconY = rowY + ROW / 2 - (scaled(box.top) + scaled(box.bottom + 1)) / 2;
-  drawMaskArt(renderer, art, STATUS_ICON_SRC, iconX, iconY, ICON_BOX);
+  const int glyphW = iconWidth(art);
+  const int iconX = (alignRight ? x - glyphW : x) - iconEdge(art.left);
+  const int iconY = rowY + ROW / 2 - (iconEdge(art.top) + iconEdge(art.bottom)) / 2;
+  drawIconArt(renderer, art, iconX, iconY, ICON_BOX);
   return glyphW;
 }
 
-const MaskArt& batteryIcon(const int percent, const bool charging) {
+const IconArt& batteryIcon(const int percent, const bool charging) {
   if (charging) return icon_batteryCharging;
   if (percent >= 88) return icon_battery100;
   if (percent >= 63) return icon_battery75;
@@ -102,7 +78,7 @@ const MaskArt& batteryIcon(const int percent, const bool charging) {
 // The arcs and dot show the signal, read each time the row is drawn: a change of strength alone never
 // redraws it. A radio on without a network, so also while it looks for one or joins, is all gray. Off is
 // crossed out. The reader's own hotspot is full.
-const MaskArt& wifiIcon() {
+const IconArt& wifiIcon() {
   const wifi_mode_t mode = WiFi.getMode();
   if (mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA) return icon_wifi100;
   if (mode == WIFI_MODE_NULL) return icon_wifiOff;
@@ -431,13 +407,6 @@ int KaftTheme::headerStatusRowStrip() const { return HEADER_STRIP; }
 int KaftTheme::navBarHeight(const GfxRenderer&) const { return 0; }
 
 namespace {
-// Width of an icon's glyph at its design size (drawIcon's measure, without drawing).
-int iconWidth(const MaskArt& art) {
-  const InkBox box = inkBox(art);
-  const auto scaled = [](const int v) { return (v * ICON_BOX + STATUS_ICON_SRC / 2) / STATUS_ICON_SRC; };
-  return scaled(box.right + 1) - scaled(box.left);
-}
-
 // The header status row's status line slot, as last drawn (statusLineSlot before any header).
 Rect lastStatusLineSlot;
 // That row's Wi-Fi icon box, wide enough for each of them. Empty before any header.
@@ -519,7 +488,7 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
   }
   const auto ble = bleturner::status();
   if (ble.compiledIn) {
-    const MaskArt& bleIcon = !SETTINGS.ble.enabled ? icon_bluetoothOff
+    const IconArt& bleIcon = !SETTINGS.ble.enabled ? icon_bluetoothOff
                              : ble.connected       ? icon_bluetooth
                                                    : icon_bluetoothDisconnected;
     right -= drawIcon(renderer, bleIcon, right, rowY, true);

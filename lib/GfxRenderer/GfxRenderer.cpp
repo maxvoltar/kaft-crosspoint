@@ -214,8 +214,14 @@ void GfxRenderer::ensureSdCardFontReady(const int fontId, const char* const* seg
   // and the page is batch-warmed by the render scan (see the other overload).
 }
 
+constinit thread_local uint8_t GfxRenderer::bookScopes_ = 0;
+
+void GfxRenderer::setUiScaleFactor(const float factor) {
+  if (bookScale_ != 1.0f) uiScale_ = bookScale_ * factor;
+}
+
 void GfxRenderer::begin() {
-  uiScale_ = BoardConfig::ACTIVE.uiScale;
+  bookScale_ = uiScale_ = BoardConfig::ACTIVE.uiScale;
   uiScaleActive_ = uiScale_ != 1.0f;
   frameBuffer = display.getFrameBuffer();
   if (!frameBuffer) {
@@ -2770,6 +2776,21 @@ void GfxRenderer::uncoverPage() const {
 
 #endif  // CROSSPOINT_GRAY_UI
 
+void GfxRenderer::drawCoverage(const uint8_t* coverage, const int width, const int height, const int x, const int y,
+                               const bool black, const int level) const {
+  for (int row = 0; row < height; ++row) {
+    for (int col = 0; col < width; ++col) {
+      const int alpha = coverage[row * width + col];
+      if (alpha == 0) continue;
+#if CROSSPOINT_GRAY_UI
+      plotCoverage(x + col, y + row, black, alpha + (alpha >> 7), level);  // 255 becomes 256
+#else
+      if (alpha >= 128 && (level < 0 || ((x + col + y + row) & 1) == 0)) drawPixel(x + col, y + row, black);
+#endif
+    }
+  }
+}
+
 void GfxRenderer::veilDots(int x, int y, int width, int height) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
@@ -4131,7 +4152,7 @@ bool GfxRenderer::getCodepointMetrics(const int fontId, const uint32_t cp, const
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
     const bool ok = getCodepointMetrics(fontId, cp, style, advanceFP, top);
-    advanceFP = static_cast<int32_t>(lroundf(advanceFP / uiScale_));
+    advanceFP = static_cast<int32_t>(lroundf(advanceFP / unitScale()));
     top = lp(top);
     return ok;
   }

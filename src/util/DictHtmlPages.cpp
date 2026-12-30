@@ -217,6 +217,7 @@ bool buildDictionaryHtmlPages(GfxRenderer& renderer, const std::string& definiti
   pagesOut.reserve(MAX_STYLED_PAGES);
 
   bool ok = false;
+  const GfxRenderer::BookScope book(renderer);
   const char* limitReason = nullptr;
   size_t retainedElements = 0;
   {
@@ -227,8 +228,8 @@ bool buildDictionaryHtmlPages(GfxRenderer& renderer, const std::string& definiti
     std::unique_ptr<ChapterHtmlSlimParser> parser;
     parser = makeUniqueNoThrow<ChapterHtmlSlimParser>(
         nullptr, tmpPath, renderer, fontId, lineCompression, SETTINGS.extraParagraphSpacing,
-        SETTINGS.paragraphAlignment, viewportWidth, viewportHeight, SETTINGS.hyphenationEnabled,
-        SETTINGS.focusReadingEnabled,
+        SETTINGS.paragraphAlignment, static_cast<uint16_t>(book.in(viewportWidth)),
+        static_cast<uint16_t>(book.in(viewportHeight)), SETTINGS.hyphenationEnabled, SETTINGS.focusReadingEnabled,
         [&pagesOut, &parser, &retainedElements, &limitReason](std::unique_ptr<Page> page, uint16_t, uint16_t,
                                                               uint32_t) {
           if (limitReason) return;

@@ -22,7 +22,6 @@
 #include "UiFontIds.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
-#include "components/icons/emptyStateIcons.h"
 #include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 
@@ -179,7 +178,7 @@ int KaftTheme::drawEmptyState(GfxRenderer& renderer, const Rect area, const Empt
   // Figma: the frame pads 32 above and 40 below, so the block sits 4 design px above centre.
   int y = area.y + (area.height - blockH) / 2 - D(renderer, 4);
 
-  const MaskArt* art = &icon_empty_book;
+  const IconArt* art = &icon_empty_book;
   switch (icon) {
     case EmptyIcon::Unread: art = &icon_empty_unread; break;
     case EmptyIcon::Finished: art = &icon_empty_finished; break;
@@ -216,7 +215,7 @@ int KaftTheme::drawEmptyState(GfxRenderer& renderer, const Rect area, const Empt
     case EmptyIcon::Book:
     case EmptyIcon::None: break;
   }
-  if (iconBlock) drawMaskArt(renderer, *art, EMPTY_ICON_SRC, area.x + (area.width - iconSize) / 2, y, iconSize, true);
+  if (iconBlock) drawIconArt(renderer, *art, area.x + (area.width - iconSize) / 2, y, iconSize, true);
   y += iconBlock;
 
   const auto centred = [&](const int fontId, const int top, const int lineH, const char* text,
@@ -300,7 +299,7 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
     const int rowH = std::max(iconSize, lineSmall);
     renderer.drawText(UI_10_FONT_ID, x, y + (rowH - lineSmall) / 2, tap, true);
     x += renderer.getTextWidth(UI_10_FONT_ID, tap) + gap;
-    drawMaskArt(renderer, icon_k_add, KAFT_ICON_SRC, x, y + (rowH - iconSize) / 2, iconSize, true);
+    drawIconArt(renderer, icon_k_add, x, y + (rowH - iconSize) / 2, iconSize, true);
     x += iconSize + gap;
     renderer.drawText(UI_10_FONT_ID, x, y + (rowH - lineSmall) / 2, rest, true);
     layout.addLine = Rect(area.x + (area.width - lineW) / 2, y, lineW, rowH);
