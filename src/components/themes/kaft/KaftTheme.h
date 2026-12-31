@@ -114,9 +114,10 @@ void kaftStar(const GfxRenderer& r, const Rect& box, int size, int star, int hal
 // `iconBox`: the placeholder's icon goes in the middle of this box, not of `box`.
 void kaftBookCover(const GfxRenderer& r, const Rect& box, BaseTheme::ListRowSpec::Cover cover, const char* coverPath,
                    bool overCover = false, const Rect* iconBox = nullptr);
-// A Reading shelf cover still being made: the same gray box, with a large clock when it is the front one.
-// `radius` in logical px; `under` is what shows in the corners (GfxRenderer::copyCorners).
-void kaftShelfCoverPending(const GfxRenderer& r, const Rect& box, int radius, const uint8_t* under, bool icon);
+// The same placeholder for a large cover: a clock while it is still being made (Pending), else the Kaft
+// logo. `radius` in logical px; `under` is what shows in the corners (GfxRenderer::copyCorners).
+void kaftLargePlaceholder(const GfxRenderer& r, const Rect& box, BaseTheme::ListRowSpec::Cover cover, int radius,
+                          const uint8_t* under, bool icon);
 // The row's cover in `box`; for a series, its first books' covers stacked in it, each `step` design px
 // from the one behind it across and half as much again down.
 void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec& spec, int step);
@@ -133,6 +134,7 @@ int kaftSyncBlock(const GfxRenderer& r, const Rect& area, UIIcon icon, const cha
 class KaftTheme : public BaseTheme {
  public:
   // Component drawing methods
+  void drawCoverPlaceholder(const GfxRenderer& renderer, Rect rect) const override;
   void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
                      const char* rightLabel = nullptr) const override;
   void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,

@@ -103,7 +103,7 @@ void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const bo
                         props);
 }
 
-void BaseTheme::drawCoverPlaceholder(const GfxRenderer& renderer, Rect rect) {
+void BaseTheme::drawCoverPlaceholder(const GfxRenderer& renderer, Rect rect) const {
   if (rect.width <= 0 || rect.height <= 0) return;
   const int topHeight = rect.height / 3;
   renderer.fillRect(rect.x, rect.y, rect.width, rect.height, false);

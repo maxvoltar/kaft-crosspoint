@@ -252,7 +252,7 @@ void coverEdge(const GfxRenderer& r, const Rect& box) {
 #endif
 }
 
-// The placeholder's clock or picture, in the middle of `box`. Placed in panel pixels: rounding from
+// The placeholder's clock or Kaft logo, in the middle of `box`. Placed in panel pixels: rounding from
 // UI units put it up to a pixel to one side. An odd remainder across takes a pixel off the icon.
 void coverIcon(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec::Cover cover,
                const int designSize = COVER_ICON) {
@@ -261,7 +261,7 @@ void coverIcon(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSp
   r.physicalRect(x, y, w, h);
   r.physicalRect(originX, originY, size, sizeH);
   size -= (w - size) & 1;
-  const IconArt& icon = cover == BaseTheme::ListRowSpec::Cover::Pending ? icon_k_time : icon_k_image;
+  const IconArt& icon = cover == BaseTheme::ListRowSpec::Cover::Pending ? icon_k_time : icon_k_logo;
   const GfxRenderer::PhysicalScope physical(r);
   drawIconGlyph(r, icon.ink, x + (w - size) / 2, y + (h - size) / 2, size, true, ICON_LEVEL);
 }
@@ -319,8 +319,8 @@ void KaftTheme::drawRowListScroll(const GfxRenderer& renderer, const Rect& area,
 }
 
 // Figma "Book Cover" (list rows and the grid): the thumb filling the box in the shelf's
-// tones, else a gray placeholder with a clock (cover still being made) or a
-// picture (no cover). A 1 design px edge darkens what is under it by 10%
+// tones, else a gray placeholder with a clock (cover still being made) or
+// the Kaft logo (no cover). A 1 design px edge darkens what is under it by 10%
 // (Figma overlay/tertiary), then the corners round off.
 void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec::Cover cover,
                    const char* coverPath, const bool overCover, const Rect* iconBox) {
@@ -387,12 +387,17 @@ void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListR
   if (!art) coverIcon(r, iconBox ? *iconBox : box, cover);
 }
 
-void kaftShelfCoverPending(const GfxRenderer& r, const Rect& box, const int radius, const uint8_t* under,
-                           const bool icon) {
+void kaftLargePlaceholder(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec::Cover cover,
+                          const int radius, const uint8_t* under, const bool icon) {
   coverFill(r, box.x, box.y, box.width, box.height);
   coverEdge(r, box);
   r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, radius, Color::White, under);
-  if (icon) coverIcon(r, box, BaseTheme::ListRowSpec::Cover::Pending, SHELF_COVER_ICON);
+  if (icon) coverIcon(r, box, cover, SHELF_COVER_ICON);
+}
+
+void KaftTheme::drawCoverPlaceholder(const GfxRenderer& renderer, const Rect rect) const {
+  if (rect.width <= 0 || rect.height <= 0) return;
+  kaftLargePlaceholder(renderer, rect, ListRowSpec::Cover::Missing, D(renderer, 8), nullptr, true);
 }
 
 void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec& spec, const int step) {

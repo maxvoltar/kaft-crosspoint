@@ -363,7 +363,7 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   // Each cover is fitted into its box with the art's own aspect, so the rounded
   // frame hugs the art. `h` aligns it in the box (-1 left, 0 centre, 1 right),
   // `bottom` sits it on the box's bottom edge, else it is centred. A book
-  // whose thumb is still being made gets a gray box (a clock on the front one), one without a cover the placeholder.
+  // without a thumb gets a gray box; the front one has a clock (still being made) or the Kaft logo (no cover).
   // `fade` picks the tone curve: 0 the front cover, 1 and 2 the neighbours.
   // What a cover stands on shows in its rounded corners.
   const int thumbHeight = readingShelfThumbHeight(renderer);
@@ -400,10 +400,12 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
       (void)art;
 #endif
     };
-    if (pending) {
-      kaftShelfCoverPending(renderer, box, radius, cornersUnder(box).get(), fade == 0);
+    using Cover = ListRowSpec::Cover;
+    const auto placeholder = [&](const Cover state) {
+      kaftLargePlaceholder(renderer, box, state, radius, cornersUnder(box).get(), fade == 0);
       return box;
-    }
+    };
+    if (pending) return placeholder(Cover::Pending);
     if (!book.coverBmpPath.empty()) {
       const std::string thumb = UITheme::getCoverThumbPath(book.coverBmpPath, thumbHeight);
 #if CROSSPOINT_GRAY_UI_FULL_TONE
@@ -439,10 +441,7 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
         }
       }
     }
-    const auto under = cornersUnder(box);
-    drawCoverPlaceholder(renderer, box);
-    tone(box);
-    return round(box, under.get());
+    return placeholder(Cover::Missing);
   };
 
   // Neighbours behind the front, scaled from the design: 162x243 at +53,+16
