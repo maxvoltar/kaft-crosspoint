@@ -97,6 +97,11 @@ void BookDetailsActivity::onEnter() {
 // Gathers what is known about the book once, on the loop task: the title and author the Library already
 // has, the read state, the file name, and the package data of an EPUB.
 void BookDetailsActivity::collect() {
+  // Before the rows change, because the render task can read them and this can take a while.
+  const bool isEpub = endsWithIgnoreCase(path, ".epub");
+  auto epub = isEpub ? makeUniqueNoThrow<Epub>(path, "/.crosspoint") : nullptr;
+  const int chapters = epub ? epub->countTocItems() : 0;
+
   rows.clear();
   rows.push_back({tr(STR_TITLE), title, false, {}, Row::Action::EditTitle});
   if (!author.empty()) rows.push_back({tr(STR_AUTHOR), author});
@@ -131,10 +136,6 @@ void BookDetailsActivity::collect() {
   }
   rows.push_back({tr(STR_BOOK_STATUS), status});
   rows.push_back({tr(STR_BOOK_RATING), {}, false, {}, Row::Action::Rate});
-
-  const bool isEpub = endsWithIgnoreCase(path, ".epub");
-  auto epub = isEpub ? makeUniqueNoThrow<Epub>(path, "/.crosspoint") : nullptr;
-  const int chapters = epub ? epub->countTocItems() : 0;
   if (chapters > 0) rows.push_back({tr(STR_CHAPTERS), std::to_string(chapters), false, {}, Row::Action::Chapters});
 
   const size_t slash = path.find_last_of('/');

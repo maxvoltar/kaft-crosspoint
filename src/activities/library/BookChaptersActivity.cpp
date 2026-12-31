@@ -13,8 +13,12 @@ BookChaptersActivity::BookChaptersActivity(GfxRenderer& renderer, MappedInputMan
 
 void BookChaptersActivity::onEnter() {
   UiListActivity::onEnter();
-  epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
-  if (epub && !epub->load(true, true)) epub.reset();
+  // Loaded outside the render lock (it can take a while); only the hand-over is locked.
+  auto book = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
+  if (book && book->load(true, true)) {
+    RenderLock lock(*this);
+    epub = std::move(book);
+  }
   requestUpdate();
 }
 
