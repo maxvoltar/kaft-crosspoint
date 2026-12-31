@@ -2,6 +2,7 @@
 
 #include <Epub.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 #include <vector>
@@ -62,7 +63,7 @@ class BookDetailsActivity final : public UiListActivity {
   std::string title;     // as shown: the typed one, if any
   std::string author;
   std::string series;
-  uint8_t rating = 0;  // half stars
+  std::atomic<uint8_t> rating{0};  // half stars; the render task reads it
   bool changed = false;
   std::vector<Row> rows;
   std::string description;  // plain text or HTML, as the book has it; its row is the last one

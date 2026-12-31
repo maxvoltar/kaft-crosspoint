@@ -25,6 +25,10 @@ in Settings > Library > Hidden books.
 In the details, tap Title to change how the book is named on this device, or
 Book in series to set its number. An empty title brings back the book's own.
 
+You can rate a book when you finish it, or in its details. Tap a star to give
+that many, and tap it again for half a star less. To remove a rating, tap the
+first star until it is empty.
+
 The icons at the top open the light controls, Add books and Settings.
 
 ## Adding books

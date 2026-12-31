@@ -10,7 +10,6 @@
 
 #include <algorithm>
 
-#include "BookRatingStore.h"
 #include "CrossPointSettings.h"
 #include "ReaderUtils.h"
 // ReaderUtils.h pulls in ActivityManager.h, which only forward-declares Activity while holding
@@ -323,7 +322,7 @@ void EndOfBookOptions::renderKaft(GfxRenderer& r) {
   const int coversH = covers ? kaftCoverWidth(r) * 3 / 2 + D(64) : 0;  // the cover, 8 + 40 text + 16
   const int top = D(42) + BoardConfig::ACTIVE.headerOffsetY;  // under the status row, which the bezel offset lowers
   const int messageH = footerY - coversH - top;
-  // The big mark (96 + 16) is left out where it does not fit: in landscape and at the largest Scale.
+  // The big mark (96 + 16) is left out where it does not fit: in landscape and at a large Scale.
   const bool mark = r.getScreenWidth() < r.getScreenHeight() && messageH >= D(206);
   const int starBox = D(KAFT_STAR_PITCH);
   const int starGap = D(8);

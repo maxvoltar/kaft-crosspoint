@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "BookRatingStore.h"
 #include "components/UiAppHost.h"
 #include "components/themes/BaseTheme.h"
 #include "util/BookNames.h"
@@ -35,10 +36,10 @@ class EndOfBookOptions : private UiAppHost {
 
   // Menu input handling, following the standard list idiom: a tap on a row opens it
   // (or Home), side Up/Down and front Left/Right move the selection (wrapping),
-  // Confirm opens the selection, and a short Back press returns to the last page of
-  // the book. Fills openPath when the result is OpenBook. Returns Action::None when
-  // nothing relevant was pressed; callers continue their normal input path (keeping
-  // long-press Back to the file browser working).
+  // Confirm opens the selection, a tap on a star or Confirm on the stars rates the book, and a short Back press returns
+  // to the last page of the book. Fills openPath when the result is OpenBook. Returns Action::None when nothing
+  // relevant was pressed; callers continue their normal input path (keeping long-press Back to the file browser
+  // working).
   Action handleMenuInput(const MappedInputManager& input, std::string* openPath);
 
   // Draws the full end screen (plain title, or the suggestion menu) onto a cleared buffer.
@@ -87,7 +88,7 @@ class EndOfBookOptions : private UiAppHost {
   // Kaft: the rating under the message. For the buttons it is the entry after Home.
   std::string bookPath;            // set in loadOnce()
   std::atomic<uint8_t> rating{0};  // half stars
-  static constexpr size_t STARS = 5;
+  static constexpr size_t STARS = BookRatingStore::STARS;
   Rect starHits[STARS];
   bool starTapped = false;  // by onStarEvent during the current route() call
   void rate(uint8_t halves);

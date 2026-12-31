@@ -261,10 +261,7 @@ void BookDetailsActivity::onRowPart(const int star) { setRating(BookRatingStore:
 
 // Nothing else shows the rating, so the screen that opened this one has nothing to update.
 void BookDetailsActivity::setRating(const uint8_t halves) {
-  {
-    RenderLock lock(*this);  // the render task reads it
-    rating = halves;
-  }
+  rating = halves;
   BOOK_RATINGS.set(path, halves);
   requestUpdate();
 }

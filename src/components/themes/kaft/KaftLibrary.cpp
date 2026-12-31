@@ -181,7 +181,7 @@ int KaftTheme::drawEmptyState(GfxRenderer& renderer, const Rect area, const Empt
     if (narrower.size() != 2) break;
     titleLines = std::move(narrower);
   }
-  // EmptyIcon::None: the text alone (End of book in landscape).
+  // EmptyIcon::None: the text alone (End of book where the icon does not fit).
   const int iconBlock = icon == EmptyIcon::None ? 0 : iconSize + D(renderer, 16);
   const int leadH = leadLines.empty() ? 0 : D(renderer, TEXT_GAP) + static_cast<int>(leadLines.size()) * lineLead;
   const int blockH = iconBlock + static_cast<int>(titleLines.size()) * lineTitle + leadH +

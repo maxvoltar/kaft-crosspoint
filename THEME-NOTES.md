@@ -255,7 +255,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   books. An empty title gives the book's own back. The number opens `BookNumberActivity`, a full screen with
   Go to %'s number field and keypad (0 to 999), and is kept by `BookSeriesStore`.
   Rating is five stars (`ListRowSpec::rating`, `kaftStar`), 0.5 to 5 in half steps, kept by `BookRatingStore`
-  (`/.crosspoint/ratings.json`; no entry = not rated). Each star has a 40 px touch target, too small to split, so a
+  (`/.crosspoint/ratings.json`; no entry = not rated). Each star has a 40 px touch target (less in
+  Book details when the label leaves too little room, at Scale XL), too small to split, so a
   tap gives the whole star and the next tap half of it; a tap on a half first star removes the rating. With
   buttons, Confirm adds half a star and starts again after five. The rating shows only here and on End of book.
   The Information / Chapters control is the header's second row
@@ -1177,7 +1178,7 @@ patterns B and E).
   version or install status as the value.
 - The OPDS book page fills its cover box with the cover, cropped to shape, so small catalog thumbnails
   are scaled up (`DetailsActivity::renderKaft`). "Delete server" in OPDS server settings asks first.
-- End of book drops the big mark in landscape and where it does not fit above the covers, at the largest Scale
+- End of book drops the big mark in landscape and where it does not fit above the covers, at a large Scale
   (`EmptyIcon::None` in `drawEmptyState`).
 - A failed chapter build shows a Kaft status message screen
   (`drawStatusMessage`) instead of a pill.
