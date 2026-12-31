@@ -33,7 +33,8 @@ browser rows, 338:61347 338:62220 338:62392 338:62511 339:62654) (logo and setti
 time and image (list cover placeholders, 18 px in 107:11622, exported on a 24 px grid), child-
 tertiary (the gray "Leading Icon" of the Book details "Book in series" row, 456:70064). Empty
 screens (Figma 455:68081 unread, 455:68363 finished, 455:68822 book, 96 px): empty-unread,
-empty-finished, empty-book.
+empty-finished, empty-book. Titles of the boot, sleep and crash screens (text outlined, as drawn in
+Figma): title-kaft 26:1734, title-shhh 28:1840, title-crash 26:1805.
 """
 import io
 import math
@@ -202,6 +203,11 @@ ICONS = [
     ("icon_k_starFilled", "star-filled"),
     "Welcome to Kaft, with the numbers 1 to 4 of the device drawing",
     ("icon_k_deviceBadge5", "device-badge-5"),
+    "Boot, sleep and crash screens: the titles' artboard is the design's 278 x 52 text box, too wide for the bounds",
+    ("icon_screen_error", "error"),
+    ("icon_title_kaft", "title-kaft"),
+    ("icon_title_shhh", "title-shhh"),
+    ("icon_title_crash", "title-crash"),
 ]
 
 

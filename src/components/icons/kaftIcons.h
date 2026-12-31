@@ -146,3 +146,9 @@ inline constexpr IconArt icon_k_starFilled = {0xE07F, 0, 0, 23, 217, 20, 205};
 
 // Welcome to Kaft, with the numbers 1 to 4 of the device drawing.
 inline constexpr IconArt icon_k_deviceBadge5 = {0, 0, 0xE080, 20, 220, 20, 220};
+
+// Boot, sleep and crash screens: the titles' artboard is the design's 278 x 52 text box, too wide for the bounds.
+inline constexpr IconArt icon_screen_error = {0xE081, 0, 0, 30, 210, 20, 220};
+inline constexpr IconArt icon_title_kaft = {0xE082, 0, 0, 255, 255, 44, 196};
+inline constexpr IconArt icon_title_shhh = {0xE083, 0, 0, 255, 255, 38, 197};
+inline constexpr IconArt icon_title_crash = {0xE084, 0, 0, 36, 255, 38, 235};

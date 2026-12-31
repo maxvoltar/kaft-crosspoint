@@ -131,8 +131,8 @@ change. Read the entry for the area you are changing. In short:
   `hasKeyboard`, ...). Activities keep input, state and hit rects; the theme
   only draws. Follow this split for new screens.
 - Icons: export the SVG from Figma into `assets/kaft/icons/`, add it to `ICONS` in
-  `scripts/make_icon_font.py` and run it; draw it with `drawIconArt`. Boot, sleep and crash art:
-  `scripts/make_screen_art.py`. Do not hand-edit the generated headers.
+  `scripts/make_icon_font.py` and run it; draw it with `drawIconArt`. The titles of the
+  boot, sleep and crash screens are in there too. Do not hand-edit the generated headers.
 - Sizes: draw in design px (`designToLogical`), never in panel px, or the Scale setting does not
   reach it. Book pages are the exception (`GfxRenderer::BookScope`).
 - Strings: every user-facing string uses `tr(STR_*)`. Add keys to

@@ -119,8 +119,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   ffi and ffl.
 
 - Boot, sleep and crash screens: `drawStatusScreen` in
-  `src/activities/boot_sleep/StatusScreen.cpp` (icon, bitmap title, subtitle
-  from `tr()`). Image sleep screens (cover, custom) show no screen before the
+  `src/activities/boot_sleep/StatusScreen.cpp` (icon, title, subtitle
+  from `tr()`). The boot screen and "Couldn't read the SD card" draw in `onEnter()`, outside `render()`, so they
+  begin a gray frame themselves; without one all edges are hard. The sleep screen with text is still black and
+  white. Image sleep screens (cover, custom) show no screen before the
   image: the panel goes white, then the image is drawn, in portrait. The brand line "CrossPoint Kaft fork v" is
   in `BootActivity.cpp`.
 - Leave the page as it is (a Sleep screen choice, `QUICK_RESUME` in the code) keeps the screen and
@@ -136,15 +138,14 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `kaft-<tag>-<board tag>.bin` (`src/network/OtaUpdater.cpp`):
   `metalio_eink4_plus` or `x4pro`. Release tags are the bare version. The
   README has the release steps.
-- Icons are one small font (125 glyphs, 30 KB), packed from the Figma SVGs in `assets/kaft/icons/` by
+- Icons are one small font (133 glyphs, 35 KB), packed from the Figma SVGs in `assets/kaft/icons/` by
   `python3 scripts/make_icon_font.py` (needs `pip install fonttools skia-pathops`; node ids in its header). To add an
   icon: export its SVG there, add it to `ICONS` in the script and run it. It writes `components/icons/iconFontData.h`
   (the font, only for `IconArt.cpp`) and `kaftIcons.h` (one `IconArt` per icon: a glyph per tone and the ink's
   bounds). `drawIconArt` (`src/components/IconArt.h`) draws one at any size through FreeType, with the gray edges text
   has. Builds without `CROSSPOINT_VECTOR_FONTS` don't draw them; no Kaft build is one.
-- Boot, sleep and crash screens keep bitmaps (`src/images/ScreenArt.h`, `python3 scripts/make_screen_art.py`, needs
-  `rsvg-convert` and ImageMagick `magick`), drawn by `drawMaskIcon` (`src/components/MaskIcon.h`): they have to draw
-  before, or without, any font.
+- The titles of the boot, sleep and crash screens ("Kaft", "Shhh...", "System crash") are glyphs of the icon font
+  too, outlined from Figma: `title-*.svg`, on the design's 278 x 52 text box.
 - Wi-Fi icon in the header status row (`wifiIcon` in `KaftStatusBar.cpp`): black parts show the signal, in the same
   four levels as the network list, read when the row is drawn or a status line is painted in it (a change of strength
   alone redraws nothing). With the radio on and no connection (looking, joining, or after a drop) all parts are gray

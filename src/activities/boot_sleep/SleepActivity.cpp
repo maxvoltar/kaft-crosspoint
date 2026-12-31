@@ -30,9 +30,9 @@
 #include "CrossPointState.h"
 #include "activities/boot_sleep/StatusScreen.h"
 #include "components/UITheme.h"
+#include "components/icons/kaftIcons.h"
 #include "fontIds.h"
 #include "images/MoonIcon.h"
-#include "images/ScreenArt.h"
 #include "util/SleepClock.h"
 
 namespace {
@@ -947,8 +947,7 @@ void SleepActivity::renderDefaultSleepScreen() const {
   }
 
   renderer.clearScreen();
-  drawStatusScreen(renderer, {IconSleep, IconSleepW, IconSleepH}, {TitleShhh, TitleShhhW, TitleShhhH},
-                   tr(STR_SLEEPING));
+  drawStatusScreen(renderer, icon_cc_sleep, icon_title_shhh, tr(STR_SLEEPING));
 
   // Make sleep screen dark unless light is selected in settings
   if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT) {

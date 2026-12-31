@@ -195,6 +195,10 @@ and sleep screens never used the new passes of the EEGO A4 and the Paper Mono, s
   driver knows what was on the glass, old ink that turns white therefore also gets its usual clearing
   frames. That adds no phases, and the drive is more even: black takes 10 pushes, and clearing it now
   gives 11 back instead of 2 (`kGrayUiLevels`, read in code). Not seen on a reader yet.
+- The first frame after a start clears the glass, whatever it holds. The boot screen was black and white up to
+  1.2.6, so the frame after it began with a clear cycle too (`g_builtinInk`). In grays the boot screen has that
+  cycle itself and the next fast frame is an ordinary one: one flash less when the Library appears (read in code,
+  not seen on a reader yet). If the logo shows through there, set `cleanInitialHome` in `main.cpp` for the Plus.
 - The framebuffer has no grays. Shown again outside a gray frame, it turns the whole screen
   black and white, as the refresh button did up to 1.2.2 on every screen but a book page. Begin a
   gray frame first when `grayLevelsCurrent()` is true.

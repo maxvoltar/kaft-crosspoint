@@ -1,15 +1,16 @@
 #include "CrashActivity.h"
 
-#include <algorithm>
-
 #include <GfxRenderer.h>
 #include <HalSystem.h>
 #include <I18n.h>
 
+#include <algorithm>
+
 #include "HapticFeedback.h"
 #include "activities/boot_sleep/StatusScreen.h"
+#include "components/MaskIcon.h"
+#include "components/icons/kaftIcons.h"
 #include "fontIds.h"
-#include "images/ScreenArt.h"
 
 void CrashActivity::onEnter() {
   Activity::onEnter();
@@ -43,8 +44,7 @@ void CrashActivity::render(RenderLock&&) {
   // 422 design px down on the 4 Plus; on a shorter screen the panel keeps its
   // height (186 design px) and the top area gives way.
   const int panelTop = std::min(designToLogical(renderer, 422), pageHeight - designToLogical(renderer, 186));
-  drawStatusScreen(renderer, {IconError, IconErrorW, IconErrorH}, {TitleCrash, TitleCrashW, TitleCrashH},
-                   tr(STR_CRASH_REPORT_SAVED), panelTop);
+  drawStatusScreen(renderer, icon_screen_error, icon_title_crash, tr(STR_CRASH_REPORT_SAVED), panelTop);
 
   const int pad = designToLogical(renderer, 32);
   const int textWidth = pageWidth - 2 * pad;
