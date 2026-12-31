@@ -68,6 +68,11 @@ from. "Read in code" is not the same as "seen on a reader".
   dimmed page (seen on the reader; the cause is read from the code, not measured, and the fix is not
   seen on a reader yet). It takes about one tile of new dots; the driver knows them by the grid that
   `GfxRenderer::veilDots` draws.
+  A dithered picture over old ink uses the same waveform, for example a cover when a menu closes:
+  the menu's text stayed visible in the cover (seen on the X4 Pro in 1.2.3-rc.6; the cause is read
+  from the code, the fix is not seen on a reader yet). By calculation it takes
+  14 frames (about 0.25 s) longer than before. Going from one cover to another can take it too; text
+  keeps the shorter waveform. `X4ProHeldGray::changes` knows a dither by its repeat every 4 pixels.
 - A page's soft edges stay as they are while nothing right beside them changes,
   and are drawn fully where something new covers them. When the page returns, what
   stayed is held (`X4ProTextAa::recordFrame`).
