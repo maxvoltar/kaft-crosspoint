@@ -1864,15 +1864,6 @@ void LibraryListActivity::drawHoldHelp() const {
 void LibraryListActivity::render(RenderLock&& lock) {
   updateRequested = false;
   if (optionPopup.processRender(renderer, mappedInput)) return;
-#if CROSSPOINT_GRAY_UI
-  // 16-gray panel: an ordinary frame leaves the old list readable around the big cover, and the
-  // cover in the list. Compared with the frame last drawn, so skipped tabs cost no flash.
-  const ShownView view = readingTab() ? ShownView::Reading : ShownView::List;
-  if (kaftShelves() && renderer.hasGray16Panel() && shownView != ShownView::None && view != shownView) {
-    cleanNextRefresh = true;
-  }
-  shownView = view;
-#endif
   UiTabListActivity::render(std::move(lock));
 }
 
