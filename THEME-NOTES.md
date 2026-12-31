@@ -149,6 +149,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   four levels as the network list, read when the row is drawn or a status line is painted in it (a change of strength
   alone redraws nothing). With the radio on and no connection (looking, joining, or after a drop) all parts are gray
   (owner's pick, 28 Dec). Off is crossed out. The reader's own hotspot shows the full icon.
+- The clock in the status row follows the time (Plus and X4 Pro): `statusline::clockBehind()`, polled in `main.cpp`,
+  asks for a redraw when the minute changes. Not on a book page or a menu over it, where a redraw renders the page
+  again, and not on other readers, where nobody has seen yet whether it flickers.
 - Reader status bar and the top status row of list screens: `KaftStatusBar.cpp`
   (`KaftTheme::drawStatusBar`, `drawHeaderStatusRow`). The 16-level grays are
   flat tones (`CROSSPOINT_GRAY_UI_FULL_TONE` in `platformio.ini`;
@@ -479,11 +482,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   from Unread and Finished to Reading (owner, 31 Dec), where the swipe reaches the screen. Dragging a text selection is not a
   swipe home. In USB drive mode the swipe down does nothing, and
   the swipe up only works while the reader waits for a computer.
-- Side swipes (owner, 30 Dec; asked for on X): on a book's page, a finger sliding up or down along the
+- Side swipes (owner, 30 Dec; asked for on X): on a book's page and on the Reading shelf (owner, 31 Dec;
+  the other shelves scroll), a finger sliding up or down along the
   left third changes the brightness, along the right third the warmth, unless the auto warmth schedule
   sets it or the light is off. The light follows the finger in the control panel's steps, nothing is drawn, and the setting is
-  saved when the finger is lifted (`util/SideSwipe.h`, `ReaderActivity::handleSideSwipe`). Swipes that start
+  saved when the finger is lifted (`util/SideSwipe.h`, `util/SideSwipeLight.*`). Swipes that start
   in the top or bottom edge stay edge swipes. On/off: Advanced settings > Side swipes (`sideSwipes`).
+  The control panel's touch switch for books stops them in a book only.
 - One overlay at a time: the control panel only opens through
   `ActivityManager::openControlPanel()`. The reader puts the clean page back
   (`hideOverlay`) and repaints its sheet from the page snapshot afterwards

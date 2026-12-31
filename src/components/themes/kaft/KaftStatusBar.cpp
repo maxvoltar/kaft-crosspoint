@@ -472,8 +472,10 @@ void KaftTheme::drawHeaderStatusRow(const GfxRenderer& renderer, const freeink::
     statusline::markDrawn();
   } else {
     char clock[10];
-    if (SETTINGS.clockShowInHeader && halClock.isAvailable() &&
+    struct tm now;
+    if (SETTINGS.clockShowInHeader && halClock.localTime(now) &&
         halClock.formatTime(clock, sizeof(clock), SETTINGS.clockFormat == 1)) {
+      statusline::clockDrawn(now.tm_hour * 60 + now.tm_min);
       drawText(renderer, band.x + (band.width - textWidth(renderer, clock)) / 2, top, clock);
     }
   }

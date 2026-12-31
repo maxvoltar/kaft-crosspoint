@@ -57,6 +57,14 @@ void dropScreen();
 void headerRowDrawn(const GfxRenderer& renderer);
 void bookPageDrawn();
 
+// The clock of the header status row. The row notes the minute it draws, and each render first forgets
+// it, so only a screen that just drew its row follows the time.
+void clockDrawn(int minuteOfDay);
+void forgetClock();
+// True once when the time has moved on since the clock was drawn: the screen should redraw. Polled by
+// the main loop.
+bool clockBehind();
+
 // The reader's slot, registered by EpubReaderActivity at each page layout.
 struct Slot {
   Rect rect;       // the strip to clear and centre the text in (logical px)

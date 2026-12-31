@@ -20,6 +20,7 @@
 #include "boot_sleep/SleepActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/OptionPopup.h"
+#include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "home/CrashActivity.h"
@@ -115,6 +116,7 @@ void ActivityManager::renderTaskLoop() {
       // Frames this render shows go out as 16-level images.
       const bool grayFrame = currentActivity->wantsGrayFrame() && renderer.beginGrayFrame();
 #endif
+      statusline::forgetClock();
       const bool sheetReplaced = OptionPopup::beginFrame();
       if (std::exchange(redrawUnderSheet, false) || sheetReplaced) drawUnderSheet(lock);
       NavTabBar::beginFrame();

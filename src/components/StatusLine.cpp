@@ -2,8 +2,10 @@
 
 #include <Arduino.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <esp_heap_caps.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -24,6 +26,7 @@ Slot currentReaderSlot;
 Rect titleLane;
 bool headerOnScreen = false;
 GfxRenderer::Orientation headerOrientation = GfxRenderer::Orientation::Portrait;
+std::atomic<int> clockMinute{-1};  // the minute of the day on screen; -1 = no clock to follow
 uint8_t* keptScreen = nullptr;
 uint32_t keptLoans = 0;  // frameBufferLoanCount() when the copy last matched the framebuffer
 
@@ -86,6 +89,17 @@ void headerRowDrawn(const GfxRenderer& renderer) {
   headerOrientation = renderer.getOrientation();
 }
 void bookPageDrawn() { headerOnScreen = false; }
+
+void clockDrawn(const int minuteOfDay) { clockMinute = minuteOfDay; }
+void forgetClock() { clockMinute = -1; }
+
+bool clockBehind() {
+  int shown = clockMinute;
+  struct tm now;
+  if (shown < 0 || !halClock.localTime(now) || now.tm_hour * 60 + now.tm_min == shown) return false;
+  // A render that drew the row in between has its own minute, which stays.
+  return clockMinute.compare_exchange_strong(shown, -1);
+}
 
 void setReaderSlot(const Slot& slot) { currentReaderSlot = slot; }
 void clearReaderSlot() { currentReaderSlot = Slot(); }  // Slot{} fails on Apple clang
