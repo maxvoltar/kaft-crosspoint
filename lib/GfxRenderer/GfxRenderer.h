@@ -520,7 +520,7 @@ class GfxRenderer {
   void drawRoundedRect(int x, int y, int width, int height, int lineWidth, int cornerRadius, bool roundTopLeft,
                        bool roundTopRight, bool roundBottomLeft, bool roundBottomRight, bool state) const;
   // Rounds a rect off by painting `color` outside its corners, or with `under` (from copyCorners())
-  // what was there before the rect was drawn.
+  // what was there before the rect was drawn, and then `color` is not used.
   void maskRoundedRectOutsideCorners(int x, int y, int width, int height, int radius, Color color = Color::White,
                                      const uint8_t* under = nullptr) const;
   // The ink (0 white .. 15 black) in the four corner squares of a rect, for the function above. A few

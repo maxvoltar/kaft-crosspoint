@@ -66,7 +66,7 @@ const CoverLuts& coverLuts() {
 #if CROSSPOINT_GRAY_UI_FULL_TONE
 // The shelf's covers, kept in PSRAM for the next page turn or the next visit:
 // reading them from the card again is slow. One byte per pixel, about 220 KB
-// each, so 1.5 MB with every slot filled.
+// each, so 1.5 MB with every slot filled; below Scale M up to 400 KB and 2.7 MB.
 struct ShelfCover {
   std::string path;
   uint8_t* gray = nullptr;  // 8-bit luminance, top row first
@@ -144,7 +144,7 @@ const uint8_t* kaftCoverToneLut() { return coverLuts().lut[0]; }
 // Below Scale M the text and bars leave more height, and the front cover takes it.
 static bool shelfFillsHeight() { return SETTINGS.interfaceScaleFactor() < 1.0f; }
 
-// The widest front cover: the design's, or three quarters of the screen where it fills the height.
+// The widest front cover: the design's, or three quarters of the screen's short side where it fills the height.
 static int shelfCoverMaxW(const GfxRenderer& renderer) {
   const int design = D(renderer, COVER_MAX_W);
   if (!shelfFillsHeight()) return design;
