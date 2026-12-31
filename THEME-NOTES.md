@@ -1241,7 +1241,11 @@ One codebase for both boards; see `X4PRO-NOTES.md` for the full write-up.
   refresh and a Held pass replace it, and scroll steps are Held. The EEGO A4 and the Paper Mono always take the
   overlay path (`CROSSPOINT_GRAY_UI_OVERLAY`). See `docs/eink-refresh.md`.
   Covers are dithered between the four
-  tones (`recordBitmapGray`); UI never is. Book pages keep CrossPoint's own
+  tones (`recordBitmapGray`); UI never is. A light cover gets more contrast first, so that its
+  letters do not fall apart into dots (`toneLightPicture`, `lib/GfxRenderer/PictureTone.cpp`, with the values to
+  tune at the top; `test/picture_tone`; the Reading tab's kept covers get it in `shelfCover`). A dark cover gets
+  none. `drawGrayImage` shrinks every cover by taking the mean of the pixels that land on one, instead of skipping
+  some. Sleep covers and the cover in the sleep clock's digits are not toned. Book pages keep CrossPoint's own
   anti-aliased path, except while the reader menu sheet is open: then the page
   is drawn into the sheet's gray frame, so a setting change does not flash.
 - Header: the bezel covers the top 9 panel rows, so the X4 Pro's

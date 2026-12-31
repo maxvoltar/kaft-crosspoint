@@ -54,7 +54,9 @@ Kaft gray is a tone the X4 Pro can show.
   they are dithered between the four tones (`recordBitmapGray`, and
   `drawGrayImage` for the Reading tab's kept covers), so they keep their
   shading. The dither aims at how light the panel's tones really are
-  (`imageGrayLevels`, `ditherPanelLevel`), not at even steps.
+  (`imageGrayLevels`, `ditherPanelLevel`), not at even steps. A light cover gets more
+  contrast before that (`toneLightPicture`): with two grays between black and paper,
+  letters a little darker or lighter than their background became loose dots.
 - **The gray pass is what makes the grays.** Every gray is first drawn black (from another gray
   or black by way of white), then the
   pass lightens it, which is why a small change looks darker for a moment. Without the

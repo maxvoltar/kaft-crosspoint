@@ -3,10 +3,12 @@
 // author and progress text. Also the empty states of the Reading tab.
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
+#include <HalMemory.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <PictureTone.h>
 
 #if CROSSPOINT_GRAY_UI_FULL_TONE
 #include <esp_heap_caps.h>
@@ -125,6 +127,13 @@ const ShelfCover* shelfCover(const GfxRenderer& renderer, const std::string& pat
       return nullptr;
     }
   }
+#if CROSSPOINT_GRAY_UI_4TONE
+  if (const auto scratch = HalMemory::allocatePsram(pictureToneScratchBytes(width, height))) {
+    toneLightPicture(pixels, width, height, scratch.get());
+  } else {
+    LOG_ERR("LIB", "No PSRAM to tone a %dx%d cover", width, height);
+  }
+#endif
   *oldest = ShelfCover{path,   pixels, width, height, renderer.bitmapWidth(thumb), renderer.bitmapHeight(thumb),
                        ++shelfUse};
   LOG_DBG("LIB", "shelf cover read: %lu ms", millis() - start);

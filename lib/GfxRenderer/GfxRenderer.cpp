@@ -6,6 +6,7 @@
 #include <ComplexShaper.h>
 #include <FontDecompressor.h>
 #include <HalGPIO.h>
+#include <HalMemory.h>
 #include <ImageOpsConfig.h>
 #include <IndicReorder.h>
 #include <IndicScripts.h>
@@ -29,6 +30,7 @@
 #include "FontCacheManager.h"
 #include "GlyphBitmap.h"
 #include "MirrorEdges.h"
+#include "PictureTone.h"
 #include "ScaledGlyph.h"
 
 #if CROSSPOINT_ACCELERATED_IMAGES
@@ -965,21 +967,41 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
   if (!scratch) return;
   uint8_t* const lum = scratch.get();
   uint8_t* const raw = lum + width;
+#if CROSSPOINT_GRAY_UI_4TONE
+  // The whole picture at once, to tone it. Without the memory it is drawn as it is.
+  const size_t toneBytes = pictureToneScratchBytes(width, gray.getHeight());
+  auto toned = HalMemory::allocatePsram(toneBytes + static_cast<size_t>(width) * gray.getHeight());
+  if (toned) {
+    uint8_t* const picture = toned.get() + toneBytes;
+    for (int row = 0; row < gray.getHeight(); ++row) {
+      if (gray.readRowGray(row, picture + static_cast<size_t>(row) * width, raw) != BmpReaderError::Ok) return;
+    }
+    toneLightPicture(picture, width, gray.getHeight(), toned.get());
+  } else {
+    LOG_ERR("GFX", "No PSRAM to tone a %dx%d picture", width, gray.getHeight());
+  }
+#endif
   for (int row = cropPixY; row < gray.getHeight() - cropPixY; ++row) {
     int screenY = row - cropPixY;
     if (isScaled) screenY = static_cast<int>(std::floor(screenY * scale));
     screenY += y;
     if (screenY < 0) continue;
     if (screenY >= getScreenHeight()) break;
-    if (gray.readRowGray(row, lum, raw) != BmpReaderError::Ok) return;
+#if CROSSPOINT_GRAY_UI_4TONE
+    const uint8_t* const shown = toned ? toned.get() + toneBytes + static_cast<size_t>(row) * width : lum;
+#else
+    const uint8_t* const shown = lum;
+#endif
+    if (shown == lum && gray.readRowGray(row, lum, raw) != BmpReaderError::Ok) return;
     for (int col = cropPixX; col < width - cropPixX; ++col) {
       int screenX = col - cropPixX;
       if (isScaled) screenX = static_cast<int>(std::floor(screenX * scale));
       screenX += x;
       if (screenX < 0) continue;
       if (screenX >= getScreenWidth()) break;
-      const int full = lum[col] / 17;
-      const int ink = fullGray ? (preInvert ? full : 15 - full) : ditherPicture(lum[col], screenX, screenY, preInvert);
+      const int full = shown[col] / 17;
+      const int ink =
+          fullGray ? (preInvert ? full : 15 - full) : ditherPicture(shown[col], screenX, screenY, preInvert);
       grayBlend(screenX, screenY, ink, 256);
     }
   }
@@ -2757,12 +2779,27 @@ void GfxRenderer::drawGrayImage(const uint8_t* gray, const int srcWidth, const i
   const int lx1 = std::min({x + width, clipRight_, getScreenWidth()});
   const int ly1 = std::min({y + height, clipBottom_, getScreenHeight()});
   for (int ly = std::max({y, clipTop_, 0}); ly < ly1; ++ly) {
-    const uint8_t* row = gray + static_cast<size_t>((ly - y) * srcHeight / height) * srcWidth;
+    const int srcY = (ly - y) * srcHeight / height;
+    const uint8_t* row = gray + static_cast<size_t>(srcY) * srcWidth;
+#if CROSSPOINT_GRAY_UI_4TONE
+    const int srcRows = std::max(1, (ly - y + 1) * srcHeight / height - srcY);
+#endif
     for (int lx = std::max({x, clipLeft_, 0}); lx < lx1; ++lx) {
       int px, py;
       rotateCoordinates(orientation, lx, ly, &px, &py, panelWidth, panelHeight);
       if (px < 0 || px >= panelWidth || py < 0 || py >= panelHeight) continue;
-      const uint8_t lum = row[(lx - x) * srcWidth / width];
+      const int srcX = (lx - x) * srcWidth / width;
+#if CROSSPOINT_GRAY_UI_4TONE
+      // The mean of the pixels that land here: skipping one breaks the thin strokes of small letters.
+      const int srcCols = std::max(1, (lx - x + 1) * srcWidth / width - srcX);
+      int sum = 0;
+      for (int r = 0; r < srcRows; ++r) {
+        for (int c = 0; c < srcCols; ++c) sum += row[r * srcWidth + srcX + c];
+      }
+      const uint8_t lum = static_cast<uint8_t>(sum / (srcRows * srcCols));
+#else
+      const uint8_t lum = row[srcX];
+#endif
       uint8_t level = shown[lum];
       if (!fullGray) level = tone[ditherPicture(lum, lx, ly, preInvert)];
       grayInk_[py * panelWidth + px] = level;
