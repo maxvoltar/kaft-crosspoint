@@ -711,9 +711,7 @@ class BaseTheme {
     return Rect();
   }
   virtual Rect rowListIntoRect(const GfxRenderer&, const Rect& /*row*/) const { return Rect(); }
-  virtual Rect rowListStarRect(const GfxRenderer&, const Rect& /*row*/, const char* /*title*/, int /*star*/) const {
-    return Rect();
-  }
+  virtual Rect rowListStarRect(const GfxRenderer&, const Rect& /*row*/, int /*star*/) const { return Rect(); }
   // Scroll indicator over the rows in `area`: `visible` of `count` rows are shown, from row `first`.
   virtual void drawRowListScroll(const GfxRenderer&, const Rect& /*area*/, int /*count*/, int /*visible*/,
                                  int /*first*/) const {}

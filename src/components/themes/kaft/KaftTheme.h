@@ -106,10 +106,9 @@ void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level, i
 void kaftProgressBar(const GfxRenderer& r, const Rect& bar, int fillW, bool straightEnd = false);
 // Tone curve for cover art on the panel (KaftLibrary.cpp): GfxRenderer::remapGray table.
 const uint8_t* kaftCoverToneLut();
-// Star `star` (0..4) of a rating of `halves` half stars (Figma icons star, star-half, star-filled), 24 design px
+// Star `star` (0..4) of a rating of `halves` half stars (Figma icons star, star-half, star-filled), `size` px
 // in the middle of `box`.
-constexpr int KAFT_STAR_PITCH = 40;  // design px from star to star: each is a tap target
-void kaftStar(const GfxRenderer& r, const Rect& box, int star, int halves);
+void kaftStar(const GfxRenderer& r, const Rect& box, int size, int star, int halves);
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (KaftList.cpp).
 // `overCover`: it stands on another cover, which shows in its rounded corners.
 void kaftBookCover(const GfxRenderer& r, const Rect& box, BaseTheme::ListRowSpec::Cover cover, const char* coverPath,
@@ -204,7 +203,7 @@ class KaftTheme : public BaseTheme {
                       bool highlight) const override;
   Rect rowListSegmentRect(const GfxRenderer& renderer, const Rect& row, int index, int count) const override;
   Rect rowListIntoRect(const GfxRenderer& renderer, const Rect& row) const override;
-  Rect rowListStarRect(const GfxRenderer& renderer, const Rect& row, const char* title, int star) const override;
+  Rect rowListStarRect(const GfxRenderer& renderer, const Rect& row, int star) const override;
   void drawRowListScroll(const GfxRenderer& renderer, const Rect& area, int count, int visible,
                          int first) const override;
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,

@@ -323,22 +323,25 @@ void EndOfBookOptions::renderKaft(GfxRenderer& r) {
   const int top = D(42) + BoardConfig::ACTIVE.headerOffsetY;  // under the status row, which the bezel offset lowers
   const int messageH = footerY - coversH - top;
   // The big mark (96 + 16) is left out where it does not fit: in landscape and at a large Scale.
-  const bool mark = r.getScreenWidth() < r.getScreenHeight() && messageH >= D(206);
-  const int starBox = D(KAFT_STAR_PITCH);
+  const bool mark = r.getScreenWidth() < r.getScreenHeight() && messageH >= D(214);
+  // 32 px stars, 40 px from one to the next and 16 px under the text (Figma 739:7980). Their touch areas
+  // start 8 px higher.
+  const int starW = D(40);
+  const int starH = D(48);
   const int starGap = D(8);
   const int textBottom =
       GUI.drawEmptyState(r, Rect{content.x, top, content.width, messageH},
                          mark ? BaseTheme::EmptyIcon::Finished : BaseTheme::EmptyIcon::None,
-                         tr(STR_EOB_FINISHED_READING), tr(STR_EOB_NEXT_ONE), nullptr, starGap + starBox);
-  const int starsX = content.x + (content.width - static_cast<int>(STARS) * starBox) / 2;
+                         tr(STR_EOB_FINISHED_READING), tr(STR_EOB_NEXT_ONE), nullptr, starGap + starH);
+  const int starsX = content.x + (content.width - static_cast<int>(STARS) * starW) / 2;
   const int halves = rating.load(std::memory_order_relaxed);
   for (size_t i = 0; i < STARS; ++i) {
-    starHits[i] = Rect(starsX + static_cast<int>(i) * starBox, textBottom + starGap, starBox, starBox);
-    kaftStar(r, starHits[i], static_cast<int>(i), halves);
+    starHits[i] = Rect(starsX + static_cast<int>(i) * starW, textBottom + starGap, starW, starH);
+    kaftStar(r, starHits[i], D(32), static_cast<int>(i), halves);
   }
   if (cursor && selected > static_cast<int>(names.size())) {
-    r.drawRoundedRect(starsX, textBottom + starGap, static_cast<int>(STARS) * starBox, starBox, std::max(1, D(2)), D(8),
-                      true);
+    r.drawRoundedRect(starsX - D(4), textBottom + starGap, static_cast<int>(STARS) * starW + D(8), starH,
+                      std::max(1, D(2)), D(8), true);
   }
 
   if (covers) {

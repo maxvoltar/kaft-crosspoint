@@ -104,7 +104,7 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
         if (hit.height > 0) frame.hit(hit, options.partAction, static_cast<int16_t>(s), fui::InputTouch);
       }
       for (int s = 0; spec.rating >= 0 && s < BaseTheme::ListRowSpec::STARS; ++s) {
-        const fui::Rect hit = visible(GUI.rowListStarRect(renderer, whole, spec.title, s));
+        const fui::Rect hit = visible(GUI.rowListStarRect(renderer, whole, s));
         if (hit.height > 0) frame.hit(hit, options.partAction, static_cast<int16_t>(s), fui::InputTouch);
       }
       const fui::Rect hit = visible(into);

@@ -234,8 +234,7 @@ void keepRowCover(const GfxRenderer& r, const char* path, const Rect& box) {
 
 }  // namespace
 
-void kaftStar(const GfxRenderer& r, const Rect& box, const int star, const int halves) {
-  const int size = D(r, ICON);
+void kaftStar(const GfxRenderer& r, const Rect& box, const int size, const int star, const int halves) {
   const IconArt& art = halves >= 2 * star + 2   ? icon_k_starFilled
                        : halves == 2 * star + 1 ? icon_k_starHalf
                                                 : icon_k_star;
@@ -557,9 +556,8 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     textRight -= toggleColumn(r, true);
   }
   if (spec.rating >= 0) {
-    for (int i = 0; i < ListRowSpec::STARS; ++i) kaftStar(r, rowListStarRect(r, row, spec.title, i), i, spec.rating);
-    const Rect first = rowListStarRect(r, row, spec.title, 0);
-    textRight = first.x + (first.width - D(r, ICON)) / 2 - D(r, ICON_GAP);
+    for (int i = 0; i < ListRowSpec::STARS; ++i) kaftStar(r, rowListStarRect(r, row, i), D(r, ICON), i, spec.rating);
+    textRight = rowListStarRect(r, row, 0).x - D(r, ICON_GAP);
   }
   // Trailing icon at the right edge, the value (if any) to its left.
   if (const IconArt* trailing = iconArt(spec.trailingIcon)) {
@@ -631,16 +629,11 @@ Rect KaftTheme::rowListIntoRect(const GfxRenderer& r, const Rect& row) const {
   return Rect(row.x + row.width - w, row.y, w, row.height);
 }
 
-// The last star ends where the other rows' values do. The stars move closer together where the title
-// leaves too little room (Scale XL).
-Rect KaftTheme::rowListStarRect(const GfxRenderer& r, const Rect& row, const char* title, const int star) const {
-  const int icon = D(r, ICON);
-  const int right = row.x + row.width - D(r, PAD);
-  const int room = right - row.x - D(r, PAD) - r.getTextWidth(FONT, title, BOLD) - D(r, ICON_GAP);
-  constexpr int STEPS = ListRowSpec::STARS - 1;
-  const int pitch = std::max(icon, std::min(D(r, KAFT_STAR_PITCH), (room - icon) / STEPS));
-  const int centre = right - icon / 2 - (STEPS - star) * pitch;
-  return Rect(centre - pitch / 2, row.y, pitch, row.height);
+// 24 px stars, 8 px apart (Figma 739:8729): the last one ends where the other rows' values do.
+Rect KaftTheme::rowListStarRect(const GfxRenderer& r, const Rect& row, const int star) const {
+  const int pitch = D(r, ICON + 8);
+  const int right = row.x + row.width - D(r, PAD) + (pitch - D(r, ICON)) / 2;
+  return Rect(right - (ListRowSpec::STARS - star) * pitch, row.y, pitch, row.height);
 }
 
 // Figma "Check for updates" button: the #d0cec9 plate, 8 px corners, label/status (14 px Medium) centred.

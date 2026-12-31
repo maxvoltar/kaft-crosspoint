@@ -255,10 +255,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   books. An empty title gives the book's own back. The number opens `BookNumberActivity`, a full screen with
   Go to %'s number field and keypad (0 to 999), and is kept by `BookSeriesStore`.
   Rating is five stars (`ListRowSpec::rating`, `kaftStar`), 0.5 to 5 in half steps, kept by `BookRatingStore`
-  (`/.crosspoint/ratings.json`; no entry = not rated). Each star has a 40 px touch target (less in
-  Book details when the label leaves too little room, at Scale XL), too small to split, so a
-  tap gives the whole star and the next tap half of it; a tap on a half first star removes the rating. With
-  buttons, Confirm adds half a star and starts again after five. The rating shows only here and on End of book.
+  (`/.crosspoint/ratings.json`; no entry = not rated). The stars are 24 px here, 32 px from one to the next,
+  and 32 px on End of book, 40 px from one to the next. Half a star is too small to tap, so a tap gives the
+  whole star and the next tap half of it; a tap on a half first star removes the rating. With buttons,
+  Confirm adds half a star and starts again after five. The rating shows only here and on End of book.
   The Information / Chapters control is the header's second row
   (`SegmentedHeaderSpec::tall`, `tallSegmentedHeaderHeight`: a 105 px header, 40 px control at
   y=52, rows from y=147). Chapters swaps the rows for the book's chapter list, built by
