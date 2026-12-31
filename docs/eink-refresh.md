@@ -180,10 +180,14 @@ and sleep screens never used the new passes of the EEGO A4 and the Paper Mono, s
   panel then gets the last two 8-line buffers again and again, and the frame stops halfway,
   where a full redraw looks like a negative. The update now waits for each progress frame
   (`UPDATE_PROGRESS_INTERVAL_MS`).
-- Test, not judged on a reader yet: switching between Reading and Unread or Finished takes one clean
-  frame (a black and white clear, then the image from white), because the old list stayed readable
-  behind the cover (owner's photo, December 2026). Unread to Finished stays an ordinary frame.
-  `LibraryListActivity::render()` asks for it. 16-gray panel only.
+- Tried and dropped (owner, December 2026): one clean frame when the Library switches between Reading
+  and Unread or Finished. The flash was heavy and some of the old list still stayed behind the cover.
+- A clean frame (the page refresh set in Settings, the refresh button, a switch to inverted
+  colors) flashes the old image to black and white, then draws the new one from white. The flash
+  drives every pixel alike, so old ink stays a little darker (measured in the SDK docs). When the
+  driver knows what was on the glass, old ink that turns white therefore also gets its usual clearing
+  frames. That adds no phases, and the drive is more even: black takes 10 pushes, and clearing it now
+  gives 11 back instead of 2 (`kGrayUiLevels`, read in code). Not seen on a reader yet.
 - The framebuffer has no grays. Shown again outside a gray frame, it turns the whole screen
   black and white, as the refresh button did up to 1.2.2 on every screen but a book page. Begin a
   gray frame first when `grayLevelsCurrent()` is true.
