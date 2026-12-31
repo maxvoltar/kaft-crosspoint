@@ -200,22 +200,10 @@ int KaftTheme::segmentedHeaderHeight(const GfxRenderer& renderer) const {
   return UITheme::getInstance().getMetrics().headerHeight + D(renderer, FILTER_ROW + FILTER_GAP);
 }
 
-// Book details (Figma 456:70050): a 40 px control 8 px under the title row, in a 48 px slot.
-namespace {
-constexpr int TALL_CONTROL = 40;
-constexpr int TALL_GAP = 12;                         // title row to the control (Figma slot at y=52)
-constexpr int TALL_BELOW = TALL_GAP + TALL_CONTROL;  // title row to the control's bottom edge
-constexpr int TALL_EXTRA = 56;                       // Figma: 105 px header less the 49 px plain one
-}  // namespace
-
-int KaftTheme::tallSegmentedHeaderHeight(const GfxRenderer& renderer) const {
-  return UITheme::getInstance().getMetrics().headerHeight + D(renderer, TALL_EXTRA);
-}
-
 void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const SegmentedHeaderSpec& spec,
                                     SegmentedHeaderLayout& layout) const {
   layout = SegmentedHeaderLayout();
-  const Band band = drawBand(*this, r, rect, spec.tall ? TALL_BELOW : FILTER_ROW + FILTER_GAP, true, 12);
+  const Band band = drawBand(*this, r, rect, FILTER_ROW + FILTER_GAP, true, 12);
 
   // Actions, right-aligned: refresh, search, online; 40 px boxes with a 24 px icon.
   const int box = D(r, CONTENT);
@@ -236,8 +224,7 @@ void KaftTheme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const Segme
   r.getOrientedViewableTRBL(&t, &right, &b, &left);
   const int x0 = rect.x + left + D(r, 16);
   const int width = rect.x + rect.width - right - D(r, 16) - x0;
-  drawSegments(r, x0, band.top + band.height + D(r, spec.tall ? TALL_GAP : FILTER_GAP), width,
-               spec.tall ? TALL_CONTROL : 32, spec, layout);
+  drawSegments(r, x0, band.top + band.height + D(r, FILTER_GAP), width, 32, spec, layout);
 }
 
 // Catalog screens: the Header title row with back, plus a 40 px search box at the right.

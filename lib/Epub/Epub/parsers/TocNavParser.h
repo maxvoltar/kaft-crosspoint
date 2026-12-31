@@ -36,6 +36,8 @@ class TocNavParser final : public Print {
   static void endElement(void* userData, const XML_Char* name);
 
  public:
+  int entries = 0;  // counted with or without a cache
+
   explicit TocNavParser(const std::string& baseContentPath, const size_t xmlSize, BookMetadataCache* cache)
       : baseContentPath(baseContentPath), remainingSize(xmlSize), cache(cache) {}
   ~TocNavParser() override;

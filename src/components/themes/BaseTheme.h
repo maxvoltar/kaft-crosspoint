@@ -529,7 +529,6 @@ class BaseTheme {
     bool online = false;  // online catalogs (OPDS)
     bool back = false;
     bool topDivider = false;  // footer: a divider along its top edge
-    bool tall = false;        // header: a 40 px control (Book details) instead of the 32 px one
   };
   struct SegmentedHeaderLayout {
     Rect refresh;
@@ -539,8 +538,6 @@ class BaseTheme {
     int count = 0;
   };
   virtual bool hasSegmentedHeader() const { return false; }
-  // Header height with a `tall` segmented control (SegmentedHeaderSpec::tall).
-  virtual int tallSegmentedHeaderHeight(const GfxRenderer& r) const { return segmentedHeaderHeight(r); }
   virtual int segmentedHeaderHeight(const GfxRenderer&) const { return 0; }
   virtual void drawSegmentedHeader(const GfxRenderer&, Rect, const SegmentedHeaderSpec&,
                                    SegmentedHeaderLayout& layout) const {

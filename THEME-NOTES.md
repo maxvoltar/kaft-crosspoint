@@ -246,7 +246,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   `UiListActivity` of themed rows (the same "List Item" rows as Settings, value in Medium), opened
   from the book sheet. One row per fact the book has; rows with no value are left out: Title,
   Author, Status (Unread / "Reading (34%)" / Finished, the Reading shelf's page estimate), Rating,
-  File name, then for EPUBs from `Epub::loadSyncMetadata` (read once in `onEnter`): Language
+  Chapters, File name, then for EPUBs from `Epub::loadSyncMetadata` (read once in `onEnter`): Language
   (`Epub::SyncMetadata::language`, shown with the UI language list's name when it has one), Series,
   an indented "Book in series" row (`UIIcon::BookInSeries`, gray `child-tertiary` icon), ISBN, ASIN.
   Last comes Description, the book's own `dc:description` (at most 8 KB, only read for this screen):
@@ -264,11 +264,13 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   and 32 px on End of book, 40 px from one to the next. Half a star is too small to tap, so a tap gives the
   whole star and the next tap half of it; a tap on a half first star removes the rating. With buttons,
   Confirm adds half a star and starts again after five. The rating shows only here and on End of book.
-  The Information / Chapters control is the header's second row
-  (`SegmentedHeaderSpec::tall`, `tallSegmentedHeaderHeight`: a 105 px header, 40 px control at
-  y=52, rows from y=147). Chapters swaps the rows for the book's chapter list, built by
+  Chapters shows how many the book has, with the Next triangle, and is left out for a book with none. The
+  number comes from `Epub::countTocItems`: the book's cache, or else only its table of contents, so looking at
+  a book that was never opened builds nothing. A tap opens `BookChaptersActivity`, a full-screen list built by
   `TocRowWindow` (`activities/reader/`), the same row builder the reader's chapter list uses; the
-  rows do nothing when tapped. The first visit loads the book (building its cache if it has none).
+  rows do nothing when tapped. It loads the book (building its cache if it has none). This row replaced the
+  Information / Chapters control that was under the title (owner's call, 31 Dec 2026), so Figma's older Book
+  details frames still show that control.
 - Header spacing follows the Figma "Header" component: status bar 42 px, then a 49 px header
   (title row 40, 8 below it, divider), so the divider sits at y=91 (`headerHeight` 111,
   `drawBand`'s `padDesign`). This moved every Kaft titled screen up about 11 design px. The

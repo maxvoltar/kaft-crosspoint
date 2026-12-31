@@ -14,6 +14,7 @@
 #include <cstring>
 #include <optional>
 
+#include "BookChaptersActivity.h"
 #include "BookNumberActivity.h"
 #include "BookRatingStore.h"
 #include "BookSeriesStore.h"
@@ -97,7 +98,7 @@ void BookDetailsActivity::onEnter() {
 // has, the read state, the file name, and the package data of an EPUB.
 void BookDetailsActivity::collect() {
   rows.clear();
-  rows.push_back({tr(STR_TITLE), title, false, {}, Row::Edit::Title});
+  rows.push_back({tr(STR_TITLE), title, false, {}, Row::Action::EditTitle});
   if (!author.empty()) rows.push_back({tr(STR_AUTHOR), author});
 
   // Reading = opened and not finished; Finished; Unread otherwise (as the Library's tabs).
@@ -129,7 +130,12 @@ void BookDetailsActivity::collect() {
     }
   }
   rows.push_back({tr(STR_BOOK_STATUS), status});
-  rows.push_back({tr(STR_BOOK_RATING), {}, false, {}, Row::Edit::Rating});
+  rows.push_back({tr(STR_BOOK_RATING), {}, false, {}, Row::Action::Rate});
+
+  const bool isEpub = endsWithIgnoreCase(path, ".epub");
+  auto epub = isEpub ? makeUniqueNoThrow<Epub>(path, "/.crosspoint") : nullptr;
+  const int chapters = epub ? epub->countTocItems() : 0;
+  if (chapters > 0) rows.push_back({tr(STR_CHAPTERS), std::to_string(chapters), false, {}, Row::Action::Chapters});
 
   const size_t slash = path.find_last_of('/');
   rows.push_back({tr(STR_BOOK_FILE_NAME), slash == std::string::npos ? path : path.substr(slash + 1)});
@@ -153,7 +159,7 @@ void BookDetailsActivity::collect() {
     // The book does not say how many books the series has, so only the position is shown.
     char buf[16];
     if (!number || !std::isfinite(*number)) {
-      rows.push_back({tr(STR_BOOK_IN_SERIES), tr(STR_NOT_SET), true, {}, Row::Edit::Number});
+      rows.push_back({tr(STR_BOOK_IN_SERIES), tr(STR_NOT_SET), true, {}, Row::Action::EditNumber});
       return;
     }
     if (*number == std::floor(*number)) {
@@ -161,17 +167,15 @@ void BookDetailsActivity::collect() {
     } else {
       snprintf(buf, sizeof(buf), "%.1f", static_cast<double>(*number));
     }
-    rows.push_back({tr(STR_BOOK_IN_SERIES), buf, true, {}, Row::Edit::Number});
+    rows.push_back({tr(STR_BOOK_IN_SERIES), buf, true, {}, Row::Action::EditNumber});
   };
-  if (endsWithIgnoreCase(path, ".epub")) {
-    if (auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint")) {
-      Epub::SyncMetadata meta;
-      if (epub->loadSyncMetadata(meta, &description)) {
-        if (!meta.language.empty()) rows.push_back({tr(STR_LANGUAGE), languageLabel(meta.language)});
-        addSeries(meta.series, meta.seriesIndex, meta.title);
-        if (!meta.isbn.empty()) rows.push_back({tr(STR_BOOK_ISBN), meta.isbn});
-        if (!meta.asin.empty()) rows.push_back({tr(STR_BOOK_ASIN), meta.asin});
-      }
+  if (epub) {
+    Epub::SyncMetadata meta;
+    if (epub->loadSyncMetadata(meta, &description)) {
+      if (!meta.language.empty()) rows.push_back({tr(STR_LANGUAGE), languageLabel(meta.language)});
+      addSeries(meta.series, meta.seriesIndex, meta.title);
+      if (!meta.isbn.empty()) rows.push_back({tr(STR_BOOK_ISBN), meta.isbn});
+      if (!meta.asin.empty()) rows.push_back({tr(STR_BOOK_ASIN), meta.asin});
     }
   }
 
@@ -198,11 +202,11 @@ void BookDetailsActivity::bindItems() {
   }
 }
 
-void BookDetailsActivity::setRow(const Row::Edit edit, std::string value) {
+void BookDetailsActivity::setRow(const Row::Action action, std::string value) {
   {
     RenderLock lock(*this);  // the render task reads the rows
     for (Row& row : rows) {
-      if (row.edit == edit) row.value = value;
+      if (row.action == action) row.value = value;
     }
     bindItems();
   }
@@ -232,12 +236,13 @@ void BookDetailsActivity::editTitle() {
       BOOK_TITLES.set(path, typed);
     }
     title = typed;
-    setRow(Row::Edit::Title, std::move(typed));
+    setRow(Row::Action::EditTitle, std::move(typed));
   });
 }
 
 void BookDetailsActivity::editNumber() {
-  const auto row = std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.edit == Row::Edit::Number; });
+  const auto row =
+      std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.action == Row::Action::EditNumber; });
   if (row == rows.end()) return;
   auto entry = makeUniqueNoThrow<BookNumberActivity>(renderer, mappedInput, row->value);
   if (!entry) {
@@ -248,13 +253,13 @@ void BookDetailsActivity::editNumber() {
     if (result.isCancelled) return;
     const uint32_t number = std::get<IntervalResult>(result.data).value;
     BOOK_SERIES.set(path, series, static_cast<float>(number));
-    setRow(Row::Edit::Number, std::to_string(number));
+    setRow(Row::Action::EditNumber, std::to_string(number));
   });
 }
 
 void BookDetailsActivity::rowParts(const int index, BaseTheme::ListRowSpec& spec) const {
-  if (chapters || index < 0 || index >= static_cast<int>(rows.size())) return;
-  if (rows[index].edit == Row::Edit::Rating) spec.rating = rating;
+  if (index < 0 || index >= static_cast<int>(rows.size())) return;
+  if (rows[index].action == Row::Action::Rate) spec.rating = rating;
 }
 
 void BookDetailsActivity::onRowPart(const int star) { setRating(BookRatingStore::afterTap(rating, star)); }
@@ -273,20 +278,36 @@ void BookDetailsActivity::onBackButton() {
   finish();
 }
 
-// A title or number row opens its editor, the rating goes up by half a star. The description opens in
-// full, in the text viewer the OPDS book page uses.
-void BookDetailsActivity::activateIndex(const int index) {
-  if (chapters || index < 0 || index >= static_cast<int>(rows.size())) return;
-  if (rows[index].edit != Row::Edit::None) {
-    app.clearTapFlash();
-    if (rows[index].edit == Row::Edit::Title) {
-      editTitle();
-    } else if (rows[index].edit == Row::Edit::Rating) {
-      setRating(BookRatingStore::afterPress(rating));  // Confirm only: a touch goes to the stars
-    } else {
-      editNumber();
-    }
+void BookDetailsActivity::openChapters() {
+  auto list = makeUniqueNoThrow<BookChaptersActivity>(renderer, mappedInput, path);
+  if (!list) {
+    LOG_ERR("BOOK", "OOM: chapter list");
     return;
+  }
+  startActivityForResult(std::move(list), nullptr);
+}
+
+// A title or number row opens its editor, Chapters its list, the rating goes up by half a star. The
+// description opens in full, in the text viewer the OPDS book page uses.
+void BookDetailsActivity::activateIndex(const int index) {
+  if (index < 0 || index >= static_cast<int>(rows.size())) return;
+  const Row::Action action = rows[index].action;
+  if (action != Row::Action::None) app.clearTapFlash();
+  switch (action) {
+    case Row::Action::EditTitle:
+      editTitle();
+      return;
+    case Row::Action::Rate:
+      setRating(BookRatingStore::afterPress(rating));  // Confirm only: a touch goes to the stars
+      return;
+    case Row::Action::Chapters:
+      openChapters();
+      return;
+    case Row::Action::EditNumber:
+      editNumber();
+      return;
+    case Row::Action::None:
+      break;
   }
   if (description.empty() || index != static_cast<int>(rows.size()) - 1) return;
   auto viewer =
@@ -299,118 +320,40 @@ void BookDetailsActivity::activateIndex(const int index) {
 }
 
 UIIcon BookDetailsActivity::rowTrailingIcon(const int index) const {
-  if (chapters || index < 0 || index >= static_cast<int>(rows.size())) return UIIcon::None;
-  const Row::Edit edit = rows[index].edit;
-  return edit == Row::Edit::Title || edit == Row::Edit::Number ? UIIcon::NextTertiary : UIIcon::None;
+  if (index < 0 || index >= static_cast<int>(rows.size())) return UIIcon::None;
+  const Row::Action action = rows[index].action;
+  return action == Row::Action::None || action == Row::Action::Rate ? UIIcon::None : UIIcon::NextTertiary;
 }
 
 // The description shows in full, or as much as one screen holds; a tap opens the rest.
 uint8_t BookDetailsActivity::rowSubtitleLines() const {
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-  const int room = safe.height - GUI.tallSegmentedHeaderHeight(renderer) - designToLogical(renderer, 72);
+  const int room = safe.height - UITheme::getInstance().getMetrics().headerHeight - designToLogical(renderer, 72);
   return static_cast<uint8_t>(std::clamp(room / designToLogical(renderer, 20), 2, 60));
 }
 
 const char* BookDetailsActivity::headerTitle() const { return tr(STR_BOOK_DETAILS); }
 
 UIIcon BookDetailsActivity::rowIcon(const int index) const {
-  if (chapters) return UIIcon::None;  // chapter rows share these indexes
   return index >= 0 && index < static_cast<int>(rows.size()) && rows[index].inSeries ? UIIcon::BookInSeries
                                                                                      : UIIcon::None;
 }
 
-int BookDetailsActivity::listCount() const {
-  if (!chapters) return static_cast<int>(rows.size());
-  return epub ? epub->getTocItemsCount() : 0;
-}
-
-// Switches tab. Opening the tab loads the book (building its cache if it has none), which gives the chapter list.
-void BookDetailsActivity::showChapters(const bool show) {
-  if (show == chapters) return;
-  if (show && !epubTried) {
-    epubTried = true;
-    if (endsWithIgnoreCase(path, ".epub")) {
-      // Loaded outside the render lock (it can take a while); only the hand-over is locked.
-      std::shared_ptr<Epub> book;
-      if (auto made = makeUniqueNoThrow<Epub>(path, "/.crosspoint")) {
-        if (made->load(true, true)) book = std::shared_ptr<Epub>(made.release());
-      }
-      RenderLock lock(*this);
-      epub = std::move(book);
-      chapters = show;
-      app.clearTapFlash();
-      requestUpdate();
-      return;
-    }
-  }
-  RenderLock lock(*this);
-  chapters = show;
-  app.clearTapFlash();
-  requestUpdate();
-}
-
-bool BookDetailsActivity::handleCustomInput() {
-  int x = 0;
-  int y = 0;
-  if (!mappedInput.wasScreenTapped(x, y)) return false;
-  BaseTheme::SegmentedHeaderLayout hits;
-  {
-    RenderLock lock(*this);  // the render task writes these while it draws the header
-    hits = headerHits;
-  }
-  for (int i = 0; i < hits.count; i++) {
-    const Rect& r = hits.segment[i];
-    if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) {
-      showChapters(i == 1);
-      return true;
-    }
-  }
-  return false;
-}
-
-// The header: title row with the back button, and the Information / Chapters control under it.
-void BookDetailsActivity::drawChrome() {
-  const char* labels[2] = {tr(STR_BOOK_INFORMATION), tr(STR_CHAPTERS)};
-  BaseTheme::SegmentedHeaderSpec spec;
-  spec.title = tr(STR_BOOK_DETAILS);
-  spec.labels = labels;
-  spec.count = 2;
-  spec.selected = chapters ? 1 : 0;
-  spec.back = true;
-  spec.tall = true;
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  GUI.drawSegmentedHeader(
-      renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), GUI.tallSegmentedHeaderHeight(renderer)}, spec,
-      headerHits);
-}
+int BookDetailsActivity::listCount() const { return static_cast<int>(rows.size()); }
 
 void BookDetailsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
   screen.setContentMarginFromScreen(
-      fui::Insets{static_cast<int16_t>(metrics.topPadding + GUI.tallSegmentedHeaderHeight(renderer)), 0,
+      fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                   static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
 
   fui::ListProps props;
   const bool themed = prepareThemedRows(props);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
-  if (!chapters) {
-    props.items = items.data();
-    props.count = static_cast<uint16_t>(items.size());
-    syncListViewport(screen, props);
-    drawRows(screen, props, themed);
-    return;
-  }
-
-  if (listCount() == 0) {
-    screen.centeredText(tr(STR_NO_CHAPTERS), screen.theme().bodyText);
-    return;
-  }
-  props.count = static_cast<uint16_t>(listCount());
+  props.items = items.data();
+  props.count = static_cast<uint16_t>(items.size());
   syncListViewport(screen, props);
-  window.refresh(renderer, *epub, activeNav().top, -1);
-  props.items = window.items;
-  props.itemsWindowFirst = static_cast<uint16_t>(window.start);
   drawRows(screen, props, themed);
 }
