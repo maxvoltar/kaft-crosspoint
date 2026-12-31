@@ -363,7 +363,7 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   // Each cover is fitted into its box with the art's own aspect, so the rounded
   // frame hugs the art. `h` aligns it in the box (-1 left, 0 centre, 1 right),
   // `bottom` sits it on the box's bottom edge, else it is centred. A book
-  // whose thumb is still being made gets a gray box with a clock, one without a cover the placeholder.
+  // whose thumb is still being made gets a gray box (a clock on the front one), one without a cover the placeholder.
   // `fade` picks the tone curve: 0 the front cover, 1 and 2 the neighbours.
   // What a cover stands on shows in its rounded corners.
   const int thumbHeight = readingShelfThumbHeight(renderer);

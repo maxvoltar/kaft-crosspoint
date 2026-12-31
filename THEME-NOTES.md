@@ -327,7 +327,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (surface/placeholder, `KaftShade::PLACEHOLDER`, icon in
   `KaftShade::SECONDARY`): a clock while the thumb is still being made, a picture when the
   book has no usable cover. The icon is centred in panel pixels; a series
-  stack without art yet has it in the middle of the whole stack on four-tone readers, where the
+  stack without art yet has it in the middle of the whole stack on readers with four tones or no grays, where the
   covers' edges do not show. `BaseTheme::ListRowSpec::cover` / `coverPath`
   carry it, `UiListActivity::rowCover` supplies it, `drawListCover` in
   `KaftList.cpp` draws it. Thumbs are `thumb_<px>.bmp` in the book's cache

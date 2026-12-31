@@ -2015,7 +2015,7 @@ void LibraryListActivity::refreshReadingByline(const std::string& path, const st
 
 // Kaft has no Home screen to make cover thumbs, so the shelf makes them for
 // every Reading book (at most the 10 recents; the carousel can show any),
-// once each. Until then the shelf shows its placeholder.
+// once each. Until then the shelf shows a gray box, with a clock on the front cover.
 std::vector<std::string> LibraryListActivity::failedShelfCovers;
 
 bool LibraryListActivity::shelfCoverMissing(const RecentBook& book) const {
