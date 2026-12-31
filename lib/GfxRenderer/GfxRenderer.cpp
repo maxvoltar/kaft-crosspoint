@@ -2232,15 +2232,75 @@ template void GfxRenderer::fillRectImpl<Color::White>(int, int, int, int, Dither
 template void GfxRenderer::fillRectImpl<Color::LightGray>(int, int, int, int, DitherMode) const;
 template void GfxRenderer::fillRectImpl<Color::DarkGray>(int, int, int, int, DitherMode) const;
 
-void GfxRenderer::maskRoundedRectOutsideCorners(int x, int y, int width, int height, const int radius,
-                                                const Color color) const {
+// Logical corner pixels in the order copyCorners() stores them.
+template <typename Visit>
+static void forCornerPixels(const int x, const int y, const int width, const int height, const int radius,
+                            Visit&& visit) {
+  for (int dy = 0; dy < radius; ++dy) {
+    for (int dx = 0; dx < radius; ++dx) {
+      visit(dx, dy, x + dx, y + dy);
+      visit(dx, dy, x + width - 1 - dx, y + dy);
+      visit(dx, dy, x + dx, y + height - 1 - dy);
+      visit(dx, dy, x + width - 1 - dx, y + height - 1 - dy);
+    }
+  }
+}
+
+std::unique_ptr<uint8_t[]> GfxRenderer::copyCorners(int x, int y, int width, int height, const int radius) const {
   if (uiScaleActive_) {
     const PhysicalScope off(*this);
     spRect(x, y, width, height);
-    maskRoundedRectOutsideCorners(x, y, width, height, sp(radius), color);
+    return copyCorners(x, y, width, height, sp(radius));
+  }
+  if (radius <= 0 || _stripActive) return nullptr;
+  auto ink = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(radius) * radius * 4);
+  if (!ink) return nullptr;
+  uint8_t* out = ink.get();
+  forCornerPixels(x, y, width, height, radius, [&](int, int, const int cx, const int cy) {
+    int px, py;
+    rotateCoordinates(orientation, cx, cy, &px, &py, panelWidth, panelHeight);
+    uint8_t level = 0;
+    if (px >= 0 && px < panelWidth && py >= 0 && py < panelHeight) {
+      level = (frameBuffer[py * panelWidthBytes + (px >> 3)] & (0x80 >> (px & 7))) ? 0 : 15;
+#if CROSSPOINT_GRAY_UI
+      if (grayFrameActive_) level = grayUnder(px, py);
+#endif
+    }
+    *out++ = level;
+  });
+  return ink;
+}
+
+void GfxRenderer::restoreCorners(const int x, const int y, const int width, const int height, const int radius,
+                                 const uint8_t* under) const {
+  const int rr = radius - 1;
+  forCornerPixels(x, y, width, height, radius, [&](const int dx, const int dy, const int cx, const int cy) {
+    const int ink = *under++;
+    const int distance2 = (rr - dx) * (rr - dx) + (rr - dy) * (rr - dy);
+    const bool outside = distance2 > rr * rr;
+    if (outside) drawPixel(cx, cy, ink >= 8);
+#if CROSSPOINT_GRAY_UI
+    if (!grayFrameActive_) return;
+    // As maskRoundedRectOutsideCorners(): kept pixels within half a pixel of the cut take a part.
+    const int coverage = outside ? 256 : static_cast<int>((sqrtf(static_cast<float>(distance2)) - rr + 0.5f) * 256);
+    grayBlend(cx, cy, ink, coverage);
+#endif
+  });
+}
+
+void GfxRenderer::maskRoundedRectOutsideCorners(int x, int y, int width, int height, const int radius,
+                                                const Color color, const uint8_t* under) const {
+  if (uiScaleActive_) {
+    const PhysicalScope off(*this);
+    spRect(x, y, width, height);
+    maskRoundedRectOutsideCorners(x, y, width, height, sp(radius), color, under);
     return;
   }
   if (radius <= 0 || color == Color::Clear) {
+    return;
+  }
+  if (under) {
+    restoreCorners(x, y, width, height, radius, under);
     return;
   }
 

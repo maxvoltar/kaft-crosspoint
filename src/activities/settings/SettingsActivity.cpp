@@ -694,6 +694,9 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
                                                                 std::move(options), SETTINGS.interfaceScale,
                                                                 [this](const int idx) { pendingChoice_ = idx; });
         if (!activity) return;
+        std::vector<std::string> values(CrossPointSettings::INTERFACE_SCALE_COUNT);
+        values[CrossPointSettings::SCALE_M] = tr(STR_DEFAULT_VALUE);
+        activity->setValues(std::move(values));
         startActivityForResult(std::move(activity), [this](const ActivityResult&) {
           if (pendingChoice_ >= 0) applyInterfaceScale(pendingChoice_);
           pendingChoice_ = -1;
