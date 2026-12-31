@@ -39,6 +39,39 @@ bool reserveChecked(V& v, const size_t need, const size_t step, const size_t cei
   v.reserve(newCap);
   return true;
 }
+
+// Ligatures looked up in a font's GSUB 'liga' feature. Those without a Unicode
+// codepoint use surrogate values: utf8NextCodepoint() never returns one, so
+// book text cannot name them, and they fit EpdLigaturePair's 16-bit halves.
+constexpr uint16_t LIG_FT = 0xD800, LIG_TF = 0xD801, LIG_TT = 0xD802;
+constexpr uint16_t LIG_FF = 0xFB00;
+
+struct Ligature {
+  char letters[3];
+  uint16_t left;  // first letter, or the ligature of the first two
+  uint8_t right;
+  uint16_t codepoint;
+};
+// Sorted by left, then right: EpdFont::getLigature() binary-searches the pairs.
+constexpr Ligature LIGATURES[] = {
+    {{'f', 'f'}, 'f', 'f', LIG_FF},         {{'f', 'i'}, 'f', 'i', 0xFB01},
+    {{'f', 'l'}, 'f', 'l', 0xFB02},         {{'f', 't'}, 'f', 't', LIG_FT},
+    {{'t', 'f'}, 't', 'f', LIG_TF},         {{'t', 't'}, 't', 't', LIG_TT},
+    {{'f', 't', 'f'}, LIG_FT, 'f', 0xD803}, {{'f', 't', 't'}, LIG_FT, 't', 0xD804},
+    {{'t', 'f', 'f'}, LIG_TF, 'f', 0xD805}, {{'t', 'f', 't'}, LIG_TF, 't', 0xD806},
+    {{'t', 't', 'f'}, LIG_TT, 'f', 0xD807}, {{'t', 't', 't'}, LIG_TT, 't', 0xD808},
+    {{'f', 'f', 'f'}, LIG_FF, 'f', 0xD809}, {{'f', 'f', 'i'}, LIG_FF, 'i', 0xFB03},
+    {{'f', 'f', 'l'}, LIG_FF, 'l', 0xFB04}, {{'f', 'f', 't'}, LIG_FF, 't', 0xD80A},
+};
+constexpr bool ligaturesSorted() {
+  for (size_t i = 1; i < std::size(LIGATURES); ++i) {
+    const Ligature& a = LIGATURES[i - 1];
+    const Ligature& b = LIGATURES[i];
+    if (a.left > b.left || (a.left == b.left && a.right >= b.right)) return false;
+  }
+  return true;
+}
+static_assert(ligaturesSorted());
 }  // namespace
 
 void TtfEpdFont::addResidentSource(const uint8_t style, const uint8_t* data, const uint32_t len) {
@@ -147,8 +180,7 @@ bool TtfEpdFont::load(const float pointSize, const bool twoBit, const size_t gly
     // at a previous size would serve stale metrics — and their bitmaps get
     // overwritten as new-size glyphs refill the arena from offset 0.
     flushFace(f);
-    f.ligPairCount = 0;                  // re-resolved in initFace; stale pairs must not leak
-    for (uint32_t& g : f.ligGid) g = 0;  // across a reload with new sources
+    if (f.ligatures) *f.ligatures = {};  // re-resolved in initFace for the new sources
   }
   for (int i = 0; i < 4; ++i) {
     shapingCoverage_[i] = 0;
@@ -198,8 +230,7 @@ bool TtfEpdFont::loadVariantOf(TtfEpdFont& master, const float pointSize, const 
     f.ready = false;
     f.initFailures = 0;
     flushFace(f);
-    f.ligPairCount = 0;
-    for (uint32_t& g : f.ligGid) g = 0;
+    f.ligatures.reset();  // the master's are used
   }
   for (int i = 0; i < 4; ++i) {
     shapingCoverage_[i] = 0;
@@ -229,11 +260,6 @@ void TtfEpdFont::initFace(Face& f) {
       return;
     }
     f.initFailures = 0;
-    f.ligPairCount = mf.ligPairCount;
-    for (int i = 0; i < 5; ++i) {
-      f.ligGid[i] = mf.ligGid[i];
-      f.ligPairs[i] = mf.ligPairs[i];
-    }
     setupFace(f);
     return;
   }
@@ -298,31 +324,47 @@ void TtfEpdFont::initFace(Face& f) {
 }
 
 void TtfEpdFont::resolveLigatures(Face& f) {
-  // One GSUB pass per face init: resolve the standard Latin ligatures to glyph
-  // IDs, then drop the table — nothing else queries GSUB, so a streamed face
-  // never keeps its (budgeted) table copy resident.
-  static constexpr uint32_t kComps[5][3] = {
-      {'f', 'f', 0}, {'f', 'i', 0}, {'f', 'l', 0}, {'f', 'f', 'i'}, {'f', 'f', 'l'}};
-  f.ft->setGsubByteBudget(48 * 1024);  // C3 DRAM discipline: oversized GSUB → no ligatures, not OOM
-  for (int i = 0; i < 5; ++i) f.ligGid[i] = f.ft->ligatureGlyphId(kComps[i], kComps[i][2] ? 3 : 2);
-  f.ft->releaseLigatureTable();
-
-  // Pair table for EpdFont::applyLigatures(), keyed on the U+FB00–FB04
-  // presentation codepoints. A ligature is usable if GSUB named a glyph or the
-  // cmap maps the presentation codepoint directly. Entries are appended in
-  // ascending key order (the ff/fi/fl keys sort below the FB00-chained ones).
-  auto avail = [&f](const int i) { return f.ligGid[i] != 0 || f.ft->hasGlyph(0xFB00u + i); };
-  f.ligPairCount = 0;
-  auto add = [&f](const uint32_t left, const uint32_t right, const uint32_t out) {
-    f.ligPairs[f.ligPairCount++] = EpdLigaturePair{(left << 16) | right, out};
-  };
-  if (avail(0)) add('f', 'f', 0xFB00);
-  if (avail(1)) add('f', 'i', 0xFB01);
-  if (avail(2)) add('f', 'l', 0xFB02);
-  if (avail(0)) {  // ffi/ffl chain through the ff result as the new left
-    if (avail(3)) add(0xFB00, 'i', 0xFB03);
-    if (avail(4)) add(0xFB00, 'l', 0xFB04);
+  static_assert(std::size(LIGATURES) == LigatureTable::SIZE);
+  if (!f.ligatures) f.ligatures.reset(freeink::font::psramNewArray<LigatureTable>(1));
+  if (!f.ligatures) {
+    LOG_ERR("TTF", "OOM: ligature table");
+    return;
   }
+  LigatureTable& table = *f.ligatures;
+  table = {};
+  // One GSUB pass per face init, then drop the table: nothing else queries
+  // GSUB, so a streamed face never keeps its (budgeted) table copy resident.
+  f.ft->setGsubByteBudget(48 * 1024);  // C3 DRAM discipline: oversized GSUB → no ligatures, not OOM
+  for (int i = 0; i < LigatureTable::SIZE; ++i) {
+    const Ligature& lig = LIGATURES[i];
+    const uint32_t letters[3] = {lig.letters[0], lig.letters[1], lig.letters[2]};
+    table.glyphs[i] = static_cast<uint16_t>(f.ft->ligatureGlyphId(letters, letters[2] ? 3 : 2));
+    // A font may instead map the U+FB00 codepoints directly.
+    if (table.glyphs[i] == 0 && !f.ft->hasGlyph(lig.codepoint)) continue;
+    table.pairs[table.pairCount++] = EpdLigaturePair{(uint32_t{lig.left} << 16) | lig.right, lig.codepoint};
+  }
+  f.ft->releaseLigatureTable();
+}
+
+const TtfEpdFont::LigatureTable* TtfEpdFont::ligaturesOf(const Face& f) {
+  const TtfEpdFont* master = f.owner->master_;
+  return (master ? master->faces_[&f - f.owner->faces_] : f).ligatures.get();
+}
+
+uint16_t TtfEpdFont::ligatureGlyph(const Face& f, const uint32_t cp) {
+  if (cp < LIG_FT || cp > 0xFB04) return 0;
+  const LigatureTable* table = ligaturesOf(f);
+  if (!table) return 0;
+  for (int i = 0; i < LigatureTable::SIZE; ++i) {
+    if (LIGATURES[i].codepoint == cp) return table->glyphs[i];
+  }
+  return 0;
+}
+
+freeink::font::FtFont::GlyphId TtfEpdFont::glyphIdFor(const Face& f, const uint32_t cp) {
+  if (shaping::isGlyphToken(cp)) return shaping::glyphTokenId(cp);
+  const auto gid = f.ft->glyphId(cp);
+  return gid ? gid : ligatureGlyph(f, cp);
 }
 
 bool TtfEpdFont::applyRenderOptions(Face& f) const {
@@ -371,8 +413,10 @@ void TtfEpdFont::setupFace(Face& f) {
   // GSUB-derived ligature pairs (resolveLigatures). Empty until this face
   // inits — a lazy style renders its first pass ligature-free, then picks
   // them up once its glyphs fault the face in.
-  f.data.ligaturePairs = f.ligPairCount ? f.ligPairs : nullptr;
-  f.data.ligaturePairCount = f.ligPairCount;
+  if (const LigatureTable* table = ligaturesOf(f); table && table->pairCount) {
+    f.data.ligaturePairs = table->pairs;
+    f.data.ligaturePairCount = table->pairCount;
+  }
   f.data.kernHandler = &TtfEpdFont::kernThunk;
   f.data.shapeHandler = &TtfEpdFont::shapeThunk;
 }
@@ -472,11 +516,7 @@ const EpdGlyph* TtfEpdFont::faultGlyph(Face& f, const uint32_t cp, const bool al
     if (it != f.cps.end() && *it == cp) return &f.glyphs[f.slot[static_cast<size_t>(it - f.cps.begin())]];
   }
 
-  // Resolve to a glyph ID: cmap first, then the GSUB result for the ligature
-  // presentation codepoints (whose glyphs commonly have no cmap entry at all).
-  // Shaped glyph tokens name a glyph ID directly (ShapingTokens.h).
-  freeink::font::FtFont::GlyphId gid = shaping::isGlyphToken(cp) ? shaping::glyphTokenId(cp) : f.ft->glyphId(cp);
-  if (gid == 0 && cp >= 0xFB00u && cp <= 0xFB04u) gid = f.ligGid[cp - 0xFB00u];
+  const auto gid = glyphIdFor(f, cp);
   if (gid == 0 && cp != REPLACEMENT_GLYPH) return nullptr;
 
   const size_t faceIdx = static_cast<size_t>(&f - faces_);
@@ -642,7 +682,7 @@ int8_t TtfEpdFont::faultKern(Face& f, const uint32_t leftCp, const uint32_t righ
 
   // 26.6 → 4.4 (round-half-away), clamped to the int8 contract (±8px, far
   // beyond any real kern at reader sizes).
-  const int32_t k26 = f.ft->kerning26_6(leftCp, rightCp, f.owner->size26_6_);
+  const int32_t k26 = f.ft->kerningGlyphs26_6(glyphIdFor(f, leftCp), glyphIdFor(f, rightCp), f.owner->size26_6_);
   int32_t k4 = (k26 + (k26 < 0 ? -2 : 2)) / 4;
   if (k4 < -128) k4 = -128;
   if (k4 > 127) k4 = 127;
@@ -816,9 +856,9 @@ bool TtfEpdFont::coverageThunk(void* ctx, const uint32_t codepoint) {
     }
   }
   if (probe.ft->hasGlyph(codepoint)) return true;
-  // Ligature presentation codepoints resolvable through GSUB despite no cmap
-  // entry (some EPUBs carry literal U+FB01/U+FB02 in their text).
-  return codepoint >= 0xFB00u && codepoint <= 0xFB04u && probe.ligGid[codepoint - 0xFB00u] != 0;
+  // Ligatures resolvable through GSUB despite no cmap entry (some EPUBs carry
+  // literal U+FB01/U+FB02 in their text).
+  return ligatureGlyph(probe, codepoint) != 0;
 }
 
 EpdFontFamily TtfEpdFont::family() const {

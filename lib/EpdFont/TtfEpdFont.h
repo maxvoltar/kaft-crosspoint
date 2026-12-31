@@ -48,6 +48,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 #include "ComplexShaper.h"
 #include "EpdFont.h"
@@ -130,6 +131,19 @@ class TtfEpdFont {
     unsigned long fileSize = 0;
   };
 
+  // One face's ligatures from the GSUB 'liga' feature: glyphs[i] is the glyph ID
+  // of LIGATURES[i] in the .cpp (0 = none), and pairs is the EpdFont pair table
+  // (sorted by key) that routes applyLigatures() to the codepoints there.
+  struct LigatureTable {
+    static constexpr int SIZE = 16;
+    uint16_t glyphs[SIZE];
+    EpdLigaturePair pairs[SIZE];
+    uint8_t pairCount;
+  };
+  struct FontFree {
+    void operator()(LigatureTable* table) const { freeink::font::psramDeleteArray(table); }
+  };
+
   struct Face {
     TtfEpdFont* owner = nullptr;
     freeink::font::FtFont ftStorage_;
@@ -159,14 +173,10 @@ class TtfEpdFont {
     bool flushed = false;           // flushFace() or trimTail() ran during the current pass
     bool faultFailed = false;       // face init or table grow failed (no corrupt glyph inserted)
     uint8_t initFailures = 0;       // consecutive failed initFace attempts
-    // GSUB 'liga' resolution (fi fl ff ffi ffl), resolved once at initFace():
-    // ligGid[i] is the raw glyph ID for U+FB00+i (0 = none), and ligPairs is
-    // the EpdFont pair table (sorted by key) that routes applyLigatures() to
-    // those presentation codepoints; faultGlyph() then rasterizes them by
-    // glyph ID even when the face's cmap has no entry for them.
-    uint32_t ligGid[5] = {0, 0, 0, 0, 0};
-    EpdLigaturePair ligPairs[5] = {};
-    uint8_t ligPairCount = 0;
+    // Allocated and filled by resolveLigatures() at initFace(). Null in a sized
+    // variant, which reads its master's, and after a failed allocation (no
+    // ligatures). A reload clears it but never frees it: variants point into it.
+    std::unique_ptr<LigatureTable, FontFree> ligatures;
     freeink::font::PsramVector<EpdGlyph> glyphs;
     freeink::font::PsramVector<uint32_t> cps;
     freeink::font::PsramVector<uint16_t> slot;
@@ -199,7 +209,12 @@ class TtfEpdFont {
   void resolveFaces();             // map the 4 faces onto the configured sources
   void initFace(Face& f);          // lazy: create the FT face on first use
   void setupFace(Face& f);         // wire data handlers + metrics
-  void resolveLigatures(Face& f);  // query GSUB once, build ligGid/ligPairs
+  void resolveLigatures(Face& f);  // query GSUB once, fill f.ligatures
+  static const LigatureTable* ligaturesOf(const Face& f);
+  // The GSUB glyph for one of the LIGATURES codepoints, or 0.
+  static uint16_t ligatureGlyph(const Face& f, uint32_t cp);
+  // Glyph ID for a codepoint, shaped glyph token or ligature; 0 when missing.
+  static freeink::font::FtFont::GlyphId glyphIdFor(const Face& f, uint32_t cp);
   const EpdGlyph* faultGlyph(Face& f, uint32_t codepoint, bool allowFlush = true);
   int8_t faultKern(Face& f, uint32_t leftCp, uint32_t rightCp);
   static void flushFace(Face& f);

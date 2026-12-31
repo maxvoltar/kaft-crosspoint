@@ -1626,8 +1626,8 @@ void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, con
     const uint32_t smallCapCp = (style & EpdFontFamily::SMALL_CAPS) ? utf8SmallCapsUpper(cp) : cp;
     const bool isSmallCap = smallCapCp != cp;
     if (style & EpdFontFamily::SMALL_CAPS) {
-      cp = smallCapCp;  // no ligatures: small caps set each letter separately
-    } else if (!isShapedGlyph) {
+      cp = smallCapCp;                             // no ligatures: small caps set each letter separately
+    } else if (!isShapedGlyph && tracking == 0) {  // letter spacing sets each letter separately
       cp = font.applyLigatures(cp, textCursor, style);
     }
 
@@ -4144,7 +4144,7 @@ int GfxRenderer::measureVisualText(const int resolvedFontId, const char* text, c
     const bool isSmallCap = smallCapCp != cp;
     if (style & EpdFontFamily::SMALL_CAPS) {
       cp = smallCapCp;
-    } else if (!isShapedGlyph) {
+    } else if (!isShapedGlyph && tracking == 0) {
       cp = font.applyLigatures(cp, text, style);
     }
 

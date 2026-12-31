@@ -112,6 +112,11 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   To update Allo from GitHub: `pip install fonttools brotli`, then
   `python3 scripts/update_allo.py` (or `... v1.2.3` for a tag), rebuild, and
   commit the regenerated `allo/` folder.
+- TrueType fonts show their ff, fi, fl, ft, tt and tf ligatures and the
+  three-letter forms (`LIGATURES` in `lib/EpdFont/TtfEpdFont.cpp`), in the
+  interface and in books. Allo has all of them except those with an i or l.
+  Text with letter spacing shows none. `.cpfont` files have only ff, fi, fl,
+  ffi and ffl.
 
 - Boot, sleep and crash screens: `drawStatusScreen` in
   `src/activities/boot_sleep/StatusScreen.cpp` (icon, bitmap title, subtitle
