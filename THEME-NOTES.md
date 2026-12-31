@@ -215,7 +215,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   shelf shows the lists' gray box with a 48 px clock on the front cover
   (`ReadingShelfSpec::frontPending`, `kaftLargePlaceholder`) and "Making
   covers" in the status line until the covers it shows are done, then redraws
-  once; a book without a cover has the Kaft logo in place of the clock, also on the
+  once; a book without a cover has the Kaft logo in place of the clock (front cover only), also on the
   catalog's book page (`drawCoverPlaceholder`); covers further along the
   stack are made without a redraw. Search, manual rebuild and the online icon are not on the Kaft
   Library; OPDS stays a row on Add books, with the cloud icon (`UIIcon::Cloud`).
@@ -475,7 +475,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   screen sees the swipe, so they win over scrolling and over a sheet's pages. A swipe counts when it starts in
   the outer 14% of the height (`EDGE_SWIPE_TOP_BOTTOM_FRAC` in the SDK). The home swipe
   (`MappedInputManager::wasHomeSwipe`) also works on boards with a Home key, next to the key. In the Library
-  the key and the swipe both close an open sheet or series; on a shelf the swipe scrolls. Dragging a text selection is not a
+  the key and the swipe both close an open sheet or series; otherwise they go
+  from Unread and Finished to Reading (owner, 31 Dec), where the swipe reaches the screen. Dragging a text selection is not a
   swipe home. In USB drive mode the swipe down does nothing, and
   the swipe up only works while the reader waits for a computer.
 - Side swipes (owner, 30 Dec; asked for on X): on a book's page, a finger sliding up or down along the

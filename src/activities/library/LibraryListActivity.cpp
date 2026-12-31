@@ -1894,13 +1894,15 @@ bool LibraryListActivity::kaftShelves() const { return GUI.hasLibraryHeader(); }
 
 bool LibraryListActivity::isHomeActivity() const { return kaftShelves(); }
 
-// The Home key and the swipe close an open sheet or series. On the shelf itself the swipe scrolls.
+// The Home key and the swipe close an open sheet or series, and go to Reading from the other shelves.
 bool LibraryListActivity::handleHomeGesture() {
   if (!kaftShelves()) return false;
-  if (!optionPopup.isActive() && openSeries == 0) return false;
+  const bool covered = optionPopup.isActive() || openSeries != 0;
+  if (!covered && readingTab()) return false;
   RenderLock lock(*this);
   optionPopup.dismiss();
   if (openSeries != 0) closeSeries();
+  if (!covered) selectTab(READING_TAB, false);
   requestUpdate();
   return true;
 }
