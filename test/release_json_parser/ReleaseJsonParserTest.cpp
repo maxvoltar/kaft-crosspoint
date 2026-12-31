@@ -650,3 +650,55 @@ TEST(ReleaseJsonParser, ChunkedRealisticEveryBoundary) {
     EXPECT_EQ(p.getFirmwareSize(), 9999u) << "split=" << split;
   }
 }
+
+namespace {
+std::string releaseWithBody(const std::string& body) {
+  return R"({"published_at":"2026-12-31T18:05:00Z","tag_name":"1.2.4","assets":[{"name":"firmware.bin","published_at":"no","body":"no","browser_download_url":"u","size":1}],"body":")" +
+         body + "\"}";
+}
+
+std::string whatsNew(const std::string& body, const size_t chunk = 64) {
+  ReleaseJsonParser p;
+  feedChunked(p, releaseWithBody(body).c_str(), chunk);
+  EXPECT_TRUE(p.foundFirmware());
+  EXPECT_STREQ(p.getPublishedAt(), "2026-12-31T18:05:00Z");
+  return p.getWhatsNew();
+}
+}  // namespace
+
+TEST(ReleaseJsonParser, WhatsNewIsTheListUnderItsHeading) {
+  const std::string body =
+      R"(Intro\r\n- not this\r\n\r\n## What\u2019s new\r\n\r\nFor every reader:\r\n- **Scale:** a \"larger\" interface\r\n* Fixed: old text\r\n\r\n## Details\r\n- nor this)";
+  for (const size_t chunk : {1u, 7u, 4096u}) {
+    EXPECT_EQ(whatsNew(body, chunk), "Scale: a \"larger\" interface\nFixed: old text") << "chunk=" << chunk;
+  }
+  EXPECT_EQ(whatsNew(R"(### What's new\n- One)"), "One");
+}
+
+TEST(ReleaseJsonParser, WhatsNewEmptyWithoutTheList) {
+  EXPECT_EQ(whatsNew(R"(## New\n- One\n\n## What's Changed\n- Two)"), "");
+  EXPECT_EQ(whatsNew(""), "");
+  ReleaseJsonParser p;
+  const char* json = R"({"tag_name":"1","published_at":null,"body":null,"assets":[]})";
+  p.feed(json, strlen(json));
+  EXPECT_STREQ(p.getWhatsNew(), "");
+  EXPECT_STREQ(p.getPublishedAt(), "");
+}
+
+TEST(ReleaseJsonParser, WhatsNewFromTheTopOfALongText) {
+  // Longer than the JSON parser's buffer: the list still arrives, a line cut in half does not.
+  EXPECT_EQ(whatsNew(R"(## What's new\n- One\n\n## Details\n)" + std::string(9000, 'x')), "One");
+  EXPECT_EQ(whatsNew(R"(## What's new\n- One\n- )" + std::string(9000, 'x')), "One");
+}
+
+TEST(ReleaseJsonParser, WhatsNewKeepsWholeItemsOnly) {
+  std::string body = "## What's new";
+  for (int i = 0; i < 12; ++i) body += "\\n- " + std::string(99, 'a' + i);
+  const std::string list = whatsNew(body);
+  EXPECT_EQ(list.size(), 7 * 100 - 1u);
+  EXPECT_EQ(list.substr(600), std::string(99, 'g'));
+
+  body = "## What's new\\n- **\\n- ";
+  for (int i = 0; i < 40; ++i) body += "\\n- a";
+  EXPECT_EQ(whatsNew(body).size(), 16 * 2 - 1u);
+}

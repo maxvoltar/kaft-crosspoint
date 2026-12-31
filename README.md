@@ -239,7 +239,10 @@ to run the desktop preview and how to pull in changes from CrossPoint.
 
 1. Set the new version under `[kaft]` in `platformio.ini` and push.
 2. Publish a GitHub release whose tag is that version, for example `0.2.0`
-   (no `v`).
+   (no `v`). Start its text with a `## What's new` heading and a list of three
+   to six short lines (`- Fixed: old text left on the page`). Readers show that
+   list before they update, and nothing else from the page. Keep it at the very
+   top: only the first 2 KB of the text is read.
 3. The "Kaft release" workflow builds the firmware for each device and
    attaches it to the release as `kaft-<version>-<device>.bin`, each with its
    license file. Mark a test version, such as `1.2.0-rc.1`, as a pre-release:

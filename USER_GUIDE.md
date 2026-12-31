@@ -109,6 +109,7 @@ called `sleep` to see a random picture from that folder each time.
 ## Updates
 
 Settings > System > Check for updates looks for a new Kaft release over Wi-Fi.
+If there is one, you see what's new before you install it.
 
 ## When something goes wrong
 

@@ -82,6 +82,8 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   }
 
   latestVersion = releaseParser.getTagName();
+  publishedAt = releaseParser.getPublishedAt();
+  whatsNew = releaseParser.getWhatsNew();
   otaUrl = releaseParser.getFirmwareUrl();
   otaSize = releaseParser.getFirmwareSize();
   totalSize = otaSize;

@@ -23,8 +23,14 @@ class OtaUpdateActivity : public Activity {
   // Points into the i18n string table (flash-resident, so no lifetime concern);
   // nullptr means no extra detail.
   const char* failedDetail = nullptr;
-  // Update button drawn in WAITING_CONFIRMATION, kept for tap hit-testing.
+  // The new version's screen scrolls by whole rows (its two rows, then the heading and each line of What's new)
+  // when they don't all fit. Written by render(), read by loop() under the render lock.
+  int firstRow = 0;
+  int shownRows = 0;
+  int lastFirstRow = 0;
 
+  void drawNewVersion();
+  bool scrollNewVersion();
   void onWifiSelectionComplete(bool success);
   void runUpdateInstall();
   void showProgress();

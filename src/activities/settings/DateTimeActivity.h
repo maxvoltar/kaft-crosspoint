@@ -17,6 +17,8 @@ class DateTimeActivity final : public UiListActivity {
   // The local date as "20 December 2026" (needs >= 20 bytes). False if the
   // clock was never set or cannot be read.
   static bool formatDate(char* buf, size_t bufSize);
+  // The same for a given date; month 1 to 12. False if there is no such month.
+  static bool formatDate(char* buf, size_t bufSize, int day, int month, int year);
 
  private:
   int listCount() const override { return ITEM_COUNT; }

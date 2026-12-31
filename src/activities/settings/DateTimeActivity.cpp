@@ -53,8 +53,12 @@ DateTimeActivity::DateTimeActivity(GfxRenderer& renderer, MappedInputManager& ma
 bool DateTimeActivity::formatDate(char* buf, const size_t bufSize) {
   struct tm local;
   if (!SETTINGS.clockHasBeenSynced || !halClock.localTime(local)) return false;
-  if (local.tm_mon < 0 || local.tm_mon > 11) return false;
-  snprintf(buf, bufSize, "%d %s %d", local.tm_mday, I18N.get(monthNames[local.tm_mon]), local.tm_year + 1900);
+  return formatDate(buf, bufSize, local.tm_mday, local.tm_mon + 1, local.tm_year + 1900);
+}
+
+bool DateTimeActivity::formatDate(char* buf, const size_t bufSize, const int day, const int month, const int year) {
+  if (month < 1 || month > 12) return false;
+  snprintf(buf, bufSize, "%d %s %d", day, I18N.get(monthNames[month - 1]), year);
   return true;
 }
 

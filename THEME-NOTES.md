@@ -984,12 +984,16 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   (`FullScreenMessageActivity`, from `main.cpp`), Image that cannot be read (`BmpViewerActivity`),
   Book that fails to open (`EpubReaderActivity::showBuildError`), SD card firmware update
   (validating, confirm and complete: Kaft logo; updating: refresh) and failed, Check for updates:
-  checking, new version and complete (Kaft logo), updating (refresh), no update available / update
+  checking and complete (Kaft logo), updating (refresh), no update available / update
   failed, Sync clock: syncing and synced (clock), KOSync sign-in: signing in (CrossPoint), KOReader
   sync: no credentials (lock). While a firmware update is written, the progress is drawn at most once
   every 3 s and the writing waits for each frame (`UPDATE_PROGRESS_INTERVAL_MS`; why:
   `docs/eink-refresh.md`). While Check for updates downloads, it shows the size in MB with two
-  decimals ("0.53 / 5.34 MB"). Titles on these screens have no trailing "...". The dropped dots
+  decimals ("0.53 / 5.34 MB"). A found update is a page of its own (`OtaUpdateActivity::
+  drawNewVersion`, Figma 747:38145): rows New version and Released (when the release has a
+  date), then What’s new, which scrolls when it doesn't fit, above the button Download and install.
+  The list comes from the "What's new" section of the GitHub release
+  (`ReleaseJsonParser::readWhatsNew`; how to write it: README, "Making a release"). Titles on these screens have no trailing "...". The dropped dots
   (also "Downloading") are a Kaft change to shared translation files, so CrossPoint merges may
   conflict on those lines.
 - Clear reading cache has no screen of its own: an action sheet over Settings (title, "You’ll lose your

@@ -5,6 +5,8 @@
 class OtaUpdater {
   bool updateAvailable = false;
   std::string latestVersion;
+  std::string publishedAt;
+  std::string whatsNew;
   std::string otaUrl;
   size_t otaSize = 0;
   size_t processedSize = 0;
@@ -31,6 +33,9 @@ class OtaUpdater {
   OtaUpdater() = default;
   bool isUpdateNewer() const;
   const std::string& getLatestVersion() const;
+  // ReleaseJsonParser::getPublishedAt() and getWhatsNew() of the release found; may be empty.
+  const std::string& getPublishedAt() const { return publishedAt; }
+  const std::string& getWhatsNew() const { return whatsNew; }
   OtaUpdaterError checkForUpdate();
   OtaUpdaterError installUpdate(ProgressCallback onProgress = nullptr, void* ctx = nullptr);
 };

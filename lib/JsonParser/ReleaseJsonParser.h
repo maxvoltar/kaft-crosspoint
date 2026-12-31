@@ -23,6 +23,12 @@ class ReleaseJsonParser {
   const char* getTagName() const;
   const char* getFirmwareUrl() const;
   size_t getFirmwareSize() const;
+  // "2026-12-31T18:05:00Z", or "" when the release has none.
+  const char* getPublishedAt() const;
+  // The list under the heading "What's new" of the release text, one item per line; "" without one. Only the
+  // first StreamingJsonParser::TOKEN_BUF_SIZE bytes of the text are read, so the list goes at its top. Items past
+  // the 16th, or that no longer fit whatsNew, are left out.
+  const char* getWhatsNew() const;
 
  private:
   enum class Position : uint8_t {
@@ -38,10 +44,13 @@ class ReleaseJsonParser {
     ASSET_NAME,
     ASSET_URL,
     ASSET_SIZE,
+    PUBLISHED_AT,
+    BODY,
   };
 
   static void sOnKey(void* ctx, const char* key, size_t len);
   static void sOnString(void* ctx, const char* value, size_t len);
+  static void sOnStringPrefix(void* ctx, const char* value, size_t len);
   static void sOnNumber(void* ctx, const char* value, size_t len);
   static void sOnBool(void* ctx, bool value);
   static void sOnNull(void* ctx);
@@ -51,6 +60,7 @@ class ReleaseJsonParser {
   static void sOnArrayEnd(void* ctx);
 
   void commitAsset();
+  void readWhatsNew(const char* body, size_t len, bool cutOff);
 
   StreamingJsonParser parser;
 
@@ -70,4 +80,7 @@ class ReleaseJsonParser {
   size_t currentAssetSize;
 
   char firmwareAssetName[48];
+
+  char publishedAt[24];
+  char whatsNew[768];
 };
