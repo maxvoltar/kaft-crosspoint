@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-// Follows one finger on a book's page: up or down along a side moves the light while the finger is down.
+// Follows one finger: up or down along a side moves the light while the finger is down.
 // Screen coordinates in, levels to move out; it knows nothing about the light itself.
 class SideSwipe {
  public:

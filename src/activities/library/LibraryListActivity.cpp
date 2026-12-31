@@ -199,6 +199,7 @@ void LibraryListActivity::loop() {
 void LibraryListActivity::onExit() {
   if (shelfRedraw) statusline::clear();  // the covers' message stays behind
   shelfRedraw = false;
+  sideSwipe.end();
   index.close();
   Activity::onExit();
 }
@@ -2390,6 +2391,8 @@ void LibraryListActivity::openFrontlight() {
 // Other taps fall through to the rows.
 bool LibraryListActivity::handleKaftInput() {
   if (readingTab()) {
+    // Reading has nothing to scroll, so its sides change the light, as on a book's page.
+    if (sideSwipe.handle(mappedInput, renderer)) return true;
     const auto swipe = mappedInput.wasSwipe();
     if (swipe == MappedInputManager::SwipeDir::Left) {
       cycleReading(1);

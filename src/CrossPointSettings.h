@@ -455,7 +455,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t previousPageGesture = TAP_AND_SWIPE;
   // Touch zone layout (TAP_TARGETS).
   uint8_t tapTargets = TAP_TARGETS_COLUMNS;
-  // Swipe up or down along the sides of a book's page for brightness (left) and warmth (right).
+  // Swipe up or down along the sides of a book's page or the Reading shelf: brightness (left), warmth (right).
   uint8_t sideSwipes = 1;
   // Frontlight quick-panel state. Category-less SettingsList entries persist
   // these without adding them to the regular Settings screen.

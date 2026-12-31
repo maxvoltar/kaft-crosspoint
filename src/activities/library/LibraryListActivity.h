@@ -12,6 +12,7 @@
 #include "RecentBooksStore.h"
 #include "activities/UiTabListActivity.h"
 #include "components/OptionPopup.h"
+#include "util/SideSwipeLight.h"
 
 // One Library screen: every indexed book on the card shown by recency, title,
 // or author. The Recent shelf orders by file modification time (when a book
@@ -44,6 +45,7 @@ class LibraryListActivity final : public UiTabListActivity {
   void onExit() override;
   void loop() override;
   void requestUpdate(bool immediate = false) override;
+  bool preventAutoSleep() override { return sideSwipe.active(); }
 
  protected:
   // --- UiListActivity / UiTabListActivity contract ---------------------------
@@ -348,6 +350,7 @@ class LibraryListActivity final : public UiTabListActivity {
   std::string readingByline;
   std::string readingBylinePath;
   void refreshReadingByline(const std::string& path, const std::string& author);
+  SideSwipeLight sideSwipe;
   bool handleKaftInput();
   bool handleKaftButtons();
   void navigateKaftRows();

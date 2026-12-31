@@ -77,8 +77,8 @@ makes the light warmer in the evening on a schedule you set: Settings >
 Display > Auto warmth. It needs the clock, which is set when the device
 connects to Wi-Fi, or by hand in Settings > System > Clock > Date and time.
 
-While you read, swipe up or down on the left side of the page for brightness, or
-on the right side for warmth if auto warmth is off. To turn this off: reader
+In a book and on the Reading screen, swipe up or down on the left side for
+brightness, or on the right side for warmth if auto warmth is off. To turn this off: reader
 menu > Advanced settings > Side swipes.
 
 ## Sleep
