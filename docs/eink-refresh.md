@@ -183,7 +183,7 @@ and sleep screens never used the new passes of the EEGO A4 and the Paper Mono, s
 - Test, not judged on a reader yet: switching between Reading and Unread or Finished takes one clean
   frame (a black and white clear, then the image from white), because the old list stayed readable
   behind the cover (owner's photo, December 2026). Unread to Finished stays an ordinary frame.
-  `LibraryListActivity::render()` asks for it. Inverted colors in the control panel takes the same path.
+  `LibraryListActivity::render()` asks for it. 16-gray panel only.
 - The panel's power takes about 85 ms to come up. It stays on 1 s after a frame
   and 3 s after a quick one, because pauses while typing are longer than 1 s.
 

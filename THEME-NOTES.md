@@ -178,7 +178,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   first and in front, no wrap; up to two neighbours peek out on each side,
   faded toward paper 25% / 50% as in Figma. The stack keeps 24 px free above and
   below (`PAD`); the front cover grows to 194 x 291 for it when the text is short.
-  Below Scale M it fills the height that the smaller text leaves, up to 3/4 of the screen's short side, and
+  Below Scale M it fills the height that the smaller text leaves, up to 3/4 of the screen's short side wide, and
   the neighbours move in to stay on the screen (`shelfFillsHeight`).
   Where a cover stands on another one, here and in a series' stack, that one shows in its rounded
   corners (`GfxRenderer::copyCorners`).
