@@ -43,6 +43,7 @@
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
 #include "fontIds.h"
+#include "sync/BookChanges.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookProgress.h"
 #include "util/BookThumbs.h"
@@ -2215,18 +2216,20 @@ void LibraryListActivity::showBookSheet(const std::string& path, const std::stri
   actions[count++] = Action::Remove;
   app.clearTapFlash();
   optionPopup.show(title.c_str(), author.c_str(), options, count, 0,
-                   [this, path, title, ownTitle, author, actions, count](const int choice) {
+                   [this, path, title, ownTitle, author, finished, actions, count](const int choice) {
                      swallowHeldReleases();
                      if (choice < 0 || choice >= count) return;
                      switch (actions[choice]) {
                        case Action::Unread:
                          // Back on the Unread tab; the place in the book is kept.
                          READ_STATE.markUnread(path);
+                         if (finished) bookChanges::noteFinished(path, ownTitle, author, false);
                          RECENT_BOOKS.removeByPath(path);
                          refreshShelves();
                          break;
                        case Action::Finished:
                          READ_STATE.markFinished(path);
+                         bookChanges::noteFinished(path, ownTitle, author, true);
                          refreshShelves();
                          break;
                        case Action::AddToSeries:

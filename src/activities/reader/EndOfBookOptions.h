@@ -88,6 +88,7 @@ class EndOfBookOptions : private UiAppHost {
   // Kaft: the rating under the message. For the buttons it is the entry after Home.
   std::string bookPath;            // set in loadOnce()
   std::atomic<uint8_t> rating{0};  // half stars
+  uint8_t openedRating = 0;        // as it was in loadOnce()
   static constexpr size_t STARS = BookRatingStore::STARS;
   Rect starHits[STARS];
   bool starTapped = false;  // by onStarEvent during the current route() call

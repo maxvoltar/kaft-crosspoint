@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "BookChanges.h"
 #include "BookmarkSync.h"
 #include "ReadingSessionLog.h"
 #include "SyncRequest.h"
@@ -15,6 +16,11 @@ namespace {
 std::string documentIdFor(const std::string& bookPath, const DocumentMatchMethod method) {
   return method == DocumentMatchMethod::FILENAME ? KOReaderDocumentId::calculateFromFilename(bookPath)
                                                  : KOReaderDocumentId::calculate(bookPath);
+}
+
+bool offersExtensions(SyncRequest& sync, const std::string& documentHash) {
+  return sync.supportsDeltaSync(KOREADER_STORE.getBaseUrl() + "/api/v1/bookmarks/" + documentHash +
+                                "?cursor=0&limit=1");
 }
 
 // Returns false only when clipping sync is enabled and failed.
@@ -33,13 +39,13 @@ bool syncExtensions(const std::string& bookPath, const std::string& documentHash
   const bool clippingsSynced = !clippings || clippingSync::run(sync, bookPath, documentHash);
 
   // Probe first: a server that does not offer the extensions must never receive this data.
-  const std::string bookmarksUrl = KOREADER_STORE.getBaseUrl() + "/api/v1/bookmarks/" + documentHash;
-  const bool offered = extensions && sync.supportsDeltaSync(bookmarksUrl + "?cursor=0&limit=1");
+  const bool offered = extensions && offersExtensions(sync, documentHash);
   LOG_INF("SYNC", "Extensions: clippings=%d offered=%d", clippingsSynced, offered);
   if (offered) {
     if (!bookmarkSync::run(sync, bookPath, documentHash)) LOG_ERR("SYNC", "Bookmark sync failed");
     if (!readingSessionLog::upload(sync)) LOG_ERR("SYNC", "Reading session upload failed");
-    LOG_INF("SYNC", "Bookmarks and reading sessions done");
+    if (!bookChanges::send(sync)) LOG_ERR("SYNC", "Finished marks and ratings not all sent");
+    LOG_INF("SYNC", "Bookmarks, reading sessions, finished marks and ratings done");
   }
   return clippingsSynced;
 }
@@ -84,6 +90,18 @@ syncEngine::Pull syncEngine::pull(const std::string& bookPath, const bool smartS
     }
   }
   return pull;
+}
+
+bool syncEngine::bookChangesPending() { return KOREADER_STORE.getSyncOnSleep() && bookChanges::worthTrying(); }
+
+void syncEngine::sendBookChanges() {
+  SyncRequest sync;
+  if (!sync.ready()) {
+    LOG_ERR("SYNC", "Finished marks and ratings not sent: insufficient heap");
+    return;
+  }
+  // The probe is not about a book here; any id will do.
+  if (offersExtensions(sync, std::string(32, '0'))) bookChanges::send(sync);
 }
 
 KOReaderSyncClient::Error syncEngine::push(const KOReaderProgress& progress) {

@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "sync/BookChanges.h"
 #include "sync/BookmarkSync.h"
 #include "sync/ReadingSessionLog.h"
 #include "sync/SyncEngine.h"
@@ -397,6 +398,91 @@ void sessionsUploadOnce() {
   assert(trustedBatch["items"][0]["started_at"] == 1700500000 && chipBatch["items"][0]["started_at"] == 1700600000);
 }
 
+void bookChangesWaitAndArriveOnce() {
+  fake::reset();
+  std::vector<std::string> requests;
+  bool fails = false;
+  bool offered = true;
+  fake::server = [&](const std::string& method, const std::string& url, const std::string& body) -> std::string {
+    if (method == "GET") return offered ? "{\"sync_version\":2,\"items\":[]}" : "{\"items\":[]}";
+    requests.push_back(url.substr(url.find("/api/v1/") + 8) + " " + body);
+    return fails ? "not json" : "{}";
+  };
+
+  // Nothing is kept for a server that never takes it, or while signed out.
+  syncCredentials.serverType = KOReaderServerType::KOSYNC;
+  bookChanges::noteFinished(book, "Title", "Author", true);
+  syncCredentials.serverType = KOReaderServerType::CROSSPOINT;
+  syncCredentials.signedIn = false;
+  bookChanges::noteFinished(book, "Title", "Author", true);
+  syncCredentials.signedIn = true;
+  assert(!bookChanges::pending() && !syncEngine::bookChangesPending());
+
+  // One entry per book; a rating without a title keeps the title that is there.
+  bookChanges::noteFinished(book, "Title", "Author", true);
+  bookChanges::noteRating(book, "", "", 7);
+  assert(syncEngine::bookChangesPending());
+  syncCredentials.syncOnSleep = false;
+  assert(bookChanges::pending() && !syncEngine::bookChangesPending());
+  syncCredentials.syncOnSleep = true;
+
+  // A server without the extensions gets nothing, and a failed request keeps the change.
+  offered = false;
+  syncEngine::sendBookChanges();
+  assert(requests.empty() && bookChanges::pending());
+  offered = true;
+  fails = true;
+  syncEngine::sendBookChanges();
+  assert(bookChanges::pending());
+  fails = false;
+  requests.clear();
+  syncEngine::sendBookChanges();
+  assert((requests ==
+          std::vector<std::string>{
+              "documents {\"items\":[{\"document\":\"binary-id\",\"title\":\"Title\",\"authors\":\"Author\"}]}",
+              "documents/binary-id/status {\"status\":\"finished\"}", "documents/binary-id/rating {\"rating\":3.5}"}));
+  assert(!bookChanges::pending());
+
+  // Undone before the sync: only the last word counts. Send book details off: no title.
+  requests.clear();
+  syncCredentials.sendMetadata = false;
+  bookChanges::noteFinished(book, "Title", "Author", true);
+  bookChanges::noteFinished(book, "Title", "Author", false);
+  bookChanges::noteRating(book, "Title", "Author", 0);
+  syncCredentials.sendMetadata = true;
+  syncEngine::pull(book, false);
+  assert((requests == std::vector<std::string>{"documents/binary-id/status {\"status\":null}",
+                                               "documents/binary-id/rating {\"rating\":null}"}));
+
+  // Turned off after the change was made: the kept title stays here.
+  requests.clear();
+  bookChanges::noteFinished(book, "Title", "Author", true);
+  syncCredentials.sendMetadata = false;
+  syncEngine::sendBookChanges();
+  syncCredentials.sendMetadata = true;
+  assert(requests == std::vector<std::string>{"documents/binary-id/status {\"status\":\"finished\"}"});
+
+  // Going online only for this ends after five sleeps, until something changes. A book's sync still sends it.
+  bookChanges::noteFinished(book, "", "", true);
+  for (int i = 0; i < 5; ++i) {
+    assert(syncEngine::bookChangesPending());
+    bookChanges::countTry();
+  }
+  assert(!syncEngine::bookChangesPending() && bookChanges::pending());
+  bookChanges::noteRating(book, "", "", 2);
+  assert(syncEngine::bookChangesPending());
+  syncEngine::pull(book, false);
+  assert(!bookChanges::pending());
+
+  // Another account never receives them.
+  requests.clear();
+  bookChanges::noteFinished(book, "Title", "Author", true);
+  syncCredentials.username = "someone";
+  syncEngine::sendBookChanges();
+  assert(requests.empty() && !bookChanges::pending());
+  syncCredentials.username = "reader";
+}
+
 void summaryIsCutOnCharacterBoundary() {
   // 71 ASCII bytes and a two-byte character: a cut at 72 bytes would split it.
   assert(BookmarkUtil::sanitizeBookmarkSummary(std::string(71, 'a') + "\xC3\xA9").size() == 71);
@@ -410,6 +496,7 @@ int main() {
   bookmarksMerge();
   engineGatesEveryUpload();
   sessionsUploadOnce();
+  bookChangesWaitAndArriveOnce();
   summaryIsCutOnCharacterBoundary();
   puts("Sync extension tests passed");
 }

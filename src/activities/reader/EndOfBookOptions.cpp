@@ -22,6 +22,7 @@
 #include "components/UITheme.h"
 #include "components/themes/kaft/KaftTheme.h"
 #include "fontIds.h"
+#include "sync/BookChanges.h"
 #include "util/BookThumbs.h"
 #include "util/ButtonNavigator.h"
 #include "util/NextBookFinder.h"
@@ -48,6 +49,9 @@ int kaftCoverWidth(const GfxRenderer& r) {
 EndOfBookOptions::EndOfBookOptions(GfxRenderer& renderer) : UiAppHost(renderer), renderer(renderer) {}
 
 EndOfBookOptions::~EndOfBookOptions() {
+  // Once, on leaving: every tap on the stars goes through BOOK_RATINGS already.
+  const uint8_t halves = rating.load(std::memory_order_relaxed);
+  if (halves != openedRating) bookChanges::noteRating(bookPath, {}, {}, halves);
   if (coverWork.load(std::memory_order_acquire)) statusline::clear();  // "Making covers" stays otherwise
 }
 
@@ -57,7 +61,8 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
   }
   folder = FsHelpers::extractFolderPath(currentBookPath);
   bookPath = currentBookPath;
-  rating.store(BOOK_RATINGS.get(bookPath), std::memory_order_relaxed);
+  openedRating = BOOK_RATINGS.get(bookPath);
+  rating.store(openedRating, std::memory_order_relaxed);
   names = NextBookFinder::findNextBooks(currentBookPath, MAX_SUGGESTIONS);
   // Kaft draws the covers only in portrait; a landscape page offers just Home, so no hidden
   // cover can take the cursor or a Confirm.

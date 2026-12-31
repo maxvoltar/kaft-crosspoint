@@ -68,6 +68,7 @@
 #include "network/CrossPointWebServer.h"
 #include "platform/S31TlsMemory.h"
 #include "platform/UsbSerialJtagHandoff.h"
+#include "sync/BookChanges.h"
 #include "sync/SyncEngine.h"
 #include "util/AutoWarmth.h"
 #include "util/ButtonNavigator.h"
@@ -553,10 +554,12 @@ static void deliverSleepPluginEvents(const bool allowNetwork) {
   if (joinWifiForSleep()) pluginevents::drain(nullptr, 4, SLEEP_DRAIN_LIMITS);
 }
 
-// Sync On Sleep: syncs the book the reader was showing. Runs after the sleep
+// Sync On Sleep: syncs the book the reader was showing, or outside a book sends
+// the finished marks and ratings still waiting. Runs after the sleep
 // screen is up, so the reader's memory is free and nothing is drawn afterwards.
 static void syncBookOnSleep(const bool allowNetwork) {
-  if (!syncEngine::sleepSyncPending()) return;
+  const bool inBook = syncEngine::sleepSyncPending();
+  if (!inBook && !syncEngine::bookChangesPending()) return;
   if (!allowNetwork) {
     LOG_INF("SLP", "Sync on sleep skipped: network not allowed");
     return;
@@ -568,8 +571,9 @@ static void syncBookOnSleep(const bool allowNetwork) {
     return;
   }
 #endif
+  if (!inBook) bookChanges::countTry();
   if (!joinWifiForSleep()) return;
-  {
+  if (inBook) {
     RenderLock lock;
     GfxRenderer::FrameBufferLoan loan(renderer);
     if (!syncEngine::prepareSleepSync()) return;
@@ -579,7 +583,11 @@ static void syncBookOnSleep(const bool allowNetwork) {
   RenderLock lock;
   GfxRenderer::FrameBufferLoan loan(renderer);
 #endif
-  syncEngine::syncOnSleep();
+  if (inBook) {
+    syncEngine::syncOnSleep();
+  } else {
+    syncEngine::sendBookChanges();
+  }
 }
 
 #if FREEINK_DEVICE_PICCO

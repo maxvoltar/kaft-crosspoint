@@ -12,7 +12,12 @@ struct SyncCredentials {
   DocumentMatchMethod getMatchMethod() const { return matchMethod; }
   bool getSyncClippings() const { return enabled; }
   bool offersClippings() const { return true; }
-  bool isSignedIn() const { return true; }
+  bool signedIn = true;
+  bool isSignedIn() const { return signedIn; }
+  bool sendMetadata = true;
+  bool getSendMetadata() const { return sendMetadata; }
+  bool syncOnSleep = true;
+  bool getSyncOnSleep() const { return syncOnSleep; }
   std::string username = "reader";
   std::string getUsername() const { return username; }
   std::string getMd5Password() const { return "key"; }

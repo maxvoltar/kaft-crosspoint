@@ -1061,6 +1061,13 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
   - Gone: Server type (`setServerUrl` picks it from the address; a type stored by an older version stays with its
     address), Sync behavior (always smart, so the "not synced yet" screen is gone too) and the custom headers.
   - After signing in the restart lands on Settings, not on Home.
+- Finished marks and star ratings go to CrossPoint Sync (`src/sync/BookChanges`, Tim, 31 Dec): Mark as finished, reaching
+  the end of a book, Mark as unread on a finished book, and a changed rating (noted on leaving End of book or Book details,
+  not on every tap). They wait in `/.crosspoint/book_changes.json` (one entry per book, at most 50, dropped when the account
+  changes) and go out with any sync, and with Sync on sleep also when the reader sleeps outside a book (at most five sleeps
+  in a row without success, to spare the battery). Kept for any server but a plain KOSync one, sent only when the server
+  offers the CrossPoint Sync extensions. Title and author go along when Send book details is on. Mark as unread sends `null`, so the server goes back to telling the status from the
+  place in the book.
 - CrossPoint sign-in (`KOReaderAuthActivity`): success and account created use the CrossPoint icon,
   failures the lock icon (`drawStatusMessage(..., icon)`). Success says "Signed in".
 - Sync result in the reader (`KOReaderSyncActivity`): "Sync failed" uses the sync icon and shows the reason as the line.

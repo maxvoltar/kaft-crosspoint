@@ -17,6 +17,7 @@ class BookDetailsActivity final : public UiListActivity {
                       std::string author);
 
   void onEnter() override;
+  void onExit() override;
 
  protected:
   int listCount() const override;
@@ -56,6 +57,7 @@ class BookDetailsActivity final : public UiListActivity {
   std::string author;
   std::string series;
   std::atomic<uint8_t> rating{0};  // half stars; the render task reads it
+  uint8_t openedRating = 0;        // as it was in onEnter()
   bool changed = false;
   std::vector<Row> rows;
   std::string description;  // plain text or HTML, as the book has it; its row is the last one

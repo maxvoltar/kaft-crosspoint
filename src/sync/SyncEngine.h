@@ -13,8 +13,8 @@ struct SavedProgressPosition;
 //
 // Reading progress is the standard KOSync exchange (KOReaderSyncClient) and is
 // all that a plain KOSync server ever receives. Servers that offer the
-// CrossPoint Sync extensions also get clippings (when enabled), bookmarks, and
-// reading sessions.
+// CrossPoint Sync extensions also get clippings (when enabled), bookmarks,
+// reading sessions, finished marks, and ratings.
 namespace syncEngine {
 
 // The document id for the configured match method; empty when the book cannot be read.
@@ -62,5 +62,10 @@ bool prepareSleepSync();
 // for a manual sync. The caller has WiFi up; C3 callers also hold a
 // FrameBufferLoan with rendering locked, as for pull().
 void syncOnSleep();
+
+// Sync On Sleep outside a book: finished marks and ratings still to send, and
+// sending them. sendBookChanges() needs WiFi and, on C3, the loan, as syncOnSleep() does.
+bool bookChangesPending();
+void sendBookChanges();
 
 }  // namespace syncEngine

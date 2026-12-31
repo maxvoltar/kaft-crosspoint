@@ -26,6 +26,7 @@
 #include "components/MaskIcon.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
+#include "sync/BookChanges.h"
 #include "util/BookProgress.h"
 #include "util/HtmlToPlainText.h"
 
@@ -89,9 +90,15 @@ void BookDetailsActivity::onEnter() {
   UiListActivity::onEnter();
   enableRowParts();
   nav.selected = 0;
-  rating = BOOK_RATINGS.get(path);
+  openedRating = BOOK_RATINGS.get(path);
+  rating = openedRating;
   collect();
   requestUpdate();
+}
+
+void BookDetailsActivity::onExit() {
+  if (rating != openedRating) bookChanges::noteRating(path, ownTitle, author, rating);
+  UiListActivity::onExit();
 }
 
 // Gathers what is known about the book once, on the loop task: the title and author the Library already

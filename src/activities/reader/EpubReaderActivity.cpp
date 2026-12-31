@@ -79,6 +79,7 @@
 #include "components/UITheme.h"
 #include "components/themes/kaft/KaftReaderMenu.h"
 #include "fontIds.h"
+#include "sync/BookChanges.h"
 #include "sync/SyncEngine.h"
 #include "util/BookChapterTitle.h"
 #include "util/BookmarkUtil.h"
@@ -1865,7 +1866,9 @@ bool EpubReaderActivity::remoteShortcut(const bool readerMenu) {
 
 // Under the render lock: the end screen reads the finished list while it looks for the next books.
 void EpubReaderActivity::markFinishedAtEnd() {
-  if (isAtEndOfBook() && !READ_STATE.isFinished(epub->getPath())) READ_STATE.markFinished(epub->getPath());
+  if (!isAtEndOfBook() || READ_STATE.isFinished(epub->getPath())) return;
+  READ_STATE.markFinished(epub->getPath());
+  bookChanges::noteFinished(epub->getPath(), epub->getTitle(), epub->getAuthor(), true);
 }
 
 bool EpubReaderActivity::isAtEndOfBook() const { return epub && currentSpineIndex >= epub->getSpineItemsCount(); }
