@@ -240,7 +240,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
 - Book details (Figma "Book details"): `activities/library/BookDetailsActivity`, a
   `UiListActivity` of themed rows (the same "List Item" rows as Settings, value in Medium), opened
   from the book sheet. One row per fact the book has; rows with no value are left out: Title,
-  Author, Status (Unread / "Reading (34%)" / Finished, the Reading shelf's page estimate),
+  Author, Status (Unread / "Reading (34%)" / Finished, the Reading shelf's page estimate), Rating,
   File name, then for EPUBs from `Epub::loadSyncMetadata` (read once in `onEnter`): Language
   (`Epub::SyncMetadata::language`, shown with the UI language list's name when it has one), Series,
   an indented "Book in series" row (`UIIcon::BookInSeries`, gray `child-tertiary` icon), ISBN, ASIN.
@@ -254,6 +254,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   it, and Unread and Finished place it by it), the Reading shelf, the reader's menu and status bar, End of book and Hidden
   books. An empty title gives the book's own back. The number opens `BookNumberActivity`, a full screen with
   Go to %'s number field and keypad (0 to 999), and is kept by `BookSeriesStore`.
+  Rating is five stars (`ListRowSpec::rating`, `kaftStar`), 0.5 to 5 in half steps, kept by `BookRatingStore`
+  (`/.crosspoint/ratings.json`; no entry = not rated). Each star has a 40 px touch target, too small to split, so a
+  tap gives the whole star and the next tap half of it; a tap on a half first star removes the rating. With
+  buttons, Confirm adds half a star and starts again after five. The rating shows only here and on End of book.
   The Information / Chapters control is the header's second row
   (`SegmentedHeaderSpec::tall`, `tallSegmentedHeaderHeight`: a 105 px header, 40 px control at
   y=52, rows from y=147). Chapters swaps the rows for the book's chapter list, built by
@@ -671,7 +675,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   - Page as QR (`QrDisplayActivity`): title "Page as QR", the code centred between the header divider and
     the bottom, 25 design px from the sides (Kaft only; other themes keep the old layout).
   - End of book (`EndOfBookOptions::renderKaft`): status row, the finished mark with "Finished reading" and
-    "On to the next one!" (`drawEmptyState`, `EmptyIcon::Finished`), up to three of the next books in the
+    "On to the next one!" (`drawEmptyState`, `EmptyIcon::Finished`), the book's rating (the stars of Book
+    details; with buttons they come after Home), up to three of the next books in the
     folder as 2:3 covers with their name under them (a dashed slot for a missing one), and the Library's
     bottom band with one "Home" button. With no next book the mark is centred and only Home shows; the
     screen now always has the menu on Kaft (`menuActive`). A tap on a cover opens that book. Covers use
@@ -1172,7 +1177,8 @@ patterns B and E).
   version or install status as the value.
 - The OPDS book page fills its cover box with the cover, cropped to shape, so small catalog thumbnails
   are scaled up (`DetailsActivity::renderKaft`). "Delete server" in OPDS server settings asks first.
-- End of book in landscape drops the big mark (`EmptyIcon::None` in `drawEmptyState`).
+- End of book drops the big mark in landscape and where it does not fit above the covers, at the largest Scale
+  (`EmptyIcon::None` in `drawEmptyState`).
 - A failed chapter build shows a Kaft status message screen
   (`drawStatusMessage`) instead of a pill.
 - `GfxRenderer::grayLevelsCurrent()` tells the status line whether the panel

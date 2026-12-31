@@ -42,6 +42,7 @@
 #include <utility>
 #include <vector>
 
+#include "BookRatingStore.h"
 #include "BookSeriesStore.h"
 #include "BookTitleStore.h"
 #include "CrossPointSettings.h"
@@ -890,6 +891,7 @@ void setup() {
   HIDDEN_BOOKS.loadFromFile();
   BOOK_SERIES.loadFromFile();
   BOOK_TITLES.loadFromFile();
+  BOOK_RATINGS.loadFromFile();
   I18N.setLanguage(static_cast<Language>(SETTINGS.language));
   KOREADER_STORE.loadFromFile();
   OPDS_STORE.loadFromFile();

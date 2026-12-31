@@ -15,6 +15,7 @@
 #include <optional>
 
 #include "BookNumberActivity.h"
+#include "BookRatingStore.h"
 #include "BookSeriesStore.h"
 #include "BookTitleStore.h"
 #include "ReadStateStore.h"
@@ -85,7 +86,9 @@ BookDetailsActivity::BookDetailsActivity(GfxRenderer& renderer, MappedInputManag
 
 void BookDetailsActivity::onEnter() {
   UiListActivity::onEnter();
+  enableRowParts();
   nav.selected = 0;
+  rating = BOOK_RATINGS.get(path);
   collect();
   requestUpdate();
 }
@@ -126,6 +129,7 @@ void BookDetailsActivity::collect() {
     }
   }
   rows.push_back({tr(STR_BOOK_STATUS), status});
+  rows.push_back({tr(STR_BOOK_RATING), {}, false, {}, Row::Edit::Rating});
 
   const size_t slash = path.find_last_of('/');
   rows.push_back({tr(STR_BOOK_FILE_NAME), slash == std::string::npos ? path : path.substr(slash + 1)});
@@ -248,6 +252,23 @@ void BookDetailsActivity::editNumber() {
   });
 }
 
+void BookDetailsActivity::rowParts(const int index, BaseTheme::ListRowSpec& spec) const {
+  if (chapters || index < 0 || index >= static_cast<int>(rows.size())) return;
+  if (rows[index].edit == Row::Edit::Rating) spec.rating = rating;
+}
+
+void BookDetailsActivity::onRowPart(const int star) { setRating(BookRatingStore::afterTap(rating, star)); }
+
+// Nothing else shows the rating, so the screen that opened this one has nothing to update.
+void BookDetailsActivity::setRating(const uint8_t halves) {
+  {
+    RenderLock lock(*this);  // the render task reads it
+    rating = halves;
+  }
+  BOOK_RATINGS.set(path, halves);
+  requestUpdate();
+}
+
 void BookDetailsActivity::onBackButton() {
   ActivityResult result;
   result.isCancelled = !changed;
@@ -255,14 +276,16 @@ void BookDetailsActivity::onBackButton() {
   finish();
 }
 
-// A title or number row opens its editor. The description opens in full, in the text viewer the OPDS
-// book page uses.
+// A title or number row opens its editor, the rating goes up by half a star. The description opens in
+// full, in the text viewer the OPDS book page uses.
 void BookDetailsActivity::activateIndex(const int index) {
   if (chapters || index < 0 || index >= static_cast<int>(rows.size())) return;
   if (rows[index].edit != Row::Edit::None) {
     app.clearTapFlash();
     if (rows[index].edit == Row::Edit::Title) {
       editTitle();
+    } else if (rows[index].edit == Row::Edit::Rating) {
+      setRating(BookRatingStore::afterPress(rating));  // Confirm only: a touch goes to the stars
     } else {
       editNumber();
     }
@@ -279,9 +302,9 @@ void BookDetailsActivity::activateIndex(const int index) {
 }
 
 UIIcon BookDetailsActivity::rowTrailingIcon(const int index) const {
-  return !chapters && index >= 0 && index < static_cast<int>(rows.size()) && rows[index].edit != Row::Edit::None
-             ? UIIcon::NextTertiary
-             : UIIcon::None;
+  if (chapters || index < 0 || index >= static_cast<int>(rows.size())) return UIIcon::None;
+  const Row::Edit edit = rows[index].edit;
+  return edit == Row::Edit::Title || edit == Row::Edit::Number ? UIIcon::NextTertiary : UIIcon::None;
 }
 
 // The description shows in full, or as much as one screen holds; a tap opens the rest.

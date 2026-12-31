@@ -138,3 +138,8 @@ inline constexpr IconArt icon_empty_logo = {0, 0xE079, 0, 30, 210, 30, 210};
 inline constexpr IconArt icon_empty_refresh = {0, 0xE07A, 0, 30, 210, 30, 210};
 inline constexpr IconArt icon_empty_clock = {0, 0xE07B, 0, 30, 210, 30, 210};
 inline constexpr IconArt icon_empty_button = {0, 0xE07C, 0, 20, 220, 20, 220};
+
+// Rating.
+inline constexpr IconArt icon_k_star = {0xE07D, 0, 0, 23, 217, 20, 205};
+inline constexpr IconArt icon_k_starHalf = {0xE07E, 0, 0, 23, 217, 20, 205};
+inline constexpr IconArt icon_k_starFilled = {0xE07F, 0, 0, 23, 217, 20, 205};

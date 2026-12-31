@@ -37,6 +37,7 @@
 #include "../../util/BookPagesFile.h"
 #include "../../util/BookmarkFile.h"
 #include "BookFontSystem.h"
+#include "BookRatingStore.h"
 #include "BookSeriesStore.h"
 #include "BookTitleStore.h"
 #include "BookmarkEntry.h"
@@ -239,6 +240,7 @@ void moveFinishedBookToReadFolder(const std::string& srcPath, const std::string&
   HIDDEN_BOOKS.updatePath(srcPath, dstPath);
   BOOK_SERIES.updatePath(srcPath, dstPath);
   BOOK_TITLES.updatePath(srcPath, dstPath);
+  BOOK_RATINGS.updatePath(srcPath, dstPath);
   syncEngine::sleepBookMoved(srcPath, dstPath);
   if (APP_STATE.openEpubPath == srcPath) {
     APP_STATE.openEpubPath = dstPath;

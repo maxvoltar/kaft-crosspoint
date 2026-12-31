@@ -10,6 +10,7 @@
 
 #include <algorithm>
 
+#include "BookRatingStore.h"
 #include "CrossPointSettings.h"
 #include "ReaderUtils.h"
 // ReaderUtils.h pulls in ActivityManager.h, which only forward-declares Activity while holding
@@ -30,6 +31,7 @@ namespace fui = freeink::ui;
 
 namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
+constexpr fui::ActionId ACTION_STAR = 2;
 
 // Display name without the file extension, mirroring the file browser rows
 std::string displayName(const std::string& filename) {
@@ -55,6 +57,8 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
     return;
   }
   folder = FsHelpers::extractFolderPath(currentBookPath);
+  bookPath = currentBookPath;
+  rating.store(BOOK_RATINGS.get(bookPath), std::memory_order_relaxed);
   names = NextBookFinder::findNextBooks(currentBookPath, MAX_SUGGESTIONS);
   // Kaft draws the covers only in portrait; a landscape page offers just Home, so no hidden
   // cover can take the cursor or a Confirm.
@@ -67,6 +71,7 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
     // the designed screen, which has its Home button even with no books to suggest.
     resetUi();
     app.on(ACTION_ROW, &EndOfBookOptions::onRowEvent, this);
+    app.on(ACTION_STAR, &EndOfBookOptions::onStarEvent, this);
     app.setScreen(&EndOfBookOptions::listScreen, this);
     if (GUI.hasRowList()) {
       std::vector<std::string> paths;
@@ -164,10 +169,23 @@ void EndOfBookOptions::onRowEvent(const fui::ActionEvent& event, void* user) {
   self->tappedRow = event.value;
 }
 
+void EndOfBookOptions::onStarEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<EndOfBookOptions*>(user);
+  self->app.clearTapFlash();
+  self->starTapped = true;
+  self->rate(BookRatingStore::afterTap(self->rating.load(std::memory_order_relaxed), event.value));
+}
+
+void EndOfBookOptions::rate(const uint8_t halves) {
+  rating.store(halves, std::memory_order_relaxed);
+  BOOK_RATINGS.set(bookPath, halves);
+}
+
 EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputManager& input, std::string* openPath) {
   // Touch goes through the FreeInkApp: render() registered the row hit rects;
   // route the snapshot and let onRowEvent record the tapped row.
   tappedRow = -1;
+  starTapped = false;
   const auto route = routeTouch(input);
   // cppcheck can't see that route() dispatches into onRowEvent (registered via
   // app.on(ACTION_ROW, ...)), which sets tappedRow, so it flags this as always false.
@@ -181,7 +199,7 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
     }
     return Action::GoHome;  // "Home" row tapped
   }
-  if (route.routed && app.invalidated()) {
+  if (starTapped || (route.routed && app.invalidated())) {
     return Action::Redraw;
   }
 
@@ -192,6 +210,10 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
         *openPath = fullPath(selectedIndex);
       }
       return Action::OpenBook;
+    }
+    if (selectedIndex > static_cast<int>(names.size())) {
+      rate(BookRatingStore::afterPress(rating.load(std::memory_order_relaxed)));
+      return Action::Redraw;
     }
     return Action::GoHome;  // "Home" entry selected
   }
@@ -206,7 +228,7 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
   // Left/Right, orientation swap included). It acts on the press, as page turns do
   // (ReaderUtils::detectPageTurn): the press that turned the final page already fired in
   // the reader, and its release must not double-fire into this menu.
-  const int itemCount = static_cast<int>(names.size()) + 1;  // + "Home" entry
+  const int itemCount = static_cast<int>(names.size()) + (GUI.hasRowList() ? 2 : 1);  // + "Home" entry, Kaft's rating
   if (input.wasPressed(MappedInputManager::Button::NavPrevious)) {
     selector.store(ButtonNavigator::previousIndex(selectedIndex, itemCount), std::memory_order_relaxed);
     return Action::Redraw;
@@ -230,6 +252,12 @@ void EndOfBookOptions::buildListScreen(UiScreen& screen) {
       screen.frame().hit(fui::Rect{static_cast<int16_t>(r.x), static_cast<int16_t>(r.y),
                                    static_cast<int16_t>(r.width), static_cast<int16_t>(r.height)},
                          ACTION_ROW, static_cast<int16_t>(i), fui::InputTouch);
+    }
+    for (size_t i = 0; i < STARS; ++i) {
+      const Rect& r = starHits[i];
+      screen.frame().hit(fui::Rect{static_cast<int16_t>(r.x), static_cast<int16_t>(r.y), static_cast<int16_t>(r.width),
+                                   static_cast<int16_t>(r.height)},
+                         ACTION_STAR, static_cast<int16_t>(i), fui::InputTouch);
     }
     return;
   }
@@ -257,8 +285,9 @@ void EndOfBookOptions::buildListScreen(UiScreen& screen) {
 }
 
 // Figma "End of book" (479:24354, 479:24390, 479:24426): the finished mark with "Finished reading" and
-// "On to the next one!", up to three of the next books as covers with their titles, and a bottom band
-// with one full-width button. Hit rects: covers 0..n-1, then Home (index names.size()).
+// "On to the next one!", the book's rating, up to three of the next books as covers with their titles,
+// and a bottom band with one full-width button. Hit rects: covers 0..n-1, then Home (index
+// names.size()); the stars have their own.
 void EndOfBookOptions::renderKaft(GfxRenderer& r) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto D = [&](const int px) { return designToLogical(r, px); };
@@ -291,13 +320,27 @@ void EndOfBookOptions::renderKaft(GfxRenderer& r) {
 
   // Covers need the portrait layout; a landscape page keeps the message and the button.
   const bool covers = !names.empty() && r.getScreenWidth() < r.getScreenHeight();
-  const int coversH = covers ? D(203) : 0;  // 139 cover + 8 + 40 text + 16
+  const int coversH = covers ? kaftCoverWidth(r) * 3 / 2 + D(64) : 0;  // the cover, 8 + 40 text + 16
   const int top = D(42) + BoardConfig::ACTIVE.headerOffsetY;  // under the status row, which the bezel offset lowers
-  // Landscape has no room for the big mark: the two lines alone.
-  const bool landscape = r.getScreenWidth() >= r.getScreenHeight();
-  GUI.drawEmptyState(r, Rect{content.x, top, content.width, footerY - coversH - top},
-                     landscape ? BaseTheme::EmptyIcon::None : BaseTheme::EmptyIcon::Finished,
-                     tr(STR_EOB_FINISHED_READING), tr(STR_EOB_NEXT_ONE));
+  const int messageH = footerY - coversH - top;
+  // The big mark (96 + 16) is left out where it does not fit: in landscape and at the largest Scale.
+  const bool mark = r.getScreenWidth() < r.getScreenHeight() && messageH >= D(206);
+  const int starBox = D(KAFT_STAR_PITCH);
+  const int starGap = D(8);
+  const int textBottom =
+      GUI.drawEmptyState(r, Rect{content.x, top, content.width, messageH},
+                         mark ? BaseTheme::EmptyIcon::Finished : BaseTheme::EmptyIcon::None,
+                         tr(STR_EOB_FINISHED_READING), tr(STR_EOB_NEXT_ONE), nullptr, starGap + starBox);
+  const int starsX = content.x + (content.width - static_cast<int>(STARS) * starBox) / 2;
+  const int halves = rating.load(std::memory_order_relaxed);
+  for (size_t i = 0; i < STARS; ++i) {
+    starHits[i] = Rect(starsX + static_cast<int>(i) * starBox, textBottom + starGap, starBox, starBox);
+    kaftStar(r, starHits[i], static_cast<int>(i), halves);
+  }
+  if (cursor && selected > static_cast<int>(names.size())) {
+    r.drawRoundedRect(starsX, textBottom + starGap, static_cast<int>(STARS) * starBox, starBox, std::max(1, D(2)), D(8),
+                      true);
+  }
 
   if (covers) {
     const int side = D(16);

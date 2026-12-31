@@ -103,10 +103,14 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
         const fui::Rect hit = visible(GUI.rowListSegmentRect(renderer, whole, s, spec.segmentCount));
         if (hit.height > 0) frame.hit(hit, options.partAction, static_cast<int16_t>(s), fui::InputTouch);
       }
+      for (int s = 0; spec.rating >= 0 && s < BaseTheme::ListRowSpec::STARS; ++s) {
+        const fui::Rect hit = visible(GUI.rowListStarRect(renderer, whole, spec.title, s));
+        if (hit.height > 0) frame.hit(hit, options.partAction, static_cast<int16_t>(s), fui::InputTouch);
+      }
       const fui::Rect hit = visible(into);
       if (hit.height > 0) frame.hit(hit, options.partAction, item.actionValue, fui::InputTouch);
     }
-    if (props.action != fui::NO_ACTION && item.enabled && spec.segmentCount == 0) {
+    if (props.action != fui::NO_ACTION && item.enabled && spec.segmentCount == 0 && spec.rating < 0) {
       const fui::Rect hit = visible(Rect(row.x, row.y, row.width - into.width, row.height));
       if (hit.height > 0)
         frame.hit(hit, props.action, item.actionValue, partial ? fui::InputTouch : props.inputMask, state);

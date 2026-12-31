@@ -14,6 +14,7 @@
 #include <iterator>
 #include <utility>
 
+#include "BookRatingStore.h"
 #include "BookSeriesStore.h"
 #include "BookTitleStore.h"
 #include "ClippingStore.h"
@@ -607,6 +608,7 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
   HIDDEN_BOOKS.updatePath(oldPath, newPath);
   BOOK_SERIES.updatePath(oldPath, newPath);
   BOOK_TITLES.updatePath(oldPath, newPath);
+  BOOK_RATINGS.updatePath(oldPath, newPath);
   syncEngine::sleepBookMoved(oldPath, newPath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;
@@ -666,6 +668,7 @@ void moveBookState(const std::string& oldPath, const std::string& newPath) {
   HIDDEN_BOOKS.updatePath(oldPath, newPath);
   BOOK_SERIES.updatePath(oldPath, newPath);
   BOOK_TITLES.updatePath(oldPath, newPath);
+  BOOK_RATINGS.updatePath(oldPath, newPath);
   syncEngine::sleepBookMoved(oldPath, newPath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;

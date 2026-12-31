@@ -56,6 +56,7 @@ class EndOfBookOptions : private UiAppHost {
   // the title and button hints stay on the legacy UITheme calls.
   static void listScreen(UiScreen& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onStarEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiScreen& screen);
   // Kaft: the designed screen (see EndOfBookOptions.cpp).
   void renderKaft(GfxRenderer& r);
@@ -82,6 +83,14 @@ class EndOfBookOptions : private UiAppHost {
   // Kaft: tap rects of the covers (0..n-1) and the Home button (n); written by the render task.
   Rect kaftHits[MAX_ROWS];
   size_t kaftHitCount = 0;
+
+  // Kaft: the rating under the message. For the buttons it is the entry after Home.
+  std::string bookPath;            // set in loadOnce()
+  std::atomic<uint8_t> rating{0};  // half stars
+  static constexpr size_t STARS = 5;
+  Rect starHits[STARS];
+  bool starTapped = false;  // by onStarEvent during the current route() call
+  void rate(uint8_t halves);
   void buildRowItems();
 
   // Kaft covers: per suggestion its thumb (the Library grid's size, so a book shown in the
