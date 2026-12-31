@@ -34,7 +34,9 @@ KOReaderSyncClient::Error KOReaderSyncClient::getProgress(const std::string& doc
   return OK;
 }
 KOReaderSyncClient::Error KOReaderSyncClient::updateProgress(const KOReaderProgress&) { return OK; }
-std::string KOReaderDocumentId::calculate(const std::string&) { return "binary-id"; }
+std::string KOReaderDocumentId::calculate(const std::string& path) {
+  return path == "/other.epub" ? "other-id" : "binary-id";
+}
 std::string KOReaderDocumentId::calculateFromFilename(const std::string&) { return "filename-id"; }
 
 namespace {
@@ -473,6 +475,25 @@ void bookChangesWaitAndArriveOnce() {
   assert(syncEngine::bookChangesPending());
   syncEngine::pull(book, false);
   assert(!bookChanges::pending());
+
+  // A refused change is dropped and the books behind it still go out; any other failure keeps them all.
+  const auto answers = fake::server;
+  int refusal = 401;
+  fake::server = [&](const std::string& method, const std::string& url, const std::string& body) {
+    fake::status = url.ends_with("/rating") ? refusal : 200;
+    return answers(method, url, body);
+  };
+  for (const int status : {401, 429, 500, 404}) {
+    refusal = status;
+    requests.clear();
+    bookChanges::noteRating(book, "", "", 2);
+    bookChanges::noteFinished("/other.epub", "", "", true);
+    syncEngine::sendBookChanges();
+    assert(bookChanges::pending() == (status != 404));
+    assert(requests.size() == (status == 404 ? 2 : 1));
+  }
+  fake::status = 200;
+  fake::server = answers;
 
   // Another account never receives them.
   requests.clear();

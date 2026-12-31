@@ -6,6 +6,7 @@
 namespace fake {
 // Returns the response body; an empty body is sent as HTTP 500.
 inline std::function<std::string(const std::string& method, const std::string& url, const std::string& body)> server;
+inline int status = 200;  // of the next answers that have a body
 }  // namespace fake
 namespace freeink {
 class SecureHttpClient {
@@ -21,7 +22,7 @@ class SecureHttpClient {
     const std::string response = fake::server(method, url_, std::string(reinterpret_cast<const char*>(data), length));
     if (response.empty()) return 500;
     sink(reinterpret_cast<const uint8_t*>(response.data()), response.size());
-    return 200;
+    return fake::status;
   }
   bool responseComplete() const { return true; }
 

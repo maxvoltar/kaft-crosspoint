@@ -65,6 +65,7 @@ bool SyncRequest::sendBody(const std::string& url, const size_t length, JsonDocu
 
 bool SyncRequest::transfer(const std::string& url, const char* method, const size_t payloadSize, JsonDocument& doc) {
   doc.clear();
+  lastStatus = 0;
   if (!http->begin(url)) {
     LOG_ERR("SYNC", "Invalid sync URL");
     return false;
@@ -81,6 +82,7 @@ bool SyncRequest::transfer(const std::string& url, const char* method, const siz
                                          received += length;
                                          return true;
                                        });
+  lastStatus = status;
   if (status != 200 || !http->responseComplete()) {
     LOG_ERR("SYNC", "HTTP %d (complete=%d)", status, http->responseComplete());
     return false;

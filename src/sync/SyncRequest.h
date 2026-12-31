@@ -31,6 +31,9 @@ class SyncRequest {
   // Sends a GET, or a PUT of doc when upload is set. On success doc holds the response.
   bool send(const std::string& url, JsonDocument& doc, bool upload = false);
 
+  // The HTTP status of the last request; 0 or less when there was no answer.
+  int status() const { return lastStatus; }
+
   // For a request written straight into the buffer: write up to BUFFER_SIZE - 1 bytes at body(),
   // then PUT the first length of them. On success response holds the answer.
   char* body() { return buffer; }
@@ -45,5 +48,6 @@ class SyncRequest {
   bool transfer(const std::string& url, const char* method, size_t payloadSize, JsonDocument& doc);
 
   char* buffer = nullptr;
+  int lastStatus = 0;
   std::unique_ptr<freeink::SecureHttpClient> http;
 };

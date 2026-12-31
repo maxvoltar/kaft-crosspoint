@@ -56,6 +56,14 @@ void note(const std::string& bookPath, const std::string& title, const std::stri
   }
 }
 
+// False only when it is worth asking again. A refused change is dropped, as when an older server has no
+// ratings: it would be refused each time and hold up the books behind it.
+bool settle(SyncRequest& sync, const std::string& url, JsonDocument& request) {
+  if (sync.send(url, request, true)) return true;
+  const int status = sync.status();
+  return status == 400 || status == 403 || status == 404 || status == 422;
+}
+
 bool sendBook(SyncRequest& sync, const JsonObjectConst book) {
   const std::string url = KOREADER_STORE.getBaseUrl() + "/api/v1/documents";
   const std::string document = book["document"] | "";
@@ -72,7 +80,7 @@ bool sendBook(SyncRequest& sync, const JsonObjectConst book) {
   if (book["finished"].is<bool>()) {
     // null: the server goes back to telling the status from the place in the book.
     request["status"] = book["finished"].as<bool>() ? "finished" : nullptr;
-    if (!sync.send(url + "/" + document + "/status", request, true)) return false;
+    if (!settle(sync, url + "/" + document + "/status", request)) return false;
     request.clear();
   }
   if (book["rating"].is<float>()) {
@@ -82,7 +90,7 @@ bool sendBook(SyncRequest& sync, const JsonObjectConst book) {
     } else {
       request["rating"] = nullptr;
     }
-    if (!sync.send(url + "/" + document + "/rating", request, true)) return false;
+    if (!settle(sync, url + "/" + document + "/rating", request)) return false;
   }
   return true;
 }
@@ -120,7 +128,7 @@ bool bookChanges::send(SyncRequest& sync) {
   JsonArray books = load(doc);
   const size_t before = books.size();
   for (size_t i = 0; i < MAX_PER_SYNC && books.size() > 0 && sendBook(sync, books[0]); ++i) books.remove(0);
-  LOG_INF("BCH", "Finished marks and ratings: %u of %u sent", static_cast<unsigned>(before - books.size()),
+  LOG_INF("BCH", "Finished marks and ratings: %u of %u done", static_cast<unsigned>(before - books.size()),
           static_cast<unsigned>(before));
   if (books.size() == 0) return Storage.remove(PATH);
   if (books.size() != before) {
