@@ -271,7 +271,7 @@ writer of a key wins. Use `bookfusion_id`, not `id`.
 **Consumers.**
 
 1. **KOSync progress uploads.** When *Send book details* is enabled in the
-   KOSync settings, the sidecar's fields are merged verbatim into the
+   Progress sync settings (Advanced), the sidecar's fields are merged verbatim into the
    `metadata` object of every progress upload (the reserved keys `filename`,
    `title`, `authors` cannot be overridden). Third-party KOSync servers ignore
    unknown fields; a custom sync server can route progress to a service using

@@ -47,7 +47,6 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
     UPLOADING,
     UPLOAD_COMPLETE,
     SYNC_COMPLETE,
-    NO_REMOTE_PROGRESS,
     SYNC_FAILED,
     NO_CREDENTIALS
   };
@@ -62,7 +61,6 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   std::string documentHash;
 
   // Remote progress data
-  bool hasRemoteProgress = false;
   KOReaderProgress remoteProgress;
   CrossPointPosition remotePosition;
 
@@ -91,7 +89,7 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
     return state == WIFI_SELECTION || state == CONNECTING || state == SYNCING || state == UPLOADING ||
            state == UPLOAD_COMPLETE || state == SYNC_COMPLETE;
   }
-  // True once the user has acted on a full screen (progress found / upload prompt): the message
+  // True once the user has acted on a full screen (progress found): the message
   // then goes in the header row of that screen instead of the reader's slot.
   bool statusInHeader = false;
   void showStatus(State next, const char* text, statusline::Tone tone);
@@ -99,16 +97,14 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   void onWifiSelectionComplete(bool success);
   void performSync();
   void performUpload();
-  bool smartSyncEnabled() const;
   void markAutoReturn();
   void completeAlreadySynced();
   void ensureEpubLoaded();
   void saveProgressAndReturn(int spineIndex, int page);
   void returnToReader();
 
-  // The UiAppHost app hosts the interactive states (SHOWING_RESULT compare
-  // rows and the NO_REMOTE_PROGRESS upload prompt) so they get themed
-  // rows/buttons and tap-flash; the header stays on GUI.drawHeader for the
+  // The UiAppHost app hosts the interactive state (SHOWING_RESULT compare
+  // rows) so it gets themed rows/buttons and tap-flash; the header stays on GUI.drawHeader for the
   // battery indicator and the purely-informational states keep their raw
   // centered text.
   static void resultScreen(UiScreen& screen, void* user);
@@ -118,5 +114,4 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   void drawKaftResult();
   Rect resultButtons[2];
   void chooseResultOption();
-  void startUpload();
 };

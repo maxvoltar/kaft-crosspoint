@@ -1049,15 +1049,25 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 
 ### Sync, OPDS and plugins (Figma section "6 · Sync, OPDS & plugins", errors in "8 · Errors")
 
+- Progress sync settings (`KOReaderSettingsActivity`, Tim, 31 Dec): five rows at most. Signed out: Server, Username,
+  Password, Sign in, Create account (the last two are gray until there is a name and password). Signed in: the
+  server with the username (gray, not editable), Sync on sleep, Sync clippings (not with KOReader's server, which
+  has no place for them), Advanced, Sign out. Advanced: Match books by, Send book details.
+  - Server is KOReader, CrossPoint Sync or Custom, which asks for the address. The presets are
+    `KOReaderServer` in `KOReaderCredentialStore` and `SERVER_NAMES` in the activity.
+  - Signed in is a stored flag (`signedIn` in koreader.json), set when the server accepts the account and
+    cleared by another username, password or address, also from the web page. Everything that syncs asks `isSignedIn()`.
+    A file without the flag counts as signed in when it has a username and password.
+  - Gone: Server type (`setServerUrl` picks it from the address; a type stored by an older version stays with its
+    address), Sync behavior (always smart, so the "not synced yet" screen is gone too) and the custom headers.
+  - After signing in the restart lands on Settings, not on Home.
 - CrossPoint sign-in (`KOReaderAuthActivity`): success and account created use the CrossPoint icon,
   failures the lock icon (`drawStatusMessage(..., icon)`). Success says "Signed in".
-- Sync result in the reader (`KOReaderSyncActivity`): "This book hasn’t been synced yet" is a message screen with
-  the CrossPoint icon and a "Keep this device’s place" button (the button rect takes the tap, Confirm still
-  uploads); "Sync failed" uses the sync icon and shows the reason as the line.
+- Sync result in the reader (`KOReaderSyncActivity`): "Sync failed" uses the sync icon and shows the reason as the line.
 - Match books by (`STR_DOCUMENT_MATCHING`) starts on File contents (Binary), as in KOReader and Kaft for KOReader (CrossPoint: Filename), and is
   the first choice. Configs from before move to Binary once (`kaftBinaryDefault` in koreader.json); a later
   choice of Filename stays. When the server has nothing under the chosen id, the other id is asked too, also
-  with Ask every time and Sync on sleep (`syncEngine::pull`), so progress saved before the change is found.
+  with Sync on sleep (`syncEngine::pull`), so progress saved before the change is found.
 - OPDS servers (`OpdsServerListActivity`) open from the OPDS row under the Library's + (Add books), always as this list: a tap
   opens the catalog, holding a server edits it. The Kaft header has a "+" box (`BaseTheme::drawAddHeader`,
   `KaftHeader.cpp`, plain plus from `icon_cc_plus`) instead of an "Add server" row. Servers have the cloud

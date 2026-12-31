@@ -11,9 +11,10 @@ namespace {
 // still works via the custom server URL setting.
 constexpr char DEFAULT_SERVER_URL[] = "https://sync.crosspointreader.com";
 
-// Default before config version 2. Configs saved without a version stamp and an
-// empty serverUrl were implicitly syncing here — they get pinned on upgrade.
-constexpr char LEGACY_DEFAULT_SERVER_URL[] = "https://sync.koreader.rocks:443";
+// KOReader's own server, and the default before config version 2. Configs saved without a
+// version stamp and an empty serverUrl were implicitly syncing here — they get pinned on upgrade.
+constexpr char KOREADER_SERVER_URL[] = "https://sync.koreader.rocks:443";
+constexpr char KOREADER_SERVER_URL_NO_PORT[] = "https://sync.koreader.rocks";
 
 // Bumped when a change to defaults would alter behavior for existing configs.
 constexpr uint8_t CONFIG_VERSION = 3;
@@ -34,13 +35,7 @@ void KOReaderCredentialStore::toJson(JsonDocument& doc) const {
   doc["sendMetadata"] = getSendMetadata();
   doc["syncClippings"] = getSyncClippings();
   doc["syncOnSleep"] = getSyncOnSleep();
-  doc["syncBehavior"] = static_cast<uint8_t>(getSyncBehavior());
-  JsonArray headers = doc["headers"].to<JsonArray>();
-  for (const auto& header : customHeaders) {
-    JsonObject headerObj = headers.add<JsonObject>();
-    headerObj["name"] = header.name;
-    headerObj["value_obf"] = obfuscation::obfuscateToBase64(header.value);
-  }
+  doc["signedIn"] = signedIn;
 }
 
 bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
@@ -59,8 +54,8 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
   const uint8_t cfgVersion = doc["cfgVersion"] | (uint8_t)1;
   if (cfgVersion < 2) {
     if (getServerUrl().empty() && hasCredentials()) {
-      LOG_DBG("KRS", "Pre-v2 config used the old default server; pinning %s", LEGACY_DEFAULT_SERVER_URL);
-      setServerUrl(LEGACY_DEFAULT_SERVER_URL);
+      LOG_DBG("KRS", "Pre-v2 config used the old default server; pinning %s", KOREADER_SERVER_URL);
+      setServerUrl(KOREADER_SERVER_URL);
     }
     needsResave = true;
   }
@@ -101,25 +96,11 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
   setSyncClippings(doc["syncClippings"] | false);
   setSyncOnSleep(doc["syncOnSleep"] | false);
 
-  size_t headerIndex = 0;
-  for (JsonObjectConst headerObj : doc["headers"].as<JsonArrayConst>()) {
-    if (headerIndex >= MAX_CUSTOM_HEADERS) break;
-    customHeaders[headerIndex].name = headerObj["name"] | "";
-    customHeaders[headerIndex].value = obfuscation::deobfuscateFromBase64(headerObj["value_obf"] | "");
-    headerIndex++;
-  }
+  // Before this key, a username and password were enough to sync.
+  signedIn = doc["signedIn"] | hasCredentials();
 
-  const JsonVariantConst behaviorValue = doc["syncBehavior"];
-  const bool missingBehavior = behaviorValue.isNull();
-  uint8_t behavior = behaviorValue | static_cast<uint8_t>(KOReaderSyncBehavior::ASK_EVERY_TIME);
-  if (behavior <= static_cast<uint8_t>(KOReaderSyncBehavior::SMART)) {
-    setSyncBehavior(static_cast<KOReaderSyncBehavior>(behavior));
-    needsResave = needsResave || missingBehavior;
-  } else {
-    LOG_DBG("KRS", "Invalid syncBehavior %u in JSON, resetting to ASK_EVERY_TIME", behavior);
-    setSyncBehavior(KOReaderSyncBehavior::ASK_EVERY_TIME);
-    needsResave = true;
-  }
+  // Custom headers are gone; their values can be secrets, so they leave the file now.
+  if (!doc["headers"].isNull()) needsResave = true;
 
   if (needsResave) {
     LOG_DBG("KRS", "Resaving KOReader credentials to update format");
@@ -130,6 +111,7 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
 }
 
 void KOReaderCredentialStore::setCredentials(const std::string& user, const std::string& pass) {
+  if (user != username || pass != password) signedIn = false;
   username = user;
   password = pass;
   LOG_DBG("KRS", "Set credentials for user: %s", user.c_str());
@@ -156,8 +138,18 @@ std::string KOReaderCredentialStore::getBasicAuthorization() const {
 
 bool KOReaderCredentialStore::hasCredentials() const { return !username.empty() && !password.empty(); }
 
+void KOReaderCredentialStore::signOut() {
+  password.clear();
+  signedIn = false;
+}
+
 void KOReaderCredentialStore::setServerUrl(const std::string& url) {
-  serverUrl = url;
+  if (url != serverUrl) {
+    serverUrl = url;
+    signedIn = false;
+    setServerType(getServer() == KOReaderServer::CROSSPOINT ? KOReaderServerType::CROSSPOINT
+                                                            : KOReaderServerType::KOSYNC);
+  }
   LOG_DBG("KRS", "Set server URL: %s", url.empty() ? "(default)" : url.c_str());
 }
 
@@ -180,6 +172,18 @@ std::string KOReaderCredentialStore::getBaseUrl() const {
   return url;
 }
 
+KOReaderServer KOReaderCredentialStore::getServer() const {
+  const std::string url = getBaseUrl();
+  if (url == DEFAULT_SERVER_URL) return KOReaderServer::CROSSPOINT;
+  if (url == KOREADER_SERVER_URL || url == KOREADER_SERVER_URL_NO_PORT) return KOReaderServer::KOREADER;
+  return KOReaderServer::CUSTOM;
+}
+
+void KOReaderCredentialStore::setServer(const KOReaderServer server) {
+  if (server == KOReaderServer::CUSTOM || server == getServer()) return;
+  setServerUrl(server == KOReaderServer::KOREADER ? KOREADER_SERVER_URL : "");
+}
+
 void KOReaderCredentialStore::setServerType(KOReaderServerType type) {
   if (static_cast<uint8_t>(type) > static_cast<uint8_t>(KOReaderServerType::OTHER)) {
     type = KOReaderServerType::KOSYNC;
@@ -196,19 +200,4 @@ void KOReaderCredentialStore::setMatchMethod(DocumentMatchMethod method) {
 void KOReaderCredentialStore::setSendMetadata(bool enabled) {
   sendMetadata = enabled;
   LOG_DBG("KRS", "Set send metadata: %s", enabled ? "true" : "false");
-}
-
-void KOReaderCredentialStore::setSyncBehavior(KOReaderSyncBehavior behavior) {
-  if (static_cast<uint8_t>(behavior) > static_cast<uint8_t>(KOReaderSyncBehavior::SMART)) {
-    behavior = KOReaderSyncBehavior::ASK_EVERY_TIME;
-  }
-  syncBehavior = behavior;
-  LOG_DBG("KRS", "Set sync behavior: %s", behavior == KOReaderSyncBehavior::SMART ? "Smart" : "Ask");
-}
-
-void KOReaderCredentialStore::setCustomHeader(size_t index, const std::string& name, const std::string& value) {
-  if (index >= MAX_CUSTOM_HEADERS) return;
-  customHeaders[index].name = name;
-  customHeaders[index].value = value;
-  LOG_DBG("KRS", "Set custom header %zu: %s", index, name.empty() ? "(cleared)" : name.c_str());
 }

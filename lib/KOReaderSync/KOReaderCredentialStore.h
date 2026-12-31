@@ -1,9 +1,7 @@
 #pragma once
 #include <ArduinoJson.h>
-#include <HttpHeader.h>
 #include <PersistableStore.h>
 
-#include <array>
 #include <cstdint>
 #include <string>
 
@@ -13,16 +11,8 @@ enum class DocumentMatchMethod : uint8_t {
   BINARY = 1,    // Match by partial MD5 of file content (more accurate, but files must be identical)
 };
 
-// Namespace-scope (not a class member) so it's usable as the std::array size
-// in KOReaderCredentialStore's own member declaration, which needs it before
-// the class's public section would otherwise declare it.
-constexpr size_t KOREADER_MAX_CUSTOM_HEADERS = 2;
-
-// How manual "Sync Progress" resolves differences after fetching remote progress.
-enum class KOReaderSyncBehavior : uint8_t {
-  ASK_EVERY_TIME = 0,  // Preserve legacy behavior: always show Apply/Upload choices.
-  SMART = 1,           // Auto-resolve simple cases using furthest progress.
-};
+// The servers Kaft offers by name; any other address is Custom.
+enum class KOReaderServer : uint8_t { KOREADER, CROSSPOINT, CUSTOM };
 
 // Protocol family/capability profile selected for the configured sync server.
 enum class KOReaderServerType : uint8_t {
@@ -47,12 +37,8 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
   bool sendMetadata = true;                                       // Send document metadata with progress sync
   bool syncClippings = false;                                     // Opt-in crosspoint-sync extension
   bool syncOnSleep = false;                                       // Sync the open book when the device sleeps
-  KOReaderSyncBehavior syncBehavior = KOReaderSyncBehavior::SMART;
   KOReaderServerType serverType = KOReaderServerType::CROSSPOINT;
-
-  // Fixed-size to avoid vector growth on the settings edit path; an empty
-  // name marks an unused slot.
-  std::array<HttpHeader, KOREADER_MAX_CUSTOM_HEADERS> customHeaders;
+  bool signedIn = false;  // The server accepted this username and password
 
   // Private constructor for singleton
   KOReaderCredentialStore() = default;
@@ -61,13 +47,11 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
   friend class PersistableStore<KOReaderCredentialStore>;
 
  public:
-  static constexpr size_t MAX_CUSTOM_HEADERS = KOREADER_MAX_CUSTOM_HEADERS;
-
   static const char* getFilePath() { return "/.crosspoint/koreader.json"; }
   void toJson(JsonDocument& doc) const;
   bool fromJson(JsonVariantConst doc);
 
-  // Credential management
+  // Credential management. A changed username or password has to be signed in again.
   void setCredentials(const std::string& user, const std::string& pass);
   const std::string& getUsername() const { return username; }
   const std::string& getPassword() const { return password; }
@@ -81,12 +65,22 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
   // Check if credentials are set
   bool hasCredentials() const;
 
-  // Server URL management
+  // Signed in: what syncing needs. Set once the server accepted the credentials.
+  bool isSignedIn() const { return signedIn && hasCredentials(); }
+  void setSignedIn() { signedIn = true; }
+  // Forgets the password; the username stays for the next sign-in.
+  void signOut();
+
+  // Server URL management. A changed address chooses the server type and has to be signed in again.
   void setServerUrl(const std::string& url);
   const std::string& getServerUrl() const { return serverUrl; }
 
   // Get base URL for API calls (with http:// normalization if no protocol, falls back to default)
   std::string getBaseUrl() const;
+
+  // The server by name. setServer() is for the named ones; Custom takes setServerUrl().
+  KOReaderServer getServer() const;
+  void setServer(KOReaderServer server);
 
   // Server protocol/capability profile.
   void setServerType(KOReaderServerType type);
@@ -104,17 +98,11 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
 
   void setSyncClippings(bool enabled) { syncClippings = enabled; }
   bool getSyncClippings() const { return syncClippings; }
+  // KOReader's server has no place for clippings, and asking for one would fail the whole sync.
+  bool offersClippings() const { return getServer() != KOReaderServer::KOREADER; }
 
   void setSyncOnSleep(bool enabled) { syncOnSleep = enabled; }
   bool getSyncOnSleep() const { return syncOnSleep; }
-
-  // Sync behavior
-  void setSyncBehavior(KOReaderSyncBehavior behavior);
-  KOReaderSyncBehavior getSyncBehavior() const { return syncBehavior; }
-
-  // Custom headers sent with every sync request (index must be < MAX_CUSTOM_HEADERS)
-  void setCustomHeader(size_t index, const std::string& name, const std::string& value);
-  const std::array<HttpHeader, MAX_CUSTOM_HEADERS>& getCustomHeaders() const { return customHeaders; }
 };
 
 // Helper macro to access credential store

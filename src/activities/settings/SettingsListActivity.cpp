@@ -135,7 +135,7 @@ void SettingsListActivity::rebuildRows() {
     const bool linked = SETTINGS.ble.enabled && bleturner::status().connected && SETTINGS.ble.peerName[0];
     bluetooth.value = linked ? SETTINGS.ble.peerName : SETTINGS.ble.enabled ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
   }
-  syncUser_ = KOREADER_STORE.getUsername();
+  syncUser_ = KOREADER_STORE.isSignedIn() ? KOREADER_STORE.getUsername() : "";
   auto& sync = add(Row::Sync, tr(STR_KOREADER_SYNC), icon_refresh_cw_32);
   if (!syncUser_.empty()) sync.value = syncUser_.c_str();
   addSection(SettingsSection::Display);

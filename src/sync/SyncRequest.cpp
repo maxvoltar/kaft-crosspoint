@@ -5,7 +5,6 @@
 #include <KOReaderCredentialStore.h>
 #include <Logging.h>
 #include <Memory.h>
-#include <strings.h>
 
 #include <cstring>
 
@@ -70,16 +69,9 @@ bool SyncRequest::transfer(const std::string& url, const char* method, const siz
     LOG_ERR("SYNC", "Invalid sync URL");
     return false;
   }
-  // addHeader() appends, so a configured Authorization header replaces Basic auth instead of duplicating it.
-  bool customAuthorization = false;
-  for (const auto& header : KOREADER_STORE.getCustomHeaders()) {
-    if (header.name.empty()) continue;
-    http->addHeader(header.name, header.value);
-    if (strcasecmp(header.name.c_str(), "Authorization") == 0) customAuthorization = true;
-  }
   http->addHeader("x-auth-user", KOREADER_STORE.getUsername());
   http->addHeader("x-auth-key", KOREADER_STORE.getMd5Password());
-  if (!customAuthorization) http->addHeader("Authorization", KOREADER_STORE.getBasicAuthorization());
+  http->addHeader("Authorization", KOREADER_STORE.getBasicAuthorization());
   http->addHeader("Content-Type", "application/json");
   size_t received = 0;
   const int status = http->sendRequest(method, reinterpret_cast<const uint8_t*>(buffer), payloadSize,

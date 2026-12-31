@@ -29,6 +29,7 @@ class KOReaderAuthActivity final : public Activity {
   State state = WIFI_SELECTION;
   std::string statusMessage;
   std::string errorMessage;
+  bool acknowledged = false;  // The result was read; anything else that closes this screen goes elsewhere
 
   void onWifiSelectionComplete(bool success);
   void performAuthentication();

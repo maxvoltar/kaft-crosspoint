@@ -7,30 +7,51 @@
 #include "activities/UiListActivity.h"
 
 /**
- * Submenu for KOReader Sync settings.
- * Shows username, password, and authenticate options.
+ * Progress sync settings. Signed out: the server, the account and the two ways in. Signed in: the
+ * account, what to sync and Sign out. What few people need is on the Advanced page.
  */
 class KOReaderSettingsActivity final : public UiListActivity {
  public:
-  explicit KOReaderSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
-
-  static constexpr int MENU_ITEMS = 13;
+  enum class Page : uint8_t { Main, Advanced };
+  explicit KOReaderSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Page page = Page::Main);
 
   void onEnter() override;
 
  private:
-  int listCount() const override;
+  enum class Row : uint8_t {
+    Server,
+    Username,
+    Password,
+    SignIn,
+    CreateAccount,
+    Account,
+    SyncOnSleep,
+    SyncClippings,
+    Advanced,
+    SignOut,
+    MatchBooks,
+    SendDetails,
+  };
+  static constexpr int MAX_ROWS = 5;
+
+  const Page page_;
+  Row rows_[MAX_ROWS]{};
+  int count_ = 0;
+  std::string serverName_;
+  bool customChosen_ = false;  // The server list closed on Custom: its address is asked next
+  freeink::ui::ListItem rowItems_[MAX_ROWS]{};
+
+  void rebuildRows();
+  // A row that cannot be used now: the account while signed in, the ways in without a name and password.
+  bool rowDisabled(Row row) const;
+  void askServerAddress();
+  void askAccount(bool password);
+  void openAuth(bool createAccount);
+
+  int listCount() const override { return count_; }
   bool rowValueMedium(int) const override { return true; }
+  bool rowMuted(int index) const override { return index >= 0 && index < count_ && rowDisabled(rows_[index]); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
-  // A full-screen radio list; `apply` runs when a choice is made, then it is saved.
-  void openChoice(StrId title, std::vector<StrId> labels, int current, std::function<void(int)> apply);
   const char* headerTitle() const override;
-
-  // Row storage: MENU_ITEMS is a compile-time constant, so fixed-capacity
-  // storage avoids any heap allocation for the row list. Labels are set once
-  // in the constructor; buildScreen() only refreshes the live value text
-  // (rowValues_) by assigning into the existing strings (no array growth).
-  std::string rowValues_[MENU_ITEMS];
-  freeink::ui::ListItem rowItems_[MENU_ITEMS]{};
 };

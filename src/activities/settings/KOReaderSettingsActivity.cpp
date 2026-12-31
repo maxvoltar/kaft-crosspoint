@@ -1,11 +1,11 @@
 #include "KOReaderSettingsActivity.h"
 
 #include <GfxRenderer.h>
-#include <HttpHeader.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
 
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -21,230 +21,259 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr int IDX_USERNAME = 0;
-constexpr int IDX_PASSWORD = 1;
-constexpr int IDX_SERVER_URL = 2;
-constexpr int IDX_SERVER_TYPE = 3;
-constexpr int IDX_CUSTOM_HEADER_1 = 4;
-constexpr int IDX_CUSTOM_HEADER_2 = 5;
-constexpr int IDX_MATCH_METHOD = 6;
-constexpr int IDX_SEND_METADATA = 7;
-constexpr int IDX_SYNC_BEHAVIOR = 8;
-constexpr int IDX_SYNC_CLIPPINGS = 9;
-constexpr int IDX_SYNC_ON_SLEEP = 10;
-constexpr int IDX_SIGN_UP = 11;
-constexpr int IDX_AUTHENTICATE = 12;
+// In the order of KOReaderServer. Names of services, so not translated.
+constexpr const char* SERVER_NAMES[] = {"KOReader", "CrossPoint Sync"};
 
-constexpr StrId menuNames[KOReaderSettingsActivity::MENU_ITEMS] = {
-    StrId::STR_USERNAME,        StrId::STR_PASSWORD,        StrId::STR_SYNC_SERVER_URL,   StrId::STR_SERVER_TYPE,
-    StrId::STR_CUSTOM_HEADER_1, StrId::STR_CUSTOM_HEADER_2, StrId::STR_DOCUMENT_MATCHING, StrId::STR_SEND_METADATA,
-    StrId::STR_SYNC_BEHAVIOR,   StrId::STR_SYNC_CLIPPINGS,  StrId::STR_SYNC_ON_SLEEP,     StrId::STR_SIGN_UP,
-    StrId::STR_AUTHENTICATE};
-
+std::string serverName() {
+  const KOReaderServer server = KOREADER_STORE.getServer();
+  if (server != KOReaderServer::CUSTOM) return SERVER_NAMES[static_cast<int>(server)];
+  const std::string url = KOREADER_STORE.getBaseUrl();
+  return url.substr(url.find("://") + 3);  // getBaseUrl() always has a protocol
+}
 }  // namespace
 
-KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-    : UiListActivity("KOReaderSettings", renderer, mappedInput) {
-  // Labels never change (unlike the values, which track live KOREADER_STORE
-  // state), so they're set once here rather than every buildScreen() call.
-  for (int i = 0; i < MENU_ITEMS; i++) {
-    rowItems_[i].label = I18N.get(menuNames[i]);
-    rowItems_[i].actionValue = static_cast<int16_t>(i);
-  }
-}
+KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                                   const Page page)
+    : UiListActivity("KOReaderSettings", renderer, mappedInput), page_(page) {}
 
 void KOReaderSettingsActivity::onEnter() {
   UiListActivity::onEnter();
+  rebuildRows();
 }
 
-int KOReaderSettingsActivity::listCount() const { return MENU_ITEMS; }
-
-void KOReaderSettingsActivity::openChoice(const StrId title, std::vector<StrId> labels, const int current,
-                                          std::function<void(int)> apply) {
-  auto activity =
-      makeUniqueNoThrow<ButtonChoiceActivity>(renderer, mappedInput, title, std::move(labels), current, std::move(apply));
-  if (!activity) {
-    LOG_ERR("KOR", "OOM: choice list");
-    return;
+void KOReaderSettingsActivity::rebuildRows() {
+  RenderLock lock(*this);
+  serverName_ = serverName();
+  count_ = 0;
+  const auto add = [this](const Row row) { rows_[count_++] = row; };
+  if (page_ == Page::Advanced) {
+    add(Row::MatchBooks);
+    add(Row::SendDetails);
+  } else if (KOREADER_STORE.isSignedIn()) {
+    add(Row::Account);
+    add(Row::SyncOnSleep);
+    if (KOREADER_STORE.offersClippings()) add(Row::SyncClippings);
+    add(Row::Advanced);
+    add(Row::SignOut);
+  } else {
+    add(Row::Server);
+    add(Row::Username);
+    add(Row::Password);
+    add(Row::SignIn);
+    add(Row::CreateAccount);
   }
-  startActivityForResult(std::move(activity), [this](const ActivityResult&) {
-    KOREADER_STORE.saveToFile();
-    requestUpdate();
-  });
+  if (nav.selected >= count_) nav.selected = count_ - 1;
 }
 
-const char* KOReaderSettingsActivity::headerTitle() const { return tr(STR_KOREADER_SYNC); }
+const char* KOReaderSettingsActivity::headerTitle() const {
+  return page_ == Page::Advanced ? tr(STR_ADVANCED) : tr(STR_KOREADER_SYNC);
+}
+
+bool KOReaderSettingsActivity::rowDisabled(const Row row) const {
+  if (row == Row::Account) return true;
+  return (row == Row::SignIn || row == Row::CreateAccount) && !KOREADER_STORE.hasCredentials();
+}
+
+void KOReaderSettingsActivity::askServerAddress() {
+  const bool custom = KOREADER_STORE.getServer() == KOReaderServer::CUSTOM;
+  startActivityForResult(
+      std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_SERVER_ADDRESS),
+                                              custom ? KOREADER_STORE.getServerUrl() : "https://", 128, InputType::Url),
+      [this](const ActivityResult& result) {
+        if (result.isCancelled) return;
+        const auto& address = std::get<KeyboardResult>(result.data).text;
+        // Nothing typed: the server stays as it was.
+        if (address.empty() || address == "https://" || address == "http://") return;
+        KOREADER_STORE.setServerUrl(address);
+        KOREADER_STORE.saveToFile();
+        rebuildRows();
+        requestUpdate();
+      });
+}
+
+void KOReaderSettingsActivity::askAccount(const bool password) {
+  startActivityForResult(
+      std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, password ? tr(STR_PASSWORD) : tr(STR_USERNAME),
+                                              password ? KOREADER_STORE.getPassword() : KOREADER_STORE.getUsername(),
+                                              64, password ? InputType::Password : InputType::Credential),
+      [this, password](const ActivityResult& result) {
+        if (result.isCancelled) return;
+        const auto& text = std::get<KeyboardResult>(result.data).text;
+        KOREADER_STORE.setCredentials(password ? KOREADER_STORE.getUsername() : text,
+                                      password ? text : KOREADER_STORE.getPassword());
+        KOREADER_STORE.saveToFile();
+        requestUpdate();
+      });
+}
+
+void KOReaderSettingsActivity::openAuth(const bool createAccount) {
+  using Mode = KOReaderAuthActivity::Mode;
+  startActivityForResult(
+      std::make_unique<KOReaderAuthActivity>(renderer, mappedInput, createAccount ? Mode::SIGN_UP : Mode::AUTHENTICATE),
+      [this](const ActivityResult&) {
+        rebuildRows();
+        requestUpdate();
+      });
+}
 
 void KOReaderSettingsActivity::activateIndex(const int index) {
+  if (index < 0 || index >= count_ || rowDisabled(rows_[index])) return;
   // Activation opens a keyboard/sub-activity or repaints a new value; a
   // lingering flash would gray an unrelated row.
   app.clearTapFlash();
-  if (index == IDX_USERNAME) {
-    startActivityForResult(
-        std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_KOREADER_USERNAME),
-                                                KOREADER_STORE.getUsername(), 64, InputType::Credential),
-        [this](const ActivityResult& result) {
-          if (!result.isCancelled) {
-            const auto& kb = std::get<KeyboardResult>(result.data);
-            KOREADER_STORE.setCredentials(kb.text, KOREADER_STORE.getPassword());
+  switch (rows_[index]) {
+    case Row::Server: {
+      std::vector<std::string> names(std::begin(SERVER_NAMES), std::end(SERVER_NAMES));
+      names.emplace_back(tr(STR_CUSTOM));
+      auto choice = makeUniqueNoThrow<ButtonChoiceActivity>(
+          renderer, mappedInput, StrId::STR_SYNC_SERVER, std::move(names), static_cast<int>(KOREADER_STORE.getServer()),
+          [this](const int selected) {
+            customChosen_ = selected == static_cast<int>(KOReaderServer::CUSTOM);
+            KOREADER_STORE.setServer(static_cast<KOReaderServer>(selected));
+          });
+      if (!choice) {
+        LOG_ERR("KOR", "OOM: server list");
+        return;
+      }
+      customChosen_ = false;
+      startActivityForResult(std::move(choice), [this](const ActivityResult&) {
+        if (customChosen_) {
+          askServerAddress();
+          return;
+        }
+        KOREADER_STORE.saveToFile();
+        rebuildRows();
+        requestUpdate();
+      });
+      return;
+    }
+    case Row::Username:
+      askAccount(false);
+      return;
+    case Row::Password:
+      askAccount(true);
+      return;
+    case Row::SignIn:
+      openAuth(false);
+      return;
+    case Row::CreateAccount:
+      openAuth(true);
+      return;
+    case Row::Advanced:
+      startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput, Page::Advanced),
+                             [this](const ActivityResult&) { requestUpdate(); });
+      return;
+    case Row::MatchBooks: {
+      // The default first, as on Kaft for KOReader.
+      auto choice = makeUniqueNoThrow<ButtonChoiceActivity>(
+          renderer, mappedInput, StrId::STR_DOCUMENT_MATCHING,
+          std::vector<StrId>{StrId::STR_BINARY, StrId::STR_FILENAME},
+          KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::BINARY ? 0 : 1, [](const int selected) {
+            KOREADER_STORE.setMatchMethod(selected == 0 ? DocumentMatchMethod::BINARY : DocumentMatchMethod::FILENAME);
             KOREADER_STORE.saveToFile();
-          }
-        });
-  } else if (index == IDX_PASSWORD) {
-    startActivityForResult(
-        std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_KOREADER_PASSWORD),
-                                                KOREADER_STORE.getPassword(), 64, InputType::Password),
-        [this](const ActivityResult& result) {
-          if (!result.isCancelled) {
-            const auto& kb = std::get<KeyboardResult>(result.data);
-            KOREADER_STORE.setCredentials(KOREADER_STORE.getUsername(), kb.text);
-            KOREADER_STORE.saveToFile();
-          }
-        });
-  } else if (index == IDX_SERVER_URL) {
-    const std::string currentUrl = KOREADER_STORE.getServerUrl();
-    const std::string prefillUrl = currentUrl.empty() ? "https://" : currentUrl;
-    startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_SYNC_SERVER_URL),
-                                                                   prefillUrl, 128, InputType::Url),
-                           [this](const ActivityResult& result) {
-                             if (!result.isCancelled) {
-                               const auto& kb = std::get<KeyboardResult>(result.data);
-                               const std::string urlToSave =
-                                   (kb.text == "https://" || kb.text == "http://") ? "" : kb.text;
-                               KOREADER_STORE.setServerUrl(urlToSave);
-                               KOREADER_STORE.saveToFile();
-                             }
-                           });
-  } else if (index == IDX_SERVER_TYPE) {
-    openChoice(StrId::STR_SERVER_TYPE, {StrId::STR_CROSSPOINT, StrId::STR_KOSYNC_SERVER, StrId::STR_OTHER},
-               static_cast<int>(KOREADER_STORE.getServerType()), [](const int selected) {
-                 if (selected == static_cast<int>(KOREADER_STORE.getServerType())) return;
-                 KOREADER_STORE.setServerType(static_cast<KOReaderServerType>(selected));
-               });
-  } else if (index == IDX_CUSTOM_HEADER_1 || index == IDX_CUSTOM_HEADER_2) {
-    // Single "Name: Value" line, parsed on save.
-    const size_t slot = static_cast<size_t>(index == IDX_CUSTOM_HEADER_1 ? 0 : 1);
-    const StrId label = index == IDX_CUSTOM_HEADER_1 ? StrId::STR_CUSTOM_HEADER_1 : StrId::STR_CUSTOM_HEADER_2;
-    const std::string prefill = formatHttpHeaderLine(KOREADER_STORE.getCustomHeaders()[slot]);
-    startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, I18N.get(label), prefill, 160,
-                                                                   InputType::Credential),
-                           [this, slot](const ActivityResult& result) {
-                             if (!result.isCancelled) {
-                               const auto& kb = std::get<KeyboardResult>(result.data);
-                               HttpHeader header;
-                               parseHttpHeaderLine(kb.text, header);
-                               KOREADER_STORE.setCustomHeader(slot, header.name, header.value);
-                               KOREADER_STORE.saveToFile();
-                             }
-                           });
-  } else if (index == IDX_MATCH_METHOD) {
-    // Choice 0 = binary, 1 = filename: the default first, as on Kaft for KOReader.
-    openChoice(
-        StrId::STR_DOCUMENT_MATCHING, {StrId::STR_BINARY, StrId::STR_FILENAME},
-        KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::BINARY ? 0 : 1, [](const int selected) {
-          KOREADER_STORE.setMatchMethod(selected == 0 ? DocumentMatchMethod::BINARY : DocumentMatchMethod::FILENAME);
-        });
-  } else if (index == IDX_SEND_METADATA) {
-    KOREADER_STORE.setSendMetadata(!KOREADER_STORE.getSendMetadata());
-    KOREADER_STORE.saveToFile();
-    requestUpdate();
-  } else if (index == IDX_SYNC_BEHAVIOR) {
-    // Choice 0 = ask every time, 1 = smart sync.
-    openChoice(StrId::STR_SYNC_BEHAVIOR, {StrId::STR_ASK_EVERY_TIME, StrId::STR_SMART_SYNC},
-               KOREADER_STORE.getSyncBehavior() == KOReaderSyncBehavior::SMART ? 1 : 0, [](const int selected) {
-                 KOREADER_STORE.setSyncBehavior(selected == 1 ? KOReaderSyncBehavior::SMART
-                                                              : KOReaderSyncBehavior::ASK_EVERY_TIME);
-               });
-  } else if (index == IDX_SYNC_CLIPPINGS) {
-    KOREADER_STORE.setSyncClippings(!KOREADER_STORE.getSyncClippings());
-    KOREADER_STORE.saveToFile();
-    requestUpdate();
-  } else if (index == IDX_SYNC_ON_SLEEP) {
-    KOREADER_STORE.setSyncOnSleep(!KOREADER_STORE.getSyncOnSleep());
-    KOREADER_STORE.saveToFile();
-    requestUpdate();
-  } else if (index == IDX_SIGN_UP) {
-    if (!KOREADER_STORE.hasCredentials()) return;
-    startActivityForResult(
-        std::make_unique<KOReaderAuthActivity>(renderer, mappedInput, KOReaderAuthActivity::Mode::SIGN_UP),
-        [](const ActivityResult&) {});
-  } else if (index == IDX_AUTHENTICATE) {
-    if (!KOREADER_STORE.hasCredentials()) return;
-    startActivityForResult(std::make_unique<KOReaderAuthActivity>(renderer, mappedInput), [](const ActivityResult&) {});
+          });
+      if (!choice) {
+        LOG_ERR("KOR", "OOM: match list");
+        return;
+      }
+      startActivityForResult(std::move(choice), [this](const ActivityResult&) { requestUpdate(); });
+      return;
+    }
+    case Row::SendDetails:
+      KOREADER_STORE.setSendMetadata(!KOREADER_STORE.getSendMetadata());
+      break;
+    case Row::SyncOnSleep:
+      KOREADER_STORE.setSyncOnSleep(!KOREADER_STORE.getSyncOnSleep());
+      break;
+    case Row::SyncClippings:
+      KOREADER_STORE.setSyncClippings(!KOREADER_STORE.getSyncClippings());
+      break;
+    case Row::SignOut:
+      KOREADER_STORE.signOut();
+      nav.selected = 0;
+      rebuildRows();
+      break;
+    case Row::Account:
+      return;
   }
+  KOREADER_STORE.saveToFile();
+  requestUpdate();
 }
 
 void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
-  // rowItems_'s labels/actionValue were set once in the constructor; only the
-  // live value text needs refreshing here, by assigning into the existing
-  // rowValues_ strings (no array growth) rather than building a new
-  // items/values vector on every render.
-  for (int i = 0; i < MENU_ITEMS; i++) {
-    if (i == IDX_USERNAME) {
-      const auto username = KOREADER_STORE.getUsername();
-      rowValues_[i] = username.empty() ? tr(STR_NOT_SET) : username;
-    } else if (i == IDX_PASSWORD) {
-      rowValues_[i] = KOREADER_STORE.getPassword().empty() ? tr(STR_NOT_SET) : "••••••";
-    } else if (i == IDX_SERVER_URL) {
-      rowValues_[i] = KOREADER_STORE.getServerUrl();
-      if (rowValues_[i].empty()) {
-        std::string defaultUrl = KOREADER_STORE.getBaseUrl();
-        const auto schemeEnd = defaultUrl.find("://");
-        if (schemeEnd != std::string::npos) defaultUrl.erase(0, schemeEnd + 3);
-        rowValues_[i] = std::string(tr(STR_DEFAULT_VALUE)) + ": " + defaultUrl;
-      }
-    } else if (i == IDX_SERVER_TYPE) {
-      const auto type = KOREADER_STORE.getServerType();
-      rowValues_[i] = type == KOReaderServerType::CROSSPOINT ? tr(STR_CROSSPOINT)
-                      : type == KOReaderServerType::KOSYNC   ? tr(STR_KOSYNC_SERVER)
-                                                             : tr(STR_OTHER);
-    } else if (i == IDX_CUSTOM_HEADER_1 || i == IDX_CUSTOM_HEADER_2) {
-      const size_t slot = static_cast<size_t>(i == IDX_CUSTOM_HEADER_1 ? 0 : 1);
-      rowValues_[i] = formatHttpHeaderLine(KOREADER_STORE.getCustomHeaders()[slot], true);
-      if (rowValues_[i].empty()) rowValues_[i] = tr(STR_NOT_SET);
-    } else if (i == IDX_MATCH_METHOD) {
-      rowValues_[i] =
-          KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::FILENAME ? tr(STR_FILENAME) : tr(STR_BINARY);
-    } else if (i == IDX_SEND_METADATA || i == IDX_SYNC_CLIPPINGS || i == IDX_SYNC_ON_SLEEP) {
-      rowValues_[i].clear();
-    } else if (i == IDX_SYNC_BEHAVIOR) {
-      rowValues_[i] =
-          KOREADER_STORE.getSyncBehavior() == KOReaderSyncBehavior::SMART ? tr(STR_SMART_SYNC) : tr(STR_ASK_EVERY_TIME);
-    } else {
-      rowValues_[i] = KOREADER_STORE.hasCredentials() ? "" : tr(STR_SET_CREDENTIALS_FIRST);
+  for (int i = 0; i < count_; i++) {
+    fui::ListItem item;
+    item.actionValue = static_cast<int16_t>(i);
+    item.enabled = !rowDisabled(rows_[i]);
+    switch (rows_[i]) {
+      case Row::Server:
+        item.label = tr(STR_SYNC_SERVER);
+        item.value = serverName_.c_str();
+        break;
+      case Row::Username:
+        item.label = tr(STR_USERNAME);
+        item.value = KOREADER_STORE.getUsername().empty() ? tr(STR_NOT_SET) : KOREADER_STORE.getUsername().c_str();
+        break;
+      case Row::Password:
+        item.label = tr(STR_PASSWORD);
+        item.value = KOREADER_STORE.getPassword().empty() ? tr(STR_NOT_SET) : "••••••";
+        break;
+      case Row::SignIn:
+        item.label = tr(STR_AUTHENTICATE);
+        break;
+      case Row::CreateAccount:
+        item.label = tr(STR_CREATE_ACCOUNT);
+        break;
+      case Row::Account:
+        item.label = serverName_.c_str();
+        item.value = KOREADER_STORE.getUsername().c_str();
+        break;
+      case Row::SyncOnSleep:
+        item.label = tr(STR_SYNC_ON_SLEEP);
+        GUI.setCheckboxRow(item, KOREADER_STORE.getSyncOnSleep());
+        break;
+      case Row::SyncClippings:
+        item.label = tr(STR_SYNC_CLIPPINGS);
+        GUI.setCheckboxRow(item, KOREADER_STORE.getSyncClippings());
+        break;
+      case Row::Advanced:
+        item.label = tr(STR_ADVANCED);
+        break;
+      case Row::SignOut:
+        item.label = tr(STR_SIGN_OUT);
+        break;
+      case Row::MatchBooks:
+        item.label = tr(STR_DOCUMENT_MATCHING);
+        item.value =
+            KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::FILENAME ? tr(STR_FILENAME) : tr(STR_BINARY);
+        break;
+      case Row::SendDetails:
+        item.label = tr(STR_SEND_METADATA);
+        GUI.setCheckboxRow(item, KOREADER_STORE.getSendMetadata());
+        break;
     }
-    rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
+    rowItems_[i] = item;
   }
-  GUI.setCheckboxRow(rowItems_[IDX_SEND_METADATA], KOREADER_STORE.getSendMetadata());
-  GUI.setCheckboxRow(rowItems_[IDX_SYNC_CLIPPINGS], KOREADER_STORE.getSyncClippings());
-  GUI.setCheckboxRow(rowItems_[IDX_SYNC_ON_SLEEP], KOREADER_STORE.getSyncOnSleep());
 
   fui::ListProps props;
   const bool themed = prepareThemedRows(props);
-  if (!themed) {
+  if (themed) {
+    setThemedListMargins(renderer, screen);
+  } else {
     // Content below the GUI.drawHeader band, above the button hints.
     screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                   static_cast<int16_t>(metrics.buttonHintsHeight), 0});
     screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-    props.items = rowItems_;
-    props.count = static_cast<uint16_t>(MENU_ITEMS);
-    props.action = ACTION_ROW;
-    props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-    props.valueInset = 8;               // air between the value and the row edge
+    props.valueInset = 8;  // air between the value and the row edge
     // Label at the value's font size: both sides of the row read as one unit.
     // maxLines=2 also marks the style caller-owned (see textStyleUnset).
     props.labelText = screen.theme().smallText;
     props.labelText.maxLines = 2;
-    syncListViewport(screen, props);
-    screen.list(props);
-    return;
   }
-
-  setThemedListMargins(renderer, screen);
   props.items = rowItems_;
-  props.count = static_cast<uint16_t>(MENU_ITEMS);
+  props.count = static_cast<uint16_t>(count_);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   syncListViewport(screen, props);

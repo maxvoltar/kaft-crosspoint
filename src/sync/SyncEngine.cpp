@@ -20,12 +20,12 @@ std::string documentIdFor(const std::string& bookPath, const DocumentMatchMethod
 // Returns false only when clipping sync is enabled and failed.
 bool syncExtensions(const std::string& bookPath, const std::string& documentHash) {
   // Gate before allocating buffers or contacting the server.
-  const bool clippings = KOREADER_STORE.getSyncClippings();
+  const bool clippings = KOREADER_STORE.getSyncClippings() && KOREADER_STORE.offersClippings();
   const bool extensions = KOREADER_STORE.getServerType() != KOReaderServerType::KOSYNC;
   if (!clippings && !extensions) return true;
 
   SyncRequest sync;
-  if (!KOREADER_STORE.hasCredentials() || !sync.ready()) {
+  if (!KOREADER_STORE.isSignedIn() || !sync.ready()) {
     LOG_ERR("SYNC", "Sync extensions skipped: no credentials or insufficient heap");
     return !clippings;
   }

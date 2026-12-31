@@ -44,6 +44,8 @@ void KOReaderAuthActivity::performAuthentication() {
   {
     RenderLock lock(*this);
     if (result == KOReaderSyncClient::OK) {
+      KOREADER_STORE.setSignedIn();
+      KOREADER_STORE.saveToFile();
       state = SUCCESS;
       statusMessage = mode == Mode::SIGN_UP ? tr(STR_ACCOUNT_CREATED) : tr(STR_AUTH_SUCCESS);
     } else {
@@ -75,7 +77,12 @@ void KOReaderAuthActivity::onExit() {
   if (WiFi.getMode() != WIFI_MODE_NULL) {
     WiFi.disconnect(false);
     delay(30);
-    silentRestart();
+    // Back to Settings: its rows changed, or a typing mistake needs fixing there.
+    if (acknowledged) {
+      silentRestartToSettingsList();
+    } else {
+      silentRestart();
+    }
   }
 }
 
@@ -86,14 +93,14 @@ void KOReaderAuthActivity::render(RenderLock&&) {
   const auto pageWidth = renderer.getScreenWidth();
 
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight},
-                 mode == Mode::SIGN_UP ? tr(STR_SIGN_UP) : tr(STR_KOREADER_AUTH));
+                 mode == Mode::SIGN_UP ? tr(STR_CREATE_ACCOUNT) : tr(STR_AUTHENTICATE));
   const Rect area = statusMessageArea(renderer, false);
 
   if (state == AUTHENTICATING) {
     drawStatusMessage(renderer, area, statusMessage.c_str(), nullptr, 0, MessageIcon::CrossPoint);
   } else if (state == SUCCESS) {
     drawStatusMessage(renderer, area, mode == Mode::SIGN_UP ? tr(STR_ACCOUNT_CREATED) : tr(STR_AUTH_SUCCESS),
-                      tr(STR_SYNC_READY), 0, MessageIcon::CrossPoint);
+                      tr(STR_PROGRESS_SYNC_READY), 0, MessageIcon::CrossPoint);
   } else if (state == FAILED) {
     drawStatusMessage(renderer, area, mode == Mode::SIGN_UP ? tr(STR_SIGNUP_FAILED) : tr(STR_AUTH_FAILED),
                       errorMessage.c_str(), 0, MessageIcon::Lock);
@@ -113,6 +120,7 @@ void KOReaderAuthActivity::loop() {
     const bool tapped = !buttonPressed && mappedInput.wasScreenTapped(x, y);
     if (buttonPressed || tapped) {
       if (tapped) haptic_feedback::touchAction();
+      acknowledged = true;
       finish();
     }
   }

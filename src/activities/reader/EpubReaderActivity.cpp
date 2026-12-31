@@ -1553,7 +1553,7 @@ unsigned long EpubReaderActivity::confirmLongPressThreshold() const {
     case CrossPointSettings::LP_MENU_FOOTNOTES:
       return ReaderUtils::BOOKMARK_HOLD_MS;
     case CrossPointSettings::LP_MENU_KOSYNC:
-      return KOREADER_STORE.hasCredentials() ? ReaderUtils::GO_HOME_MS : 0;
+      return KOREADER_STORE.isSignedIn() ? ReaderUtils::GO_HOME_MS : 0;
     case CrossPointSettings::LP_MENU_READER_MENU:
     case CrossPointSettings::LP_MENU_DISABLED:
     default:
@@ -1573,7 +1573,7 @@ bool EpubReaderActivity::launchKOReaderSync(const bool fromMenu) {
   // Without a KOReader server the sync activity only brings the device online
   // and drains that outbox; a failed join exits back to the reader with the
   // events still queued.
-  if (!KOREADER_STORE.hasCredentials()) {
+  if (!KOREADER_STORE.isSignedIn()) {
     auto sync = std::make_unique<KOReaderSyncActivity>(renderer, mappedInput, epub->getPath(), getCurrentPosition(),
                                                        SavedProgressPosition{}, "", /*pluginEventsOnly=*/true);
     if (fromMenu) sync->statusInHeaderRow();
@@ -3303,7 +3303,7 @@ int screenMarginIndexOf(const uint8_t margin) {
 // The sync row shows when the KOReader account or a plugin subscriber exists
 // (the same test the List menu uses).
 bool syncAvailable() {
-  bool canSync = KOREADER_STORE.hasCredentials();
+  bool canSync = KOREADER_STORE.isSignedIn();
   for (size_t event = 0; !canSync && event < static_cast<size_t>(pluginevents::Event::COUNT); ++event) {
     canSync = pluginevents::anySubscriber(static_cast<pluginevents::Event>(event));
   }
@@ -5129,7 +5129,7 @@ void EpubReaderActivity::restoreSavedPosition() {
 
 void EpubReaderActivity::prepareForSleep() {
   ReaderActivity::prepareForSleep();
-  if (!epub || !KOREADER_STORE.getSyncOnSleep() || !KOREADER_STORE.hasCredentials()) return;
+  if (!epub || !KOREADER_STORE.getSyncOnSleep() || !KOREADER_STORE.isSignedIn()) return;
   // Sync On Sleep runs after this activity is gone, so hand over the position now.
   // ActivityManager already holds the render lock here; taking it again would deadlock.
   CrossPointPosition position = getCurrentPosition();

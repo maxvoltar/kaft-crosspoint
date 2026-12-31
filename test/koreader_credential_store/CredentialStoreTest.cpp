@@ -42,5 +42,54 @@ int main() {
   serializeJson(chosen, json);
   load(json.c_str());
   assert(KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::FILENAME && !KOREADER_STORE.resaveRequested);
+
+  // A config from before the signed-in key was syncing, so it stays signed in.
+  assert(KOREADER_STORE.isSignedIn());
+  // A new password has to be accepted by the server first; the same one changes nothing.
+  KOREADER_STORE.setCredentials("reader", KOREADER_STORE.getPassword());
+  assert(KOREADER_STORE.isSignedIn());
+  KOREADER_STORE.setCredentials("reader", "other");
+  assert(!KOREADER_STORE.isSignedIn() && KOREADER_STORE.hasCredentials());
+  JsonDocument signedOut;
+  KOREADER_STORE.toJson(signedOut);
+  json.clear();
+  serializeJson(signedOut, json);
+  load(json.c_str());
+  assert(!KOREADER_STORE.isSignedIn());
+  KOREADER_STORE.setSignedIn();
+  assert(KOREADER_STORE.isSignedIn());
+
+  // The server by name, and the type that goes with it. Another server needs another sign-in.
+  assert(KOREADER_STORE.getServer() == KOReaderServer::CUSTOM);
+  KOREADER_STORE.setSyncClippings(true);
+  KOREADER_STORE.setServer(KOReaderServer::CROSSPOINT);
+  assert(KOREADER_STORE.getServer() == KOReaderServer::CROSSPOINT && KOREADER_STORE.getServerUrl().empty());
+  assert(KOREADER_STORE.getServerType() == KOReaderServerType::CROSSPOINT && !KOREADER_STORE.isSignedIn());
+  assert(KOREADER_STORE.getSyncClippings());
+  KOREADER_STORE.setServer(KOReaderServer::KOREADER);
+  assert(KOREADER_STORE.getServer() == KOReaderServer::KOREADER);
+  assert(KOREADER_STORE.getServerType() == KOReaderServerType::KOSYNC && !KOREADER_STORE.offersClippings());
+  // The choice itself survives a visit to that server.
+  assert(KOREADER_STORE.getSyncClippings());
+  KOREADER_STORE.setServerUrl("https://sync.koreader.rocks/");
+  assert(KOREADER_STORE.getServer() == KOReaderServer::KOREADER);
+  KOREADER_STORE.setServerUrl("my.server:8080");
+  assert(KOREADER_STORE.getServer() == KOReaderServer::CUSTOM);
+  assert(KOREADER_STORE.getServerType() == KOReaderServerType::KOSYNC);
+
+  // A type chosen by hand in an older version stays with its address.
+  load(
+      R"({"cfgVersion":3,"username":"reader","password_obf":"pw","serverUrl":"https://my.crosspoint","serverType":2})");
+  assert(KOREADER_STORE.getServerType() == KOReaderServerType::OTHER && KOREADER_STORE.isSignedIn());
+
+  // Custom headers of an older version leave the file at once.
+  JsonDocument withoutHeaders = load(
+      R"({"cfgVersion":3,"username":"reader","password_obf":"pw","serverType":0,"kaftBinaryDefault":true,"headers":[{"name":"X"}]})");
+  assert(KOREADER_STORE.resaveRequested && withoutHeaders["headers"].isNull());
+
+  // Signing out keeps only the username.
+  KOREADER_STORE.signOut();
+  assert(!KOREADER_STORE.isSignedIn() && KOREADER_STORE.getPassword().empty());
+  assert(KOREADER_STORE.getUsername() == "reader");
   puts("Credential store tests passed");
 }

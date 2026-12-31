@@ -20,10 +20,10 @@
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/FocusVisibility.h"
 #include "components/StatusLine.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
-#include "components/FocusVisibility.h"
 #include "components/UiAppHelpers.h"  // list icons for the compare rows
 #include "components/themes/kaft/KaftTheme.h"
 #include "fontIds.h"
@@ -35,9 +35,6 @@
 namespace fui = freeink::ui;
 
 namespace {
-// One action id for both interactive states: the compare rows (SHOWING_RESULT)
-// and the upload button (NO_REMOTE_PROGRESS) never coexist, so state
-// disambiguates them in the handler.
 constexpr fui::ActionId ACTION_ROW = 1;
 }  // namespace
 
@@ -92,10 +89,6 @@ void KOReaderSyncActivity::saveProgressAndReturn(int spineIndex, int page) {
 
 void KOReaderSyncActivity::returnToReader() { activityManager.goToReader(epubPath); }
 
-bool KOReaderSyncActivity::smartSyncEnabled() const {
-  return KOREADER_STORE.getSyncBehavior() == KOReaderSyncBehavior::SMART;
-}
-
 void KOReaderSyncActivity::markAutoReturn() { autoReturnAt = millis() + AUTO_RETURN_DELAY_MS; }
 
 // Moves to `next` and paints the message now (the work that follows blocks the main loop). The
@@ -149,7 +142,7 @@ void KOReaderSyncActivity::performSync() {
     RenderLock lock;
     GfxRenderer::FrameBufferLoan loan(renderer);
 #endif
-    pull = syncEngine::pull(epubPath, smartSyncEnabled());
+    pull = syncEngine::pull(epubPath, /*smartSync=*/true);
   }
   documentHash = pull.documentHash;
   if (documentHash.empty() || !pull.extensionsSynced) {
@@ -171,20 +164,9 @@ void KOReaderSyncActivity::performSync() {
           localProgress.percentage, remoteProgress.percentage, remoteProgress.progress.c_str());
 
   if (result == KOReaderSyncClient::NOT_FOUND) {
-    if (smartSyncEnabled()) {
-      LOG_DBG("KOSync", "Smart sync: no remote progress found for known document hashes; uploading local %.6f",
-              localProgress.percentage);
-      performUpload();
-      return;
-    }
-
-    // No remote progress - offer to upload
-    {
-      RenderLock lock(*this);
-      state = NO_REMOTE_PROGRESS;
-      hasRemoteProgress = false;
-    }
-    requestUpdate(true);
+    LOG_DBG("KOSync", "No remote progress found for known document hashes; uploading local %.6f",
+            localProgress.percentage);
+    performUpload();
     return;
   }
 
@@ -199,7 +181,6 @@ void KOReaderSyncActivity::performSync() {
   }
 
   // Epub was released before sync to free RAM for the TLS handshake — reload it now.
-  hasRemoteProgress = true;
   ensureEpubLoaded();
   if (!epub) {
     {
@@ -248,24 +229,22 @@ void KOReaderSyncActivity::performSync() {
 
   const ProgressComparison comparison =
       compareProgress(localPosition, localProgress.percentage, remotePosition, remoteProgress.percentage);
-  if (smartSyncEnabled()) {
-    LOG_DBG("KOSync", "Smart decision: doc=%s result=%d local=%.6f remote=%.6f remoteXpath=%s mapped=%d/%d",
-            primaryHash.c_str(), static_cast<int>(comparison), localProgress.percentage, remoteProgress.percentage,
-            remoteProgress.progress.c_str(), remotePosition.spineIndex, remotePosition.pageNumber);
-    switch (comparison) {
-      case ProgressComparison::Synchronized:
-        completeAlreadySynced();
-        return;
-      case ProgressComparison::LocalAhead:
-        performUpload();
-        return;
-      case ProgressComparison::RemoteAhead:
-        saveProgressAndReturn(remotePosition.spineIndex, remotePosition.pageNumber);
-        return;
-      case ProgressComparison::Unknown:
-        LOG_DBG("KOSync", "Smart sync comparison unknown; opening manual selection");
-        break;
-    }
+  LOG_DBG("KOSync", "Smart decision: doc=%s result=%d local=%.6f remote=%.6f remoteXpath=%s mapped=%d/%d",
+          primaryHash.c_str(), static_cast<int>(comparison), localProgress.percentage, remoteProgress.percentage,
+          remoteProgress.progress.c_str(), remotePosition.spineIndex, remotePosition.pageNumber);
+  switch (comparison) {
+    case ProgressComparison::Synchronized:
+      completeAlreadySynced();
+      return;
+    case ProgressComparison::LocalAhead:
+      performUpload();
+      return;
+    case ProgressComparison::RemoteAhead:
+      saveProgressAndReturn(remotePosition.spineIndex, remotePosition.pageNumber);
+      return;
+    case ProgressComparison::Unknown:
+      LOG_DBG("KOSync", "Smart sync comparison unknown; opening manual selection");
+      break;
   }
 
   // localProgress was pre-computed in EpubReaderActivity before the Epub was released.
@@ -273,7 +252,7 @@ void KOReaderSyncActivity::performSync() {
     RenderLock lock(*this);
     state = SHOWING_RESULT;
 
-    selectedOption = comparison == ProgressComparison::LocalAhead ? 1 : 0;
+    selectedOption = 0;
   }
   requestUpdate(true);
 }
@@ -290,8 +269,8 @@ void KOReaderSyncActivity::performUpload() {
   }
 
   // The Epub is released before the sync network calls and is only reloaded on the
-  // remote-progress path (performSync). When uploading from NO_REMOTE_PROGRESS the
-  // Epub is still null, so reload it here for the metadata.
+  // remote-progress path (performSync). When the server had no progress the Epub is
+  // still null, so reload it here for the metadata.
   if (KOREADER_STORE.getSendMetadata()) ensureEpubLoaded();
   // localProgress was pre-computed in EpubReaderActivity before the Epub was released.
   const KOReaderProgress progress =
@@ -333,7 +312,7 @@ void KOReaderSyncActivity::onEnter() {
   app.setScreen(&KOReaderSyncActivity::resultScreen, this);
 
   // Check for credentials first (plugin-events-only mode needs none).
-  if (!pluginEventsOnly && !KOREADER_STORE.hasCredentials()) {
+  if (!pluginEventsOnly && !KOREADER_STORE.isSignedIn()) {
     state = NO_CREDENTIALS;
     requestUpdate();
     return;
@@ -375,13 +354,6 @@ void KOReaderSyncActivity::chooseResultOption() {
   }
 }
 
-void KOReaderSyncActivity::startUpload() {
-  if (documentHash.empty()) {
-    documentHash = syncEngine::documentId(epubPath);
-  }
-  performUpload();
-}
-
 void KOReaderSyncActivity::onResultRow(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<KOReaderSyncActivity*>(user);
   // Activation leaves this screen (applies/uploads); drop the flash so it does
@@ -391,8 +363,6 @@ void KOReaderSyncActivity::onResultRow(const fui::ActionEvent& event, void* user
     if (event.value < 0 || event.value > 1) return;
     self->selectedOption = event.value;
     self->chooseResultOption();
-  } else if (self->state == NO_REMOTE_PROGRESS) {
-    self->startUpload();
   }
 }
 
@@ -405,18 +375,10 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     // Kaft draws the two blocks itself (drawKaftResult); here their buttons take taps.
     for (int i = 0; i < 2; ++i) {
       const Rect& r = resultButtons[i];
-      screen.frame().hit(fui::Rect{static_cast<int16_t>(r.x), static_cast<int16_t>(r.y),
-                                   static_cast<int16_t>(r.width), static_cast<int16_t>(r.height)},
+      screen.frame().hit(fui::Rect{static_cast<int16_t>(r.x), static_cast<int16_t>(r.y), static_cast<int16_t>(r.width),
+                                   static_cast<int16_t>(r.height)},
                          ACTION_ROW, static_cast<int16_t>(i), fui::InputTouch);
     }
-    return;
-  }
-  if (state == NO_REMOTE_PROGRESS && GUI.hasRowList()) {
-    // Kaft draws the message and its button itself (render()); the button takes the tap.
-    const Rect r = statusButtonRect(renderer);
-    screen.frame().hit(fui::Rect{static_cast<int16_t>(r.x), static_cast<int16_t>(r.y), static_cast<int16_t>(r.width),
-                                 static_cast<int16_t>(r.height)},
-                       ACTION_ROW, 0, fui::InputTouch);
     return;
   }
   const auto& metrics = UITheme::getInstance().getMetrics();
@@ -525,38 +487,6 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     screen.list(actionProps, actionsBand);
     return;
   }
-
-  if (state == NO_REMOTE_PROGRESS) {
-    auto centered = screen.theme().bodyText;
-    centered.align = fui::TextAlign::Center;
-    auto centeredBold = centered;
-    centeredBold.bold = true;
-    const int16_t lineH = screen.target().lineHeight(centered.font);
-    screen.target().text(screen.takeTop(lineH, screen.theme().spaceSm), tr(STR_NO_REMOTE_MSG), centeredBold);
-    screen.target().text(screen.takeTop(lineH, screen.theme().spaceMd), tr(STR_UPLOAD_PROMPT), centered);
-
-    // Single themed action row anchored to the bottom, matching the lists used
-    // everywhere else (inherits the theme's row radius + selection style).
-    fui::ListItem action;
-    action.label = tr(STR_UPLOAD_LOCAL);
-    action.actionValue = 0;
-    fui::ListProps actionProps;
-    actionProps.items = &action;
-    actionProps.count = 1;
-    actionProps.selectedIndex = 0;
-    actionProps.action = ACTION_ROW;
-    actionProps.inputMask = fui::InputTouch;
-    actionProps.scrollIndicator = false;
-    // See the equivalent override above; keeps actionsBand in sync with the
-    // row height actually used on non-touch hardware (X3/X4).
-    int16_t actionRowHeight = screen.theme().rowHeight;
-    if (!mappedInput.hasTouch()) {
-      actionRowHeight = static_cast<int16_t>(UITheme::getInstance().getMetrics().listRowHeight);
-      actionProps.rowHeight = actionRowHeight;
-    }
-    const auto actionsBand = static_cast<int16_t>(actionRowHeight + screen.theme().spaceMd);
-    screen.list(actionProps, actionsBand, fui::LayoutAnchor::Bottom);
-  }
 }
 
 // Figma "Sync: progress found" (484:30359): the remote and the local position as two blocks, each with its
@@ -598,7 +528,7 @@ void KOReaderSyncActivity::render(RenderLock&&) {
   // Syncing and Synced are status lines: draw nothing, so the screen below stays on the panel.
   // Return before clearScreen() for the same reason.
   if (isQuietState()) return;
-  statusline::clear();  // a full screen (choice, failure): the header row shows the clock again
+  statusline::clear();       // a full screen (choice, failure): the header row shows the clock again
   statusline::dropScreen();  // the kept reader screen is no longer what the panel shows
 
   renderer.clearScreen();
@@ -637,21 +567,6 @@ void KOReaderSyncActivity::render(RenderLock&&) {
     renderUi();
 
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer();
-    return;
-  }
-
-  if (state == NO_REMOTE_PROGRESS) {
-    // Prompt text + upload button render through the FreeInkApp (Kaft: the message screen, with the
-    // button's tap registered by buildResultScreen).
-    if (GUI.hasRowList()) {
-      drawMessageScreen(renderer, MessageIcon::CrossPoint, tr(STR_NO_REMOTE_MSG), tr(STR_UPLOAD_PROMPT),
-                        tr(STR_UPLOAD_LOCAL), true);
-    }
-    renderUi();
-
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_UPLOAD), "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -707,22 +622,6 @@ void KOReaderSyncActivity::loop() {
 
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       chooseResultOption();
-    }
-
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-      returnToReader();
-    }
-    return;
-  }
-
-  if (state == NO_REMOTE_PROGRESS) {
-    // Touch goes through the FreeInkApp: render() registered the upload button.
-    const auto route = routeTouch(mappedInput);
-    if (route.routed && app.invalidated()) requestUpdate();
-    if (route) return;  // dispatched to onResultRow -> startUpload
-
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      startUpload();
     }
 
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
