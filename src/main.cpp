@@ -1436,7 +1436,14 @@ void loop() {
     LOG_DBG("MAIN", "Manual screen refresh triggered");
     if (!activityManager.handleForcedRefresh()) {
       RenderLock lock;
+#if CROSSPOINT_GRAY_UI
+      // The framebuffer alone is black and white: show the recorded grays of this screen with it.
+      const bool grayFrame = renderer.grayLevelsCurrent() && renderer.beginGrayFrame();
+#endif
       renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+#if CROSSPOINT_GRAY_UI
+      if (grayFrame) renderer.endGrayFrame();
+#endif
     }
   }
 
