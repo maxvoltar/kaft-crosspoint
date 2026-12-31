@@ -234,6 +234,13 @@ void keepRowCover(const GfxRenderer& r, const char* path, const Rect& box) {
 
 }  // namespace
 
+void kaftStar(const GfxRenderer& r, const Rect& box, const int size, const int star, const int halves) {
+  const IconArt& art = halves >= 2 * star + 2   ? icon_k_starFilled
+                       : halves == 2 * star + 1 ? icon_k_starHalf
+                                                : icon_k_star;
+  drawIconArt(r, art, box.x + (box.width - size) / 2, box.y + (box.height - size) / 2, size);
+}
+
 void kaftGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int level, const int extraPx) {
   // In panel pixels, with the thickness in whole design pixels (2 panel px each
   // on the 4 Plus): a 1 design px line would otherwise round to 1 or 2 panel px
@@ -548,6 +555,10 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
     kaftReaderToggle(r, kaftReaderToggleRect(r, line), spec.toggleOn);
     textRight -= toggleColumn(r, true);
   }
+  if (spec.rating >= 0) {
+    for (int i = 0; i < ListRowSpec::STARS; ++i) kaftStar(r, rowListStarRect(r, row, i), D(r, ICON), i, spec.rating);
+    textRight = rowListStarRect(r, row, 0).x - D(r, ICON_GAP);
+  }
   // Trailing icon at the right edge, the value (if any) to its left.
   if (const IconArt* trailing = iconArt(spec.trailingIcon)) {
     const int size = D(r, ICON);
@@ -616,6 +627,13 @@ Rect KaftTheme::rowListSegmentRect(const GfxRenderer& r, const Rect& row, const 
 Rect KaftTheme::rowListIntoRect(const GfxRenderer& r, const Rect& row) const {
   const int w = D(r, INTO_W);
   return Rect(row.x + row.width - w, row.y, w, row.height);
+}
+
+// 24 px stars, 8 px apart (Figma 739:8729): the last one ends where the other rows' values do.
+Rect KaftTheme::rowListStarRect(const GfxRenderer& r, const Rect& row, const int star) const {
+  const int pitch = D(r, ICON + 8);
+  const int right = row.x + row.width - D(r, PAD) + (pitch - D(r, ICON)) / 2;
+  return Rect(right - (ListRowSpec::STARS - star) * pitch, row.y, pitch, row.height);
 }
 
 // Figma "Check for updates" button: the #d0cec9 plate, 8 px corners, label/status (14 px Medium) centred.

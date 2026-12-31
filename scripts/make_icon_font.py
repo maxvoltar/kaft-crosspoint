@@ -22,7 +22,8 @@ transfer 4:1334, settings 1:305, battery-100 1:31, -75 1:37, -50 1:43, -25 1:49,
 -charging 1:66, wifi-100 1:192, -66 1:201, -33 1:217, -00 1:233, -off 1:242, bluetooth 1:273,
 -disconnected 28:3161, -off 28:3175. Frontlight panel: minus 1:487, plus 1:491, light 1:363,
 moon 1:351, restart 1:283, warmth 36:5416, orientation-portrait 43:5892, -portrait-inverted
-44:5908, -landscape 44:5934, -landscape-inverted 44:5989. Lists, headers, pickers: trash 1:401,
+44:5908, -landscape 44:5934, -landscape-inverted 44:5989. Rating: star 737:36847,
+star-filled 737:36856, star-half 737:36870. Lists, headers, pickers: trash 1:401,
 chevron-right 1:81, chevron-left 1:77, folder-closed 53:8487, book 1:407, usb 1:261, hotspot
 68:10388, refresh 1:495, search 49:7284, online 76:16688, frontlight (Figma "controls" art)
 96:7745, advanced (settings, icon/secondary) 242:10865, add 107:10264, finished 107:12145, info
@@ -195,6 +196,10 @@ ICONS = [
     ("icon_empty_refresh", "empty-refresh"),
     ("icon_empty_clock", "empty-clock"),
     ("icon_empty_button", "empty-button"),  # drawn for Button mapping, not in Figma
+    "Rating",
+    ("icon_k_star", "star"),
+    ("icon_k_starHalf", "star-half"),
+    ("icon_k_starFilled", "star-filled"),
 ]
 
 

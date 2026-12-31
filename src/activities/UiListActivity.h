@@ -105,7 +105,7 @@ class UiListActivity : public Activity, protected UiAppHost {
   virtual BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const {
     return BaseTheme::ListRowSpec::Cover::None;
   }
-  // Parts of row `index`: segments, or an `into` cell. After enableRowParts() (in onEnter), a tap on one
+  // Parts of row `index`: segments, a rating, or an `into` cell. After enableRowParts() (in onEnter), a tap on one
   // calls onRowPart.
   virtual void rowParts(int index, BaseTheme::ListRowSpec& spec) const {}
   virtual void onRowPart(int value) {}

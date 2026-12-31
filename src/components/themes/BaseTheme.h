@@ -683,6 +683,8 @@ class BaseTheme {
     int segmentCount = 0;
     int segmentCurrent = -1;
     bool into = false;  // a cell at the right edge with its own tap, which goes into the folder
+    static constexpr int STARS = 5;
+    int rating = -1;  // half stars (0 to 10) as five stars at the right edge, each with its own tap; -1 = none
   };
   // Height to make list cover thumbs at (as readingShelfThumbHeight); 0 = no covers.
   virtual int listCoverThumbHeight(const GfxRenderer&) const { return 0; }
@@ -704,11 +706,12 @@ class BaseTheme {
   virtual int rowListHeadingHeight(const GfxRenderer&) const { return 0; }
   // `highlight` paints the focus plate. `row` includes the heading band, if any.
   virtual void drawRowListRow(const GfxRenderer&, const Rect& /*row*/, const ListRowSpec&, bool /*highlight*/) const {}
-  // Tap areas inside a row: choice `index` of its segments, and its `into` cell.
+  // Tap areas inside a row: choice `index` of its segments, its `into` cell, and star `star` of its rating.
   virtual Rect rowListSegmentRect(const GfxRenderer&, const Rect& /*row*/, int /*index*/, int /*count*/) const {
     return Rect();
   }
   virtual Rect rowListIntoRect(const GfxRenderer&, const Rect& /*row*/) const { return Rect(); }
+  virtual Rect rowListStarRect(const GfxRenderer&, const Rect& /*row*/, int /*star*/) const { return Rect(); }
   // Scroll indicator over the rows in `area`: `visible` of `count` rows are shown, from row `first`.
   virtual void drawRowListScroll(const GfxRenderer&, const Rect& /*area*/, int /*count*/, int /*visible*/,
                                  int /*first*/) const {}
