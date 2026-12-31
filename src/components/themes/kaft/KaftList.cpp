@@ -282,8 +282,10 @@ void KaftTheme::drawRowListScroll(const GfxRenderer& renderer, const Rect& area,
 // picture (no cover). A 1 design px edge darkens what is under it by 10%
 // (Figma overlay/tertiary), then the corners round off.
 void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec::Cover cover,
-                   const char* coverPath) {
+                   const char* coverPath, const bool overCover) {
   using Cover = BaseTheme::ListRowSpec::Cover;
+  const int radius = D(r, COVER_RADIUS);
+  const auto under = overCover ? r.copyCorners(box.x, box.y, box.width, box.height, radius) : nullptr;
   // Placeholder gray first, under the art.
   coverFill(r, box.x, box.y, box.width, box.height);
   bool art = false;
@@ -354,7 +356,7 @@ void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListR
     r.remapGray(box.x + box.width - b, box.y + b, b, box.height - 2 * b, edge.lut);
   }
 #endif
-  r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, D(r, COVER_RADIUS));
+  r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, radius, Color::White, under.get());
   if (!art) {
     const int size = D(r, COVER_ICON);
     const IconArt& icon = cover == Cover::Pending ? icon_k_time : icon_k_image;
@@ -372,12 +374,15 @@ void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRo
   const int down = D(r, step * 3 / 2);
   const int w = box.width - BEHIND * across;
   const int h = box.height - BEHIND * down;
+  bool over = false;
   for (int k = BEHIND; k > 0; k--) {
     const auto& cover = spec.behind[k - 1];
     if (cover.cover == BaseTheme::ListRowSpec::Cover::None) continue;
-    kaftBookCover(r, Rect(box.x + (BEHIND - k) * across, box.y + (BEHIND - k) * down, w, h), cover.cover, cover.path);
+    kaftBookCover(r, Rect(box.x + (BEHIND - k) * across, box.y + (BEHIND - k) * down, w, h), cover.cover, cover.path,
+                  over);
+    over = true;
   }
-  kaftBookCover(r, Rect(box.x + BEHIND * across, box.y + BEHIND * down, w, h), spec.cover, spec.coverPath);
+  kaftBookCover(r, Rect(box.x + BEHIND * across, box.y + BEHIND * down, w, h), spec.cover, spec.coverPath, over);
 }
 
 int kaftCountBadgeWidth(const GfxRenderer& r, const int count) {

@@ -256,6 +256,7 @@ class GfxRenderer {
 #else
   void forgetGray4Frame() const {}
 #endif
+  void restoreCorners(int x, int y, int width, int height, int radius, const uint8_t* under) const;
   mutable uint32_t inkResetCount_ = 0;
   mutable int clipLeft_ = 0;
   mutable int clipTop_ = 0;
@@ -518,7 +519,13 @@ class GfxRenderer {
   void drawRoundedRect(int x, int y, int width, int height, int lineWidth, int cornerRadius, bool state) const;
   void drawRoundedRect(int x, int y, int width, int height, int lineWidth, int cornerRadius, bool roundTopLeft,
                        bool roundTopRight, bool roundBottomLeft, bool roundBottomRight, bool state) const;
-  void maskRoundedRectOutsideCorners(int x, int y, int width, int height, int radius, Color color = Color::White) const;
+  // Rounds a rect off by painting `color` outside its corners, or with `under` (from copyCorners())
+  // what was there before the rect was drawn, and then `color` is not used.
+  void maskRoundedRectOutsideCorners(int x, int y, int width, int height, int radius, Color color = Color::White,
+                                     const uint8_t* under = nullptr) const;
+  // The ink (0 white .. 15 black) in the four corner squares of a rect, for the function above. A few
+  // hundred bytes, to be freed after use; nullptr when out of memory.
+  std::unique_ptr<uint8_t[]> copyCorners(int x, int y, int width, int height, int radius) const;
   void fillRect(int x, int y, int width, int height, bool state = true) const;
   // PreserveInk adds the pattern's black pixels without clearing existing ink.
   void fillRectDither(int x, int y, int width, int height, Color color, DitherMode mode = DitherMode::Replace) const;

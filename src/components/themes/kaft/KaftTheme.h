@@ -107,7 +107,9 @@ void kaftProgressBar(const GfxRenderer& r, const Rect& bar, int fillW, bool stra
 // Tone curve for cover art on the panel (KaftLibrary.cpp): GfxRenderer::remapGray table.
 const uint8_t* kaftCoverToneLut();
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (KaftList.cpp).
-void kaftBookCover(const GfxRenderer& r, const Rect& box, BaseTheme::ListRowSpec::Cover cover, const char* coverPath);
+// `overCover`: it stands on another cover, which shows in its rounded corners.
+void kaftBookCover(const GfxRenderer& r, const Rect& box, BaseTheme::ListRowSpec::Cover cover, const char* coverPath,
+                   bool overCover = false);
 // The row's cover in `box`; for a series, its first books' covers stacked in it, each `step` design px
 // from the one behind it across and half as much again down.
 void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec& spec, int step);

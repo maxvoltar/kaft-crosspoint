@@ -178,6 +178,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   first and in front, no wrap; up to two neighbours peek out on each side,
   faded toward paper 25% / 50% as in Figma. The stack keeps 24 px free above and
   below (`PAD`); the front cover grows to 194 x 291 for it when the text is short.
+  Below Scale M it fills the height that the smaller text leaves, up to 3/4 of the screen's short side, and
+  the neighbours move in to stay on the screen (`shelfFillsHeight`).
+  Where a cover stands on another one, here and in a series' stack, that one shows in its rounded
+  corners (`GfxRenderer::copyCorners`).
   Covers and the progress bar have rounded corners; cover art gets a tone curve (level^1.5) because it reads
   dark on the panel. Under the cover: title, author and "Page X of Y (Z%)",
   or "N% read" until the book has been opened on this firmware. Welcome
@@ -213,7 +217,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   freed whenever the index closes: leaving the Library, and before every
   rebuild, so changed books are never read from an old copy.
   For quick page turns and a quick return from a book, the stack keeps the
-  gray copies of up to seven cover thumbs in PSRAM (about 220 KB each, also
+  gray copies of up to seven cover thumbs in PSRAM (about 220 KB each, up to 400 KB below Scale M, also
   while reading) and draws each in one pass (`shelfCover` in
   `KaftLibrary.cpp`, `GfxRenderer::drawGrayImage`). `releaseReadingShelf`
   drops them when cover files may have changed: the index is rebuilt on the
