@@ -257,8 +257,26 @@ bool KaftTheme::drawAddHeader(const GfxRenderer& r, Rect rect, const char* title
   return true;
 }
 
-// Figma "Library" title row (Kaft home): the logo in a 40 px box at x=8 (not
-// tappable), the name after it, and three 40 px action boxes at the right:
+namespace {
+// The logo in a 40 px box at x=8 (not tappable). Returns where the title starts: 4 px after the box
+// (x=52), like the back-button title row.
+int drawLogo(const GfxRenderer& r, const Band& band) {
+  const int box = D(r, CONTENT);
+  const int icon = D(r, 24);
+  const int x = band.x0 - D(r, 16) + D(r, 8);
+  drawIconArt(r, icon_k_logo, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
+  return x + box + D(r, 4);
+}
+}  // namespace
+
+// Figma "Welcome to Kaft" (752:41197).
+void KaftTheme::drawLogoHeader(const GfxRenderer& r, Rect rect, const char* title) const {
+  const Band band = drawBand(*this, r, rect, 0, true, 8);
+  const int titleX = drawLogo(r, band);
+  drawFit(r, titleX, band.textTop(r, TITLE_FONT), title, band.x1 - D(r, 8) - titleX);
+}
+
+// Figma "Library" title row (Kaft home): the logo, the name after it, and three 40 px action boxes at the right:
 // frontlight, add, settings.
 void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* title, const bool divider,
                                   LibraryHeaderLayout& layout) const {
@@ -266,8 +284,7 @@ void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* t
   const Band band = drawBand(*this, r, rect, 0, divider, 8);
   const int box = D(r, CONTENT);
   const int icon = D(r, 24);
-  const int logoX = band.x0 - D(r, 16) + D(r, 8);
-  drawIconArt(r, icon_k_logo, logoX + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
+  const int titleX = drawLogo(r, band);
   int x = band.x1;
   const auto action = [&](const IconArt& art, Rect& hit) {
     x -= box;
@@ -283,8 +300,6 @@ void KaftTheme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* t
   kaftGrayFill(r, x, band.top + (band.height - icon) / 2, D(r, 1), icon, KaftShade::DIVIDER, 1);
   x -= D(r, 8);
   action(icon_k_add, layout.add);
-  // Title 4 px after the logo box (x=52), like the back-button title row.
-  const int titleX = logoX + box + D(r, 4);
   drawFit(r, titleX, band.textTop(r, TITLE_FONT), title, x - D(r, 8) - titleX);
 }
 

@@ -85,6 +85,16 @@ const IconArt* iconArt(const UIIcon icon) {
       return &icon_k_badge3;
     case UIIcon::Badge4:
       return &icon_k_badge4;
+    case UIIcon::Step1:
+      return &icon_k_deviceBadge1;
+    case UIIcon::Step2:
+      return &icon_k_deviceBadge2;
+    case UIIcon::Step3:
+      return &icon_k_deviceBadge3;
+    case UIIcon::Step4:
+      return &icon_k_deviceBadge4;
+    case UIIcon::Step5:
+      return &icon_k_deviceBadge5;
     case UIIcon::Bookmark:
       return &icon_k_bookmarks;
     case UIIcon::ClippingRow:
@@ -131,6 +141,8 @@ const IconArt* iconArt(const UIIcon icon) {
       return &icon_k_book;
   }
 }
+
+bool isStep(const UIIcon icon) { return icon >= UIIcon::Step1 && icon <= UIIcon::Step5; }
 
 // Draws a row icon at its design size. Folder, book and the like keep the
 // list's secondary gray; the Wi-Fi signal icons, lock and triangle draw their
@@ -460,6 +472,12 @@ int descriptionLines(const GfxRenderer& r, const char* text, const int maxW, con
   return std::clamp(static_cast<int>(r.wrappedText(FONT, text, maxW, maxLines).size()), 1, maxLines);
 }
 
+// A Welcome row's title may take a second line, at a large Scale or in a longer language.
+int titleLines(const GfxRenderer& r, const BaseTheme::ListRowSpec& spec, const int maxW) {
+  if (!isStep(spec.icon)) return 1;
+  return std::clamp(static_cast<int>(r.wrappedText(FONT, spec.title, maxW, 2, BOLD).size()), 1, 2);
+}
+
 int KaftTheme::rowListMinHeight(const GfxRenderer& r) const { return D(r, ROW) + D(r, 1); }
 
 void KaftTheme::drawRowPager(const GfxRenderer& r, const Rect& rect, const char* text, const bool prevEnabled,
@@ -483,7 +501,7 @@ int KaftTheme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, cons
   const int textW = width - textInset(r, spec.icon != UIIcon::None, cover) - D(r, PAD) - trailing;
   const int lines = spec.description ? descriptionLines(r, spec.description, textW, spec.descriptionLines) : 1;
   // A cover row hugs its text (Figma: 76 + divider); the cover fits inside.
-  const int body = D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines);
+  const int body = D(r, 2 * PAD + TITLE_BOX + DESC_LINE * (lines + titleLines(r, spec, textW) - 1));
   return heading + (cover ? body : std::max(D(r, DESC_MIN_ROW), body)) + D(r, 1) - noDivider;
 }
 
@@ -633,7 +651,15 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
   }
 
   const int titleY = row.y + (twoLine ? pad + (D(r, TITLE_BOX) - lineH) / 2 : (body - lineH) / 2);
-  drawFit(r, textX, titleY, spec.title, textRight - textX, BOLD);
+  const int titles = titleLines(r, spec, textRight - textX);
+  if (titles > 1) {
+    const auto lines = r.wrappedText(FONT, spec.title, textRight - textX, titles, BOLD);
+    for (size_t i = 0; i < lines.size(); ++i) {
+      r.drawText(FONT, textX, titleY + static_cast<int>(i) * D(r, DESC_LINE), lines[i].c_str(), true, BOLD);
+    }
+  } else {
+    drawFit(r, textX, titleY, spec.title, textRight - textX, BOLD);
+  }
 #if CROSSPOINT_GRAY_UI
   // A muted row's title takes the value's gray.
   if (spec.muted)
@@ -641,7 +667,9 @@ void KaftTheme::drawRowListRow(const GfxRenderer& r, const Rect& full, const Lis
 #endif
   if (twoLine) {
     const auto lines = r.wrappedText(FONT, spec.description, descriptionRight - textX, spec.descriptionLines);
-    int y = row.y + pad + D(r, TITLE_BOX);
+    int y = row.y + pad + D(r, TITLE_BOX + DESC_LINE * (titles - 1));
+    // Figma "Welcome to Kaft": a single line stands in the middle of a 24 px box.
+    if (isStep(spec.icon) && lines.size() == 1) y += D(r, TITLE_BOX - DESC_LINE) / 2;
     for (const auto& line : lines) {
       r.drawText(FONT, textX, y + (D(r, DESC_LINE) - lineH) / 2, line.c_str());
       y += D(r, DESC_LINE);

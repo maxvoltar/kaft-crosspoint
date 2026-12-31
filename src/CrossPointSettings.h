@@ -457,6 +457,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t tapTargets = TAP_TARGETS_COLUMNS;
   // Swipe up or down along the sides of a book's page or the Reading shelf: brightness (left), warmth (right).
   uint8_t sideSwipes = 1;
+  // The "Welcome to Kaft" screen was closed, so it doesn't show again.
+  uint8_t welcomeSeen = 0;
   // Frontlight quick-panel state. Category-less SettingsList entries persist
   // these without adding them to the regular Settings screen.
   uint8_t frontlightBrightness = 60;

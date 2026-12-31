@@ -164,6 +164,11 @@ enum UIIcon {
   Badge2,
   Badge3,
   Badge4,
+  Step1,  // Welcome: numbered badge in the secondary gray
+  Step2,
+  Step3,
+  Step4,
+  Step5,
   RadioChecked,  // option rows of a full-screen choice list
   RadioUnchecked,
   SettingsFiles,  // Settings root rows (Kaft: secondary-gray icons)
@@ -570,6 +575,8 @@ class BaseTheme {
                                  LibraryHeaderLayout& layout) const {
     layout = LibraryHeaderLayout();
   }
+  // The same title row with the logo and the title only.
+  virtual void drawLogoHeader(const GfxRenderer&, Rect, const char* /*title*/) const {}
   // Height of the bottom band drawSegmentedFooter fills (the SegmentedHeaderSpec
   // title is ignored; labels, count, selected and focused are used).
   virtual int segmentedFooterHeight(const GfxRenderer&) const { return 0; }

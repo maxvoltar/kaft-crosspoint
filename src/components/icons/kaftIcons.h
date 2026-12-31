@@ -143,3 +143,6 @@ inline constexpr IconArt icon_empty_button = {0, 0xE07C, 0, 20, 220, 20, 220};
 inline constexpr IconArt icon_k_star = {0xE07D, 0, 0, 23, 217, 20, 205};
 inline constexpr IconArt icon_k_starHalf = {0xE07E, 0, 0, 23, 217, 20, 205};
 inline constexpr IconArt icon_k_starFilled = {0xE07F, 0, 0, 23, 217, 20, 205};
+
+// Welcome to Kaft, with the numbers 1 to 4 of the device drawing.
+inline constexpr IconArt icon_k_deviceBadge5 = {0, 0, 0xE080, 20, 220, 20, 220};

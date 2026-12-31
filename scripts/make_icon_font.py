@@ -200,6 +200,8 @@ ICONS = [
     ("icon_k_star", "star"),
     ("icon_k_starHalf", "star-half"),
     ("icon_k_starFilled", "star-filled"),
+    "Welcome to Kaft, with the numbers 1 to 4 of the device drawing",
+    ("icon_k_deviceBadge5", "device-badge-5"),
 ]
 
 

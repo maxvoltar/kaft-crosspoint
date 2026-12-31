@@ -490,6 +490,12 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   saved when the finger is lifted (`util/SideSwipe.h`, `util/SideSwipeLight.*`). Swipes that start
   in the top or bottom edge stay edge swipes. On/off: Advanced settings > Side swipes (`sideSwipes`).
   The control panel's touch switch for books stops them in a book only.
+- Welcome to Kaft (owner, 31 Dec; Figma 752:41197): `WelcomeActivity` lists the swipes, holds and taps that
+  nothing on a screen shows. `ActivityManager::goHome` opens it once in place of the Library, on new
+  readers and after the update that brought it. The button, Back on the first page, Home and the swipe
+  up from the bottom close it for good (`welcomeSeen`); falling asleep does not. Rows follow the reader: no side swipes without a light or
+  when they are off, only the left side without a warm light, and "Tap the top of a page" with Tap targets on Menu on top.
+  Rows that don't fit (large Scale) go over pages with a Next button. Its gray numbers are `UIIcon::Step1` to `Step5`.
 - One overlay at a time: the control panel only opens through
   `ActivityManager::openControlPanel()`. The reader puts the clean page back
   (`hideOverlay`) and repaints its sheet from the page snapshot afterwards

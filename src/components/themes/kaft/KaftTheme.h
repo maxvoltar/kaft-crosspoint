@@ -182,6 +182,7 @@ class KaftTheme : public BaseTheme {
   bool hasLibraryHeader() const override { return true; }
   void drawLibraryHeader(const GfxRenderer& renderer, Rect rect, const char* title, bool divider,
                          LibraryHeaderLayout& layout) const override;
+  void drawLogoHeader(const GfxRenderer& renderer, Rect rect, const char* title) const override;
   int segmentedFooterHeight(const GfxRenderer& renderer) const override;
   void drawSegmentedFooter(const GfxRenderer& renderer, Rect rect, const SegmentedHeaderSpec& spec,
                            SegmentedHeaderLayout& layout) const override;

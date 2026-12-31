@@ -117,6 +117,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   }
   if (uiFontScale != 100) doc["uiFontScale"] = uiFontScale;
   if (interfaceScale != SCALE_M) doc["interfaceScale"] = interfaceScale;
+  if (welcomeSeen) doc["welcomeSeen"] = 1;
   if (screenInsetsCustom) {
     JsonArray insets = doc["screenInsets"].to<JsonArray>();  // top, right, bottom, left
     insets.add(screenInsetTop);
@@ -332,6 +333,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   uiFontFamilyName[sizeof(uiFontFamilyName) - 1] = '\0';
   const int storedUiScale = doc["uiFontScale"] | 100;
   uiFontScale = static_cast<uint8_t>(std::clamp(storedUiScale - storedUiScale % 5, 75, 125));
+  welcomeSeen = (doc["welcomeSeen"] | 0) != 0 ? 1 : 0;
   const int storedScale = doc["interfaceScale"] | static_cast<int>(SCALE_M);
   interfaceScale = static_cast<uint8_t>(std::clamp<int>(storedScale, SCALE_XS, INTERFACE_SCALE_COUNT - 1));
   screenInsetsCustom = 0;

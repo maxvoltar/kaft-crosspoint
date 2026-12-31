@@ -25,6 +25,7 @@
 #include "components/UiAppHelpers.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
+#include "home/WelcomeActivity.h"
 #include "library/LibraryListActivity.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
@@ -41,6 +42,7 @@ static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
 
 namespace {
 constexpr char CONTROL_PANEL[] = "FrontlightPanel";
+constexpr char WELCOME[] = "Welcome";
 }
 
 ActivityManager::ActivityManager(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -192,6 +194,11 @@ void ActivityManager::loop() {
         return;
       }
       if (!currentActivity->isHomeActivity()) {
+        // Home closes Welcome for good, also from the control panel over it.
+        const auto isWelcome = [](const auto& activity) { return activity->name == WELCOME; };
+        if (isWelcome(currentActivity) || std::any_of(stackActivities.begin(), stackActivities.end(), isWelcome)) {
+          WelcomeActivity::markSeen();
+        }
         goHome();
         return;
       }
@@ -515,6 +522,14 @@ void ActivityManager::goHome(bool cleanInitialRefresh) {
   // EEGO A4: after a gray reader page, a fast refresh leaves the page ghosting
   // in Home's dithered areas.
   if (BoardConfig::isEegoA4() && isReaderActivity()) cleanInitialRefresh = true;
+  // Once per reader, before the first Library.
+  if (WelcomeActivity::due()) {
+    if (auto welcome = makeUniqueNoThrow<WelcomeActivity>(renderer, mappedInput, cleanInitialRefresh)) {
+      replaceActivity(std::move(welcome));
+      return;
+    }
+    LOG_ERR("ACT", "OOM: welcome activity");
+  }
   // The Library is the home screen.
   auto library = makeUniqueNoThrow<LibraryListActivity>(renderer, mappedInput);
   if (!library) {
