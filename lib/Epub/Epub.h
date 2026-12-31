@@ -55,8 +55,9 @@ class Epub {
                        bool* noCoverPathFound = nullptr);
   bool generateThumbBmpForCover(int height, const std::string& coverImageHref) const;
   bool openProtection();
-  bool parseTocNcxFile(ZipFile* sharedZip) const;
-  bool parseTocNavFile(ZipFile* sharedZip) const;
+  // `entries`, when given, grows by the number of entries read.
+  bool parseTocNcxFile(ZipFile* sharedZip, int* entries = nullptr) const;
+  bool parseTocNavFile(ZipFile* sharedZip, int* entries = nullptr) const;
   void discoverCssFilesFromZip(ZipFile* sharedZip = nullptr);
   CssParser::ParseResult parseCssFiles(CssParser::CacheStatus existingCacheStatus) const;
   void releaseIndexingLists();
@@ -75,6 +76,9 @@ class Epub {
   bool loadMetadata(std::string& title, std::string& author);
   // `description`, when given, gets the book's own description (plain text or HTML).
   bool loadSyncMetadata(SyncMetadata& metadata, std::string* description = nullptr);
+  // Number of chapters, from the book's cache or else from its table of contents. Builds no cache.
+  // 0 when the book has none or cannot be read.
+  int countTocItems();
   bool clearCache() const;
   void setupCacheDir() const;
   const std::string& getCachePath() const;

@@ -229,7 +229,7 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
   return true;
 }
 
-bool Epub::parseTocNcxFile(ZipFile* sharedZip) const {
+bool Epub::parseTocNcxFile(ZipFile* sharedZip, int* entries) const {
   // the ncx file should have been specified in the content.opf file
   if (tocNcxItem.empty()) {
     LOG_DBG("EBP", "No ncx file specified");
@@ -259,6 +259,7 @@ bool Epub::parseTocNcxFile(ZipFile* sharedZip) const {
   // through a temp file on the SD card (decompress -> write -> reopen -> reread -> delete).
   const bool read = sharedZip ? sharedZip->readFileToStream(path.c_str(), ncxParser, 1024)
                               : readItemContentsToStream(tocNcxItem, ncxParser, 1024);
+  if (entries) *entries += ncxParser.entries;
   if (!read) {
     LOG_ERR("EBP", "Could not read toc ncx file");
     return false;
@@ -268,7 +269,7 @@ bool Epub::parseTocNcxFile(ZipFile* sharedZip) const {
   return true;
 }
 
-bool Epub::parseTocNavFile(ZipFile* sharedZip) const {
+bool Epub::parseTocNavFile(ZipFile* sharedZip, int* entries) const {
   // the nav file should have been specified in the content.opf file (EPUB 3)
   if (tocNavItem.empty()) {
     LOG_DBG("EBP", "No nav file specified");
@@ -301,6 +302,7 @@ bool Epub::parseTocNavFile(ZipFile* sharedZip) const {
   // through a temp file on the SD card (decompress -> write -> reopen -> reread -> delete).
   const bool read = sharedZip ? sharedZip->readFileToStream(path.c_str(), navParser, 1024)
                               : readItemContentsToStream(tocNavItem, navParser, 1024);
+  if (entries) *entries += navParser.entries;
   if (!read) {
     LOG_ERR("EBP", "Could not read toc nav file");
     return false;
@@ -819,6 +821,27 @@ bool Epub::loadSyncMetadata(SyncMetadata& metadata, std::string* description) {
   metadata.seriesIndex = parser.seriesIndex;
   metadata.language = std::move(parser.language);
   return true;
+}
+
+int Epub::countTocItems() {
+  auto cache = makeUniqueNoThrow<BookMetadataCache>(cachePath);
+  if (cache && cache->load()) return cache->getTocCount();
+  cache.reset();
+
+  if (!openProtection()) return 0;
+  ZipFile zip(filepath);
+  ZipFile* sharedZip = !decryptor && zip.open() ? &zip : nullptr;
+  // The same files in the same order as load().
+  int entries = 0;
+  BookMetadataCache::BookMetadata metadata;
+  if (parseContentOpf(metadata, /*writeSpineEntries=*/false, /*metadataOnly=*/false, sharedZip,
+                      /*normalizeLookup=*/sharedZip != nullptr)) {
+    const bool parsed = !tocNavItem.empty() && parseTocNavFile(sharedZip, &entries);
+    if (!parsed && !tocNcxItem.empty()) parseTocNcxFile(sharedZip, &entries);
+  }
+  if (sharedZip) zip.close();
+  releaseIndexingLists();
+  return entries;
 }
 
 bool Epub::clearCache() const {

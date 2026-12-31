@@ -155,6 +155,7 @@ void XMLCALL TocNcxParser::endElement(void* userData, const XML_Char* name) {
         anchor = FsHelpers::decodeUriEscapes(rawTarget.substr(pos + 1));
       }
 
+      self->entries++;
       if (self->cache) {
         self->cache->createTocEntry(self->currentLabel, href, anchor, self->currentDepth);
       }

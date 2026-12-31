@@ -171,7 +171,6 @@ class KaftTheme : public BaseTheme {
   bool tabRootsHaveBack() const override { return true; }
   bool hasSegmentedHeader() const override { return true; }
   int segmentedHeaderHeight(const GfxRenderer& renderer) const override;
-  int tallSegmentedHeaderHeight(const GfxRenderer& renderer) const override;
   void drawSegmentedHeader(const GfxRenderer& renderer, Rect rect, const SegmentedHeaderSpec& spec,
                            SegmentedHeaderLayout& layout) const override;
   bool drawSearchHeader(const GfxRenderer& renderer, Rect rect, const char* title, bool search,
