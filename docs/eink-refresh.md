@@ -180,8 +180,6 @@ and sleep screens never used the new passes of the EEGO A4 and the Paper Mono, s
   panel then gets the last two 8-line buffers again and again, and the frame stops halfway,
   where a full redraw looks like a negative. The update now waits for each progress frame
   (`UPDATE_PROGRESS_INTERVAL_MS`).
-- Tried and dropped (owner, December 2026): one clean frame when the Library switches between Reading
-  and Unread or Finished. The flash was heavy and some of the old list still stayed behind the cover.
 - A clean frame (the page refresh set in Settings, the refresh button, a switch to inverted
   colors) flashes the old image to black and white, then draws the new one from white. The flash
   drives every pixel alike, so old ink stays a little darker (measured in the SDK docs). When the
@@ -210,6 +208,8 @@ and sleep screens never used the new passes of the EEGO A4 and the Paper Mono, s
 
 ## Tried or turned down, do not repeat without a new reason
 
+- A clean frame when Reading and Unread or Finished trade places on the Plus: too heavy a flash, and
+  some of the old list stayed (owner, on the reader, 31 December 2026).
 - Redrawing all text when a menu closes: even text, but too intense a flash.
 - A one-pass X4 Pro waveform without dark gray: turned down on its look.
 - The black and white fast mode (DU) for gray changes on the Plus: light grays
