@@ -151,7 +151,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   (owner's pick, 28 Dec). Off is crossed out. The reader's own hotspot shows the full icon.
 - The clock in the status row follows the time (Plus and X4 Pro): `statusline::clockBehind()`, polled in `main.cpp`,
   asks for a redraw when the minute changes. Not on a book page or a menu over it, where a redraw renders the page
-  again, and not on other readers, where nobody has seen yet whether it flickers.
+  again, not while a screen is busy (`preventAutoSleep()`: typing, transfers, updates, a connected USB drive), and
+  not on other readers, where it could flicker.
 - Reader status bar and the top status row of list screens: `KaftStatusBar.cpp`
   (`KaftTheme::drawStatusBar`, `drawHeaderStatusRow`). The 16-level grays are
   flat tones (`CROSSPOINT_GRAY_UI_FULL_TONE` in `platformio.ini`;

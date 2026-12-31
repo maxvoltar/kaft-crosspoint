@@ -36,6 +36,10 @@ from. "Read in code" is not the same as "seen on a reader".
    host tests show the drive of each pixel. Only a person with the reader can
    judge ghosts, tones and speed.
 
+The clock in the header asks for one ordinary frame a minute on the Plus and X4 Pro (`statusline::clockBehind()`),
+until the reader sleeps. On the Plus that frame also gives resting black and white their usual top-up. Not measured on a
+reader yet.
+
 ## What each reader does now
 
 **X4 Pro with a UC8179 or UC8279 controller** (`displayGray4Frame`, `Uc8179Driver`,

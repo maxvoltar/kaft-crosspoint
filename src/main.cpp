@@ -1466,7 +1466,10 @@ void loop() {
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO
   // The clock at the top moves on by itself. Only on readers that drive just the pixels that change: on
   // another one this could flicker every minute. A menu over a book waits: a repaint renders the page again.
-  if (!activityManager.isForegroundReader() && statusline::clockBehind()) activityManager.requestUpdate();
+  // So does a busy screen: the keyboard stays quick, and a connected USB drive redraws with a full flash.
+  if (!activityManager.isForegroundReader() && !activityManager.preventAutoSleep() && statusline::clockBehind()) {
+    activityManager.requestUpdate();
+  }
 #endif
 
   const unsigned long activityStartTime = millis();
