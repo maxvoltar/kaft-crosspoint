@@ -212,8 +212,10 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   keeps the place in the book). The shelf makes its own cover
   thumbs at the front cover's size, after the Library is on screen
   (`makeNextShelfCover`, one book per quiet loop pass, as list covers). The
-  shelf shows its placeholder and "Making covers" in the status line until
-  the covers it shows are done, then redraws once; covers further along the
+  shelf shows the lists' gray box with a 48 px clock on the front cover
+  (`ReadingShelfSpec::frontPending`, `kaftShelfCoverPending`) and "Making
+  covers" in the status line until the covers it shows are done, then redraws
+  once; a book without a cover keeps `drawCoverPlaceholder` until its own design; covers further along the
   stack are made without a redraw. Search, manual rebuild and the online icon are not on the Kaft
   Library; OPDS stays a row on Add books, with the cloud icon (`UIIcon::Cloud`).
   While the Library is open, the whole book index sits in PSRAM
@@ -322,7 +324,9 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   without an author). Placeholders
   (surface/placeholder, `KaftShade::PLACEHOLDER`, icon in
   `KaftShade::SECONDARY`): a clock while the thumb is still being made, a picture when the
-  book has no usable cover. `BaseTheme::ListRowSpec::cover` / `coverPath`
+  book has no usable cover. The icon is centred in panel pixels; a series
+  stack without art yet has it in the middle of the whole stack on four-tone readers, where the
+  covers' edges do not show. `BaseTheme::ListRowSpec::cover` / `coverPath`
   carry it, `UiListActivity::rowCover` supplies it, `drawListCover` in
   `KaftList.cpp` draws it. Thumbs are `thumb_<px>.bmp` in the book's cache
   folder at `listCoverThumbHeight` (5/3 of the box width, as the shelf). Each

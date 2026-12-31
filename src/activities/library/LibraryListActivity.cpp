@@ -2111,7 +2111,7 @@ void LibraryListActivity::makeNextShelfCover() {
       failedShelfCovers.erase(failedShelfCovers.begin());
     failedShelfCovers.push_back(book.path);
   }
-  shelfRedraw = shelfRedraw || (shown && made);
+  shelfRedraw = shelfRedraw || shown;  // made or not: the clock goes
 }
 
 // The carousel runs from the most recent book (left) to the oldest; it stops at
@@ -2597,17 +2597,24 @@ void LibraryListActivity::drawKaftChrome() {
   } else if (readingCount == 0 || frontIdx >= books.size()) {
     shelf.mode = BaseTheme::ReadingShelfSpec::Mode::NothingReading;
   } else {
+    // Without cover work left nothing is pending: that saves asking the card in every frame.
+    const auto pending = [&](const RecentBook& book) { return shelfCoverWork && shelfCoverMissing(book); };
     shelf.front = &books[frontIdx];
+    shelf.frontPending = pending(*shelf.front);
     frontTitle = BOOK_TITLES.shown(shelf.front->path, shelf.front->title);
     shelf.title = frontTitle.c_str();
     shelf.progressText = progressText[0] ? progressText : nullptr;
     shelf.byline = readingByline.empty() ? nullptr : readingByline.c_str();
     shelf.progress = progressPercent;
     for (int k = 1; k <= 2 && readingFront + k < readingCount; k++) {
-      shelf.right[shelf.rightCount++] = &books[readingIdx[readingFront + k]];
+      const RecentBook& book = books[readingIdx[readingFront + k]];
+      shelf.rightPending[shelf.rightCount] = pending(book);
+      shelf.right[shelf.rightCount++] = &book;
     }
     for (int k = 1; k <= 2 && readingFront - k >= 0; k++) {
-      shelf.left[shelf.leftCount++] = &books[readingIdx[readingFront - k]];
+      const RecentBook& book = books[readingIdx[readingFront - k]];
+      shelf.leftPending[shelf.leftCount] = pending(book);
+      shelf.left[shelf.leftCount++] = &book;
     }
   }
   const int shelfTop = metrics.topPadding + headerH;

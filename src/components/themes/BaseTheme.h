@@ -593,6 +593,10 @@ class BaseTheme {
     int rightCount = 0;
     const RecentBook* left[2] = {};
     int leftCount = 0;
+    // Covers still being made: a gray box, with a clock on the front one.
+    bool frontPending = false;
+    bool rightPending[2] = {};
+    bool leftPending[2] = {};
     int progress = -1;                    // front book percent, -1 unknown
     const char* progressText = nullptr;   // caption under the author, or null
     // In place of the front book's author: its series and the author, or null.

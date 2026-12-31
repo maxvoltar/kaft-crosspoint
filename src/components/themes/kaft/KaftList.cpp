@@ -42,6 +42,7 @@ constexpr int LIST_STACK_STEP = 4;  // a series' covers in that box, across (kaf
 constexpr int COVER_H = 48;
 constexpr int COVER_RADIUS = 4;
 constexpr int COVER_ICON = 18;                          // placeholder icon
+constexpr int SHELF_COVER_ICON = 48;                    // the same on the Reading shelf's large cover
 constexpr int ICON_LEVEL = KaftShade::SECONDARY;        // icon/secondary: row and cover placeholder icons
 constexpr int HIGHLIGHT_ICON_LEVEL = KaftShade::INK;  // icon/primary: row icons on the highlight
 
@@ -232,6 +233,39 @@ void keepRowCover(const GfxRenderer& r, const char* path, const Rect& box) {
 }
 #endif
 
+// A 1 design px edge that darkens what is under it by 10% (Figma overlay/tertiary).
+void coverEdge(const GfxRenderer& r, const Rect& box) {
+#if CROSSPOINT_GRAY_UI
+  if (r.isGrayFrame()) {
+    static const struct EdgeLut {
+      uint8_t lut[16];
+      EdgeLut() {
+        for (int level = 0; level < 16; ++level) lut[level] = static_cast<uint8_t>(level + (15 - level + 5) / 10);
+      }
+    } edge;
+    const int b = D(r, 1);
+    r.remapGray(box.x, box.y, box.width, b, edge.lut);
+    r.remapGray(box.x, box.y + box.height - b, box.width, b, edge.lut);
+    r.remapGray(box.x, box.y + b, b, box.height - 2 * b, edge.lut);
+    r.remapGray(box.x + box.width - b, box.y + b, b, box.height - 2 * b, edge.lut);
+  }
+#endif
+}
+
+// The placeholder's clock or picture, in the middle of `box`. Placed in panel pixels: rounding from
+// UI units put it up to a pixel to one side. An odd remainder across takes a pixel off the icon.
+void coverIcon(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec::Cover cover,
+               const int designSize = COVER_ICON) {
+  int x = box.x, y = box.y, w = box.width, h = box.height;
+  int originX = 0, originY = 0, size = D(r, designSize), sizeH = size;
+  r.physicalRect(x, y, w, h);
+  r.physicalRect(originX, originY, size, sizeH);
+  size -= (w - size) & 1;
+  const IconArt& icon = cover == BaseTheme::ListRowSpec::Cover::Pending ? icon_k_time : icon_k_image;
+  const GfxRenderer::PhysicalScope physical(r);
+  drawIconGlyph(r, icon.ink, x + (w - size) / 2, y + (h - size) / 2, size, true, ICON_LEVEL);
+}
+
 }  // namespace
 
 void kaftStar(const GfxRenderer& r, const Rect& box, const int size, const int star, const int halves) {
@@ -289,7 +323,7 @@ void KaftTheme::drawRowListScroll(const GfxRenderer& renderer, const Rect& area,
 // picture (no cover). A 1 design px edge darkens what is under it by 10%
 // (Figma overlay/tertiary), then the corners round off.
 void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec::Cover cover,
-                   const char* coverPath, const bool overCover) {
+                   const char* coverPath, const bool overCover, const Rect* iconBox) {
   using Cover = BaseTheme::ListRowSpec::Cover;
   const int radius = D(r, COVER_RADIUS);
   const auto under = overCover ? r.copyCorners(box.x, box.y, box.width, box.height, radius) : nullptr;
@@ -348,27 +382,17 @@ void kaftBookCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListR
     if (art && r.isGrayFrame()) keepRowCover(r, coverPath, box);
 #endif
   }
-#if CROSSPOINT_GRAY_UI
-  if (r.isGrayFrame()) {
-    static const struct EdgeLut {
-      uint8_t lut[16];
-      EdgeLut() {
-        for (int level = 0; level < 16; ++level) lut[level] = static_cast<uint8_t>(level + (15 - level + 5) / 10);
-      }
-    } edge;
-    const int b = D(r, 1);
-    r.remapGray(box.x, box.y, box.width, b, edge.lut);
-    r.remapGray(box.x, box.y + box.height - b, box.width, b, edge.lut);
-    r.remapGray(box.x, box.y + b, b, box.height - 2 * b, edge.lut);
-    r.remapGray(box.x + box.width - b, box.y + b, b, box.height - 2 * b, edge.lut);
-  }
-#endif
+  coverEdge(r, box);
   r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, radius, Color::White, under.get());
-  if (!art) {
-    const int size = D(r, COVER_ICON);
-    const IconArt& icon = cover == Cover::Pending ? icon_k_time : icon_k_image;
-    drawIconGlyph(r, icon.ink, box.x + (box.width - size) / 2, box.y + (box.height - size) / 2, size, true, ICON_LEVEL);
-  }
+  if (!art) coverIcon(r, iconBox ? *iconBox : box, cover);
+}
+
+void kaftShelfCoverPending(const GfxRenderer& r, const Rect& box, const int radius, const uint8_t* under,
+                           const bool icon) {
+  coverFill(r, box.x, box.y, box.width, box.height);
+  coverEdge(r, box);
+  r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, radius, Color::White, under);
+  if (icon) coverIcon(r, box, BaseTheme::ListRowSpec::Cover::Pending, SHELF_COVER_ICON);
 }
 
 void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec& spec, const int step) {
@@ -382,14 +406,22 @@ void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRo
   const int w = box.width - BEHIND * across;
   const int h = box.height - BEHIND * down;
   bool over = false;
+  bool art = false;
+  Rect stack = box;  // what is drawn: a series of two leaves the back place empty
   for (int k = BEHIND; k > 0; k--) {
     const auto& cover = spec.behind[k - 1];
     if (cover.cover == BaseTheme::ListRowSpec::Cover::None) continue;
-    kaftBookCover(r, Rect(box.x + (BEHIND - k) * across, box.y + (BEHIND - k) * down, w, h), cover.cover, cover.path,
-                  over);
+    const Rect place(box.x + (BEHIND - k) * across, box.y + (BEHIND - k) * down, w, h);
+    if (!over) stack = Rect(place.x, place.y, box.x + box.width - place.x, box.y + box.height - place.y);
+    kaftBookCover(r, place, cover.cover, cover.path, over);
     over = true;
+    art = art || cover.cover == BaseTheme::ListRowSpec::Cover::Art;
   }
-  kaftBookCover(r, Rect(box.x + BEHIND * across, box.y + BEHIND * down, w, h), spec.cover, spec.coverPath, over);
+  // Four tones (or none) have no level for the covers' edges: without art behind it the stack is one gray
+  // shape, and the front's icon goes in the middle of that.
+  constexpr bool EDGES_SHOW = CROSSPOINT_GRAY_UI && !CROSSPOINT_GRAY_UI_4TONE;
+  kaftBookCover(r, Rect(box.x + BEHIND * across, box.y + BEHIND * down, w, h), spec.cover, spec.coverPath, over,
+                !EDGES_SHOW && over && !art ? &stack : nullptr);
 }
 
 int kaftCountBadgeWidth(const GfxRenderer& r, const int count) {

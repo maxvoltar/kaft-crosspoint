@@ -354,13 +354,13 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   // Each cover is fitted into its box with the art's own aspect, so the rounded
   // frame hugs the art. `h` aligns it in the box (-1 left, 0 centre, 1 right),
   // `bottom` sits it on the box's bottom edge, else it is centred. A book
-  // without a thumb (not made yet, or no cover) gets the placeholder box.
+  // whose thumb is still being made gets a gray box with a clock, one without a cover the placeholder.
   // `fade` picks the tone curve: 0 the front cover, 1 and 2 the neighbours.
   // What a cover stands on shows in its rounded corners.
   const int thumbHeight = readingShelfThumbHeight(renderer);
   const int radius = D(renderer, COVER_RADIUS);
-  const auto drawCover = [&](const RecentBook& book, const Rect& box, const int h, const bool bottom,
-                             const int fade) {
+  const auto drawCover = [&](const RecentBook& book, const bool pending, const Rect& box, const int h,
+                             const bool bottom, const int fade) {
     // Where art of this size goes in the box. Down only: drawBitmap does not enlarge.
     const auto place = [&](const int bw, const int bh) {
       int w = bw;
@@ -391,6 +391,10 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
       (void)art;
 #endif
     };
+    if (pending) {
+      kaftShelfCoverPending(renderer, box, radius, cornersUnder(box).get(), fade == 0);
+      return box;
+    }
     if (!book.coverBmpPath.empty()) {
       const std::string thumb = UITheme::getCoverThumbPath(book.coverBmpPath, thumbHeight);
 #if CROSSPOINT_GRAY_UI_FULL_TONE
@@ -443,21 +447,21 @@ void KaftTheme::drawReadingShelf(GfxRenderer& renderer, const Rect area, const R
   constexpr Behind BEHIND[2] = {{53, 16, 162, 243}, {106, 32, 141, 211}};
   const int outside = D(renderer, BEHIND[1].dx + BEHIND[1].w - COVER_W) * scale / 1000;
   const int moveIn = shelfFillsHeight() ? std::max(0, outside + D(renderer, EDGE_GAP) - (area.width - coverW) / 2) : 0;
-  const auto drawNeighbour = [&](const RecentBook* book, const int i, const bool onRight) {
+  const auto drawNeighbour = [&](const RecentBook* book, const bool pending, const int i, const bool onRight) {
     if (!book) return;
     const Behind& b = BEHIND[i];
     const int w = D(renderer, b.w) * scale / 1000;
     const int dx = D(renderer, b.dx) * scale / 1000 - moveIn * (i + 1) / 2;
     const int x = onRight ? frontX + dx : frontX + coverW - dx - w;
     const Rect box(x, frontY + D(renderer, b.dy) * scale / 1000, w, D(renderer, b.h) * scale / 1000);
-    drawCover(*book, box, onRight ? 1 : -1, false, i + 1);
+    drawCover(*book, pending, box, onRight ? 1 : -1, false, i + 1);
   };
   for (int i = 1; i >= 0; --i) {
-    if (i < spec.rightCount) drawNeighbour(spec.right[i], i, true);
-    if (i < spec.leftCount) drawNeighbour(spec.left[i], i, false);
+    if (i < spec.rightCount) drawNeighbour(spec.right[i], spec.rightPending[i], i, true);
+    if (i < spec.leftCount) drawNeighbour(spec.left[i], spec.leftPending[i], i, false);
   }
   // The front sits on the bar's gap, centred.
-  const Rect front = drawCover(*spec.front, Rect(frontX, frontY, coverW, coverH), 0, true, 0);
+  const Rect front = drawCover(*spec.front, spec.frontPending, Rect(frontX, frontY, coverW, coverH), 0, true, 0);
   layout.front = front;
 
   const int barY = frontY + coverH + gap;

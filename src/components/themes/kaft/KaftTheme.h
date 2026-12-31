@@ -111,8 +111,12 @@ const uint8_t* kaftCoverToneLut();
 void kaftStar(const GfxRenderer& r, const Rect& box, int size, int star, int halves);
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (KaftList.cpp).
 // `overCover`: it stands on another cover, which shows in its rounded corners.
+// `iconBox`: the placeholder's icon goes in the middle of this box, not of `box`.
 void kaftBookCover(const GfxRenderer& r, const Rect& box, BaseTheme::ListRowSpec::Cover cover, const char* coverPath,
-                   bool overCover = false);
+                   bool overCover = false, const Rect* iconBox = nullptr);
+// A Reading shelf cover still being made: the same gray box, with a large clock when it is the front one.
+// `radius` in logical px; `under` is what shows in the corners (GfxRenderer::copyCorners).
+void kaftShelfCoverPending(const GfxRenderer& r, const Rect& box, int radius, const uint8_t* under, bool icon);
 // The row's cover in `box`; for a series, its first books' covers stacked in it, each `step` design px
 // from the one behind it across and half as much again down.
 void kaftRowCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec& spec, int step);
