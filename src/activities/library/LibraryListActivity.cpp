@@ -1894,9 +1894,9 @@ bool LibraryListActivity::kaftShelves() const { return GUI.hasLibraryHeader(); }
 
 bool LibraryListActivity::isHomeActivity() const { return kaftShelves(); }
 
-// The swipe closes an open sheet or series. On the shelf itself it scrolls like any other swipe.
+// The Home key and the swipe close an open sheet or series. On the shelf itself the swipe scrolls.
 bool LibraryListActivity::handleHomeGesture() {
-  if (!kaftShelves() || !mappedInput.wasHomeSwipe()) return false;
+  if (!kaftShelves()) return false;
   if (!optionPopup.isActive() && openSeries == 0) return false;
   RenderLock lock(*this);
   optionPopup.dismiss();

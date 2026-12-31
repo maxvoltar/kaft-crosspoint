@@ -468,7 +468,7 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   screen sees the swipe, so they win over scrolling and over a sheet's pages. A swipe counts when it starts in
   the outer 14% of the height (`EDGE_SWIPE_TOP_BOTTOM_FRAC` in the SDK). The home swipe
   (`MappedInputManager::wasHomeSwipe`) also works on boards with a Home key, next to the key. In the Library
-  it closes an open sheet or series; on a shelf it scrolls. Dragging a text selection is not a
+  the key and the swipe both close an open sheet or series; on a shelf the swipe scrolls. Dragging a text selection is not a
   swipe home. In USB drive mode the swipe down does nothing, and
   the swipe up only works while the reader waits for a computer.
 - Side swipes (owner, 30 Dec; asked for on X): on a book's page, a finger sliding up or down along the
