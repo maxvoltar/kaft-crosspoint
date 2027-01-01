@@ -30,7 +30,7 @@ struct BlockStyle {
   int16_t paddingRight = 0;   // treated same as margin for rendering
   int16_t textIndent = 0;
   bool textIndentDefined = false;  // true if text-indent was explicitly set in CSS
-  bool textAlignDefined = false;   // true if CSS set text-align and the Left setting doesn't replace it
+  bool textAlignDefined = false;   // true if text-align was explicitly set in CSS
   bool isRtl = false;              // true if resolved direction is RTL
   bool directionDefined = false;   // true if direction was explicitly set in CSS/HTML
 
@@ -41,6 +41,8 @@ struct BlockStyle {
   uint32_t fontFamily = 0;
   // Renderer font for this block's lines; 0 means the section's reader font.
   int32_t fontId = 0;
+  // Left instead of the book's justify: the lines start at the right in right-to-left text. Layout-time only.
+  bool startAligned = false;
   // Forced page breaks from CSS. Layout-time only; never inherited by children.
   bool pageBreakBefore = false;
   bool pageBreakAfter = false;
@@ -100,6 +102,7 @@ struct BlockStyle {
       }
       if (!child.textAlignDefined && textAlignDefined) {
         result.alignment = alignment;
+        result.startAligned = startAligned;
         result.textAlignDefined = true;
       }
     } else {
@@ -150,15 +153,16 @@ struct BlockStyle {
       blockStyle.textIndentDefined = true;
     }
     blockStyle.textAlignDefined = cssStyle.hasTextAlign();
-    // User setting overrides CSS, unless "Book's Style" alignment setting is selected
+    // User setting overrides CSS, unless "Book's Style" alignment setting is selected.
+    // Left only takes the place of justified text: lines the book centers or sets right stay there.
+    const bool keptFromBook = blockStyle.textAlignDefined && paragraphAlignment == CssTextAlign::Left &&
+                              (cssStyle.textAlign == CssTextAlign::Center || cssStyle.textAlign == CssTextAlign::Right);
     if (paragraphAlignment == CssTextAlign::None) {
       blockStyle.alignment = blockStyle.textAlignDefined ? cssStyle.textAlign : CssTextAlign::Justify;
     } else {
-      blockStyle.alignment = paragraphAlignment;
-      // Left is where the lines start: on the right in right-to-left text, unless the book itself says left.
-      if (paragraphAlignment == CssTextAlign::Left && cssStyle.textAlign != CssTextAlign::Left) {
-        blockStyle.textAlignDefined = false;
-      }
+      blockStyle.alignment = keptFromBook ? cssStyle.textAlign : paragraphAlignment;
+      blockStyle.startAligned = paragraphAlignment == CssTextAlign::Left && blockStyle.textAlignDefined &&
+                                cssStyle.textAlign == CssTextAlign::Justify;
     }
     blockStyle.pageBreakBefore = cssStyle.hasPageBreakBefore() && cssStyle.pageBreakBefore;
     blockStyle.pageBreakAfter = cssStyle.hasPageBreakAfter() && cssStyle.pageBreakAfter;

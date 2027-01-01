@@ -644,7 +644,8 @@ UI, .ttf fonts and touch. Only .ttf/.otf fonts are used.
   pop-up: segmented controls (Font weight, Reading orientation with icons,
   Line height 1 to 7, Word spacing -2 to +4 with 0 as normal, Letter spacing), sliders
   with static min/max labels and the value in the header (Font size; Screen margin 1 to 8, which stores 5 to 40), a radio list
-  (Text alignment, default Left; in right-to-left text that is the right side). Paragraph indentation and Publisher fonts are toggles (the parser keeps CrossPoint's
+  (Text alignment, default Left: it only replaces justified text, and in right-to-left text that is the
+  right side; lines the book centers or sets right stay). Paragraph indentation and Publisher fonts are toggles (the parser keeps CrossPoint's
   "headings and accents" mode, which no setting reaches; a reader that had it starts with the toggle off); an old
   indentation of any width loads as on, 5 spaces (`util/ParagraphIndentMigration.h`). A choice
   applies live and the sheet stays open. Publisher fonts is hidden while

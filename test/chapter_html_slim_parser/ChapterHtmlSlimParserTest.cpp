@@ -2778,24 +2778,39 @@ TEST_F(ChapterHtmlSlimParserTest, TextBetweenBlocksStaysInItsOwnParagraph) {
   EXPECT_EQ(parseToParagraphText("<p>one</p>two<div>three</div>"), "one\ntwo\nthree");
 }
 
-TEST(ParagraphAlignment, LeftIsWhereTheLinesStart) {
+TEST(ParagraphAlignment, LeftOnlyReplacesJustify) {
   GfxRenderer renderer;
-  const auto firstX = [&](const CssTextAlign book, const bool rtl) {
+  const auto styleOf = [](const CssTextAlign book, const bool rtl) {
     CssStyle css;
     css.textAlign = book;
     css.defined.textAlign = 1;
     css.direction = rtl ? CssTextDirection::Rtl : CssTextDirection::Ltr;
     css.defined.direction = 1;
-    ParsedText text(false, false, BlockStyle::fromCssStyle(css, 16, CssTextAlign::Left), 0);
+    return BlockStyle::fromCssStyle(css, 16, CssTextAlign::Left);
+  };
+  const auto firstX = [&](const BlockStyle& style) {
+    ParsedText text(false, false, style, 0);
     text.addWord("word", EpdFontFamily::REGULAR);
     int x = -1;
-    text.layoutAndExtractLines(renderer, 0, 200, [&](std::unique_ptr<TextBlock> line, auto) { x = line->wordXpos(0); });
+    text.layoutAndExtractLines(renderer, 0, 200,
+                               [&](std::unique_ptr<TextBlock> line, auto) { x = line->wordXpos(0); });
     return x;
   };
-  EXPECT_EQ(firstX(CssTextAlign::Justify, false), 0);
-  EXPECT_EQ(firstX(CssTextAlign::Right, false), 0);
-  EXPECT_GT(firstX(CssTextAlign::Justify, true), 100);
-  EXPECT_EQ(firstX(CssTextAlign::Left, true), 0);
+  const int center = firstX(styleOf(CssTextAlign::Center, false));
+  const int right = firstX(styleOf(CssTextAlign::Right, false));
+  EXPECT_GT(center, 0);
+  EXPECT_GT(right, center);
+  EXPECT_EQ(firstX(styleOf(CssTextAlign::Justify, false)), 0);
+  EXPECT_EQ(firstX(styleOf(CssTextAlign::Justify, true)), right);
+  EXPECT_EQ(firstX(styleOf(CssTextAlign::Left, true)), 0);
+
+  // In a centered box, a paragraph without an alignment is centered and a justified one is left.
+  const BlockStyle box = styleOf(CssTextAlign::Center, false);
+  const auto inBox = [&](const BlockStyle& child) {
+    return firstX(box.getCombinedBlockStyle(child, BlockStyle::CombineAxis::Horizontal));
+  };
+  EXPECT_EQ(inBox(BlockStyle::fromCssStyle(CssStyle{}, 16, CssTextAlign::Left)), center);
+  EXPECT_EQ(inBox(styleOf(CssTextAlign::Justify, false)), 0);
 }
 
 INSTANTIATE_TEST_SUITE_P(ClippingBoundaries, ClippingParagraphTest,

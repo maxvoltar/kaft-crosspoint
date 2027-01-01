@@ -799,9 +799,10 @@ void ParsedText::layoutAndExtractLines(const GfxRenderer& renderer, const int fo
   }
 
   // Right-to-left text with an implicit Left is laid out at the right, so it keeps its indent too.
+  const bool implicitLeft =
+      blockStyle.alignment == CssTextAlign::Left && (!blockStyle.textAlignDefined || blockStyle.startAligned);
   isNaturalAlign = blockStyle.alignment == CssTextAlign::Justify ||
-                   (blockStyle.isRtl ? blockStyle.alignment == CssTextAlign::Right ||
-                                           (blockStyle.alignment == CssTextAlign::Left && !blockStyle.textAlignDefined)
+                   (blockStyle.isRtl ? blockStyle.alignment == CssTextAlign::Right || implicitLeft
                                      : blockStyle.alignment == CssTextAlign::Left);
 
   // Ensure SD card font glyph metrics are loaded before measuring word widths.
@@ -1600,7 +1601,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
   // For RTL, implicit/default Left alignment becomes Right alignment.
   // Explicit text-align:left must remain left for CSS correctness.
   const CssTextAlign effectiveAlignment =
-      (blockStyle.isRtl && !blockStyle.textAlignDefined && blockStyle.alignment == CssTextAlign::Left)
+      (blockStyle.isRtl && (!blockStyle.textAlignDefined || blockStyle.startAligned) &&
+       blockStyle.alignment == CssTextAlign::Left)
           ? CssTextAlign::Right
           : blockStyle.alignment;
 
