@@ -1067,10 +1067,11 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 
 ### Sync, OPDS and plugins (Figma section "6 · Sync, OPDS & plugins", errors in "8 · Errors")
 
-- Progress sync settings (`KOReaderSettingsActivity`, Tim, 31 Dec): five rows at most. Signed out: Server, Username,
-  Password, Sign in, Create account (the last two are gray until there is a name and password). Signed in: the
+- Progress sync settings (`KOReaderSettingsActivity`, Tim, 31 Dec): four rows at most. Signed out: Server, Username and
+  Password, and at the bottom a black Sign in button under a gray Create account (Tim, 1 Jan 2027; without a name or
+  password they ask for it). Signed in, with a black Sign out button at the bottom: the
   server with the account name (gray, not editable), Sync on sleep, Sync clippings (not with KOReader's server, which
-  has no place for them), Advanced, Sign out. Advanced: Match books by, Send book details.
+  has no place for them), Advanced. Advanced: Match books by, Send book details.
   - Server is KOReader, CrossPoint Sync, NextBook or Custom, which asks for the address. The presets are
     `KOReaderServer` in `KOReaderCredentialStore` and `SERVER_NAMES` in the activity.
   - Signed in is a stored flag (`signedIn` in koreader.json), set when the server accepts the account and
@@ -1086,8 +1087,8 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
   in a row without success, to spare the battery). Kept for any server but a plain KOSync one, sent only when the server
   offers the CrossPoint Sync extensions. Title and author go along when Send book details is on. Mark as unread sends `null`, so the server goes back to telling the status from the
   place in the book.
-- NextBook (Tim, 1 Jan 2027: "Build the screens how you'd do it"): signed out, Progress sync shows only Server and Pair with
-  NextBook. Pairing (`NextBookPairActivity`, requests in `src/sync/NextBookPairing`) shows a QR code and a code to type in
+- NextBook (Tim, 1 Jan 2027: "Build the screens how you'd do it"): signed out, Progress sync shows only Server, and a black Pair with
+  NextBook button. Pairing (`NextBookPairActivity`, requests in `src/sync/NextBookPairing`) shows a QR code and a code to type in
   NextBook's app, laid out like the plugin sign-in, then asks for the six-digit number the phone shows, on the Go to %
   keypad. Connected, expired, declined and no connection use the status page. Pairing turns Send book details on, and
   Progress sync shows the account name NextBook gives (`account` in koreader.json), not the random username, which signing out forgets.

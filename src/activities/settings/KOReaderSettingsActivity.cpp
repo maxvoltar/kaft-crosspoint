@@ -16,6 +16,7 @@
 #include "MappedInputManager.h"
 #include "NextBookPairActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/MaskIcon.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 
@@ -39,6 +40,12 @@ KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, Mapped
 
 void KOReaderSettingsActivity::onEnter() {
   UiListActivity::onEnter();
+  app.on(
+      ACTION_BUTTON,
+      [](const fui::ActionEvent& event, void* user) {
+        static_cast<KOReaderSettingsActivity*>(user)->activateButton(event.value);
+      },
+      this);
   rebuildRows();
 }
 
@@ -68,7 +75,26 @@ void KOReaderSettingsActivity::rebuildRows() {
       add(Row::CreateAccount);
     }
   }
-  if (nav.selected >= count_) nav.selected = count_ - 1;
+  listed_ = count_;
+  if (mappedInput.hasTouch() && GUI.hasRowList()) {
+    while (isAction(rows_[listed_ - 1])) --listed_;
+  }
+  if (nav.selected >= listed_) nav.selected = listed_ - 1;
+}
+
+bool KOReaderSettingsActivity::isAction(const Row row) {
+  return row == Row::SignIn || row == Row::CreateAccount || row == Row::Pair || row == Row::SignOut;
+}
+
+void KOReaderSettingsActivity::activateButton(const int index) {
+  if (index < listed_ || index >= count_) return;
+  if (!rowDisabled(rows_[index])) {
+    activateIndex(index);
+    return;
+  }
+  // Something is missing to sign in with: ask for it.
+  app.clearTapFlash();
+  askAccount(!KOREADER_STORE.getUsername().empty());
 }
 
 const char* KOReaderSettingsActivity::headerTitle() const {
@@ -213,10 +239,45 @@ void KOReaderSettingsActivity::activateIndex(const int index) {
   requestUpdate();
 }
 
+const char* KOReaderSettingsActivity::actionLabel(const Row row) {
+  switch (row) {
+    case Row::SignIn:
+      return tr(STR_AUTHENTICATE);
+    case Row::CreateAccount:
+      return tr(STR_CREATE_ACCOUNT);
+    case Row::Pair:
+      return tr(STR_PAIR_WITH_NEXTBOOK);
+    default:
+      return tr(STR_SIGN_OUT);
+  }
+}
+
+// As on the details screens: the main action is black and lowest, a second one is a gray button above it.
+void KOReaderSettingsActivity::buildButtons(UiScreen& screen) {
+  const int pad = designToLogical(renderer, 16);
+  const int gap = designToLogical(renderer, 10);
+  const int height = designToLogical(renderer, 40);
+  const int count = count_ - listed_;
+  if (count == 0) return;
+  const fui::Rect band = screen.takeBottom(static_cast<int16_t>(2 * pad + count * height + (count - 1) * gap));
+  int y = band.y + band.height - pad - height;
+  for (int i = listed_; i < count_; ++i, y -= height + gap) {
+    const fui::Rect button{static_cast<int16_t>(band.x + pad), static_cast<int16_t>(y),
+                           static_cast<int16_t>(band.width - 2 * pad), static_cast<int16_t>(height)};
+    screen.frame().hit(button, ACTION_BUTTON, static_cast<int16_t>(i), fui::InputTouch, fui::StateNormal);
+    const Rect rect{button.x, button.y, button.width, button.height};
+    if (i == listed_) {
+      GUI.drawStrongButton(renderer, rect, actionLabel(rows_[i]));
+    } else {
+      GUI.drawWideButton(renderer, rect, actionLabel(rows_[i]), false);
+    }
+  }
+}
+
 void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
-  for (int i = 0; i < count_; i++) {
+  for (int i = 0; i < listed_; i++) {
     fui::ListItem item;
     item.actionValue = static_cast<int16_t>(i);
     item.enabled = !rowDisabled(rows_[i]);
@@ -234,13 +295,10 @@ void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
         item.value = KOREADER_STORE.getPassword().empty() ? tr(STR_NOT_SET) : "••••••";
         break;
       case Row::SignIn:
-        item.label = tr(STR_AUTHENTICATE);
-        break;
       case Row::CreateAccount:
-        item.label = tr(STR_CREATE_ACCOUNT);
-        break;
       case Row::Pair:
-        item.label = tr(STR_PAIR_WITH_NEXTBOOK);
+      case Row::SignOut:
+        item.label = actionLabel(rows_[i]);
         break;
       case Row::Account:
         item.label = serverName_.c_str();
@@ -256,9 +314,6 @@ void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
         break;
       case Row::Advanced:
         item.label = tr(STR_ADVANCED);
-        break;
-      case Row::SignOut:
-        item.label = tr(STR_SIGN_OUT);
         break;
       case Row::MatchBooks:
         item.label = tr(STR_DOCUMENT_MATCHING);
@@ -277,6 +332,7 @@ void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
   const bool themed = prepareThemedRows(props);
   if (themed) {
     setThemedListMargins(renderer, screen);
+    buildButtons(screen);
   } else {
     // Content below the GUI.drawHeader band, above the button hints.
     screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
@@ -289,7 +345,7 @@ void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
     props.labelText.maxLines = 2;
   }
   props.items = rowItems_;
-  props.count = static_cast<uint16_t>(count_);
+  props.count = static_cast<uint16_t>(listed_);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   syncListViewport(screen, props);
