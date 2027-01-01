@@ -17,11 +17,14 @@ bool WelcomeActivity::due() { return !SETTINGS.welcomeSeen && gpio.hasTouch() &&
 WelcomeActivity::WelcomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const bool cleanFirstFrame)
     : Activity("Welcome", renderer, mappedInput), cleanFrame(cleanFirstFrame) {
   const bool light = Frontlight.present();
-  addRow(StrId::STR_WELCOME_TOP, light ? StrId::STR_WELCOME_TOP_BODY : StrId::STR_WELCOME_TOP_BODY_NO_LIGHT);
+  const bool warmth = light && Frontlight.hasColorTemperature();
+  addRow(StrId::STR_WELCOME_TOP, warmth  ? StrId::STR_WELCOME_TOP_BODY
+                                 : light ? StrId::STR_WELCOME_TOP_BODY_NO_WARMTH
+                                         : StrId::STR_WELCOME_TOP_BODY_NO_LIGHT);
   addRow(StrId::STR_WELCOME_BOTTOM, StrId::STR_WELCOME_BOTTOM_BODY);
   addRow(StrId::STR_WELCOME_HOLD, StrId::STR_WELCOME_HOLD_BODY);
   if (light && SETTINGS.sideSwipes) {
-    if (Frontlight.hasColorTemperature()) {
+    if (warmth) {
       addRow(StrId::STR_WELCOME_SIDES, StrId::STR_WELCOME_SIDES_BODY);
     } else {
       addRow(StrId::STR_WELCOME_LEFT, StrId::STR_WELCOME_LEFT_BODY);
