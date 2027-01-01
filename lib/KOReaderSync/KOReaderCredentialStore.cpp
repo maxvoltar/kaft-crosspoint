@@ -16,6 +16,9 @@ constexpr char DEFAULT_SERVER_URL[] = "https://sync.crosspointreader.com";
 constexpr char KOREADER_SERVER_URL[] = "https://sync.koreader.rocks:443";
 constexpr char KOREADER_SERVER_URL_NO_PORT[] = "https://sync.koreader.rocks";
 
+constexpr char NEXTBOOK_SERVER_URL[] = "https://sync.getnextbook.com";
+constexpr char NEXTBOOK_SERVER_URL_OLD[] = "https://sync.nextbook.ai";  // its first address, which keeps working
+
 // Bumped when a change to defaults would alter behavior for existing configs.
 constexpr uint8_t CONFIG_VERSION = 3;
 
@@ -36,6 +39,7 @@ void KOReaderCredentialStore::toJson(JsonDocument& doc) const {
   doc["syncClippings"] = getSyncClippings();
   doc["syncOnSleep"] = getSyncOnSleep();
   doc["signedIn"] = signedIn;
+  if (!account.empty()) doc["account"] = account;
 }
 
 bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
@@ -78,6 +82,12 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
     }
   }
 
+  // Typed as a Custom address before NextBook was in the list.
+  if (getServer() == KOReaderServer::NEXTBOOK && serverType != KOReaderServerType::OTHER) {
+    setServerType(KOReaderServerType::OTHER);
+    needsResave = true;
+  }
+
   // Older configs stored Filename whether or not anyone chose it, so all of them move to
   // Binary once. A later choice of Filename is kept. Progress stored under the file name
   // is still found (syncEngine::pull).
@@ -98,6 +108,7 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
 
   // Before this key, a username and password were enough to sync.
   signedIn = doc["signedIn"] | hasCredentials();
+  account = doc["account"] | "";
 
   // Custom headers are gone; their values can be secrets, so they leave the file now.
   if (!doc["headers"].isNull()) needsResave = true;
@@ -111,7 +122,10 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
 }
 
 void KOReaderCredentialStore::setCredentials(const std::string& user, const std::string& pass) {
-  if (user != username || pass != password) signedIn = false;
+  if (user != username || pass != password) {
+    signedIn = false;
+    account.clear();
+  }
   username = user;
   password = pass;
   LOG_DBG("KRS", "Set credentials for user: %s", user.c_str());
@@ -139,6 +153,8 @@ std::string KOReaderCredentialStore::getBasicAuthorization() const {
 bool KOReaderCredentialStore::hasCredentials() const { return !username.empty() && !password.empty(); }
 
 void KOReaderCredentialStore::signOut() {
+  if (getServer() == KOReaderServer::NEXTBOOK) username.clear();  // a random one, of no use to type again
+  account.clear();
   password.clear();
   signedIn = false;
 }
@@ -147,8 +163,10 @@ void KOReaderCredentialStore::setServerUrl(const std::string& url) {
   if (url != serverUrl) {
     serverUrl = url;
     signedIn = false;
-    setServerType(getServer() == KOReaderServer::CROSSPOINT ? KOReaderServerType::CROSSPOINT
-                                                            : KOReaderServerType::KOSYNC);
+    const KOReaderServer server = getServer();
+    setServerType(server == KOReaderServer::CROSSPOINT ? KOReaderServerType::CROSSPOINT
+                  : server == KOReaderServer::NEXTBOOK ? KOReaderServerType::OTHER
+                                                       : KOReaderServerType::KOSYNC);
   }
   LOG_DBG("KRS", "Set server URL: %s", url.empty() ? "(default)" : url.c_str());
 }
@@ -176,12 +194,15 @@ KOReaderServer KOReaderCredentialStore::getServer() const {
   const std::string url = getBaseUrl();
   if (url == DEFAULT_SERVER_URL) return KOReaderServer::CROSSPOINT;
   if (url == KOREADER_SERVER_URL || url == KOREADER_SERVER_URL_NO_PORT) return KOReaderServer::KOREADER;
+  if (url == NEXTBOOK_SERVER_URL || url == NEXTBOOK_SERVER_URL_OLD) return KOReaderServer::NEXTBOOK;
   return KOReaderServer::CUSTOM;
 }
 
 void KOReaderCredentialStore::setServer(const KOReaderServer server) {
   if (server == KOReaderServer::CUSTOM || server == getServer()) return;
-  setServerUrl(server == KOReaderServer::KOREADER ? KOREADER_SERVER_URL : "");
+  setServerUrl(server == KOReaderServer::KOREADER   ? KOREADER_SERVER_URL
+               : server == KOReaderServer::NEXTBOOK ? NEXTBOOK_SERVER_URL
+                                                    : "");
 }
 
 void KOReaderCredentialStore::setServerType(KOReaderServerType type) {

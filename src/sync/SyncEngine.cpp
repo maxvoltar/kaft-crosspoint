@@ -28,7 +28,8 @@ bool syncExtensions(const std::string& bookPath, const std::string& documentHash
   // Gate before allocating buffers or contacting the server.
   const bool clippings = KOREADER_STORE.getSyncClippings() && KOREADER_STORE.offersClippings();
   const bool extensions = KOREADER_STORE.getServerType() != KOReaderServerType::KOSYNC;
-  if (!clippings && !extensions) return true;
+  const bool onlyBookChanges = KOREADER_STORE.offersOnlyBookChanges();
+  if (!clippings && (!extensions || (onlyBookChanges && !bookChanges::pending()))) return true;
 
   SyncRequest sync;
   if (!KOREADER_STORE.isSignedIn() || !sync.ready()) {
@@ -37,6 +38,11 @@ bool syncExtensions(const std::string& bookPath, const std::string& documentHash
   }
 
   const bool clippingsSynced = !clippings || clippingSync::run(sync, bookPath, documentHash);
+
+  if (onlyBookChanges) {
+    if (!bookChanges::send(sync)) LOG_ERR("SYNC", "Finished marks and ratings not all sent");
+    return clippingsSynced;
+  }
 
   // Probe first: a server that does not offer the extensions must never receive this data.
   const bool offered = extensions && offersExtensions(sync, documentHash);
@@ -101,7 +107,7 @@ void syncEngine::sendBookChanges() {
     return;
   }
   // The probe is not about a book here; any id will do.
-  if (offersExtensions(sync, std::string(32, '0'))) bookChanges::send(sync);
+  if (KOREADER_STORE.offersOnlyBookChanges() || offersExtensions(sync, std::string(32, '0'))) bookChanges::send(sync);
 }
 
 KOReaderSyncClient::Error syncEngine::push(const KOReaderProgress& progress) {

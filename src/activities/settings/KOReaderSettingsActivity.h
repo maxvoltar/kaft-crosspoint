@@ -24,6 +24,7 @@ class KOReaderSettingsActivity final : public UiListActivity {
     Password,
     SignIn,
     CreateAccount,
+    Pair,
     Account,
     SyncOnSleep,
     SyncClippings,

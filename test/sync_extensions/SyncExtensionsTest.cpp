@@ -400,6 +400,32 @@ void sessionsUploadOnce() {
   assert(trustedBatch["items"][0]["started_at"] == 1700500000 && chipBatch["items"][0]["started_at"] == 1700600000);
 }
 
+void nextBookGetsOnlyBookChanges() {
+  fake::reset();
+  std::vector<std::string> requests;
+  fake::server = [&](const std::string& method, const std::string& url, const std::string&) -> std::string {
+    requests.push_back(method + " " + url.substr(url.find("/api/v1/") + 8));
+    return "{}";
+  };
+  syncCredentials.nextBook = true;
+  syncCredentials.serverType = KOReaderServerType::OTHER;
+
+  // It offers no bookmarks to ask after, so with nothing waiting there is no extra request.
+  syncEngine::pull(book, false);
+  assert(requests.empty());
+  const std::vector<std::string> expected{"PUT documents", "PUT documents/binary-id/status"};
+  bookChanges::noteFinished(book, "Title", "Author", true);
+  syncEngine::pull(book, false);
+  assert(requests == expected && !bookChanges::pending());
+  requests.clear();
+  bookChanges::noteFinished(book, "Title", "Author", true);
+  syncEngine::sendBookChanges();
+  assert(requests == expected && !bookChanges::pending());
+
+  syncCredentials.nextBook = false;
+  syncCredentials.serverType = KOReaderServerType::CROSSPOINT;
+}
+
 void bookChangesWaitAndArriveOnce() {
   fake::reset();
   std::vector<std::string> requests;
@@ -517,6 +543,7 @@ int main() {
   bookmarksMerge();
   engineGatesEveryUpload();
   sessionsUploadOnce();
+  nextBookGetsOnlyBookChanges();
   bookChangesWaitAndArriveOnce();
   summaryIsCutOnCharacterBoundary();
   puts("Sync extension tests passed");

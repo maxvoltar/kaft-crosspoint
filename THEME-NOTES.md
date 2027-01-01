@@ -1069,9 +1069,9 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 
 - Progress sync settings (`KOReaderSettingsActivity`, Tim, 31 Dec): five rows at most. Signed out: Server, Username,
   Password, Sign in, Create account (the last two are gray until there is a name and password). Signed in: the
-  server with the username (gray, not editable), Sync on sleep, Sync clippings (not with KOReader's server, which
+  server with the account name (gray, not editable), Sync on sleep, Sync clippings (not with KOReader's server, which
   has no place for them), Advanced, Sign out. Advanced: Match books by, Send book details.
-  - Server is KOReader, CrossPoint Sync or Custom, which asks for the address. The presets are
+  - Server is KOReader, CrossPoint Sync, NextBook or Custom, which asks for the address. The presets are
     `KOReaderServer` in `KOReaderCredentialStore` and `SERVER_NAMES` in the activity.
   - Signed in is a stored flag (`signedIn` in koreader.json), set when the server accepts the account and
     cleared by another username, password or address, also from the web page. Everything that syncs asks `isSignedIn()`.
@@ -1086,6 +1086,15 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
   in a row without success, to spare the battery). Kept for any server but a plain KOSync one, sent only when the server
   offers the CrossPoint Sync extensions. Title and author go along when Send book details is on. Mark as unread sends `null`, so the server goes back to telling the status from the
   place in the book.
+- NextBook (Tim, 1 Jan 2027: "Build the screens how you'd do it"): signed out, Progress sync shows only Server and Pair with
+  NextBook. Pairing (`NextBookPairActivity`, requests in `src/sync/NextBookPairing`) shows a QR code and a code to type in
+  NextBook's app, laid out like the plugin sign-in, then asks for the six-digit number the phone shows, on the Go to %
+  keypad. Connected, expired, declined and no connection use the status page. Pairing turns Send book details on, and
+  Progress sync shows the account name NextBook gives (`account` in koreader.json), not the random username, which signing out forgets.
+  - NextBook takes finished marks, ratings and ISBNs, but no bookmarks or clippings, so the bookmarks check is skipped.
+  - It is the only server whose certificate is checked (`lib/KOReaderSync/SyncServerTrust`, one built-in root, GTS Root
+    R1). `-DWOLFSSL_ALT_CERT_CHAINS` is needed because its chain ends in a cross-signed copy of that root. If NextBook
+    moves to another root, syncing stops until Kaft has it too.
 - CrossPoint sign-in (`KOReaderAuthActivity`): success and account created use the CrossPoint icon,
   failures the lock icon (`drawStatusMessage(..., icon)`). Success says "Signed in".
 - Sync result in the reader (`KOReaderSyncActivity`): "Sync failed" uses the sync icon and shows the reason as the line.

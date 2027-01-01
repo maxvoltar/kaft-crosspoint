@@ -77,6 +77,30 @@ int main() {
   assert(KOREADER_STORE.getServer() == KOReaderServer::CUSTOM);
   assert(KOREADER_STORE.getServerType() == KOReaderServerType::KOSYNC);
 
+  // NextBook: the ISBN and book changes, no clippings, no plain password; a paired reader shows its owner.
+  KOREADER_STORE.setServer(KOReaderServer::NEXTBOOK);
+  assert(KOREADER_STORE.getBaseUrl() == "https://sync.getnextbook.com");
+  assert(KOREADER_STORE.getServerType() == KOReaderServerType::OTHER && KOREADER_STORE.supportsExtendedMetadata());
+  assert(!KOREADER_STORE.offersClippings() && KOREADER_STORE.offersOnlyBookChanges());
+  assert(!KOREADER_STORE.sendsBasicAuthorization());
+  KOREADER_STORE.setCredentials("k7m2qx9p", "secret");
+  KOREADER_STORE.setAccount("@reader");
+  KOREADER_STORE.setSignedIn();
+  JsonDocument paired;
+  KOREADER_STORE.toJson(paired);
+  json.clear();
+  serializeJson(paired, json);
+  load(json.c_str());
+  assert(KOREADER_STORE.isSignedIn() && KOREADER_STORE.getAccountName() == "@reader");
+  KOREADER_STORE.signOut();
+  assert(KOREADER_STORE.getUsername().empty() && KOREADER_STORE.getAccountName().empty());
+
+  // Its first address, typed as Custom before it was in the list: still signed in.
+  load(
+      R"({"cfgVersion":3,"username":"k7m2qx9p","password_obf":"pw","serverUrl":"https://sync.nextbook.ai/","serverType":1,"signedIn":true})");
+  assert(KOREADER_STORE.getServer() == KOReaderServer::NEXTBOOK && KOREADER_STORE.isSignedIn());
+  assert(KOREADER_STORE.getServerType() == KOReaderServerType::OTHER && KOREADER_STORE.resaveRequested);
+
   // A type chosen by hand in an older version stays with its address.
   load(
       R"({"cfgVersion":3,"username":"reader","password_obf":"pw","serverUrl":"https://my.crosspoint","serverType":2})");

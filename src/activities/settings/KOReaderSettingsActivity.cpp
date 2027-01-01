@@ -14,6 +14,7 @@
 #include "KOReaderAuthActivity.h"
 #include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
+#include "NextBookPairActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
@@ -22,7 +23,7 @@ namespace fui = freeink::ui;
 
 namespace {
 // In the order of KOReaderServer. Names of services, so not translated.
-constexpr const char* SERVER_NAMES[] = {"KOReader", "CrossPoint Sync"};
+constexpr const char* SERVER_NAMES[] = {"KOReader", "CrossPoint Sync", "NextBook"};
 
 std::string serverName() {
   const KOReaderServer server = KOREADER_STORE.getServer();
@@ -57,10 +58,15 @@ void KOReaderSettingsActivity::rebuildRows() {
     add(Row::SignOut);
   } else {
     add(Row::Server);
-    add(Row::Username);
-    add(Row::Password);
-    add(Row::SignIn);
-    add(Row::CreateAccount);
+    if (KOREADER_STORE.getServer() == KOReaderServer::NEXTBOOK) {
+      // Its usernames and passwords come from its phone app, so scanning a code is always less work.
+      add(Row::Pair);
+    } else {
+      add(Row::Username);
+      add(Row::Password);
+      add(Row::SignIn);
+      add(Row::CreateAccount);
+    }
   }
   if (nav.selected >= count_) nav.selected = count_ - 1;
 }
@@ -159,6 +165,13 @@ void KOReaderSettingsActivity::activateIndex(const int index) {
     case Row::CreateAccount:
       openAuth(true);
       return;
+    case Row::Pair:
+      startActivityForResult(std::make_unique<NextBookPairActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               rebuildRows();
+                               requestUpdate();
+                             });
+      return;
     case Row::Advanced:
       startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput, Page::Advanced),
                              [this](const ActivityResult&) { requestUpdate(); });
@@ -226,9 +239,12 @@ void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
       case Row::CreateAccount:
         item.label = tr(STR_CREATE_ACCOUNT);
         break;
+      case Row::Pair:
+        item.label = tr(STR_PAIR_WITH_NEXTBOOK);
+        break;
       case Row::Account:
         item.label = serverName_.c_str();
-        item.value = KOREADER_STORE.getUsername().c_str();
+        item.value = KOREADER_STORE.getAccountName().c_str();
         break;
       case Row::SyncOnSleep:
         item.label = tr(STR_SYNC_ON_SLEEP);
