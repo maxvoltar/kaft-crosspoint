@@ -87,69 +87,68 @@ inline constexpr IconArt icon_k_lock = {0xE04E, 0, 0, 40, 200, 20, 210};
 inline constexpr IconArt icon_k_play = {0, 0, 0xE04F, 60, 180, 40, 200};
 inline constexpr IconArt icon_k_time = {0xE050, 0, 0, 20, 220, 20, 220};
 inline constexpr IconArt icon_k_image = {0xE051, 0, 0, 30, 210, 30, 210};
-inline constexpr IconArt icon_k_series = {0xE052, 0, 0, 40, 200, 20, 220};
 
 // Bottom tab bar (NavTabBar; no theme shows it now).
-inline constexpr IconArt icon_tab_folder = {0xE053, 0, 0, 18, 222, 40, 200};
-inline constexpr IconArt icon_tab_transfer = {0xE054, 0, 0, 20, 210, 30, 220};
+inline constexpr IconArt icon_tab_folder = {0xE052, 0, 0, 18, 222, 40, 200};
+inline constexpr IconArt icon_tab_transfer = {0xE053, 0, 0, 20, 210, 30, 220};
 
 // Button mapping: row badges (ink) and badges on the device drawing (dark), then the drawings.
-inline constexpr IconArt icon_k_badge1 = {0xE055, 0, 0, 20, 220, 20, 220};
-inline constexpr IconArt icon_k_badge2 = {0xE056, 0, 0, 20, 220, 20, 220};
-inline constexpr IconArt icon_k_badge3 = {0xE057, 0, 0, 20, 220, 20, 220};
-inline constexpr IconArt icon_k_badge4 = {0xE058, 0, 0, 20, 220, 20, 220};
-inline constexpr IconArt icon_k_deviceBadge1 = {0, 0, 0xE059, 20, 220, 20, 220};
-inline constexpr IconArt icon_k_deviceBadge2 = {0, 0, 0xE05A, 20, 220, 20, 220};
-inline constexpr IconArt icon_k_deviceBadge3 = {0, 0, 0xE05B, 20, 220, 20, 220};
-inline constexpr IconArt icon_k_deviceBadge4 = {0, 0, 0xE05C, 20, 220, 20, 220};
-inline constexpr IconArt icon_device_plus = {0xE05D, 0, 0, 0, 144, 0, 240};
-inline constexpr IconArt icon_device_x4pro = {0xE05E, 0, 0, 0, 155, 0, 240};
+inline constexpr IconArt icon_k_badge1 = {0xE054, 0, 0, 20, 220, 20, 220};
+inline constexpr IconArt icon_k_badge2 = {0xE055, 0, 0, 20, 220, 20, 220};
+inline constexpr IconArt icon_k_badge3 = {0xE056, 0, 0, 20, 220, 20, 220};
+inline constexpr IconArt icon_k_badge4 = {0xE057, 0, 0, 20, 220, 20, 220};
+inline constexpr IconArt icon_k_deviceBadge1 = {0, 0, 0xE058, 20, 220, 20, 220};
+inline constexpr IconArt icon_k_deviceBadge2 = {0, 0, 0xE059, 20, 220, 20, 220};
+inline constexpr IconArt icon_k_deviceBadge3 = {0, 0, 0xE05A, 20, 220, 20, 220};
+inline constexpr IconArt icon_k_deviceBadge4 = {0, 0, 0xE05B, 20, 220, 20, 220};
+inline constexpr IconArt icon_device_plus = {0xE05C, 0, 0, 0, 144, 0, 240};
+inline constexpr IconArt icon_device_x4pro = {0xE05D, 0, 0, 0, 155, 0, 240};
 
 // Settings and file browser rows.
-inline constexpr IconArt icon_k_settingsFiles = {0, 0, 0xE05F, 23, 217, 40, 200};
-inline constexpr IconArt icon_k_settingsDisplay = {0, 0, 0xE060, 40, 200, 20, 220};
-inline constexpr IconArt icon_k_settingsControls = {0, 0, 0xE061, 30, 210, 20, 220};
-inline constexpr IconArt icon_k_settingsLibrary = {0, 0, 0xE062, 30, 210, 28, 212};
-inline constexpr IconArt icon_k_settingsWifi = {0, 0, 0xE063, 6, 234, 35, 205};
-inline constexpr IconArt icon_k_fileFolder = {0, 0, 0xE064, 40, 200, 40, 200};
-inline constexpr IconArt icon_k_fileBook = {0, 0, 0xE065, 20, 220, 34, 214};
-inline constexpr IconArt icon_k_fileImage = {0, 0, 0xE066, 30, 210, 30, 210};
-inline constexpr IconArt icon_k_fileFont = {0, 0, 0xE067, 20, 220, 30, 210};
-inline constexpr IconArt icon_k_fileOther = {0, 0, 0xE068, 40, 200, 20, 220};
+inline constexpr IconArt icon_k_settingsFiles = {0, 0, 0xE05E, 23, 217, 40, 200};
+inline constexpr IconArt icon_k_settingsDisplay = {0, 0, 0xE05F, 40, 200, 20, 220};
+inline constexpr IconArt icon_k_settingsControls = {0, 0, 0xE060, 30, 210, 20, 220};
+inline constexpr IconArt icon_k_settingsLibrary = {0, 0, 0xE061, 30, 210, 28, 212};
+inline constexpr IconArt icon_k_settingsWifi = {0, 0, 0xE062, 6, 234, 35, 205};
+inline constexpr IconArt icon_k_fileFolder = {0, 0, 0xE063, 40, 200, 40, 200};
+inline constexpr IconArt icon_k_fileBook = {0, 0, 0xE064, 20, 220, 34, 214};
+inline constexpr IconArt icon_k_fileImage = {0, 0, 0xE065, 30, 210, 30, 210};
+inline constexpr IconArt icon_k_fileFont = {0, 0, 0xE066, 20, 220, 30, 210};
+inline constexpr IconArt icon_k_fileOther = {0, 0, 0xE067, 40, 200, 20, 220};
 
 // Empty states and message screens, 96 design px.
-inline constexpr IconArt icon_empty_unread = {0, 0xE069, 0, 40, 200, 20, 220};
-inline constexpr IconArt icon_empty_finished = {0, 0xE06A, 0, 40, 200, 20, 220};
-inline constexpr IconArt icon_empty_book = {0, 0xE06B, 0, 20, 220, 39, 214};
-inline constexpr IconArt icon_empty_file = {0, 0xE06C, 0, 40, 200, 20, 220};
-inline constexpr IconArt icon_empty_sd_card = {0, 0xE06D, 0, 40, 200, 20, 220};
-inline constexpr IconArt icon_empty_image = {0, 0xE06E, 0, 30, 210, 30, 210};
-inline constexpr IconArt icon_empty_error = {0, 0xE06F, 0, 20, 220, 20, 220};
-inline constexpr IconArt icon_empty_wifi = {0, 0xE070, 0, 6, 234, 35, 205};
-inline constexpr IconArt icon_empty_wifi_failed = {0, 0xE071, 0, 6, 234, 22, 218};
-inline constexpr IconArt icon_empty_lock = {0, 0xE072, 0, 40, 200, 20, 210};
-inline constexpr IconArt icon_empty_sync = {0, 0xE073, 0, 30, 210, 30, 210};
-inline constexpr IconArt icon_empty_cloud = {0, 0xE074, 0, 20, 220, 30, 200};
-inline constexpr IconArt icon_empty_list = {0, 0xE075, 0, 30, 210, 30, 210};
-inline constexpr IconArt icon_empty_plugins = {0, 0xE076, 0, 30, 210, 30, 210};
-inline constexpr IconArt icon_empty_settings = {0, 0xE077, 0, 17, 223, 17, 223};
-inline constexpr IconArt icon_empty_crosspoint = {0, 0xE078, 0, 30, 210, 19, 221};
-inline constexpr IconArt icon_empty_usb = {0, 0xE079, 0, 30, 216, 30, 210};
-inline constexpr IconArt icon_empty_logo = {0, 0xE07A, 0, 30, 210, 30, 210};
-inline constexpr IconArt icon_empty_install = {0, 0xE07B, 0, 40, 200, 20, 220};
-inline constexpr IconArt icon_empty_clock = {0, 0xE07C, 0, 30, 210, 30, 210};
-inline constexpr IconArt icon_empty_button = {0, 0xE07D, 0, 20, 220, 20, 220};
+inline constexpr IconArt icon_empty_unread = {0, 0xE068, 0, 40, 200, 20, 220};
+inline constexpr IconArt icon_empty_finished = {0, 0xE069, 0, 40, 200, 20, 220};
+inline constexpr IconArt icon_empty_book = {0, 0xE06A, 0, 20, 220, 39, 214};
+inline constexpr IconArt icon_empty_file = {0, 0xE06B, 0, 40, 200, 20, 220};
+inline constexpr IconArt icon_empty_sd_card = {0, 0xE06C, 0, 40, 200, 20, 220};
+inline constexpr IconArt icon_empty_image = {0, 0xE06D, 0, 30, 210, 30, 210};
+inline constexpr IconArt icon_empty_error = {0, 0xE06E, 0, 20, 220, 20, 220};
+inline constexpr IconArt icon_empty_wifi = {0, 0xE06F, 0, 6, 234, 35, 205};
+inline constexpr IconArt icon_empty_wifi_failed = {0, 0xE070, 0, 6, 234, 22, 218};
+inline constexpr IconArt icon_empty_lock = {0, 0xE071, 0, 40, 200, 20, 210};
+inline constexpr IconArt icon_empty_sync = {0, 0xE072, 0, 30, 210, 30, 210};
+inline constexpr IconArt icon_empty_cloud = {0, 0xE073, 0, 20, 220, 30, 200};
+inline constexpr IconArt icon_empty_list = {0, 0xE074, 0, 30, 210, 30, 210};
+inline constexpr IconArt icon_empty_plugins = {0, 0xE075, 0, 30, 210, 30, 210};
+inline constexpr IconArt icon_empty_settings = {0, 0xE076, 0, 17, 223, 17, 223};
+inline constexpr IconArt icon_empty_crosspoint = {0, 0xE077, 0, 30, 210, 19, 221};
+inline constexpr IconArt icon_empty_usb = {0, 0xE078, 0, 30, 216, 30, 210};
+inline constexpr IconArt icon_empty_logo = {0, 0xE079, 0, 30, 210, 30, 210};
+inline constexpr IconArt icon_empty_install = {0, 0xE07A, 0, 40, 200, 20, 220};
+inline constexpr IconArt icon_empty_clock = {0, 0xE07B, 0, 30, 210, 30, 210};
+inline constexpr IconArt icon_empty_button = {0, 0xE07C, 0, 20, 220, 20, 220};
 
 // Rating.
-inline constexpr IconArt icon_k_star = {0xE07E, 0, 0, 23, 217, 20, 205};
-inline constexpr IconArt icon_k_starHalf = {0xE07F, 0, 0, 23, 217, 20, 205};
-inline constexpr IconArt icon_k_starFilled = {0xE080, 0, 0, 23, 217, 20, 205};
+inline constexpr IconArt icon_k_star = {0xE07D, 0, 0, 23, 217, 20, 205};
+inline constexpr IconArt icon_k_starHalf = {0xE07E, 0, 0, 23, 217, 20, 205};
+inline constexpr IconArt icon_k_starFilled = {0xE07F, 0, 0, 23, 217, 20, 205};
 
 // Welcome to Kaft, with the numbers 1 to 4 of the device drawing.
-inline constexpr IconArt icon_k_deviceBadge5 = {0, 0, 0xE081, 20, 220, 20, 220};
+inline constexpr IconArt icon_k_deviceBadge5 = {0, 0, 0xE080, 20, 220, 20, 220};
 
 // Boot, sleep and crash screens: the titles' artboard is the design's 278 x 52 text box, too wide for the bounds.
-inline constexpr IconArt icon_screen_error = {0xE082, 0, 0, 30, 210, 20, 220};
-inline constexpr IconArt icon_title_kaft = {0xE083, 0, 0, 255, 255, 44, 196};
-inline constexpr IconArt icon_title_shhh = {0xE084, 0, 0, 255, 255, 38, 197};
-inline constexpr IconArt icon_title_crash = {0xE085, 0, 0, 36, 255, 38, 235};
+inline constexpr IconArt icon_screen_error = {0xE081, 0, 0, 30, 210, 20, 220};
+inline constexpr IconArt icon_title_kaft = {0xE082, 0, 0, 255, 255, 44, 196};
+inline constexpr IconArt icon_title_shhh = {0xE083, 0, 0, 255, 255, 38, 197};
+inline constexpr IconArt icon_title_crash = {0xE084, 0, 0, 36, 255, 38, 235};

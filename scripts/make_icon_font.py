@@ -30,7 +30,6 @@ chevron-right 1:81, chevron-left 1:77, folder-closed 53:8487, book 1:407, usb 1:
 107:12101, settings-files /-display /-controls /-library /-wifi (Settings root rows, 328:72515
 328:72435 328:72467 328:72483 328:72499), file-folder /-book /-image /-font /-other (file
 browser rows, 338:61347 338:62220 338:62392 338:62511 339:62654) (logo and settings as above),
-series 765:907 (each series under "Add to series"),
 time and image (list cover placeholders, 18 px in 107:11622, exported on a 24 px grid), child-
 tertiary (the gray "Leading Icon" of the Book details "Book in series" row, 456:70064). Empty
 screens (Figma 455:68081 unread, 455:68363 finished, 455:68822 book, 96 px): empty-unread,
@@ -152,7 +151,6 @@ ICONS = [
     ("icon_k_play", "play"),
     ("icon_k_time", "time"),
     ("icon_k_image", "image"),
-    ("icon_k_series", "series"),
     "Bottom tab bar (NavTabBar; no theme shows it now)",
     ("icon_tab_folder", "folder"),
     ("icon_tab_transfer", "transfer"),
