@@ -7,6 +7,7 @@
 #include <I18n.h>
 
 #include <algorithm>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -26,15 +27,17 @@ constexpr int SUBTITLE_LEVEL = KaftShade::SECONDARY;  // text/secondary
 
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
-// Options that delete or forget something get a trash icon before the label, a new series a plus.
+// Options that delete or forget something get a trash icon before the label, a new series a plus,
+// the series under "Add to series" the series icon.
 // Matched by label so the shared OptionPopup needs no flag; callers pass the
 // bare tr(STR_DELETE) / tr(STR_FORGET_BUTTON) / tr(STR_CLEAR_BUTTON) (the reading cache) /
 // tr(STR_REMOVE_FROM_DEVICE) (the book sheet).
-const IconArt* optionIcon(const std::string& label) {
+const IconArt* optionIcon(const BaseTheme::OptionPickerSpec& spec, const std::string& label) {
   for (const char* text : {tr(STR_DELETE), tr(STR_FORGET_BUTTON), tr(STR_CLEAR_BUTTON), tr(STR_REMOVE_FROM_DEVICE)}) {
     if (label == text) return &icon_k_trash;
   }
-  return label == tr(STR_NEW_SERIES) ? &icon_cc_plus : nullptr;
+  if (label == tr(STR_NEW_SERIES)) return &icon_cc_plus;
+  return spec.title && strcmp(spec.title, tr(STR_ADD_TO_SERIES)) == 0 ? &icon_k_series : nullptr;
 }
 
 struct Header {
@@ -152,12 +155,12 @@ void KaftTheme::drawOptionPicker(const GfxRenderer& renderer, const OptionPicker
     const bool current = index == spec.current;
     kaftPlate(renderer, rc, radius, true, true, current);
     const int textY = rc.y + (rc.height - renderer.getLineHeight(PILL_FONT)) / 2;
-    if (const IconArt* art = optionIcon(spec.options[index])) {
+    if (const IconArt* art = optionIcon(spec, spec.options[index])) {
       // 18 px icon, 4 px gap, label: centred as one group.
       const int icon = D(renderer, 18);
       const int gap = D(renderer, 4);
-      const std::string label = renderer.truncatedText(PILL_FONT, spec.options[index].c_str(),
-                                                       labelWidth - icon - gap, EpdFontFamily::BOLD);
+      const std::string label =
+          renderer.truncatedText(PILL_FONT, spec.options[index].c_str(), labelWidth - icon - gap, EpdFontFamily::BOLD);
       const int groupW = icon + gap + renderer.getTextWidth(PILL_FONT, label.c_str(), EpdFontFamily::BOLD);
       const int gx = rc.x + (rc.width - groupW) / 2;
       drawIconArt(renderer, *art, gx, rc.y + (rc.height - icon) / 2, icon, !current);
