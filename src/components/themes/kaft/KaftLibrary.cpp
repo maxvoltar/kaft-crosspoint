@@ -220,8 +220,8 @@ int KaftTheme::drawEmptyState(GfxRenderer& renderer, const Rect area, const Empt
     case EmptyIcon::KaftLogo:
       art = &icon_empty_logo;
       break;
-    case EmptyIcon::Refresh:
-      art = &icon_empty_refresh;
+    case EmptyIcon::Install:
+      art = &icon_empty_install;
       break;
     case EmptyIcon::Clock:
       art = &icon_empty_clock;

@@ -987,7 +987,7 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   button 16 px from the sides and bottom (`drawStrongButton`, the black plate). The icon draws
   through `drawEmptyState`, so the Library empty screens and these share one drawing; the icons are
   `assets/kaft/icons/empty-*.svg` (sd-card, image, error = x in a circle, wifi, wifi-failed, lock,
-  sync, cloud, list, plugins, settings, crosspoint, usb, logo = the Kaft logo, refresh, clock; the
+  sync, cloud, list, plugins, settings, crosspoint, usb, logo = the Kaft logo, install, clock; the
   last three are the 24 px components scaled up) and `BaseTheme::EmptyIcon`. On Kaft the progress
   bar under a message is the Library card's thick bar (8 px, rounded, gray track and black fill, 278 px
   wide, no percent label; `drawStatusProgress`). API in `src/components/StatusMessage.h`:
@@ -997,8 +997,8 @@ Sub-screens without a Figma frame (designed in the same language, for the owner 
   area ends at the top of the button band (was 16 px higher before). Done so far: No SD card
   (`FullScreenMessageActivity`, from `main.cpp`), Image that cannot be read (`BmpViewerActivity`),
   Book that fails to open (`EpubReaderActivity::showBuildError`), SD card firmware update
-  (validating, confirm and complete: Kaft logo; updating: refresh) and failed, Check for updates:
-  checking and complete (Kaft logo), updating (refresh), no update available / update
+  (validating, confirm and complete: Kaft logo; updating: install) and failed, Check for updates:
+  checking and complete (Kaft logo), updating (install), no update available / update
   failed, Sync clock: syncing and synced (clock), KOSync sign-in: signing in (CrossPoint), KOReader
   sync: no credentials (lock). While a firmware update is written, the progress is drawn at most once
   every 3 s and the writing waits for each frame (`UPDATE_PROGRESS_INTERVAL_MS`; why:
@@ -1109,7 +1109,7 @@ are still removed by Clear reading cache. Not measured here (no build): compare 
 - Plugin sign-in (`PluginCatalogActivity::buildKaftAuthScreen`, Figma 509:40350): a 278 px QR, then the
   address, the code and "Waiting for authorization...". Not signed in (509:40545, 509:40710): the lock message
   screen "Not signed in yet", with a line saying to sign in on the web for web-only sign-in.
-- Downloading (catalog and plugin hub): the cloud icon above the title, the bar under the text
+- Downloading (catalog and plugin hub): the install icon above the title, the bar under the text
   (`drawEmptyState` takes `reserveBelow` now, so `drawStatusMessage` keeps the bar's space with an icon too).
 - OPDS page arrows (`buildPaginationBar`, Kaft): the list pager of the reader's sheets (`drawRowPager`: divider,
   chevrons, "Page x of y"); first and last page links are not shown.

@@ -642,7 +642,7 @@ class BaseTheme {
     CrossPoint,  // the CrossPoint sync logo
     Usb,
     KaftLogo,  // the Kaft logo
-    Refresh,   // two arrows in a circle (updating)
+    Install,   // an arrow into the reader (downloading, updating)
     Clock,
     Button,  // a round button (Button mapping)
     None

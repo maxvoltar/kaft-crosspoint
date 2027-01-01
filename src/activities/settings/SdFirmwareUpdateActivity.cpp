@@ -239,7 +239,7 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
   } else if (state == State::UPDATING) {
     const unsigned int pct = firmwareSize > 0 ? static_cast<unsigned int>((writtenBytes * 100) / firmwareSize) : 0;
     const int y = drawStatusMessage(renderer, area, tr(STR_UPDATING), tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF),
-                                    statusProgressReserve(renderer), MessageIcon::Refresh);
+                                    statusProgressReserve(renderer), MessageIcon::Install);
     drawStatusProgress(renderer, area, y, static_cast<int>(pct));
   } else if (state == State::SUCCESS) {
     drawStatusMessage(renderer, area, tr(STR_UPDATE_COMPLETE), tr(STR_RESTARTING_HINT), 0, MessageIcon::KaftLogo);

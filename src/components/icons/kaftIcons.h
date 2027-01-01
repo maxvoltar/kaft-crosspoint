@@ -135,7 +135,7 @@ inline constexpr IconArt icon_empty_settings = {0, 0xE076, 0, 17, 223, 17, 223};
 inline constexpr IconArt icon_empty_crosspoint = {0, 0xE077, 0, 30, 210, 19, 221};
 inline constexpr IconArt icon_empty_usb = {0, 0xE078, 0, 30, 216, 30, 210};
 inline constexpr IconArt icon_empty_logo = {0, 0xE079, 0, 30, 210, 30, 210};
-inline constexpr IconArt icon_empty_refresh = {0, 0xE07A, 0, 30, 210, 30, 210};
+inline constexpr IconArt icon_empty_install = {0, 0xE07A, 0, 40, 200, 20, 220};
 inline constexpr IconArt icon_empty_clock = {0, 0xE07B, 0, 30, 210, 30, 210};
 inline constexpr IconArt icon_empty_button = {0, 0xE07C, 0, 20, 220, 20, 220};
 

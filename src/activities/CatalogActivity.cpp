@@ -322,11 +322,10 @@ bool CatalogActivity::buildStatusScreen(UiScreen& screen, const bool boldError, 
   switch (state) {
     case State::DOWNLOADING:
       if (UITheme::getInstance().isKaft()) {
-        // As the firmware update's "Updating" screen, under a cloud icon: title, item, bar, and Cancel in
-        // the bottom band.
+        // As the firmware update's "Updating" screen, with Cancel in the bottom band.
         const Rect area = statusMessageArea(renderer, true);
         const int y = drawStatusMessage(renderer, area, tr(STR_DOWNLOADING), statusMessage.c_str(),
-                                        downloadTotal > 0 ? statusProgressReserve(renderer) : 0, MessageIcon::Cloud);
+                                        downloadTotal > 0 ? statusProgressReserve(renderer) : 0, MessageIcon::Install);
         if (downloadTotal > 0) {
           drawStatusProgress(renderer, area, y,
                              static_cast<int>(static_cast<uint64_t>(downloadProgress) * 100 / downloadTotal));

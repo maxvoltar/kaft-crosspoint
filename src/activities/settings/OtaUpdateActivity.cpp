@@ -149,7 +149,7 @@ void OtaUpdateActivity::render(RenderLock&&) {
     char size[40];
     snprintf(size, sizeof(size), "%u.%02u / %u.%02u MB", doneMb / 100, doneMb % 100, totalMb / 100, totalMb % 100);
     const int y = drawStatusMessage(renderer, area, tr(STR_UPDATING), size, statusProgressReserve(renderer),
-                                    MessageIcon::Refresh);
+                                    MessageIcon::Install);
     drawStatusProgress(renderer, area, y, total > 0 ? static_cast<int>(done * 100 / total) : 0);
   } else if (state == NO_UPDATE) {
     drawStatusMessage(renderer, area, tr(STR_NO_UPDATE), nullptr, 0, MessageIcon::Settings);
