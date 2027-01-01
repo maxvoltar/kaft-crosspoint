@@ -2778,6 +2778,26 @@ TEST_F(ChapterHtmlSlimParserTest, TextBetweenBlocksStaysInItsOwnParagraph) {
   EXPECT_EQ(parseToParagraphText("<p>one</p>two<div>three</div>"), "one\ntwo\nthree");
 }
 
+TEST(ParagraphAlignment, LeftIsWhereTheLinesStart) {
+  GfxRenderer renderer;
+  const auto firstX = [&](const CssTextAlign book, const bool rtl) {
+    CssStyle css;
+    css.textAlign = book;
+    css.defined.textAlign = 1;
+    css.direction = rtl ? CssTextDirection::Rtl : CssTextDirection::Ltr;
+    css.defined.direction = 1;
+    ParsedText text(false, false, BlockStyle::fromCssStyle(css, 16, CssTextAlign::Left), 0);
+    text.addWord("word", EpdFontFamily::REGULAR);
+    int x = -1;
+    text.layoutAndExtractLines(renderer, 0, 200, [&](std::unique_ptr<TextBlock> line, auto) { x = line->wordXpos(0); });
+    return x;
+  };
+  EXPECT_EQ(firstX(CssTextAlign::Justify, false), 0);
+  EXPECT_EQ(firstX(CssTextAlign::Right, false), 0);
+  EXPECT_GT(firstX(CssTextAlign::Justify, true), 100);
+  EXPECT_EQ(firstX(CssTextAlign::Left, true), 0);
+}
+
 INSTANTIATE_TEST_SUITE_P(ClippingBoundaries, ClippingParagraphTest,
                          ::testing::Values("<p>one</p><p>two</p>", "<p>one</p>\n  <p>two</p>",
                                            "<div>one</div><div>two</div>", "<div>one</div>\n  <div>two</div>",

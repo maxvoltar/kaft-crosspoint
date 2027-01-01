@@ -30,7 +30,7 @@ struct BlockStyle {
   int16_t paddingRight = 0;   // treated same as margin for rendering
   int16_t textIndent = 0;
   bool textIndentDefined = false;  // true if text-indent was explicitly set in CSS
-  bool textAlignDefined = false;   // true if text-align was explicitly set in CSS
+  bool textAlignDefined = false;   // true if CSS set text-align and the Left setting doesn't replace it
   bool isRtl = false;              // true if resolved direction is RTL
   bool directionDefined = false;   // true if direction was explicitly set in CSS/HTML
 
@@ -155,6 +155,10 @@ struct BlockStyle {
       blockStyle.alignment = blockStyle.textAlignDefined ? cssStyle.textAlign : CssTextAlign::Justify;
     } else {
       blockStyle.alignment = paragraphAlignment;
+      // Left is where the lines start: on the right in right-to-left text, unless the book itself says left.
+      if (paragraphAlignment == CssTextAlign::Left && cssStyle.textAlign != CssTextAlign::Left) {
+        blockStyle.textAlignDefined = false;
+      }
     }
     blockStyle.pageBreakBefore = cssStyle.hasPageBreakBefore() && cssStyle.pageBreakBefore;
     blockStyle.pageBreakAfter = cssStyle.hasPageBreakAfter() && cssStyle.pageBreakAfter;

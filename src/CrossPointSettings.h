@@ -343,7 +343,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // The same in whole points, for fonts that only come in those.
   uint8_t fontPointSize() const { return static_cast<uint8_t>((fontSizeEighths + 4) / 8); }
   uint8_t lineSpacing = LINE_SPACING_120;
-  uint8_t paragraphAlignment = BOOK_STYLE;
+  uint8_t paragraphAlignment = LEFT_ALIGN;
   // Auto-sleep timeout setting (default 10 minutes). Legacy sleepTimeout enum values are migration-only.
   uint8_t sleepTimeoutMinutes = 10;
   // E-ink refresh frequency (default 15 pages)

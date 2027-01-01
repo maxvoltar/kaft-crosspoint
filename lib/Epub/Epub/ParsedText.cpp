@@ -798,9 +798,11 @@ void ParsedText::layoutAndExtractLines(const GfxRenderer& renderer, const int fo
     }
   }
 
-  isNaturalAlign =
-      blockStyle.alignment == CssTextAlign::Justify ||
-      (blockStyle.isRtl ? blockStyle.alignment == CssTextAlign::Right : blockStyle.alignment == CssTextAlign::Left);
+  // Right-to-left text with an implicit Left is laid out at the right, so it keeps its indent too.
+  isNaturalAlign = blockStyle.alignment == CssTextAlign::Justify ||
+                   (blockStyle.isRtl ? blockStyle.alignment == CssTextAlign::Right ||
+                                           (blockStyle.alignment == CssTextAlign::Left && !blockStyle.textAlignDefined)
+                                     : blockStyle.alignment == CssTextAlign::Left);
 
   // Ensure SD card font glyph metrics are loaded before measuring word widths.
   // For flash-based fonts isSdCardFont() returns false and this block is skipped
